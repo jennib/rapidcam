@@ -10,7 +10,7 @@ import type { Unit } from "../core/units";
 import { reconcileLoadedFeatures } from "../generators";
 import { frozenBlockFields } from "../model/blockLibrary";
 import type { CADDocument, DocSnapshot } from "../model/document";
-import { DEFAULT_STOCK_THICKNESS, hasNullField } from "../model/document";
+import { DEFAULT_FIT_ALLOWANCE, DEFAULT_STOCK_THICKNESS, hasNullField } from "../model/document";
 import { RasterImageEntity, TextEntity } from "../model/entities";
 import { reconcileLoadedPatterns } from "../model/patternEngine";
 import { showError } from "../ui/errorNotice";
@@ -24,6 +24,8 @@ export interface RcamFile {
   canvas: { width: number; height: number };
   displayUnit: string;
   stockThickness?: number;
+  /** Joint fit allowance, mm (the `fit` keyword). Omitted/absent = 0.1. */
+  fitAllowance?: number;
   /** Incrementing serial counter. Omitted/absent = 1. */
   counter?: number;
   /** Optional positioned flat stock within the work area (canvas). Omitted = fills the work area. */
@@ -307,6 +309,9 @@ export function serializeDoc(doc: CADDocument, name: string, opts?: SerializeDoc
     canvas: { ...doc.canvas },
     displayUnit: doc.displayUnit,
     stockThickness: doc.stockThickness,
+    // Omitted when it is the default, like `counter` below: a file saved before
+    // the field existed must not gain a line on its next save.
+    ...(doc.fitAllowance !== DEFAULT_FIT_ALLOWANCE ? { fitAllowance: doc.fitAllowance } : {}),
     // Omitted when it is the default. The format says "absent = 1", and every
     // file shipped in examples/ omits it, so writing it unconditionally made a
     // first save differ from the committed file by a line nobody had edited.
@@ -441,6 +446,9 @@ export function damagedNumbers(file: RcamFile): DamagedNumber[] {
   if (file.stockThickness !== undefined && !isNumber(file.stockThickness)) {
     out.push({ where: "stock", field: "thickness" });
   }
+  if (file.fitAllowance !== undefined && !isNumber(file.fitAllowance)) {
+    out.push({ where: "stock", field: "fit allowance" });
+  }
   return out;
 }
 
@@ -499,6 +507,10 @@ export function applyFile(doc: CADDocument, fileIn: RcamFile): void {
       file.stockThickness === undefined || isNumber(file.stockThickness)
         ? file.stockThickness
         : DEFAULT_STOCK_THICKNESS,
+    fitAllowance:
+      file.fitAllowance === undefined || isNumber(file.fitAllowance)
+        ? file.fitAllowance
+        : DEFAULT_FIT_ALLOWANCE,
     counter: file.counter,
     stockRect: file.stockRect ?? null,
     nestSheets: file.nestSheets ?? null,

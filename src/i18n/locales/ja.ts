@@ -406,6 +406,8 @@ export const ja: TranslationDictionary = {
     "sheetWidth": "シートの幅",
     "sheetHeight": "シートの高さ",
     "thickness": "厚さ",
+    "jointClearance": "継手のクリアランス",
+    "jointClearanceTip": "生成された各継手が部品と溝の間に残す余裕です。これで部品がすっと組み合わさります。ジェネレーターは数式 fit でこの値に従います。板材と機械によって変わるので、端材で試し削りしてください。",
     "offsetNote": "シートの左下隅からの距離です。",
     "stockOverflow": "素材がシートの端からはみ出しています。縮小するか、移動するか、シートを大きくしてください。",
     "stockThickness": "素材の厚さ",
@@ -1017,6 +1019,8 @@ export const ja: TranslationDictionary = {
     "createToolpathsTip": "ジェネレーターが提案する CAM 操作（輪郭切削、ポケット）を、形状と一緒に追加します",
     "insert": "挿入",
     "update": "更新",
+    "exprValue": "= {value}",
+    "fromProject": "= {value}（プロジェクト設定）",
     "lostGeometry": "「{name}」の形状が失われました。割り当て直すか削除してください。"
   },
   "plugins": {
@@ -2550,6 +2554,12 @@ export const ja: TranslationDictionary = {
     "useHolesHint": "大きな開口部の内側の端材を使います。周りの開口部より先に内側のパーツを切ってください。",
     "go": "ネスティング",
     "working": "パーツをネスティング中…",
+    "again": "再ネスティング…",
+    "outgrown": {
+      "one": "変更により {count} 個のパーツが大きくなり、隣のパーツに近づきすぎているか、素材からはみ出しています。",
+      "other": "変更により {count} 個のパーツが大きくなり、隣のパーツに近づきすぎているか、素材からはみ出しています。"
+    },
+    "outgrownHint": "パーツをもう一度ネスティングして、間隔を空けてください。",
     "badInput": "板材サイズ、間隔、余白を入力してください。",
     "noneFit": "その板材に収まるパーツがありません。サイズと余白を確認してください。",
     "verifyFailed": "ネスティングが間隔チェックに失敗したため、何も移動していません。このファイルを報告してください。",
@@ -2607,6 +2617,7 @@ export const ja: TranslationDictionary = {
     "allowance": "クリアランス",
     "allowanceTip": "部品がはまるための余裕。半分を各指から削り、半分を各溝に足します。",
     "depthFromSheet": "深さ＝材料の厚さ",
+    "allowanceFromProject": "クリアランス＝プロジェクトの継手のクリアランス",
     "depthA": "指の深さ",
     "depthATip": "指が突き出す長さ。通常は差し込む先の板の厚さです。",
     "depthB": "溝の深さ",
@@ -2864,6 +2875,7 @@ export const ja: TranslationDictionary = {
         "height": "側板の高さ",
         "depth": "キャビネットの奥行き",
         "thickness": "材料の厚さ",
+        "clearance": "継ぎ手の隙間",
         "shelfCount": "内部の棚",
         "shelfWidth": "棚の幅の寸法",
         "dadoDepth": "溝ポケットの深さ",

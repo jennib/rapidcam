@@ -6,7 +6,7 @@ import {
   runGenerator,
 } from "../src/generators/index";
 import { CADDocument } from "../src/model/document";
-import { CircleEntity, type Entity, RectEntity } from "../src/model/entities";
+import { CircleEntity, type Entity, PolylineEntity, RectEntity } from "../src/model/entities";
 
 /**
  * Dragging a generated feature has to STICK.
@@ -80,18 +80,39 @@ describe("a dragged feature stays where it was put", () => {
     );
   });
 
-  it("is a real guard: WITHOUT the record, the regenerate throws the move away", () => {
-    // The control that proves the test above is measuring the fix and not just
-    // a regenerate that happens to leave geometry alone. Same moves, minus the
-    // one call — this is the old behaviour, asserted as the old behaviour.
-    const { doc, featureId, ids } = docWithBox();
-    const startX = minXOf(doc, ids[0]);
+  // Since a rebuild keeps each part where it sits (keepPlacement.ts), the two
+  // tests above pass with or without the record: the parts are carried either
+  // way. The record still decides where a part goes when it CANNOT be carried,
+  // because its outline no longer matches what the generator drew. So the guard
+  // and its control edit one outline by hand.
+  const pullAVertex = (doc: CADDocument, ids: string[]): string => {
+    const poly = entsOf(doc, ids).find((e): e is PolylineEntity => e instanceof PolylineEntity)!;
+    poly.points[0].x += 3;
+    return poly.id;
+  };
 
+  it("a part that cannot be carried still rebuilds where the feature was dragged", () => {
+    const { doc, featureId, ids } = docWithBox();
+    const moved = entsOf(doc, ids);
+    for (const e of moved) e.translate({ x: 25, y: 0 });
+    noteFeatureTranslation(doc, moved, { x: 25, y: 0 });
+    const edited = pullAVertex(doc, ids);
+    const fresh = docWithBox();
+    regenerateFeature(doc, featureId, { length: 110 });
+    regenerateFeature(fresh.doc, fresh.featureId, { length: 110 });
+    expect(minXOf(doc, edited)).toBeCloseTo(minXOf(fresh.doc, fresh.ids[ids.indexOf(edited)]) + 25, 3);
+  });
+
+  it("is a real guard: WITHOUT the record, that part goes back to where it was inserted", () => {
+    // The control: same moves and edit, minus the one call.
+    const { doc, featureId, ids } = docWithBox();
     for (const e of entsOf(doc, ids)) e.translate({ x: 25, y: 0 });
     // deliberately NOT calling noteFeatureTranslation
-
+    const edited = pullAVertex(doc, ids);
+    const fresh = docWithBox();
     regenerateFeature(doc, featureId, { length: 110 });
-    expect(minXOf(doc, ids[0])).toBeCloseTo(startX, 3);
+    regenerateFeature(fresh.doc, fresh.featureId, { length: 110 });
+    expect(minXOf(doc, edited)).toBeCloseTo(minXOf(fresh.doc, fresh.ids[ids.indexOf(edited)]), 3);
   });
 
   it("ignores a partial move — one member is not a translation of the feature", () => {

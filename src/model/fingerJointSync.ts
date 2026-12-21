@@ -31,6 +31,8 @@ export interface JointSyncDoc {
   entities: Entity[];
   fingerJoints: FingerJointDef[];
   stockThickness: number;
+  /** The project's joint clearance; absent where nothing can follow it. */
+  fitAllowance?: number;
 }
 
 /** A resolved side: its shape, the edge's current key and its ends. */
@@ -136,6 +138,8 @@ export function syncFingerJoints(doc: JointSyncDoc): Map<string, JointSyncProble
       j.depthA = doc.stockThickness;
       j.depthB = doc.stockThickness;
     }
+    if (j.allowanceFromProject && doc.fitAllowance !== undefined && doc.fitAllowance >= 0)
+      j.allowance = doc.fitAllowance;
     if (j.a.entityId === j.b.entityId) {
       problems.set(j.id, "same-shape");
       continue;

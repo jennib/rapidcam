@@ -30,6 +30,8 @@ export function kitchenSinkDoc(): CADDocument {
   // A re-nested job: sheets beyond the first, so the field meets the schema.
   doc.stockRect = { x: 0, y: 0, width: 200, height: 200 };
   doc.nestSheets = { count: 2, gap: 50 };
+  // Not the default, so the field is written and meets the schema.
+  doc.fitAllowance = 0.15;
   const circle = doc.add(new CircleEntity({ x: 50, y: 50 }, 10));
   const outer = doc.add(
     new PolylineEntity(
@@ -382,7 +384,9 @@ export function kitchenSinkDoc(): CADDocument {
     fingerW: 6,
     gapW: 6,
     borderW: 6,
-    allowance: 0.1,
+    // The cache of the project's fitAllowance below, as a saved file holds it.
+    allowance: 0.15,
+    allowanceFromProject: true,
     depthA: 6,
     depthB: 6,
     depthFromSheet: false,

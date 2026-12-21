@@ -1876,6 +1876,19 @@ function checkProfileCollision(doc: CADDocument): LintFinding[] {
 }
 
 /**
+ * The entities pre-flight's `profile-collision` error names: each cut that
+ * reaches into a neighbour, and the neighbour. What the re-nest prompt asks
+ * after a rebuild grew a nested part (cam/nest/outgrown.ts). The same check
+ * export runs, so the prompt and pre-flight cannot disagree about a collision.
+ */
+export function profileCollisionIds(doc: CADDocument): Set<string> {
+  const hit = profileCollisionFindings(doc, doc.operations).find(
+    (f) => f.code === "profile-collision",
+  );
+  return new Set(hit?.entityIds ?? []);
+}
+
+/**
  * WARNING: parts in one outside profile nested further apart than the cut
  * needs, but closer than two cuts.
  *

@@ -81,6 +81,8 @@ export class SettingsBar {
   private unitsField!: HTMLElement;
   private stockFillsField!: HTMLElement;
   private stockThicknessField!: HTMLElement;
+  private fitInput!: HTMLInputElement;
+  private fitField!: HTMLElement;
   private originXField!: HTMLElement;
   private originYField!: HTMLElement;
   private originZField!: HTMLElement;
@@ -183,6 +185,12 @@ export class SettingsBar {
     this.stockInput = this.dimInput();
     this.stockThicknessField = this.field("Thickness", this.stockInput);
     this.stockGroup.appendChild(this.stockThicknessField);
+    // The project's joint fit allowance — the `fit` every generated joint's
+    // clearance follows. Beside the thickness because it belongs to the same
+    // board: it is a property of the material and the machine, not of a joint.
+    this.fitInput = this.dimInput();
+    this.fitField = this.field("Joint clearance", this.fitInput);
+    this.stockGroup.appendChild(this.fitField);
     // A blank that hangs off the sheet is silently clipped from view: say so.
     this.stockOverflowEl = document.createElement("p");
     this.stockOverflowEl.className = "post-settings-note settings-stock-overflow";
@@ -337,6 +345,19 @@ export class SettingsBar {
         this.doc.stockThickness = v;
         this.onStockChanged();
         this.doc.emitChange();
+      }
+    });
+    this.fitInput.addEventListener("change", () => {
+      const v = parseLength(this.fitInput.value, this.doc.displayUnit);
+      if (v !== null && v >= 0 && v !== this.doc.fitAllowance) {
+        this.pushHistory();
+        this.doc.fitAllowance = v;
+        // `fit` is read by generator features exactly as `stock` is, so it
+        // re-drives them the same way.
+        this.onStockChanged();
+        this.doc.emitChange();
+      } else {
+        this.fitInput.value = formatLength(this.doc.fitAllowance, this.doc.displayUnit);
       }
     });
     this.stockFillsCheck.addEventListener("change", () => this.commitStockRect());
@@ -702,6 +723,8 @@ export class SettingsBar {
     if (this.stockOverflowEl) this.stockOverflowEl.textContent = t("projectSettings.stockOverflow");
 
     this.setFieldLabel(this.stockThicknessField, t("projectSettings.thickness"));
+    this.setFieldLabel(this.fitField, t("projectSettings.jointClearance"));
+    this.fitField.title = t("projectSettings.jointClearanceTip");
     this.setFieldLabel(this.originXField, t("projectSettings.x"));
     this.setFieldLabel(this.originYField, t("projectSettings.y"));
     this.setFieldLabel(this.originZField, t("projectSettings.z"));
@@ -808,6 +831,8 @@ export class SettingsBar {
     }
     if (document.activeElement !== this.stockInput)
       this.stockInput.value = formatLength(this.doc.stockThickness, u);
+    if (document.activeElement !== this.fitInput)
+      this.fitInput.value = formatLength(this.doc.fitAllowance, u);
 
     // Stock (positioned blank) — hidden for a rotary job. The checkbox reflects
     // whether the stock fills the work area; the fields show the effective blank
@@ -862,6 +887,9 @@ export class SettingsBar {
     // vertical frame's Y runs bottom to top, so its origin reads that way.
     const tufting = this.doc.isTufting;
     this.stockThicknessField.style.display = tufting ? "none" : "";
+    // Nothing on a laser follows it (a beam's kerf already loosens a joint;
+    // see projectBinding), and a tufting frame has no joints at all.
+    this.fitField.style.display = tufting || this.doc.isLaser ? "none" : "";
     this.originZField.style.display = tufting ? "none" : "";
     this.relabelForMachine();
     const tp = this.doc.toolChangePosition;

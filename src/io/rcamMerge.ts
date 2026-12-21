@@ -98,6 +98,7 @@ const SCALARS = [
   "canvas",
   "displayUnit",
   "stockThickness",
+  "fitAllowance",
   "stockRect",
   "origin",
   "machineKind",
@@ -451,6 +452,7 @@ export function mergeRcam(base: RcamFile, ours: RcamFile, theirs: RcamFile): Mer
     canvas: s.canvas,
     displayUnit: s.displayUnit,
     stockThickness: s.stockThickness,
+    ...(s.fitAllowance !== undefined ? { fitAllowance: s.fitAllowance } : {}),
     ...(counter !== 1 ? { counter } : {}),
     ...(s.stockRect ? { stockRect: s.stockRect } : {}),
     origin: s.origin,
@@ -563,6 +565,7 @@ function walkPath(obj: unknown, path: readonly string[]): unknown {
 const LENGTH_LEAVES = new Set(["x", "y", "radius", "widthMM", "heightMM", "sizeMM"]);
 const LENGTH_ROOTS = new Set([
   "stockThickness",
+  "fitAllowance",
   "canvas",
   "stockRect",
   "endPosition",

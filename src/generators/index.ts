@@ -26,6 +26,7 @@ import { uniqueId } from "../model/ids";
 import { evalExpr } from "../core/expr";
 import { varMap } from "../model/variables";
 import { buildSuggestedOps } from "./suggestOps";
+import { keepPartPlacements } from "./keepPlacement";
 import {
   type Handle,
   type LayerHint,
@@ -607,6 +608,30 @@ export function regenerateFeature(
   prepareEntities(doc, sketch, offset);
 
   const byId = new Map(doc.entities.map((e) => [e.id, e] as const));
+
+  /** Parts kept in place that came out bigger, as indices into sketch.entities. */
+  let outgrown: number[][] = [];
+  // Each part goes back where it was put — nested, turned, dragged on its own —
+  // not into the generator's layout (see keepPlacement.ts). Not for a
+  // stock-placed feature: where it sits is derived from the blank, by design.
+  if (before && !stockPlaced(gen)) {
+    for (const e of before.entities) e.translate(offset);
+    const last = matchEntities(
+      group.entityIds,
+      byId,
+      before.entities,
+      before.entityKeys,
+      feature.keyIds ?? {},
+    );
+    const docOf = new Map(last.pairs.map((p) => [p.fresh, byId.get(p.oldId)] as const));
+    outgrown = keepPartPlacements(
+      before.entities,
+      before.entities.map((e) => docOf.get(e)),
+      sketch.entities,
+      before.entityKeys,
+      sketch.entityKeys,
+    ).outgrown;
+  }
   const { pairs, added, removedIds } = matchEntities(
     group.entityIds,
     byId,
@@ -624,6 +649,9 @@ export function regenerateFeature(
   // onto the fresh entities.
   group.entityIds = sketch.entities.map((e) => e.id);
   if (removedIds.length) doc.batchRemove(removedIds);
+  // Ids are final now. The next solve hands these to the app, which asks
+  // whether they crowd anything (see CADDocument.outgrownParts).
+  for (const part of outgrown) doc.outgrownParts.push(part.map((i) => sketch.entities[i].id));
 
   upsertVariables(doc, sketch);
   if (before) followSuggestedOps(doc, group.entityIds, before, sketch);

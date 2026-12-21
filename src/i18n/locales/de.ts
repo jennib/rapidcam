@@ -417,6 +417,8 @@ export const de: TranslationDictionary = {
     "sheetWidth": "Plattenbreite",
     "sheetHeight": "Plattenhöhe",
     "thickness": "Dicke",
+    "jointClearance": "Fugenspiel",
+    "jointClearanceTip": "Zusätzlicher Platz, den jede generierte Verbindung zwischen einem Teil und seiner Nut lässt, damit die Teile ineinandergleiten. Generatoren folgen ihm über die Formel fit. Er hängt von der Platte und der Maschine ab: an einem Reststück testen.",
     "offsetNote": "Gemessen von der linken unteren Ecke der Platte.",
     "stockOverflow": "Das Rohmaterial ragt über den Plattenrand hinaus. Verkleinern, verschieben oder die Platte vergrößern.",
     "stockThickness": "Rohlingsdicke",
@@ -1045,6 +1047,8 @@ export const de: TranslationDictionary = {
     "createToolpathsTip": "Die vom Generator vorgeschlagenen CAM-Arbeitsschritte (Konturschnitte, Taschen) zusammen mit der Geometrie hinzufügen",
     "insert": "Einfügen",
     "update": "Aktualisieren",
+    "exprValue": "= {value}",
+    "fromProject": "= {value} (Projekteinstellungen)",
     "lostGeometry": "„{name}“ hat seine Geometrie verloren — weisen Sie sie neu zu oder löschen Sie sie."
   },
   "plugins": {
@@ -2621,6 +2625,12 @@ export const de: TranslationDictionary = {
     "useHolesHint": "Nutzt den Verschnitt in großen Öffnungen. Die inneren Teile vor der Öffnung um sie herum schneiden.",
     "go": "Verschachteln",
     "working": "Teile werden verschachtelt…",
+    "again": "Neu verschachteln…",
+    "outgrown": {
+      "one": "{count} Teil ist durch Ihre Änderung gewachsen und rückt jetzt zu nah an ein Nachbarteil oder über den Rohling hinaus.",
+      "other": "{count} Teile sind durch Ihre Änderung gewachsen und rücken jetzt zu nah an Nachbarteile oder über den Rohling hinaus."
+    },
+    "outgrownHint": "Verschachteln Sie die Teile neu, damit sie wieder Platz haben.",
     "badInput": "Plattengröße, Abstand und Rand eingeben.",
     "noneFit": "Kein Teil passt auf diese Platte. Größe und Rand prüfen.",
     "verifyFailed": "Die Verschachtelung hat die Abstandsprüfung nicht bestanden, daher wurde nichts verschoben. Bitte melden Sie diese Datei.",
@@ -2678,6 +2688,7 @@ export const de: TranslationDictionary = {
     "allowance": "Spiel",
     "allowanceTip": "Etwas Luft, damit die Teile ineinandergleiten: die Hälfte geht von jedem Finger ab, die andere Hälfte kommt zu jedem Schlitz.",
     "depthFromSheet": "Tiefe = Materialstärke",
+    "allowanceFromProject": "Spiel = Fugenspiel des Projekts",
     "depthA": "Fingertiefe",
     "depthATip": "Wie weit die Finger vorstehen – normalerweise die Stärke des Bretts, in das sie greifen.",
     "depthB": "Schlitztiefe",
@@ -2938,6 +2949,7 @@ export const de: TranslationDictionary = {
         "height": "Höhe der Seitenteile",
         "depth": "Schranktiefe",
         "thickness": "Materialstärke",
+        "clearance": "Fugenspiel",
         "shelfCount": "Innenböden",
         "shelfWidth": "Breite der Böden",
         "dadoDepth": "Tiefe der Nut",

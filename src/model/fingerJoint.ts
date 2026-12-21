@@ -70,6 +70,13 @@ export interface FingerJointSettings {
    * never goes stale against the material it is cut from.
    */
   depthFromSheet: boolean;
+  /**
+   * The allowance follows the project's joint clearance (`doc.fitAllowance`).
+   * When set, `allowance` is a resolved cache of it, rewritten whenever the
+   * project's clearance changes. Absent (a joint from before the field) means
+   * the typed allowance stands.
+   */
+  allowanceFromProject?: boolean;
   fillet: FingerFillet;
   filletR: number;
 }
@@ -510,6 +517,7 @@ export function jointSettingsOf(j: FingerJointSettings): FingerJointSettings {
     depthA: j.depthA,
     depthB: j.depthB,
     depthFromSheet: j.depthFromSheet,
+    ...(j.allowanceFromProject !== undefined ? { allowanceFromProject: j.allowanceFromProject } : {}),
     fillet: j.fillet,
     filletR: j.filletR,
   };

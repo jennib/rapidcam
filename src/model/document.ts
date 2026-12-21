@@ -320,6 +320,7 @@ export function builtinContext(doc: CADDocument): StockContext {
     originY: oy,
     originZ: zOffset,
     counter: doc.counter,
+    fitAllowance: doc.fitAllowance,
   };
   if (isRotary(doc.machineKind)) {
     const s = doc.stock as { kind: "cylinder"; length: number; diameter: number; wall: number };
@@ -1529,6 +1530,8 @@ export interface DocSnapshot {
    */
   displayUnit?: Unit;
   stockThickness?: number;
+  /** Joint fit allowance (mm). Absent in snapshots older than the field. */
+  fitAllowance?: number;
   /** Incrementing serial counter. Default 1 when absent (older files). */
   counter?: number;
   stockRect?: StockRect | null;
@@ -1765,12 +1768,29 @@ export function unreadableEntityTypes(entities: readonly { type?: string }[]): s
 /** A new document's stock thickness (mm), and what a file's unreadable one becomes. */
 export const DEFAULT_STOCK_THICKNESS = 10;
 
+/**
+ * A new document's joint fit allowance (mm), and what a file without one reads as.
+ *
+ * There is no standard number: makers measure the board and cut a test strip of
+ * slots around it. 0.1 is the starting point the Sliding-Lid Box already used
+ * for its joint clearance; 0, the finger box's old default, makes joints that
+ * will not close in real plywood.
+ */
+export const DEFAULT_FIT_ALLOWANCE = 0.1;
+
 export class CADDocument {
   canvas: CanvasSize;
   /** Unit the UI presents values in. Geometry is always stored in mm. */
   displayUnit: Unit;
   /** Thickness of the stock material in mm — used as a reference for through-cuts. */
   stockThickness = DEFAULT_STOCK_THICKNESS;
+  /**
+   * Extra room (mm) a joint leaves between a part and the slot it fits into,
+   * one figure for the whole project because it belongs to the material and the
+   * machine, not to one joint. Generators bind their joint clearance to it (the
+   * `fit` keyword), so finding the right fit once refits every joint.
+   */
+  fitAllowance = DEFAULT_FIT_ALLOWANCE;
   /**
    * Incrementing serial counter (the `counter`/`serial`/`seq` built-in keywords).
    * A user-facing serial number: bumped by the Settings "+1" button, serialized in
@@ -1786,6 +1806,17 @@ export class CADDocument {
   stockRect: StockRect | null = null;
   /** Extra sheets of the same blank, laid out beside the stock. See {@link NestSheets}. */
   nestSheets: NestSheets | null = null;
+  /**
+   * Transient, never saved: parts a generator rebuild kept where they had been
+   * put (nested, dragged) that came out BIGGER than the space they were put in,
+   * each as its entity ids. The next solve hands them to the app, which asks
+   * whether they now crowd a neighbour or run past the stock and, if so, offers
+   * to nest again (generators/keepPlacement.ts, cam/nest/outgrown.ts).
+   *
+   * On the document because every rebuild path ends in a solve (Edit…, a stock
+   * or variable change, a plugin), and the document is what all of them share.
+   */
+  outgrownParts: string[][] = [];
   /**
    * The material as a first-class {@link Stock} — a derived view. Size comes from
    * `stockRect` when set, else the whole `canvas`; thickness from `stockThickness`;
@@ -2210,6 +2241,7 @@ export class CADDocument {
     // project opened as "Sheet 1 of 2 / Sheet 2 of 2", posted a zip, and Send
     // to machine refused it as multi-sheet.
     this.nestSheets = null;
+    this.outgrownParts = [];
     this.blockDefinitions = [];
     this.editingBlockPath = [];
     // Document settings, back to a fresh document's. The New Project dialog
@@ -2218,6 +2250,7 @@ export class CADDocument {
     // and the dialog derives it from the stock.
     this.displayUnit = "mm";
     this.stockThickness = DEFAULT_STOCK_THICKNESS;
+    this.fitAllowance = DEFAULT_FIT_ALLOWANCE;
     this.stockRect = null;
     this.origin = { x: "left", y: "front", z: "top" };
     this.machineKind = "mill";
@@ -2874,6 +2907,7 @@ export class CADDocument {
       canvas: { ...this.canvas },
       displayUnit: this.displayUnit,
       stockThickness: this.stockThickness,
+      fitAllowance: this.fitAllowance,
       counter: this.counter,
       stockRect: this.stockRect ? { ...this.stockRect } : null,
       nestSheets: this.nestSheets ? { ...this.nestSheets } : null,
@@ -3005,9 +3039,13 @@ export class CADDocument {
     if (s.canvas) this.canvas = { ...s.canvas };
     if (s.displayUnit !== undefined) this.displayUnit = s.displayUnit;
     if (s.stockThickness !== undefined) this.stockThickness = s.stockThickness;
+    this.fitAllowance = s.fitAllowance ?? DEFAULT_FIT_ALLOWANCE;
     if (s.counter !== undefined) this.counter = s.counter;
     this.stockRect = s.stockRect ? { ...s.stockRect } : null;
     this.nestSheets = s.nestSheets ? { ...s.nestSheets } : null;
+    // Undo puts back a document from before the rebuild: nothing it reported
+    // has happened there.
+    this.outgrownParts = [];
     if (s.origin) this.origin = { ...s.origin };
     this.machineKind = s.machineKind ?? "mill";
     this.endPosition = s.endPosition ? { x: s.endPosition.x, y: s.endPosition.y } : null;

@@ -405,6 +405,8 @@ export const en = {
     "sheetWidth": "Sheet width",
     "sheetHeight": "Sheet height",
     "thickness": "Thickness",
+    "jointClearance": "Joint clearance",
+    "jointClearanceTip": "Extra room every generated joint leaves between a part and its slot, so the parts slide together. Generators follow it as the formula fit. It depends on the board and the machine: test it on a scrap cut.",
     "offsetNote": "Measured from the sheet's bottom-left corner.",
     "stockOverflow": "The stock runs past the sheet edge. Shrink it, move it, or make the sheet bigger.",
     "stockThickness": "Stock thickness",
@@ -1033,6 +1035,8 @@ export const en = {
     "createToolpathsTip": "Add the generator's suggested CAM operations (profile cuts, pockets) along with the geometry",
     "insert": "Insert",
     "update": "Update",
+    "exprValue": "= {value}",
+    "fromProject": "= {value} (Project Settings)",
     "lostGeometry": "\"{name}\" lost its geometry — reassign or delete it."
   },
   "plugins": {
@@ -2608,6 +2612,12 @@ export const en = {
     "useHolesHint": "Uses the waste inside large openings. Cut the inner parts before the opening around them.",
     "go": "Nest parts",
     "working": "Nesting parts…",
+    "again": "Nest again…",
+    "outgrown": {
+      "one": "{count} part grew with your change and now crowds a neighbour or runs past the stock.",
+      "other": "{count} parts grew with your change and now crowd a neighbour or run past the stock."
+    },
+    "outgrownHint": "Nest the parts again to make room for them.",
     "badInput": "Enter a sheet size, a gap and a margin.",
     "noneFit": "No part fits that sheet. Check the size and the margin.",
     "verifyFailed": "The nest failed its spacing check, so nothing was moved. Please report this file.",
@@ -2665,6 +2675,7 @@ export const en = {
     "allowance": "Allowance (clearance)",
     "allowanceTip": "Extra room so the parts slide together: half comes off each finger, half goes onto each slot.",
     "depthFromSheet": "Depth = material thickness",
+    "allowanceFromProject": "Allowance = project's joint clearance",
     "depthA": "Fingers depth",
     "depthATip": "How far the fingers stand out — normally the thickness of the board they go into.",
     "depthB": "Slots depth",
@@ -2925,6 +2936,7 @@ export const en = {
         "height": "Side panel height",
         "depth": "Cabinet depth",
         "thickness": "Material thickness",
+        "clearance": "Joint clearance",
         "shelfCount": "Interior shelves",
         "shelfWidth": "Shelf width span",
         "dadoDepth": "Dado pocket depth",

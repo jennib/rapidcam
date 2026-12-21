@@ -30,13 +30,24 @@ export type FingerJointAction = "swap" | "reverse" | "bake" | "remove" | "close"
 export interface FingerJointPanelHost {
   unit(): Unit;
   stockThickness(): number;
+  /** The project's joint clearance, which the allowance can follow. */
+  fitAllowance(): number;
   /** The form was edited: these are its settings now. */
   onChange(settings: FingerJointSettings): void;
   onAction(action: FingerJointAction): void;
 }
 
-/** The remembered settings, or the defaults for this unit and sheet. */
-export function loadJointSettings(unit: Unit, stock: number): FingerJointSettings {
+/** The remembered settings, or the defaults for this unit, sheet and project clearance. */
+export function loadJointSettings(unit: Unit, stock: number, fit: number): FingerJointSettings {
+  const s = rememberedJointSettings(unit, stock);
+  if (s.allowanceFromProject) s.allowance = fit;
+  return s;
+}
+
+function rememberedJointSettings(unit: Unit, stock: number): FingerJointSettings {
+  // Following the project is the form's default for someone new to the tool,
+  // and ONLY the form's: `defaultJointSettings` stays a plain typed allowance,
+  // because code that spreads it and sets `allowance` means that number.
   const d = defaultJointSettings(unit === "in" ? "in" : "mm", stock);
   try {
     const raw = JSON.parse(localStorage.getItem(StorageKeys.fingerJointSettings) ?? "null");
@@ -46,6 +57,8 @@ export function loadJointSettings(unit: Unit, stock: number): FingerJointSetting
         if (typeof raw[k] === "number" && Number.isFinite(raw[k]) && raw[k] >= 0) s[k] = raw[k];
       }
       if (typeof raw.depthFromSheet === "boolean") s.depthFromSheet = raw.depthFromSheet;
+      // Remembered from before the switch existed: the allowance was typed, keep it.
+      s.allowanceFromProject = raw.allowanceFromProject === true;
       if (FINGER_FILLETS.includes(raw.fillet)) s.fillet = raw.fillet;
       if (s.depthFromSheet) s.depthA = s.depthB = stock;
       return s;
@@ -53,7 +66,7 @@ export function loadJointSettings(unit: Unit, stock: number): FingerJointSetting
   } catch {
     /* private mode or a corrupt entry: the defaults */
   }
-  return d;
+  return { ...d, allowanceFromProject: true };
 }
 
 export function saveJointSettings(s: FingerJointSettings): void {
@@ -71,6 +84,7 @@ export class FingerJointPanel {
   private s: FingerJointSettings;
   private inputs = new Map<LengthKey, HTMLInputElement>();
   private fromSheet: HTMLInputElement;
+  private fromProject: HTMLInputElement;
   private filletSel: HTMLSelectElement;
   private status: HTMLElement;
   private actions = new Map<FingerJointAction, HTMLButtonElement>();
@@ -110,6 +124,23 @@ export class FingerJointPanel {
       this.lengthRow("fingerW", t("fingerJoint.fingerWidth"), t("fingerJoint.fingerWidthTip")),
       this.lengthRow("gapW", t("fingerJoint.gapWidth"), t("fingerJoint.gapWidthTip")),
       this.lengthRow("borderW", t("fingerJoint.borderWidth"), t("fingerJoint.borderWidthTip")),
+    );
+    // The allowance can follow the project's joint clearance, as the depths
+    // follow the material thickness.
+    this.fromProject = document.createElement("input");
+    this.fromProject.type = "checkbox";
+    this.fromProject.setAttribute("data-testid", "fj-from-project");
+    this.fromProject.addEventListener("change", () => {
+      this.s.allowanceFromProject = this.fromProject.checked;
+      if (this.s.allowanceFromProject) this.s.allowance = this.host.fitAllowance();
+      this.refresh();
+      this.emit();
+    });
+    const projectRow = document.createElement("label");
+    projectRow.style.cssText = "display:flex;align-items:center;gap:6px;margin:10px 0 4px;";
+    projectRow.append(this.fromProject, document.createTextNode(t("fingerJoint.allowanceFromProject")));
+    body.append(
+      projectRow,
       this.lengthRow("allowance", t("fingerJoint.allowance"), t("fingerJoint.allowanceTip")),
     );
 
@@ -305,6 +336,8 @@ export class FingerJointPanel {
       if (document.activeElement !== i) i.value = formatLength(this.s[k], unit);
     }
     this.fromSheet.checked = this.s.depthFromSheet;
+    this.fromProject.checked = this.s.allowanceFromProject === true;
+    this.inputs.get("allowance")!.disabled = this.s.allowanceFromProject === true;
     this.inputs.get("depthA")!.disabled = this.s.depthFromSheet;
     this.inputs.get("depthB")!.disabled = this.s.depthFromSheet;
     this.filletSel.value = this.s.fillet;

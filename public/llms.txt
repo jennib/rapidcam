@@ -38,10 +38,12 @@ integration guide, inlined as one plain-text document.
   params, paramExprs?, groupId, offset}`.
 - `paramExprs` (optional) holds an expression per param, evaluated against
   document `variables` and the built-in keywords (`stock`, `stock_width`,
-  `origin_x`, `pi`, `counter`, …; a user variable of the same name overrides a
-  built-in); `params` holds the
+  `fit`, `origin_x`, `pi`, `counter`, …; a user variable of the same name
+  overrides a built-in); `params` holds the
   last resolved values as cache/fallback for params with no expression, or
-  whose expression fails to evaluate.
+  whose expression fails to evaluate. Bind a generator's `thickness` to
+  `"stock"` and its `clearance` to `"fit"` (the project's `fitAllowance`), as
+  the app does on insert, so a new board or a new fit refits the part.
 - Features regenerate automatically when a variable they reference changes
   (and are self-healed on file open if `params` doesn't match what the
   expressions currently resolve to).

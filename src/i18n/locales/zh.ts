@@ -404,6 +404,8 @@ export const zh: TranslationDictionary = {
     "sheetWidth": "板材宽度",
     "sheetHeight": "板材高度",
     "thickness": "厚度",
+    "jointClearance": "接合间隙",
+    "jointClearanceTip": "每个生成的接合在零件与其槽之间留出的额外空间，使零件能滑入配合。生成器通过公式 fit 跟随此值。它取决于板材和机器：请在边角料上试切。",
     "offsetNote": "从板材左下角量起。",
     "stockOverflow": "毛坯超出了板材边缘。请缩小、移动它，或加大板材。",
     "stockThickness": "毛坯厚度",
@@ -1015,6 +1017,8 @@ export const zh: TranslationDictionary = {
     "createToolpathsTip": "在生成几何图形的同时，一并添加生成器推荐的 CAM 操作（轮廓切削、型腔）",
     "insert": "插入",
     "update": "更新",
+    "exprValue": "= {value}",
+    "fromProject": "= {value}（项目设置）",
     "lostGeometry": "“{name}”丢失了几何图形 — 请重新指定或删除它。"
   },
   "plugins": {
@@ -2548,6 +2552,12 @@ export const zh: TranslationDictionary = {
     "useHolesHint": "利用大开口内部的废料。请先切内部零件，再切围住它们的开口。",
     "go": "排版",
     "working": "正在排版零件…",
+    "again": "重新排版…",
+    "outgrown": {
+      "one": "您的修改使 {count} 个零件变大，现在它们离相邻零件太近或超出了毛坯。",
+      "other": "您的修改使 {count} 个零件变大，现在它们离相邻零件太近或超出了毛坯。"
+    },
+    "outgrownHint": "请重新排版这些零件，为它们腾出空间。",
     "badInput": "请输入板材尺寸、间距和留白。",
     "noneFit": "没有零件能放进该板材。请检查尺寸和留白。",
     "verifyFailed": "排版未通过间距检查，因此没有移动任何内容。请报告此文件。",
@@ -2605,6 +2615,7 @@ export const zh: TranslationDictionary = {
     "allowance": "配合间隙",
     "allowanceTip": "让零件能插合的余量：一半从每个指上去掉，一半加到每个槽上。",
     "depthFromSheet": "深度 = 材料厚度",
+    "allowanceFromProject": "间隙 = 项目的接合间隙",
     "depthA": "指深度",
     "depthATip": "指伸出的长度——通常是它插入的那块板的厚度。",
     "depthB": "槽深度",
@@ -2862,6 +2873,7 @@ export const zh: TranslationDictionary = {
         "height": "侧板高度",
         "depth": "柜体深度",
         "thickness": "材料厚度",
+        "clearance": "接缝间隙",
         "shelfCount": "内部层板数",
         "shelfWidth": "层板跨度",
         "dadoDepth": "槽深",
