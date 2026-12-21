@@ -693,15 +693,42 @@ test("Match item size sets the spacing to the shape's own size, in both modes", 
   // And the two routes agree on the canvas.
   await fields.nth(0).fill("3");
   await fields.nth(0).dispatchEvent("input");
-  const gapInk = await settledInk(page);
+  await rememberCanvas(page, "gap");
 
+  /*
+   * Agree means the SAME picture, pixel for pixel — not the same amount of ink.
+   * This used to compare ink totals within CLEAR_MARGIN, which cannot see copies
+   * that land in the wrong place. Mutation-checked: with gap mode stepping 2mm
+   * too far, so the rectangles stand apart instead of touching, the ink check
+   * passed while 1775 pixels had changed. Counting changed pixels catches any
+   * copy that moved.
+   */
   await modeSel.selectOption("step");
   await btn.click();
   await expect
-    .poll(async () => Math.abs((await settledInk(page)) - gapInk) < CLEAR_MARGIN, {
+    .poll(async () => await pixelsChangedSince(page, "gap"), {
       message: "seamless via gap-0 and via match-size drew different things",
     })
-    .toBe(true);
+    .toBe(0);
+
+  /*
+   * The control: a zero above is only worth something if this measurement sees
+   * copies move at all — two routes that both drew nothing would agree too.
+   * Open the spacing up and the same count must find the copies elsewhere.
+   *
+   * The bar is "anything changed", not CLEAR_MARGIN. A ghost that draws nothing
+   * reads exactly 0 here (mutation-checked), and the zero just above shows this
+   * canvas has no noise of its own to clear. A margin would only add fragility:
+   * three thin outlines moving read 1124 when this was written, too near 1000
+   * for a narrower canvas not to tip it — the way the grid tipped the hex test.
+   */
+  await spacingX.fill(String(size.w * 2));
+  await spacingX.dispatchEvent("input");
+  await expect
+    .poll(async () => await pixelsChangedSince(page, "gap"), {
+      message: "a wider spacing did not redraw the ghost, so a zero above proves nothing",
+    })
+    .toBeGreaterThan(0);
 });
 
 test("sweeping the canvas sizes the grid, and releases the canvas afterwards", async ({ page }) => {
