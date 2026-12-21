@@ -103,6 +103,7 @@ import {
   resolveTabCount,
   type PathSegment,
   splitPathForTabs,
+  tabSliceLevels,
   type TabKeepOut,
   type TabRegion,
 } from "./tabs";
@@ -261,6 +262,12 @@ function profilePolygon(
   const tabsBySpacing = tabPlan.bySpacing;
   const hasTabs = tabPlan.active;
   const tabZOff = tabPlan.floorZ;
+  // A last lap cuts the tabs off (TabDef.removePass), sliced so that no cut
+  // into a tab is deeper than the step-down. One slice means the lap runs
+  // straight through every tab, which is the whole lap as one cutting run.
+  const cutTabsOff = tabPlan.cutOff;
+  const tabSlices = cutTabsOff ? tabSliceLevels(tabZOff, op.depth, op.stepdown) : [];
+  const tabsCutThrough = tabSlices.length === 1;
 
   // No leads on the line. Stated on the TYPES, not just on `useLead`: the
   // helical entry below reads `liType` too, and a stored arc lead-in kept it
@@ -320,19 +327,62 @@ function profilePolygon(
   // Walk split segments from the current tool position at `startZ`, arc-fitting
   // each maximal run of material-cutting (non-tab) segments so curved profiles
   // stay smooth between tabs; tab bridges ride up to tabZOff and stay straight
-  // G1 lines (they're short by design). `settle` drops back to `z` at the end.
+  // G1 lines (they're short by design).
+  //
+  // It does NOT drop back to `z` when the lap ends. It used to (a `settle`
+  // step), and the only time that step ever did anything was a lap that ended
+  // still riding a tab — so it plunged the cutter to full depth on top of the
+  // tab at the lap's start point, the one place every other pass had left it
+  // standing. A lead-out after such a lap runs at tab height instead.
+  //
+  // `cutTabs` is the tab-removal lap: instead of riding over a tab it cuts the
+  // tab away, slice by slice (`tabSlices`), going back and forth along the
+  // tab's span and stepping down at each end. Every step-down happens where
+  // the cutter already stands in cleared kerf: the ends of a tab span are where
+  // every earlier lap was still at full depth. An even number of slices leaves
+  // the cutter back at the near end, so it crosses once more, at full depth, in
+  // the slot it has just cut, before the lap goes on.
   const walkSegs = (
     segs: readonly PathSegment[],
     z: number,
     startZ: number,
     firstIn: boolean,
-    settle: boolean,
+    cutTabs = false,
   ): void => {
     let currentZ = startZ;
     let first = firstIn;
     let i = 0;
+    // Tabs no taller than one step-down are cut as part of the lap's own run.
+    const straightThrough = cutTabs && tabsCutThrough;
     while (i < segs.length) {
-      if (segs[i].isTab) {
+      if (segs[i].isTab && cutTabs && !straightThrough) {
+        const span: Vec2[] = [segs[i].p0];
+        while (i < segs.length && segs[i].isTab) {
+          span.push(segs[i].p1);
+          i++;
+        }
+        const cross = (pts: readonly Vec2[]): void => {
+          for (let k = 1; k < pts.length; k++) {
+            const feedStr = first ? ` F${n(op.feedrate)}` : "";
+            lines.push(`G1 X${X(pts[k].x, ox)} Y${Y(pts[k].y, oy)}${feedStr}`);
+            first = false;
+          }
+        };
+        const back = [...span].reverse();
+        let atFarEnd = false;
+        for (const lz of tabSlices) {
+          if (currentZ !== lz) {
+            lines.push(`G1 Z${Z(lz, zOff)} F${n(op.plungeRate)}`);
+            currentZ = lz;
+            first = true; // the Z move left plungeRate modal
+          }
+          cross(atFarEnd ? back : span);
+          atFarEnd = !atFarEnd;
+        }
+        if (!atFarEnd) cross(span);
+        continue;
+      }
+      if (segs[i].isTab && !straightThrough) {
         if (currentZ !== tabZOff) {
           lines.push(`G1 Z${Z(tabZOff, zOff)} F${n(op.plungeRate)}`);
           currentZ = tabZOff;
@@ -347,7 +397,7 @@ function profilePolygon(
         i++;
       } else {
         const runPts: Vec2[] = [segs[i].p0];
-        while (i < segs.length && !segs[i].isTab) {
+        while (i < segs.length && (!segs[i].isTab || straightThrough)) {
           runPts.push(segs[i].p1);
           i++;
         }
@@ -359,14 +409,18 @@ function profilePolygon(
         first = emitRun(runPts, first);
       }
     }
-    if (settle && currentZ !== z) lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
   };
 
   // A lap with stretches in air beside the stock (see cam/stockEdgeSkip.ts): each
   // run starts with the cutter just clear of the board, so it plunges there,
   // straight down in air: no lead, no ramp, no helix, which exist to spare a
   // cutter entering material. Every run lifts and re-enters on its own.
-  const traceRuns = (runs: LapPiece[][], z: number, useTabsThisPass: boolean): void => {
+  const traceRuns = (
+    runs: LapPiece[][],
+    z: number,
+    useTabsThisPass: boolean,
+    cutTabs = false,
+  ): void => {
     for (const run of runs) {
       const s = run[0].p0;
       const zIn = useTabsThisPass && run[0].isTab ? tabZOff : z;
@@ -374,14 +428,23 @@ function profilePolygon(
       lines.push(`G0 X${X(s.x, ox)} Y${Y(s.y, oy)}`);
       lines.push(...approachStart(op, zOff));
       lines.push(`G1 Z${Z(zIn, zOff)} F${n(op.plungeRate)}`);
-      walkSegs(run, z, zIn, true, false);
+      walkSegs(run, z, zIn, true, cutTabs);
     }
   };
 
   // Trace one closed lap of `path` at depth `z` (approach/entry, body with
   // optional tabs, lead-out). `zFrom` is the depth the previous pass left the
   // floor at, and the height this one has to lose; null means "just plunge".
-  const tracePass = (path: Vec2[], z: number, zFrom: number | null, offset: number): void => {
+  //
+  // `cutTabs` makes this the tab-removal lap (see `walkSegs`): a full-depth lap
+  // entered like a finishing lap, by a plunge into the kerf already cut.
+  const tracePass = (
+    path: Vec2[],
+    z: number,
+    zFrom: number | null,
+    offset: number,
+    cutTabs = false,
+  ): void => {
     const useTabsThisPass = hasTabs && z < tabZOff;
     if (stockEdgeSkip && op.side === "outside") {
       const runs = stockEdgeRuns(
@@ -394,11 +457,25 @@ function profilePolygon(
       );
       if (runs) {
         stockEdgeSkip.skipped = true;
-        traceRuns(runs, z, useTabsThisPass);
+        traceRuns(runs, z, useTabsThisPass, cutTabs);
         return;
       }
     }
     const s = path[0];
+    const segs = useTabsThisPass
+      ? splitPathForTabs(path, pathLengths(path), tabRegionsFor(path))
+      : null;
+    // A removal lap with tabs no taller than one step-down cuts straight through
+    // them: it is the plain closed lap, posted exactly as an untabbed one is.
+    const plainLap = !segs || (cutTabs && tabsCutThrough);
+    // A lap that STARTS on a tab goes in at the tab's top, not at its own depth.
+    // It used to plunge to `z` and only then lift over the tab, so every pass
+    // below the tab top bored a cutter-sized hole down through the tab at the
+    // lap's first point — the one place a tab was never left. A removal lap
+    // that starts there slices that tab like any other. (A straight-through
+    // removal lap's tab is no taller than a step-down, so plunging through it
+    // is no deeper a cut than any pass makes.)
+    const zEnter = !plainLap && segs?.[0]?.isTab ? tabZOff : z;
     const geo = useLead ? leadInGeo(path, Math.max(liLen, loLen), leadSide) : null;
 
     // A closed lap can be entered by spiralling down the contour itself, which
@@ -425,7 +502,7 @@ function profilePolygon(
     const entryFloor = useTabsThisPass ? Math.max(z, tabZOff) : z;
     const canHelix =
       zFrom !== null && liType !== "arc" && path.length >= 3 && zFrom - entryFloor > 1e-9;
-    let reachedZ = z;
+    let reachedZ = zEnter;
     // Whether the entry above ended with a lateral cutting move of its own, which
     // leaves the cutting feed modal for the body. This was `liType === "none"`,
     // which read the same fact off the wrong thing: it happened to agree only
@@ -450,7 +527,7 @@ function profilePolygon(
       lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
       lines.push(`G0 X${X(s.x, ox)} Y${Y(s.y, oy)}`);
       lines.push(...approachStart(op, zOff));
-      lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
+      lines.push(`G1 Z${Z(zEnter, zOff)} F${n(op.plungeRate)}`);
     } else if (liType === "linear") {
       const { tx, ty } = geo;
       const lx = s.x - tx * liLen,
@@ -458,7 +535,7 @@ function profilePolygon(
       lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
       lines.push(`G0 X${X(lx, ox)} Y${Y(ly, oy)}`);
       lines.push(...approachStart(op, zOff));
-      lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
+      lines.push(`G1 Z${Z(zEnter, zOff)} F${n(op.plungeRate)}`);
       lines.push(`G1 X${X(s.x, ox)} Y${Y(s.y, oy)} F${n(op.feedrate)}`);
       feedIsModal = true;
     } else {
@@ -467,24 +544,18 @@ function profilePolygon(
       lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
       lines.push(`G0 X${X(arcStart.x, ox)} Y${Y(arcStart.y, oy)}`);
       lines.push(...approachStart(op, zOff));
-      lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
+      lines.push(`G1 Z${Z(zEnter, zOff)} F${n(op.plungeRate)}`);
       lines.push(
         `${arcCmd} X${X(s.x, ox)} Y${Y(s.y, oy)} I${n(tx * liLen)} J${n(ty * liLen)} F${n(op.feedrate)}`,
       );
       feedIsModal = true;
     }
 
-    if (!useTabsThisPass) {
+    if (plainLap) {
       // Arc-fit the whole closed lap.
       emitRun([...path, s], !feedIsModal);
     } else {
-      walkSegs(
-        splitPathForTabs(path, pathLengths(path), tabRegionsFor(path)),
-        z,
-        reachedZ,
-        !feedIsModal,
-        true,
-      );
+      walkSegs(segs!, z, reachedZ, !feedIsModal, cutTabs);
     }
 
     if (loType === "linear" && geo) {
@@ -529,9 +600,18 @@ function profilePolygon(
   }
   // Finishing lap at the true wall, full depth (its centre sits in the rough
   // kerf, so the plunge enters cleared stock — no helix needed, hence null).
+  // With the tabs to be cut off, it is the lap that cuts them.
   for (const rawPath of finishPaths) {
     if (rawPath.length < 2) continue;
-    tracePass(prep(rawPath), op.depth, null, toolR);
+    tracePass(prep(rawPath), op.depth, null, toolR, cutTabsOff);
+  }
+  // No finishing lap to do it: one more lap down the rough kerf, entered the
+  // same way, cuts the tabs off — a spring pass that does not lift.
+  if (cutTabsOff && finishPaths.length === 0) {
+    for (const rawPath of roughPaths) {
+      if (rawPath.length < 2) continue;
+      tracePass(prep(rawPath), op.depth, null, toolR + allowance, true);
+    }
   }
 
   lines.push(`G0 Z${Z(op.safeZ, zOff)}`);

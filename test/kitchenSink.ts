@@ -129,7 +129,9 @@ export function kitchenSinkDoc(): CADDocument {
       side: "on",
       toolType: "end-mill",
       ...base,
-      tabs: { enabled: true, count: 2, width: 4, height: 1 },
+      // removePass: the tabs cut off on a last lap (no finishing pass here, so
+      // the lap is an extra one).
+      tabs: { enabled: true, count: 2, width: 4, height: 1, removePass: true },
     },
     {
       // profile: side, toolId, coolant, finishPass/allowance, skipStockEdges, tabs, leads

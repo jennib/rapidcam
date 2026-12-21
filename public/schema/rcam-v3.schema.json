@@ -906,7 +906,8 @@
         "count": { "type": "integer", "minimum": 0, "description": "Number of tabs, evenly distributed (\"count\" strategy)." },
         "spacing": { "type": "number", "exclusiveMinimum": 0, "description": "Perimeter distance (mm) between tabs (\"spacing\" strategy)." },
         "width": { "type": "number", "description": "arc-length of each tab, mm" },
-        "height": { "type": "number", "description": "material left standing above the floor, mm" }
+        "height": { "type": "number", "description": "material left standing above the floor, mm" },
+        "removePass": { "type": "boolean", "description": "Cut the tabs off on the machine: after the laps that leave them, one more lap at full depth runs round the outline without lifting and cuts each tab away as it reaches it, in slices no deeper than the operation's stepdown. With finishPass on, the finishing lap is that lap. The part comes free on it, so it must be held some other way (screws, tape, a vacuum table). Omitted/false = the tabs stay." }
       }
     },
 

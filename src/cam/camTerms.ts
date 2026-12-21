@@ -83,6 +83,8 @@ export const CAM_TERMS = {
     "Roughly how far apart the tabs are along the outline; a longer outline gets more tabs.",
   tabHeight:
     "How much material each tab leaves standing above the cut floor. Taller tabs hold the part better and take more effort to cut through when you free it.",
+  tabRemovePass:
+    "After the passes that leave the tabs, the tool goes round once more at full depth, like a finishing pass, and cuts each tab away as it reaches it, never deeper than the stepdown at a time. Nothing to chisel off or sand afterwards.",
   chamferWidth:
     "How wide the bevel is across the edge, measured on the surface. How deep the V-bit goes follows from its angle — see the line below.",
   bevelSide:

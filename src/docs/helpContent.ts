@@ -460,6 +460,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Tab Width MUST exceed the cutter diameter. Width is the span the tool rides over, and it machines half its own diameter off each end — so a 10mm tab cut with a 6mm end mill leaves 4mm standing, and a 6mm tab leaves nothing at all. The dialog shows what your width actually leaves, and pre-flight refuses a tab the tool would erase.",
           "Tab Height: measured up from the STOCK BOTTOM, not the cut floor, so a through-cut's tabs stay in real material instead of sinking into the spoilboard.",
           'Placement: evenly spaced around each contour, either N per contour ("by count") or one roughly every N mm of perimeter ("by spacing", so a bigger part gets more tabs).',
+          '"Cut tabs off on a last lap": after the passes that leave the tabs, the tool goes round once more at full depth without lifting and cuts each tab away, never deeper than the stepdown at a time. With a finishing pass on, the finishing lap does it. The part comes loose on that lap, so screw it down, tape it or use a vacuum table first.',
         ],
         callout: {
           type: "tip",
