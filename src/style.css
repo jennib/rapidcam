@@ -2909,6 +2909,26 @@ button.cbtn.solve {
   padding: 8px 10px;
 }
 
+/* A tool-library field that could not be read or is out of range. Red, unlike
+   the amber warning above: this value was REFUSED, and the tool keeps the old one. */
+.tlib-dialog input[aria-invalid="true"] {
+  border-color: var(--danger);
+  outline-color: var(--danger);
+}
+/* The message goes on its own line under the box, lined up with it, rather than
+   beside it: beside, it squeezed the input to a sliver. 118px = label + gap. */
+.tlib-dialog .tp-field:has(> .tlib-field-error) {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.tlib-field-error {
+  flex: 1 0 100%;
+  margin-left: 118px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--danger);
+}
+
 /* Tool Library Import & Type Badges */
 .tlib-badge-end-mill {
   color: #60a5fa;

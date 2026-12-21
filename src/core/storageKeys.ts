@@ -59,6 +59,15 @@ export const StorageKeys = {
   analyticsReplayConsent: "rcam:analytics-replay-consent",
   /** Serialized user tool library. */
   toolLibrary: "rcam:tool-library",
+  /** Ids of BUILT-IN tools the user deleted, as a JSON array. `loadLibrary` puts
+   *  back any built-in that is missing, so a new built-in reaches an existing
+   *  library; without this list it cannot tell "never seen" from "deleted on
+   *  purpose", and a deleted built-in came straight back. */
+  toolLibraryRemovedBuiltins: "rcam:tool-library-removed-builtins",
+  /** Set once the one-time T-number backfill of built-in tools has run. Without
+   *  it the backfill ran on EVERY load, so clearing a built-in's Tool # (blank =
+   *  unassigned) was undone the moment the library was read again. */
+  toolLibraryNumbersBackfilled: "rcam:tool-library-numbers-backfilled",
   /** Saved reusable blocks (name + member snapshots in local frame). */
   blockLibrary: "rcam:block-library",
   /** Saved laser material recipes (power/speed/passes per material + job kind).

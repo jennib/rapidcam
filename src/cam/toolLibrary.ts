@@ -2,6 +2,18 @@ import type { ToolDef } from "./types";
 import { StorageKeys } from "../core/storageKeys";
 
 const STORAGE_KEY = StorageKeys.toolLibrary;
+const REMOVED_BUILTINS_KEY = StorageKeys.toolLibraryRemovedBuiltins;
+
+/** Built-in ids the user deleted. Never put back by `loadLibrary`. */
+function removedBuiltins(): Set<string> {
+  try {
+    const raw = localStorage.getItem(REMOVED_BUILTINS_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
 
 // Stable IDs so saved toolpaths survive a localStorage clear / re-seed.
 const BUILTIN_DEFAULTS: ToolDef[] = [
@@ -104,12 +116,16 @@ export function loadLibrary(): ToolDef[] {
     if (!Array.isArray(parsed)) return seedDefaults();
     // Merge any builtins that are missing (e.g. after a new builtin is added).
     let changed = false;
+    const removed = removedBuiltins();
     for (const def of BUILTIN_DEFAULTS) {
-      if (!parsed.find((t) => t.id === def.id)) {
+      if (!removed.has(def.id) && !parsed.find((t) => t.id === def.id)) {
         parsed.unshift(def);
         changed = true;
       }
     }
+    // The T-number backfill below is a MIGRATION, run once: after it, a built-in
+    // with no number is one the user cleared on purpose.
+    const backfillNumbers = localStorage.getItem(StorageKeys.toolLibraryNumbersBackfilled) === null;
     // Backfill each tool's native unit: a builtin id inherits its seeded unit
     // (so the two imperial end mills stay imperial), anything else defaults to mm.
     for (const t of parsed) {
@@ -122,7 +138,7 @@ export function loadLibrary(): ToolDef[] {
       // out of the box. Tools the USER created stay unnumbered on purpose — the
       // app does not know which pocket their bits live in, and inventing an
       // answer is how two cutters end up sharing one number.
-      if (t.number === undefined) {
+      if (backfillNumbers && t.number === undefined) {
         const seeded = BUILTIN_DEFAULTS.find((b) => b.id === t.id)?.number;
         if (seeded !== undefined) {
           t.number = seeded;
@@ -131,6 +147,7 @@ export function loadLibrary(): ToolDef[] {
       }
     }
     if (changed) saveLibrary(parsed);
+    if (backfillNumbers) localStorage.setItem(StorageKeys.toolLibraryNumbersBackfilled, "1");
     return parsed;
   } catch {
     localStorage.removeItem(STORAGE_KEY);
@@ -139,6 +156,8 @@ export function loadLibrary(): ToolDef[] {
 }
 
 function seedDefaults(): ToolDef[] {
+  // A fresh library is seeded already numbered; there is nothing to backfill.
+  localStorage.setItem(StorageKeys.toolLibraryNumbersBackfilled, "1");
   saveLibrary(BUILTIN_DEFAULTS);
   return [...BUILTIN_DEFAULTS];
 }
@@ -195,6 +214,34 @@ export function duplicateToolNumbers(tools: ToolDef[]): number[] {
     .sort((a, b) => a - b);
 }
 
+/**
+ * Delete tools by id. A built-in among them is remembered as deleted, so the
+ * next `loadLibrary` does not put it back. Toolpaths are unaffected: an
+ * operation keeps its own copy of the tool it was given.
+ */
+export function removeTools(ids: Iterable<string>): void {
+  const gone = new Set(ids);
+  const removed = removedBuiltins();
+  for (const def of BUILTIN_DEFAULTS) if (gone.has(def.id)) removed.add(def.id);
+  localStorage.setItem(REMOVED_BUILTINS_KEY, JSON.stringify([...removed]));
+  saveLibrary(loadLibrary().filter((t) => !gone.has(t.id)));
+}
+
 export function removeTool(id: string): void {
-  saveLibrary(loadLibrary().filter((t) => t.id !== id));
+  removeTools([id]);
+}
+
+/**
+ * `tools` with every tool in `ids` moved, together and in their list order,
+ * to just before the tool `beforeId` (`null` = the end). Dropping onto one of
+ * the moved tools is a no-op. Pure: returns a new array.
+ */
+export function moveTools(tools: ToolDef[], ids: Iterable<string>, beforeId: string | null): ToolDef[] {
+  const moving = new Set(ids);
+  if (beforeId !== null && moving.has(beforeId)) return [...tools];
+  const moved = tools.filter((t) => moving.has(t.id));
+  const rest = tools.filter((t) => !moving.has(t.id));
+  const at = beforeId === null ? rest.length : rest.findIndex((t) => t.id === beforeId);
+  if (at < 0) return [...tools];
+  return [...rest.slice(0, at), ...moved, ...rest.slice(at)];
 }

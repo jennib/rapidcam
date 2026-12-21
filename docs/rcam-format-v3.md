@@ -1446,8 +1446,14 @@ field, and the operation owns it from there. It is a seed, not a link, and it
 holds in **both** directions: renumbering a job never writes back to the library,
 and renumbering a tool in the library never renumbers an operation that already
 uses it. What a saved file posts is fixed at the moment the tool was loaded —
-`operation.toolNumber` is always the T-word emitted. This is the one respect in
-which `toolId` does not drive the operation; see [Operations](#operations).
+`operation.toolNumber` is always the T-word emitted. This is one of the two respects
+in which `toolId` does not drive the operation; see [Operations](#operations).
+
+An optional `stepdown` (mm, greater than 0) is this cutter's **pass depth**, and it
+is a seed in exactly the same way: loading the tool into an operation sets that
+operation's `stepdown`, unless the operation's step down is bound to an expression
+in `paramExprs`, and `operation.stepdown` is what is cut from then on. Absent leaves
+the operation's step down as it was.
 
 An optional `unit` (`"mm"` or `"in"`) records whether the tool is conventionally
 entered and displayed in millimetres or inches, so a `1/4"` end mill can sit next

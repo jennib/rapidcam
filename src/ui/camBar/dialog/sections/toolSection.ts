@@ -237,6 +237,13 @@ export function buildToolSection(
       plungeRate: state.plungeRate,
       spindleSpeed: state.spindleSpeed,
       safeZ: state.safeZ,
+      // The op's pass depth goes with it, so loading this tool again restores it.
+      // Read only where this section's state has one: every stage that mounts
+      // the Tool section cuts in passes today, but the type does not promise it.
+      stepdown:
+        "stepdown" in state && typeof state.stepdown === "number" && state.stepdown > 0
+          ? state.stepdown
+          : undefined,
       unit: state.toolUnit ?? doc.displayUnit,
     };
     addTool(def);
@@ -461,6 +468,7 @@ export function buildToolSection(
     // `change` — so the notification has to be sent by hand or sections gated on
     // the tool type miss the library route entirely.
     events.emitToolTypeChanged(state.toolType);
+    events.emitToolLoaded(t);
     // Picking from the library is as deliberate as picking a type, and it is the
     // one route that also sets an id worth handing back.
     chosenType = t.toolType;

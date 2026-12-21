@@ -93,6 +93,14 @@ export interface ToolDef {
   spindleSpeed: number; // rpm
   safeZ: number; // mm
   /**
+   * Pass depth for this cutter, mm, or absent. A SEED, like `number`: loading
+   * the tool into an operation sets that operation's `stepdown` (unless it is
+   * bound to a formula), and the operation owns it from there —
+   * {@link resolveOpTool} does not override it. Absent leaves the operation's
+   * step down as it was.
+   */
+  stepdown?: number;
+  /**
    * The unit this tool is conventionally entered and displayed in ("mm" or
    * "in") — a 1/4" end mill is "in", a 3mm ball nose is "mm". Display/entry
    * hint ONLY: every numeric field above is always stored in millimetres.

@@ -7,6 +7,7 @@ import {
   saveLibrary,
 } from "../src/cam/toolLibrary";
 import { resolveOpTool, type ToolDef } from "../src/cam/types";
+import { StorageKeys } from "../src/core/storageKeys";
 import { generateGCode } from "../src/cam/gcode";
 import { CADDocument } from "../src/model/document";
 import { RectEntity } from "../src/model/entities";
@@ -98,6 +99,8 @@ test("a library saved before the field existed backfills builtins only", () => {
   const stripped = loadLibrary().map(({ number: _n, ...rest }) => rest as ToolDef);
   stripped.push(mill("user-tool"));
   saveLibrary(stripped);
+  // "Saved before the field existed" also means before the backfill ever ran.
+  localStorage.removeItem(StorageKeys.toolLibraryNumbersBackfilled);
 
   const reloaded = loadLibrary();
   for (const t of reloaded) {
@@ -105,6 +108,16 @@ test("a library saved before the field existed backfills builtins only", () => {
     else expect(t.number).toBeUndefined();
   }
   expect(duplicateToolNumbers(reloaded)).toEqual([]);
+});
+
+test("the backfill runs once: a built-in's cleared Tool # stays cleared", () => {
+  // It used to run on every load, so blanking a built-in's number was undone by
+  // the next read of the library.
+  const lib = loadLibrary();
+  const { number: _n, ...cleared } = lib[0];
+  saveLibrary([cleared as ToolDef, ...lib.slice(1)]);
+  expect(loadLibrary()[0].number).toBeUndefined();
+  expect(loadLibrary()[0].number).toBeUndefined();
 });
 
 // --- the dialog --------------------------------------------------------------
