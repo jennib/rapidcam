@@ -201,6 +201,53 @@ async function inkPixels(page: any): Promise<number> {
   });
 }
 
+/**
+ * Keep a copy of the settled canvas under `key`, for {@link pixelsChangedSince}.
+ * It stays in the page: a full-canvas readback is megabytes, and only the count
+ * of what differs needs to cross to the test.
+ */
+async function rememberCanvas(page: any, key: string): Promise<void> {
+  await settle(page);
+  await page.evaluate((k: string) => {
+    const c = document.getElementById("scene") as HTMLCanvasElement;
+    const w = window as any;
+    w.__e2eCanvas ??= {};
+    w.__e2eCanvas[k] = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data.slice();
+  }, key);
+}
+
+/**
+ * Canvas pixels whose colour now differs from the copy kept under `key`, by the
+ * same per-channel threshold {@link inkPixels} uses for "not background".
+ *
+ * This is the question to ask when ink MOVES. {@link inkPixels} counts how much
+ * is drawn, so a ghost that shifts its copies — a hex lattice changing its
+ * stagger axis — redraws thousands of pixels while the total barely changes:
+ * ink leaving one spot is netted against ink arriving at another. Counting
+ * differences cannot cancel out that way.
+ */
+async function pixelsChangedSince(page: any, key: string): Promise<number> {
+  await settle(page);
+  return await page.evaluate((k: string) => {
+    const c = document.getElementById("scene") as HTMLCanvasElement;
+    const before = (window as any).__e2eCanvas[k] as Uint8ClampedArray;
+    const now = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+    // A resized canvas is a different picture, not a redrawn ghost: say so
+    // loudly rather than count bytes that no longer line up.
+    if (now.length !== before.length) return Number.NaN;
+    let changed = 0;
+    for (let i = 0; i < now.length; i += 4) {
+      if (
+        Math.abs(now[i] - before[i]) > 12 ||
+        Math.abs(now[i + 1] - before[i + 1]) > 12 ||
+        Math.abs(now[i + 2] - before[i + 2]) > 12
+      )
+        changed++;
+    }
+    return changed;
+  }, key);
+}
+
 test("editing a pattern previews the new layout IN PLACE OF the old copies", async ({ page }) => {
   await page.goto(APP_URL);
   await waitForApp(page);
@@ -402,15 +449,40 @@ test("the hexagonal pattern dialog is reachable and ghosts a staggered lattice",
       message: "the hex lattice never appeared on the canvas",
     })
     .toBe(true);
-  const ghosted = await settledInk(page);
+  await rememberCanvas(page, "row");
 
-  // Switching the stagger axis must redraw it differently.
+  /*
+   * Switching the stagger axis must redraw it differently.
+   *
+   * Counted as pixels CHANGED, not as a change in ink. Row and column stagger
+   * draw the same nine overlapping copies in different places, so the ink a
+   * column stagger adds in one spot it mostly takes away in another. This
+   * assertion used to read the ink total and went red with the ghost redrawing
+   * perfectly. Bisected to #553, which moved the grid and the red/green axis
+   * lines to count from the work origin, 50mm over from the sheet corner. Ink
+   * counts grid lines too, so the ghost landing on different grid lines took
+   * the delta from 1387 to 622, under CLEAR_MARGIN. Same canvas size, same
+   * scale, and the ghost's shapes byte-identical on both sides of that commit:
+   * the grid decided a question about the lattice, the way the toolbar once
+   * decided the mirror test above.
+   */
   await sel.selectOption("column");
   await expect
-    .poll(async () => Math.abs((await settledInk(page)) - ghosted) > CLEAR_MARGIN, {
+    .poll(async () => await pixelsChangedSince(page, "row"), {
       message: "changing the stagger axis did not redraw the ghost",
     })
-    .toBe(true);
+    .toBeGreaterThan(CLEAR_MARGIN);
+
+  // The control: the same measurement reads nothing when nothing should have
+  // changed. Back to a row stagger must give back the row picture — which also
+  // proves the count above came from the stagger, not from something else on
+  // the canvas landing late.
+  await sel.selectOption("row");
+  await expect
+    .poll(async () => await pixelsChangedSince(page, "row"), {
+      message: "a row stagger again did not redraw the row lattice",
+    })
+    .toBe(0);
 
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
