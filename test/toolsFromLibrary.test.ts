@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { generateGCode } from "../src/cam/gcode";
 import { buildLintContext, lintGCode } from "../src/cam/lint";
 import { tabWidthFor } from "../src/cam/tabs";
-import { loadLibrary, removeTools, saveLibrary } from "../src/cam/toolLibrary";
+import { duplicateToolNumbers, loadLibrary, removeTools, saveLibrary } from "../src/cam/toolLibrary";
 import { firstToolOfType, linkOpToTool, pickLibraryTool } from "../src/cam/toolPick";
 import { type CAMOperation, DEFAULTS, type ToolDef } from "../src/cam/types";
 import { registerEmbeddedImage } from "../src/core/imageManager";
@@ -35,6 +35,15 @@ const EM_14 = "builtin-em-635"; // 1/4" end mill, T2
 const VBIT_60 = "builtin-vbit-60"; // T3
 const BALL_3 = "builtin-bn-3"; // T5
 const DRILL_3 = "builtin-drill-3"; // T7
+const EM_3 = "builtin-em-3"; // 3mm end mill, T8
+const EM_6 = "builtin-em-6"; // 6mm end mill, T9
+
+/**
+ * Most tests below are an inch shop's job: they were written when the only end
+ * mills were the 1/8" and the 1/4", and a pick now prefers the unit you draw in.
+ * "each unit gets its own pair" holds the millimetre side.
+ */
+const inchDoc = (width: number, height: number) => new CADDocument({ width, height }, "in");
 
 /** The library a brand-new user has. */
 let library: ToolDef[];
@@ -161,7 +170,7 @@ describe("the inch built-ins read in inches", () => {
 
 describe("generators cut with your tools", () => {
   test("the finger box: the outline on your 1/4\" end mill, the grooves on your 1/8\"", () => {
-    const doc = new CADDocument({ width: 500, height: 500 });
+    const doc = inchDoc(500, 500);
     runGenerator(doc, GENERATORS["finger-box"], {}, { createOps: true, library });
     const profile = doc.operations.find((o) => o.type === "profile")!;
     const pocket = doc.operations.find((o) => o.type === "pocket")!;
@@ -238,7 +247,7 @@ describe("generators cut with your tools", () => {
 
   test("an older job's numbering wins: a library tool whose slot another cutter holds takes a free number", () => {
     // A file from before tools came from the library: an invented ⌀6 end mill on T2.
-    const doc = new CADDocument({ width: 500, height: 500 });
+    const doc = inchDoc(500, 500);
     doc.add(new RectEntity({ x: 400, y: 400 }, { x: 450, y: 450 }, "old"));
     const old = {
       ...runGenerator(new CADDocument({ width: 500, height: 500 }), GENERATORS["finger-box"], {}, { createOps: true })
@@ -306,7 +315,7 @@ describe("inserting a part from the Insert menu", () => {
 
 describe("Suggest Toolpaths and cutouts cut with your tools", () => {
   function plate(): CADDocument {
-    const doc = new CADDocument({ width: 400, height: 300 });
+    const doc = inchDoc(400, 300);
     doc.add(new RectEntity({ x: 0, y: 0 }, { x: 120, y: 80 }, "outline"));
     doc.add(new CircleEntity({ x: 20, y: 20 }, 1.5, "hole3")); // ⌀3: drilled
     doc.add(new RectEntity({ x: 60, y: 30 }, { x: 65, y: 35 }, "square5")); // 5 mm: too small for ⌀6
@@ -338,13 +347,13 @@ describe("Suggest Toolpaths and cutouts cut with your tools", () => {
 
 describe("a new toolpath's first tool", () => {
   test("with nothing to go on, the end mill you numbered first, linked", () => {
-    const doc = new CADDocument({ width: 400, height: 300 });
+    const doc = inchDoc(400, 300);
     expect(startingTool(doc, "end-mill", library)).toMatchObject({ toolId: EM_18, toolNumber: 1, diameter: 3.175 });
     expect(doc.tools.map((t) => t.id)).toEqual([EM_18]);
   });
 
   test("the last toolpath's tool, as Fusion and Carbide Create do, but never one of the wrong type", () => {
-    const doc = new CADDocument({ width: 400, height: 300 });
+    const doc = inchDoc(400, 300);
     runGenerator(doc, GENERATORS["finger-box"], {}, { createOps: true, library });
     // The outline runs last, on the 1/4".
     expect(startingTool(doc, "end-mill", library)).toMatchObject({ toolId: EM_14, toolNumber: 2 });
@@ -363,7 +372,7 @@ describe("a new toolpath's first tool", () => {
   });
 
   test("a new profile switched to relief later roughs with your tool too, not an invented one", () => {
-    const doc = new CADDocument({ width: 100, height: 80 });
+    const doc = inchDoc(100, 80);
     const s = createInitialOpState(null, doc, [], library);
     expect(s.combo).not.toBe("relief");
     // Twice the 1/8" it starts on is the 1/4", and never the finisher's T1.
@@ -378,7 +387,7 @@ describe("a new toolpath's first tool", () => {
       height: 8,
       data: btoa(String.fromCharCode(...new Array(64).fill(0))),
     });
-    const doc = new CADDocument({ width: 100, height: 80 });
+    const doc = inchDoc(100, 80);
     const image = doc.add(new RasterImageEntity("tools-lib-img", { x: 10, y: 10 }, 40, 40, 0));
     const s = createInitialOpState(null, doc, [image], library);
     expect(s).toMatchObject({ combo: "relief", toolType: "ball-nose", toolId: BALL_3, toolNumber: 5 });
@@ -404,14 +413,14 @@ describe("in the toolpath dialog", () => {
   }
   const summary = (dialog: HTMLElement): string =>
     dialog.querySelector('[data-testid="tool-summary"]')?.textContent ?? "";
-  function rectDoc(): CADDocument {
-    const doc = new CADDocument({ width: 400, height: 300 }, "mm");
+  function rectDoc(unit: "mm" | "in" = "mm"): CADDocument {
+    const doc = new CADDocument({ width: 400, height: 300 }, unit);
     doc.add(new RectEntity({ x: 50, y: 50 }, { x: 150, y: 120 }, "R1")).selected = true;
     return doc;
   }
 
   test("a new toolpath starts on your first end mill, named as you named it", () => {
-    const doc = rectDoc();
+    const doc = rectDoc("in");
     const dialog = openNew(doc);
     expect(summary(dialog)).toContain('1/8" End Mill');
     expect(summary(dialog)).toContain("T1");
@@ -420,7 +429,7 @@ describe("in the toolpath dialog", () => {
   });
 
   test("V-Carve loads your V-bit with its own number; back on a profile, your end mill returns whole", () => {
-    const doc = rectDoc();
+    const doc = rectDoc("in");
     const dialog = openNew(doc);
     pick(dialog, "vcarve");
     expect(summary(dialog)).toContain("60° V-Bit");
@@ -494,5 +503,116 @@ describe("in the toolpath dialog", () => {
     dialog.querySelector<HTMLButtonElement>(".tp-apply-btn")!.click();
     expect(doc.operations).toHaveLength(3);
     expect(findingCodes(doc)).not.toContain("tool-number-collision");
+  });
+});
+
+describe("each unit gets its own pair of end mills", () => {
+  // Before the 3 mm and 6 mm, the only end mills were the 1/8" and 1/4": a job
+  // drawn in millimetres started every toolpath on the 1/8", read in inches.
+
+  test("the picker: your unit first, even past a closer tool; the other unit only when none of yours fits", () => {
+    const lib = [
+      tool({ id: "quarter", diameter: 6.35, unit: "in", number: 2 }),
+      tool({ id: "six", diameter: 6, unit: "mm", number: 9 }),
+    ];
+    const want = { toolType: "end-mill" as const, preferred: 6, max: 7 };
+    expect(pickLibraryTool(lib, { ...want, unit: "in" })?.id).toBe("quarter");
+    expect(pickLibraryTool(lib, { ...want, unit: "mm" })?.id).toBe("six");
+    // Control: without a unit it is the closest, as before.
+    expect(pickLibraryTool(lib, want)?.id).toBe("six");
+    // An inch job whose cut only the 6 mm gets into still gets it.
+    expect(pickLibraryTool(lib, { ...want, max: 6.2, unit: "in" })?.id).toBe("six");
+
+    const first = [
+      tool({ id: "eighth", diameter: 3.175, unit: "in", number: 1 }),
+      tool({ id: "three", diameter: 3, unit: "mm", number: 8 }),
+    ];
+    expect(firstToolOfType(first, "end-mill", "mm")?.id).toBe("three");
+    expect(firstToolOfType(first, "end-mill", "in")?.id).toBe("eighth");
+    expect(firstToolOfType(first, "end-mill")?.id).toBe("eighth");
+  });
+
+  test("the finger box in a millimetre job: the outline on your 6 mm, the grooves on your 3 mm", () => {
+    const doc = new CADDocument({ width: 500, height: 500 }, "mm");
+    runGenerator(doc, GENERATORS["finger-box"], {}, { createOps: true, library });
+    const profile = doc.operations.find((o) => o.type === "profile")!;
+    const pocket = doc.operations.find((o) => o.type === "pocket")!;
+    expect(profile).toMatchObject({ toolId: EM_6, toolNumber: 9, diameter: 6 });
+    expect(pocket).toMatchObject({ toolId: EM_3, toolNumber: 8, diameter: 3 });
+    expect(doc.tools.map((t) => t.id).sort()).toEqual([EM_3, EM_6].sort());
+    expect(findingCodes(doc)).not.toContain("tool-number-collision");
+  });
+
+  test("Suggest Toolpaths in a millimetre job: your 6 mm outside, your 3 mm in the 5 mm hole, the drill unchanged", () => {
+    const doc = new CADDocument({ width: 400, height: 300 }, "mm");
+    doc.add(new RectEntity({ x: 0, y: 0 }, { x: 120, y: 80 }, "outline"));
+    doc.add(new CircleEntity({ x: 20, y: 20 }, 1.5, "hole3"));
+    doc.add(new RectEntity({ x: 60, y: 30 }, { x: 65, y: 35 }, "square5"));
+    const { ops, skipped } = suggestDrawingOps(doc, library);
+    const by = (id: string) => ops.find((o) => o.entityIds.includes(id));
+    expect(by("outline")).toMatchObject({ toolId: EM_6, toolNumber: 9 });
+    expect(by("hole3")).toMatchObject({ type: "drill", toolId: DRILL_3, toolNumber: 7 });
+    expect(by("square5")).toMatchObject({ toolId: EM_3, toolNumber: 8, side: "inside" });
+    expect(skipped).toEqual([]);
+  });
+
+  test("a new toolpath in a millimetre job starts on your 3 mm, and a relief roughs with your 6 mm", () => {
+    const doc = new CADDocument({ width: 400, height: 300 }, "mm");
+    expect(startingTool(doc, "end-mill", library)).toMatchObject({ toolId: EM_3, toolNumber: 8, diameter: 3 });
+    const s = createInitialOpState(null, new CADDocument({ width: 100, height: 80 }, "mm"), [], library);
+    expect(s).toMatchObject({ toolId: EM_3, toolNumber: 8, diameter: 3 });
+    expect(s.reliefRough).toMatchObject({ toolId: EM_6, toolNumber: 9, diameter: 6 });
+  });
+
+  test("in the dialog: the 3 mm by name, and back from a V-Carve it returns whole", () => {
+    const doc = new CADDocument({ width: 400, height: 300 }, "mm");
+    doc.add(new RectEntity({ x: 50, y: 50 }, { x: 150, y: 120 }, "R1")).selected = true;
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    mountCamBar(host, doc);
+    (
+      [...host.querySelectorAll("button.cam-add-btn")].find((b) =>
+        b.textContent?.includes("Add Toolpath"),
+      ) as HTMLButtonElement
+    ).click();
+    const dialog = document.querySelector(".tp-dialog") as HTMLElement;
+    const summary = () => dialog.querySelector('[data-testid="tool-summary"]')?.textContent ?? "";
+    const sel = dialog.querySelector<HTMLSelectElement>('[data-testid="op-type-select"]')!;
+    expect(summary()).toContain("3mm End Mill");
+    expect(summary()).toContain("T8");
+    sel.value = "vcarve";
+    sel.dispatchEvent(new Event("change"));
+    expect(summary()).toContain("60° V-Bit");
+    sel.value = "profile-outside";
+    sel.dispatchEvent(new Event("change"));
+    expect(summary()).toContain("3mm End Mill");
+    dialog.querySelector<HTMLButtonElement>(".tp-apply-btn")!.click();
+    expect(doc.operations[0]).toMatchObject({ toolId: EM_3, toolNumber: 8, diameter: 3 });
+  });
+
+  test("a millimetre job with no metric end mill left falls back to your inch ones", () => {
+    removeTools([EM_3, EM_6]);
+    const doc = new CADDocument({ width: 400, height: 300 }, "mm");
+    expect(startingTool(doc, "end-mill", loadLibrary())).toMatchObject({ toolId: EM_18, toolNumber: 1 });
+  });
+
+  test("a library from before the pair gets them at the end, on their own numbers", () => {
+    const before = loadLibrary().filter((t) => t.id !== EM_3 && t.id !== EM_6);
+    saveLibrary(before);
+    const after = loadLibrary();
+    expect(after.map((t) => t.id)).toEqual([...before.map((t) => t.id), EM_3, EM_6]);
+    expect(after.find((t) => t.id === EM_3)?.number).toBe(8);
+    expect(after.find((t) => t.id === EM_6)?.number).toBe(9);
+  });
+
+  test("a library where you already use T8: the 3 mm takes a number no tool and no built-in has", () => {
+    const before = loadLibrary().filter((t) => t.id !== EM_3 && t.id !== EM_6);
+    saveLibrary([...before, tool({ id: "my-downcut", diameter: 3.175, unit: "in", number: 8 })]);
+    const after = loadLibrary();
+    expect(after.find((t) => t.id === "my-downcut")?.number).toBe(8);
+    expect(after.find((t) => t.id === EM_3)?.number).toBe(10);
+    // Not pushed off its own slot by the 3 mm.
+    expect(after.find((t) => t.id === EM_6)?.number).toBe(9);
+    expect(duplicateToolNumbers(after)).toEqual([]);
   });
 });

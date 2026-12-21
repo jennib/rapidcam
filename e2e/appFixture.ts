@@ -272,7 +272,10 @@ export async function libraryWithoutEndMills(page: Page): Promise<void> {
   await page.evaluate(
     ({ lib, removed }) => {
       localStorage.setItem(lib, "[]");
-      localStorage.setItem(removed, JSON.stringify(["builtin-em-3175", "builtin-em-635"]));
+      localStorage.setItem(
+        removed,
+        JSON.stringify(["builtin-em-3175", "builtin-em-635", "builtin-em-3", "builtin-em-6"]),
+      );
     },
     { lib: StorageKeys.toolLibrary, removed: StorageKeys.toolLibraryRemovedBuiltins },
   );

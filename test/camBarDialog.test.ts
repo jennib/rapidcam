@@ -348,7 +348,7 @@ describe("Add-Toolpath dialog: display units", () => {
     // The control on the inch case above: the metric seeding is untouched, so
     // the two columns cannot both be coming from one converted source. The
     // cut's own rows follow the project; the tool's rows read in the TOOL's unit,
-    // and the library's first end mill is a 1/8" one.
+    // and a millimetre job starts on the library's metric end mill, the 3 mm.
     localStorage.clear();
     const dialog = openDialog(millDoc("mm"));
     expect(row(dialog, "Depth").querySelector("label")?.textContent).toContain("(mm)");
@@ -356,8 +356,9 @@ describe("Add-Toolpath dialog: display units", () => {
       Number((row(dialog, label).querySelector("input") as HTMLInputElement).value);
     expect(value("Depth")).toBeCloseTo(-3, 6);
     expect(value("Stepdown")).toBeCloseTo(1.5, 6);
-    expect(value("Diameter"), "1/8in, in its own unit").toBeCloseTo(0.125, 6);
-    expect(value("Feed"), "40 in/min, not 39.37").toBeCloseTo(40, 6);
+    expect(row(dialog, "Diameter").querySelector("label")?.textContent).toContain("(mm)");
+    expect(value("Diameter"), "the 3 mm end mill, not the 1/8in").toBeCloseTo(3, 6);
+    expect(value("Feed")).toBeCloseTo(1000, 6);
   });
 
   test("with no end mill in the library, a millimetre document starts on the metric default", () => {

@@ -41,8 +41,21 @@ describe("the help's 'Which tool a toolpath gets' section", () => {
     }
   });
 
-  test("'out of the box' is the tool a fresh library starts a toolpath on", () => {
-    const first = firstToolOfType(loadLibrary(), "end-mill")!;
-    expect(text).toContain(`Out of the box that is the ${first.name}, T${first.number}.`);
+  test("'out of the box' is the tool a fresh library starts a toolpath on, in each unit", () => {
+    const mm = firstToolOfType(loadLibrary(), "end-mill", "mm")!;
+    const inch = firstToolOfType(loadLibrary(), "end-mill", "in")!;
+    expect(mm.unit).toBe("mm");
+    expect(inch.unit).toBe("in");
+    expect(text).toContain(
+      `Out of the box that is the ${mm.name}, T${mm.number}, when you draw in millimetres, and the ${inch.name}, T${inch.number}, in inches.`,
+    );
+  });
+
+  test("the tools the unit example names are in a fresh library, as named", () => {
+    const names = loadLibrary().map((t) => t.name);
+    for (const n of ['1/4" End Mill', "6mm End Mill"]) {
+      expect(names, n).toContain(n);
+      expect(text, n).toContain(n);
+    }
   });
 });

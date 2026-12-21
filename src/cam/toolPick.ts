@@ -16,6 +16,7 @@
  * "Load from Library" in the toolpath dialog has always done by hand.
  */
 
+import type { Unit } from "../core/units";
 import { type CAMOperation, cutterKey, resolveOpTool, type ToolDef, type ToolType } from "./types";
 
 /** What an operation needs from a cutter. */
@@ -38,10 +39,25 @@ export interface ToolWant {
    * this hole at all". Applied after `max`.
    */
   fits?: (diameter: number) => boolean;
+  /**
+   * The unit the person draws in. A tool in that unit is picked before any in
+   * the other: a ⌀6 cut in an inch job gets the 1/4" end mill, not a 6 mm one
+   * that happens to be closer. One in the other unit is still picked when it
+   * is the only one that fits. Absent, unit plays no part.
+   */
+  unit?: Unit;
 }
 
 /** How close a drill must be to the hole it makes, mm. Drills come in steps far coarser. */
 const DRILL_TOLERANCE_MM = 0.02;
+
+/**
+ * 0 for a tool in `unit`, 1 for one in the other; 0 for every tool when no unit
+ * is asked for. A tool saved without a unit is millimetres, as everywhere else.
+ */
+function unitRank(t: ToolDef, unit: Unit | undefined): number {
+  return unit === undefined || (t.unit ?? "mm") === unit ? 0 : 1;
+}
 
 /** A tool the user has given a slot to sorts first: it posts the number they chose. */
 function byNumber(a: ToolDef, b: ToolDef): number {
@@ -54,8 +70,9 @@ function byNumber(a: ToolDef, b: ToolDef): number {
  * The library tool for `want`, or undefined when none fits.
  *
  * Same type only: a ball nose is not a stand-in for an end mill on a flat-floored
- * pocket, and a V-bit's diameter is not its cut width. Among those that fit, the
- * one closest to `preferred`; on a tie, the smaller (the cut was planned for at
+ * pocket, and a V-bit's diameter is not its cut width. Among those that fit, one
+ * in `want.unit` before any in the other, then the one closest to `preferred`;
+ * on a tie, the smaller (the cut was planned for at
  * most `preferred`), then the one with a T-number, then the lower number, then
  * library order. A drill must be the hole's own size.
  */
@@ -70,6 +87,8 @@ export function pickLibraryTool(library: readonly ToolDef[], want: ToolWant): To
   if (candidates.length === 0) return undefined;
   const order = new Map(library.map((t, i) => [t, i] as const));
   return [...candidates].sort((a, b) => {
+    const ua = unitRank(a, want.unit) - unitRank(b, want.unit);
+    if (ua !== 0) return ua;
     const da = Math.abs(a.diameter - want.preferred);
     const db = Math.abs(b.diameter - want.preferred);
     if (Math.abs(da - db) > 1e-9) return da - db;
@@ -79,15 +98,22 @@ export function pickLibraryTool(library: readonly ToolDef[], want: ToolWant): To
 }
 
 /**
- * The library's tool of this type the user reaches for first: the lowest
- * T-number, then library order. For a cut whose size comes from the tool rather
+ * The library's tool of this type the user reaches for first: one in `unit`
+ * before any in the other, then the lowest T-number, then library order. For a cut whose size comes from the tool rather
  * than the drawing (a V-carve's V-bit, a relief's ball nose) or a new toolpath
  * that has nothing to go on yet.
  */
-export function firstToolOfType(library: readonly ToolDef[], toolType: ToolType): ToolDef | undefined {
+export function firstToolOfType(
+  library: readonly ToolDef[],
+  toolType: ToolType,
+  unit?: Unit,
+): ToolDef | undefined {
   const all = library.filter((t) => t.toolType === toolType);
   const order = new Map(library.map((t, i) => [t, i] as const));
-  return [...all].sort((a, b) => byNumber(a, b) || (order.get(a) ?? 0) - (order.get(b) ?? 0))[0];
+  return [...all].sort(
+    (a, b) =>
+      unitRank(a, unit) - unitRank(b, unit) || byNumber(a, b) || (order.get(a) ?? 0) - (order.get(b) ?? 0),
+  )[0];
 }
 
 /**

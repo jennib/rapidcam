@@ -18,6 +18,7 @@
  * `followSuggestedOps` in ./index.ts) — a depth someone set is left alone.
  */
 
+import type { Unit } from "../core/units";
 import type { CADDocument } from "../model/document";
 import type { Bounds } from "../model/entities";
 import {
@@ -147,13 +148,14 @@ export interface BuildOpOptions {
  * angle, not by the drawing, so it is the first one the user numbered; anything
  * else is chosen by size against the spec's own cutter.
  */
-function libraryToolFor(spec: OpSpec, op: CAMOperation, opts: BuildOpOptions): ToolDef | undefined {
+function libraryToolFor(spec: OpSpec, op: CAMOperation, opts: BuildOpOptions, unit: Unit): ToolDef | undefined {
   const library = opts.library;
   if (!library || library.length === 0) return undefined;
-  if (op.toolType === "v-bit") return firstToolOfType(library, "v-bit");
+  if (op.toolType === "v-bit") return firstToolOfType(library, "v-bit", unit);
   return pickLibraryTool(library, {
     toolType: op.toolType,
     preferred: op.diameter,
+    unit,
     // A spec with no diameter of its own (an STL cutout, Suggest Toolpaths'
     // outlines) has no limit to break; one that names a diameter is held to it
     // unless it also says how wide the cut can really go.
@@ -205,14 +207,14 @@ export function buildOp(
     drill.type = "drill";
     drill.toolType = "drill";
     drill.tipAngle = DEFAULTS.tipAngle;
-    const bit = libraryToolFor(spec, drill, inJob);
+    const bit = libraryToolFor(spec, drill, inJob, doc.displayUnit);
     if (bit) linkOpToTool(drill, adoptTool(doc.tools, bit));
     return drill;
   }
 
   const op = baseOp(doc, spec, entityIds);
   if (opts.toolType) op.toolType = opts.toolType;
-  const tool = libraryToolFor(spec, op, inJob);
+  const tool = libraryToolFor(spec, op, inJob, doc.displayUnit);
   if (tool) {
     linkOpToTool(op, adoptTool(doc.tools, tool));
     // The tool's own feeds stand: it is the user's, and `resolveOpTool` would

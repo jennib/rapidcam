@@ -885,9 +885,10 @@ export const HELP_TOPICS: HelpTopic[] = [
         heading: "Which tool a toolpath gets",
         body: "RapidCAM picks a toolpath's tool from your Tool Library, so the toolpath posts the tool number and the feeds you gave that tool.",
         tips: [
-          "A new toolpath starts with the tool of the last toolpath that uses the same type of tool: the bit already in the spindle costs no tool change. With none yet, it starts with your library's tool of that type that has the lowest tool number. Out of the box that is the 1/8\" End Mill, T1.",
+          "A new toolpath starts with the tool of the last toolpath that uses the same type of tool: the bit already in the spindle costs no tool change. With none yet, it starts with your library's tool of that type in the unit you draw in, the one with the lowest tool number. Out of the box that is the 3mm End Mill, T8, when you draw in millimetres, and the 1/8\" End Mill, T1, in inches.",
           "V-Carve and Chamfer load your library's first V-bit, and a 3-D relief of a picture its first ball nose. Change to a type that needs neither and the tool you had comes back.",
           "Parts from the Insert menu with Create toolpaths ticked, and Suggest Toolpaths, give each toolpath the library tool closest to the size the cut was planned for, never one wider than the cut can take. A hole is drilled only with a drill of the hole's own size.",
+          "A tool in the unit you draw in comes first: in an inch job, a cut planned for 6 mm gets your 1/4\" End Mill, not the 6mm End Mill that is closer. A tool in the other unit is used only when none in yours fits.",
           "If nothing in your library fits one of a part's toolpaths, that toolpath uses a bit of the part's own size, on a tool number no library tool has, and a message names it. Add a tool that fits to your library, or pick one in the toolpath.",
           "A tool this job already uses keeps the job's copy: a new toolpath on it does not change the feeds the others cut at. Load from Library is how you bring a job's copy up to date with your library.",
           "A tool RapidCAM picks for you takes its own tool number, unless another cutter in this job already holds that number, as one can in a file made before toolpaths took their tools from the library. Then it gets a number nothing else uses, so two cutters never share one.",

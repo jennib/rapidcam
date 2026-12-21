@@ -108,6 +108,35 @@ const BUILTIN_DEFAULTS: ToolDef[] = [
     spindleSpeed: 3000,
     safeZ: 5,
   },
+  // The metric pair of T1 and T2. Before these, the only end mills were inch, so
+  // a job drawn in millimetres started every toolpath on the 1/8" and read it in
+  // inches. A pick prefers the tool in the unit you draw in (`toolPick.ts`), so
+  // each kind of shop gets its own pair and the other pair waits in the list.
+  // Feeds are the 1/8" and 1/4" seeds' old round-metric numbers.
+  {
+    id: "builtin-em-3",
+    number: 8,
+    name: "3mm End Mill",
+    unit: "mm",
+    toolType: "end-mill",
+    diameter: 3,
+    feedrate: 1000,
+    plungeRate: 300,
+    spindleSpeed: 18000,
+    safeZ: 5,
+  },
+  {
+    id: "builtin-em-6",
+    number: 9,
+    name: "6mm End Mill",
+    unit: "mm",
+    toolType: "end-mill",
+    diameter: 6,
+    feedrate: 1500,
+    plungeRate: 400,
+    spindleSpeed: 18000,
+    safeZ: 5,
+  },
 ];
 
 /**
@@ -148,11 +177,21 @@ export function loadLibrary(): ToolDef[] {
     const parsed = JSON.parse(raw) as ToolDef[];
     if (!Array.isArray(parsed)) return seedDefaults();
     // Merge any builtins that are missing (e.g. after a new builtin is added).
+    // Appended, so the list keeps the order the person gave it. A built-in
+    // takes the number it ships with only while nothing in this library holds
+    // it: a library that has lived a while has the user's own numbers in it,
+    // and two tools on one number is the clash pre-flight exists to catch.
     let changed = false;
     const removed = removedBuiltins();
     for (const def of BUILTIN_DEFAULTS) {
       if (!removed.has(def.id) && !parsed.find((t) => t.id === def.id)) {
-        parsed.unshift(def);
+        const tool = { ...def };
+        if (typeof tool.number === "number" && parsed.some((t) => t.number === tool.number)) {
+          // Clear of every built-in's own number too, so one displaced built-in
+          // does not push the next off its slot in turn.
+          tool.number = nextFreeToolNumber([...parsed, ...BUILTIN_DEFAULTS]);
+        }
+        parsed.push(tool);
         changed = true;
       }
     }

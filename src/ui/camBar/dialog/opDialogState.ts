@@ -384,7 +384,7 @@ export function startingTool(
     };
   }
   if (!library) return undefined;
-  const tool = firstToolOfType(libraryInJob(library, doc.tools), toolType);
+  const tool = firstToolOfType(libraryInJob(library, doc.tools), toolType, doc.displayUnit);
   return tool ? fromLibrary(doc, tool, library) : undefined;
 }
 
@@ -404,6 +404,7 @@ function roughingTool(
     toolType: "end-mill",
     preferred,
     max: Number.POSITIVE_INFINITY,
+    unit: doc.displayUnit,
   });
   // Never the finisher's number: the post changes tools only where it changes.
   return tool ? fromLibrary(doc, tool, library, finishNumber) : undefined;
