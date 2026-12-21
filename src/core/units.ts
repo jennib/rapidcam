@@ -68,8 +68,8 @@ export function parseLength(input: string, displayUnit: Unit): number | null {
   return toMM(value, unit);
 }
 
-/** Parse "3", "3.5", "1/2", or "3 1/4" into a number. */
-function parseNumberOrFraction(s: string): number | null {
+/** Parse "3", "3.5", "1/2", or "3 1/4" into a number; `null` if it is none of those. */
+export function parseNumberOrFraction(s: string): number | null {
   // mixed fraction: "3 1/4"
   const mixed = s.match(/^(-?\d+)\s+(\d+)\/(\d+)$/);
   if (mixed) {

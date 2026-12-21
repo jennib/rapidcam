@@ -1133,7 +1133,8 @@
         "feedrate": { "type": "number", "exclusiveMinimum": 0, "description": "mm/min" },
         "plungeRate": { "type": "number", "exclusiveMinimum": 0, "description": "mm/min" },
         "spindleSpeed": { "type": "number", "minimum": 0, "description": "rpm" },
-        "safeZ": { "type": "number", "description": "mm above work surface" }
+        "safeZ": { "type": "number", "description": "mm above work surface" },
+        "stepdown": { "type": "number", "exclusiveMinimum": 0, "description": "Pass depth for this cutter, mm. Optional. A seed, like number: loading the tool into an operation sets that operation's stepdown (unless the stepdown is bound to an expression), and operation.stepdown stays authoritative from there." }
       }
     }
   }

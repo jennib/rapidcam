@@ -310,6 +310,16 @@ export function buildCutSection(
     },
   );
   cutSec.appendChild(stepRow.el);
+  // A library tool carries a pass depth; loading it sets this op's step down,
+  // as Vectric's and Fusion's tool databases do. Not over a formula: a step down
+  // bound to an expression is the user's deliberate answer, and `setValue` would
+  // drop the binding.
+  events.onToolLoaded((def) => {
+    if (typeof def.stepdown === "number" && def.stepdown > 0 && !state.paramExprs.stepdown) {
+      stepRow.setValue(def.stepdown);
+      updateReliefEstimate();
+    }
+  });
 
   // Peck depth — drill ops only
   const peckRow = paramRow(

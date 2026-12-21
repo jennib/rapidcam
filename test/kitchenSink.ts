@@ -70,6 +70,7 @@ export function kitchenSinkDoc(): CADDocument {
       toolType: "end-mill",
       diameter: 6,
       unit: "mm",
+      stepdown: 1.5,
       ...toolFeeds,
     },
     {

@@ -13,6 +13,7 @@ import type {
   ChamferSide,
   CoolantMode,
   LeadType,
+  ToolDef,
   ToolType,
 } from "../../../cam/types";
 import { DEFAULTS, opSeedDefaults } from "../../../cam/types";
@@ -495,6 +496,7 @@ export class OpDialogEvents {
   private setToolTypeListeners: Array<(t: ToolType) => void> = [];
   private releaseToolTypeListeners: Array<() => void> = [];
   private toolTypeChangedListeners: Array<(t: ToolType) => void> = [];
+  private toolLoadedListeners: Array<(def: ToolDef) => void> = [];
   private refreshBeamLayerListeners: Array<() => void> = [];
 
   /**
@@ -578,6 +580,21 @@ export class OpDialogEvents {
 
   public emitToolTypeChanged(t: ToolType): void {
     for (const fn of this.toolTypeChangedListeners) fn(t);
+  }
+
+  /**
+   * A library tool was loaded into this operation. For the per-op settings a
+   * tool SEEDS but does not own (its step down), which live in other sections.
+   */
+  public onToolLoaded(fn: (def: ToolDef) => void): () => void {
+    this.toolLoadedListeners.push(fn);
+    return () => {
+      this.toolLoadedListeners = this.toolLoadedListeners.filter((l) => l !== fn);
+    };
+  }
+
+  public emitToolLoaded(def: ToolDef): void {
+    for (const fn of this.toolLoadedListeners) fn(def);
   }
 
   public onRefreshBeamLayer(fn: () => void): () => void {

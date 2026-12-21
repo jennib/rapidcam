@@ -50,6 +50,10 @@ function fakeLocalStorage(seed: Record<string, string> = {}): Storage {
  * reviewer can see; it is not a way to silence the check.
  */
 const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
+  // Tool library: which built-ins were deleted, and whether the one-time
+  // T-number backfill has run (cam/toolLibrary.ts). New, no predecessor.
+  "toolLibraryRemovedBuiltins",
+  "toolLibraryNumbersBackfilled",
   // Finger Joint tool: last-used settings (ui/fingerJointPanel.ts). New
   // surface, new key, no predecessor.
   "fingerJointSettings",

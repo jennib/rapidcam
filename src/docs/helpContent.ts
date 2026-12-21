@@ -844,7 +844,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     sections: [
       {
         heading: "Tool Library Management",
-        body: "Open the Tool Library with Manage Tools in the CAM bar. Each tool stores its shape (type, diameter, and the angle or tip size its type needs), a tool number, and the defaults an operation starts from: spindle speed, feed rate, plunge rate, and safe Z. There are five tool types:",
+        body: "Open the Tool Library with Manage Tools in the CAM bar. Each tool stores its shape (type, diameter, and the angle or tip size its type needs), a tool number, and the defaults an operation starts from: spindle speed, feed rate, plunge rate, safe Z, and optionally a stepdown. Loading a tool that has a stepdown into a toolpath sets that toolpath's Stepdown, unless the Stepdown is a formula. There are five tool types:",
         tips: [
           "End Mill: square bottom, for profiles, pockets, and facing.",
           "Ball Nose: rounded tip, for 3D relief carving and smooth contoured surfaces.",
@@ -854,6 +854,15 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Import Fusion 360 Tool Libraries: Click 'Import...' or drag and drop Autodesk Fusion 360 (.tools or .json) files to preview, search, filter by type, and batch-import tools with automatic T-number assignment.",
           "Import other tool libraries: an installed tool library import plugin (Plugins → Browse plugins, e.g. Vectric tool database for .vtdb files) lets 'Import...' read its format too. RapidCAM checks every tool it reads; tools it refuses are listed in the preview with the reason, and tools already in your library start unticked.",
           "Quick Search & Filter: Use the search box at the top of the Tool Library sidebar to quickly filter your bits by name, type, diameter, or tool number.",
+        ],
+      },
+      {
+        heading: "Editing, Selecting and Reordering Tools",
+        body: "Click a tool in the list to edit it on the right. Changes are kept as you go.",
+        tips: [
+          "Lengths take fractions and units: type 1/8, 1/8\" or 3.175mm into a diameter, tip diameter, stepdown or safe Z. A value the box cannot read, or one out of range (a zero diameter, a negative safe Z), is shown in red with the reason, and the tool keeps its old value.",
+          "Select several tools: Ctrl-click (Cmd-click on a Mac) adds or removes one, Shift-click selects a range, Ctrl+A selects all. Delete (the button or the Delete key) removes the whole selection after one confirmation. Toolpaths that use a deleted tool keep their own copy of it.",
+          "Reorder: drag tools up and down the list, or use the ↑ and ↓ buttons. Dragging a selected tool moves the whole selection. The order is also the order of the Load from Library list in the toolpath dialog.",
         ],
       },
       {

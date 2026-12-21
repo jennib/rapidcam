@@ -1,13 +1,22 @@
 import {
   duplicateToolNumbers,
   loadLibrary,
+  moveTools,
   nextFreeToolNumber,
-  removeTool,
+  removeTools,
   saveLibrary,
 } from "../cam/toolLibrary";
 import { TOOL_TYPE_LABELS, type ToolDef, type ToolType } from "../cam/types";
 import { StorageKeys } from "../core/storageKeys";
-import { formatFeed, formatLength, formatNativeLength, toMM, type Unit } from "../core/units";
+import {
+  formatFeed,
+  formatLength,
+  formatNativeLength,
+  parseLength,
+  parseNumberOrFraction,
+  toMM,
+  type Unit,
+} from "../core/units";
 import { onLocaleChange, t } from "../i18n";
 import { parseFusionTools } from "../io/fusionToolsImport";
 import { type ToolImportCheck, ToolImportError } from "../cam/toolImportCheck";
@@ -57,6 +66,11 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
 
   let tools = loadLibrary();
   let selectedId: string | null = tools.length > 0 ? tools[0].id : null;
+  // The selection, for delete and move. `selectedId` is the one tool the editor
+  // shows and the anchor a Shift-click extends from; it is always in here.
+  // Click selects one, Ctrl/Cmd-click toggles, Shift-click selects a range —
+  // the convention of every file list (Explorer, Finder, Fusion's tool library).
+  let selection = new Set<string>(selectedId ? [selectedId] : []);
   // Deep copy for editing state
   let currentEdit: ToolDef | null = selectedId
     ? JSON.parse(JSON.stringify(tools.find((t) => t.id === selectedId)!))
@@ -303,8 +317,8 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
         }
         saveLibrary(tools);
         if (importedDefs.length > 0) {
-          selectedId = importedDefs[0].id;
-          currentEdit = JSON.parse(JSON.stringify(importedDefs[0]));
+          selectOnly(importedDefs[0].id);
+          selection = new Set(importedDefs.map((d) => d.id));
         }
         render();
       },
@@ -342,7 +356,14 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
   searchInp.style.color = "var(--text)";
   searchInp.addEventListener("input", () => {
     filterText = searchInp.value.toLowerCase().trim();
-    renderList();
+    // A hidden tool stays out of a delete or a move: what you see is what you act on.
+    const visible = new Set(visibleTools().map((x) => x.id));
+    for (const id of [...selection]) if (!visible.has(id)) selection.delete(id);
+    if (selectedId && !selection.has(selectedId)) {
+      saveCurrentEdit();
+      selectOnly([...selection][0] ?? null);
+    }
+    render();
   });
   sidebarHeader.appendChild(searchInp);
   sidebar.appendChild(sidebarHeader);
@@ -351,6 +372,32 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
   listEl.className = "tlib-list";
   listEl.style.flex = "1 1 auto";
   listEl.style.overflowY = "auto";
+  listEl.tabIndex = 0;
+  listEl.setAttribute("role", "listbox");
+  listEl.setAttribute("aria-multiselectable", "true");
+  listEl.addEventListener("keydown", (e) => {
+    if (e.target !== listEl) return;
+    if (e.key === "Delete" || e.key === "Backspace") {
+      e.preventDefault();
+      void deleteSelected();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
+      e.preventDefault();
+      for (const x of visibleTools()) selection.add(x.id);
+      render();
+    }
+  });
+  // A drop below the last row moves to the end.
+  listEl.addEventListener("dragover", (e) => {
+    if (!dragging) return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  listEl.addEventListener("drop", (e) => {
+    if (!dragging) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dropOn(null);
+  });
   sidebar.appendChild(listEl);
 
   const sidebarFooter = document.createElement("div");
@@ -378,8 +425,7 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
     };
     tools.push(newTool);
     saveLibrary(tools);
-    selectedId = newId;
-    currentEdit = JSON.parse(JSON.stringify(newTool));
+    selectOnly(newId);
     render();
   };
 
@@ -399,6 +445,9 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
 
   const fileInput = document.createElement("input");
   fileInput.type = "file";
+  // Driven by the Import button; on its own it showed as a raw "Choose File"
+  // control squeezed into the footer.
+  fileInput.hidden = true;
   fileInput.accept = toolImportAccept();
   fileInput.addEventListener("change", () => {
     const file = fileInput.files?.[0];
@@ -431,6 +480,119 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
     }
   };
 
+  /** Make `id` the only selected tool and the one in the editor. */
+  function selectOnly(id: string | null): void {
+    const def = id ? tools.find((x) => x.id === id) : undefined;
+    selectedId = def ? def.id : null;
+    selection = new Set(def ? [def.id] : []);
+    currentEdit = def ? JSON.parse(JSON.stringify(def)) : null;
+  }
+
+  function visibleTools(): ToolDef[] {
+    if (!filterText) return tools;
+    return tools.filter((x) => {
+      const nameMatch = x.name.toLowerCase().includes(filterText);
+      const typeMatch =
+        x.toolType.toLowerCase().includes(filterText) ||
+        getToolTypeLabel(x.toolType).toLowerCase().includes(filterText) ||
+        TOOL_TYPE_LABELS[x.toolType].toLowerCase().includes(filterText);
+      const numMatch = x.number !== undefined && String(x.number) === filterText;
+      const diamMatch = formatLength(x.diameter, tu(x)).toLowerCase().includes(filterText);
+      return nameMatch || typeMatch || numMatch || diamMatch;
+    });
+  }
+
+  /** Click on a row: plain = select it, Ctrl/Cmd = toggle it, Shift = range from the anchor. */
+  const onItemClick = (id: string, e: MouseEvent) => {
+    saveCurrentEdit();
+    const visible = visibleTools();
+    if (e.shiftKey && selectedId) {
+      const a = visible.findIndex((x) => x.id === selectedId);
+      const b = visible.findIndex((x) => x.id === id);
+      if (a >= 0 && b >= 0) {
+        const [lo, hi] = a < b ? [a, b] : [b, a];
+        if (!(e.ctrlKey || e.metaKey)) selection.clear();
+        for (const x of visible.slice(lo, hi + 1)) selection.add(x.id);
+        selection.add(selectedId); // the anchor stays the edited tool
+        render();
+        return;
+      }
+    }
+    if (e.ctrlKey || e.metaKey) {
+      if (selection.has(id) && selection.size > 1) {
+        selection.delete(id);
+        if (selectedId === id) {
+          const next = [...selection][0];
+          selectedId = next;
+          currentEdit = JSON.parse(JSON.stringify(tools.find((x) => x.id === next)!));
+        }
+      } else if (!selection.has(id)) {
+        selection.add(id);
+        selectedId = id;
+        currentEdit = JSON.parse(JSON.stringify(tools.find((x) => x.id === id)!));
+      }
+      render();
+      return;
+    }
+    selectOnly(id);
+    render();
+  };
+
+  /** Selected ids in list order. */
+  const selectedInOrder = () => tools.filter((x) => selection.has(x.id)).map((x) => x.id);
+
+  const deleteSelected = async () => {
+    const ids = selectedInOrder();
+    if (ids.length === 0) return;
+    const first = tools.find((x) => x.id === ids[0])!;
+    const many = ids.length > 1;
+    const ok = await confirmDialog({
+      title: many ? t("toolLibrary.deleteManyConfirmTitle") : t("toolLibrary.deleteConfirmTitle"),
+      message: many
+        ? t("toolLibrary.deleteManyConfirmMessage", { count: ids.length })
+        : t("toolLibrary.deleteConfirmMessage", { name: first.name }),
+      confirmLabel: many ? t("toolLibrary.deleteMany", { count: ids.length }) : t("common.delete"),
+      danger: true,
+    });
+    if (!ok) return;
+    saveCurrentEdit();
+    // Select what takes the first deleted tool's place, as a file list does,
+    // rather than jumping back to the top.
+    const at = tools.findIndex((x) => x.id === ids[0]);
+    removeTools(ids);
+    tools = loadLibrary();
+    selectOnly(tools[Math.min(at, tools.length - 1)]?.id ?? null);
+    render();
+    listEl.focus();
+  };
+
+  /** Move the selection one place up (-1) or down (+1), past the next unselected tool. */
+  const moveSelected = (dir: -1 | 1) => {
+    saveCurrentEdit();
+    const ids = selectedInOrder();
+    if (ids.length === 0) return;
+    const rest = tools.filter((x) => !selection.has(x.id));
+    const firstAt = tools.findIndex((x) => selection.has(x.id));
+    // How many unselected tools sit above the first selected one.
+    const above = tools.slice(0, firstAt).filter((x) => !selection.has(x.id)).length;
+    const target = dir < 0 ? above - 1 : above + 1;
+    if (target < 0 || target > rest.length) return;
+    tools = moveTools(tools, ids, rest[target]?.id ?? null);
+    saveLibrary(tools);
+    render();
+  };
+
+  /** Ids being dragged within the list (null when no row drag is in progress). */
+  let dragging: string[] | null = null;
+  const dropOn = (beforeId: string | null) => {
+    if (!dragging) return;
+    saveCurrentEdit();
+    tools = moveTools(tools, dragging, beforeId);
+    saveLibrary(tools);
+    dragging = null;
+    render();
+  };
+
   const renderList = () => {
     listEl.innerHTML = "";
     if (tools.length === 0) {
@@ -445,18 +607,7 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
       return;
     }
 
-    const filteredTools = filterText
-      ? tools.filter((t) => {
-          const nameMatch = t.name.toLowerCase().includes(filterText);
-          const typeMatch =
-            t.toolType.toLowerCase().includes(filterText) ||
-            getToolTypeLabel(t.toolType).toLowerCase().includes(filterText) ||
-            TOOL_TYPE_LABELS[t.toolType].toLowerCase().includes(filterText);
-          const numMatch = t.number !== undefined && String(t.number) === filterText;
-          const diamMatch = formatLength(t.diameter, tu(t)).toLowerCase().includes(filterText);
-          return nameMatch || typeMatch || numMatch || diamMatch;
-        })
-      : tools;
+    const filteredTools = visibleTools();
 
     if (filteredTools.length === 0) {
       const empty = document.createElement("div");
@@ -481,10 +632,16 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
       item.style.display = "flex";
       item.style.flexDirection = "column";
       item.style.gap = "2px";
+      item.dataset.toolId = tDef.id;
+      item.title = t("toolLibrary.listTip");
 
-      if (tDef.id === selectedId) {
+      if (selection.has(tDef.id)) {
+        item.classList.add("selected");
+        item.setAttribute("aria-selected", "true");
         item.style.background = "var(--accent-dim)";
         item.style.color = "#fff";
+        // The tool in the editor reads strongest; the rest of a selection a step back.
+        if (tDef.id !== selectedId) item.style.opacity = "0.8";
       } else {
         item.addEventListener("mouseover", () => {
           item.style.background = "var(--panel-2)";
@@ -492,13 +649,48 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
         item.addEventListener("mouseout", () => {
           item.style.background = "transparent";
         });
-        item.addEventListener("click", () => {
-          saveCurrentEdit();
-          selectedId = tDef.id;
-          currentEdit = JSON.parse(JSON.stringify(tDef));
-          render();
-        });
       }
+      item.addEventListener("click", (e) => onItemClick(tDef.id, e));
+
+      // Drag to reorder. Dragging a selected row carries the whole selection.
+      item.draggable = true;
+      item.addEventListener("dragstart", (e) => {
+        saveCurrentEdit();
+        dragging = selection.has(tDef.id) ? selectedInOrder() : [tDef.id];
+        // Firefox starts no drag without data; the ids travel in `dragging`.
+        e.dataTransfer?.setData("text/plain", tDef.name);
+        if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+      });
+      item.addEventListener("dragend", () => {
+        dragging = null;
+        item.style.boxShadow = "";
+      });
+      // Below the row's middle drops AFTER it; above, before it.
+      const dropTarget = (e: DragEvent): string | null => {
+        const r = item.getBoundingClientRect();
+        if (r.height > 0 && e.clientY > r.top + r.height / 2) {
+          const at = tools.findIndex((x) => x.id === tDef.id);
+          return tools[at + 1]?.id ?? null;
+        }
+        return tDef.id;
+      };
+      item.addEventListener("dragover", (e) => {
+        if (!dragging) return; // a file dragged in: the dialog's import handles it
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+        item.style.boxShadow =
+          dropTarget(e) === tDef.id ? "inset 0 2px 0 var(--accent)" : "inset 0 -2px 0 var(--accent)";
+      });
+      item.addEventListener("dragleave", () => {
+        item.style.boxShadow = "";
+      });
+      item.addEventListener("drop", (e) => {
+        if (!dragging) return;
+        e.preventDefault();
+        e.stopPropagation();
+        dropOn(dropTarget(e));
+      });
 
       const nameRow = document.createElement("div");
       nameRow.style.display = "flex";
@@ -563,34 +755,65 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
 
     const tDef = currentEdit;
     const tuVal = tu(tDef);
+    const count = selection.size;
 
-    // Header actions
+    // Header actions: move the selection, delete it.
     const headerRow = document.createElement("div");
     headerRow.style.display = "flex";
     headerRow.style.justifyContent = "flex-end";
+    headerRow.style.gap = "6px";
     headerRow.style.marginBottom = "4px";
+
+    const ordered = selectedInOrder();
+    const firstAt = tools.findIndex((x) => x.id === ordered[0]);
+    const lastAt = tools.findIndex((x) => x.id === ordered[ordered.length - 1]);
+    const contiguous = lastAt - firstAt + 1 === ordered.length;
+    // A filtered list hides where "up" goes, so moving waits for the filter to clear.
+    const canMove = !filterText;
+    const moveBtn = (dir: -1 | 1) => {
+      const b = document.createElement("button");
+      b.className = "btn";
+      b.dataset.testid = dir < 0 ? "tlib-move-up" : "tlib-move-down";
+      b.textContent = dir < 0 ? "↑" : "↓";
+      const label = dir < 0 ? t("toolLibrary.moveUp") : t("toolLibrary.moveDown");
+      b.title = canMove ? label : t("toolLibrary.moveFiltered");
+      b.setAttribute("aria-label", label);
+      // At an end of the list only when the selection is one solid block there.
+      const atEnd = dir < 0 ? firstAt === 0 : lastAt === tools.length - 1;
+      b.disabled = !canMove || (atEnd && contiguous);
+      b.addEventListener("click", () => moveSelected(dir));
+      return b;
+    };
+    headerRow.appendChild(moveBtn(-1));
+    headerRow.appendChild(moveBtn(1));
 
     const delBtn = document.createElement("button");
     delBtn.className = "btn";
-    delBtn.textContent = t("toolLibrary.deleteTool");
+    delBtn.dataset.testid = "tlib-delete";
+    delBtn.textContent = count > 1 ? t("toolLibrary.deleteMany", { count }) : t("toolLibrary.deleteTool");
+    delBtn.title = t("toolLibrary.deleteTip");
     delBtn.style.color = "var(--danger)";
-    delBtn.addEventListener("click", async () => {
-      const ok = await confirmDialog({
-        title: t("toolLibrary.deleteConfirmTitle"),
-        message: t("toolLibrary.deleteConfirmMessage", { name: tDef.name }),
-        confirmLabel: t("common.delete"),
-        danger: true,
-      });
-      if (ok) {
-        removeTool(tDef.id);
-        tools = loadLibrary();
-        selectedId = tools.length > 0 ? tools[0].id : null;
-        currentEdit = selectedId ? JSON.parse(JSON.stringify(tools[0])) : null;
-        render();
-      }
-    });
+    delBtn.addEventListener("click", () => void deleteSelected());
     headerRow.appendChild(delBtn);
     editorWrap.appendChild(headerRow);
+
+    if (count > 1) {
+      // Several tools: nothing to edit as one, so say what is selected and stop.
+      const multi = document.createElement("div");
+      multi.dataset.testid = "tlib-multi";
+      multi.style.cssText = "color:var(--text-dim);font-size:12px;line-height:1.5";
+      multi.textContent = t("toolLibrary.selectedCount", { count });
+      const list = document.createElement("ul");
+      list.style.cssText = "margin:6px 0 0;padding-left:18px;color:var(--text)";
+      for (const id of ordered) {
+        const li = document.createElement("li");
+        li.textContent = tools.find((x) => x.id === id)?.name ?? id;
+        list.appendChild(li);
+      }
+      multi.appendChild(list);
+      editorWrap.appendChild(multi);
+      return;
+    }
 
     const makeField = (label: string, control: HTMLElement) => {
       const f = document.createElement("div");
@@ -607,35 +830,57 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
     nameInp.type = "text";
     nameInp.className = "dim";
     nameInp.value = tDef.name;
+    const savedName = tDef.name;
     nameInp.addEventListener("input", () => {
       tDef.name = nameInp.value;
       renderList();
     });
+    // A blank name leaves an empty row nobody can find; put the old one back.
+    nameInp.addEventListener("change", () => {
+      if (nameInp.value.trim() === "") {
+        nameInp.value = savedName;
+        tDef.name = savedName;
+        renderList();
+      }
+    });
     editorWrap.appendChild(makeField(t("toolLibrary.name"), nameInp));
 
-    // Tool number. Its own input rather than `numField` below, because that one
-    // cannot express "no number": it writes only on a finite parse, so clearing
-    // the box would silently keep the old slot. Blank has to mean unassigned.
+    // Tool number. Its own input rather than `numField` below: blank has to mean
+    // unassigned, and it is a whole number. A text box, for the same reason as
+    // the others: a number input reads "abc" or "1/8" as "", which used to
+    // UNASSIGN the tool without a word.
     const numInp = document.createElement("input");
-    numInp.type = "number";
+    numInp.type = "text";
+    numInp.inputMode = "numeric";
+    numInp.autocomplete = "off";
     numInp.className = "dim";
-    numInp.min = "1";
-    numInp.step = "1";
     numInp.dataset.testid = "tlib-number";
     numInp.placeholder = t("toolLibrary.unassigned");
     numInp.value = typeof tDef.number === "number" ? String(tDef.number) : "";
     numInp.title = t("toolLibrary.toolNumberTip");
+    const numFieldEl = makeField(t("toolLibrary.toolNumber"), numInp);
     const commitNumber = () => {
       const raw = numInp.value.trim();
-      const v = raw === "" ? undefined : Math.round(parseFloat(raw));
-      tDef.number = v !== undefined && Number.isFinite(v) && v >= 1 ? v : undefined;
+      numFieldEl.querySelector(".tlib-field-error")?.remove();
+      if (raw !== "" && (!/^\d+$/.test(raw) || parseInt(raw, 10) < 1)) {
+        numInp.setAttribute("aria-invalid", "true");
+        const err = document.createElement("div");
+        err.className = "tlib-field-error";
+        err.setAttribute("role", "alert");
+        err.textContent = t("toolLibrary.invalidToolNumber", { value: raw });
+        numFieldEl.appendChild(err);
+        return;
+      }
+      const v = raw === "" ? undefined : parseInt(raw, 10);
+      numInp.removeAttribute("aria-invalid");
+      tDef.number = v;
       // Write through before re-rendering: the sidebar reads `tools`, not the
       // edit copy, so a badge or a duplicate flag would otherwise lag a click.
       saveCurrentEdit();
       render();
     };
     numInp.addEventListener("change", commitNumber);
-    editorWrap.appendChild(makeField(t("toolLibrary.toolNumber"), numInp));
+    editorWrap.appendChild(numFieldEl);
 
     // Sharing a number is the one library mistake that reaches the machine: the
     // post emits a tool change only where the number CHANGES, so the program
@@ -707,17 +952,42 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
     editorWrap.appendChild(diagramBox);
 
     // Numeric inputs helper. `live` fields also redraw the diagram as you type.
+    //
+    // Every field says what it accepts. A value outside that range is refused
+    // with a message, never stored: a zero diameter or feed, a negative safe Z, a
+    // 200° V angle all used to be taken silently and only met again in the post
+    // or the preview — or at the machine.
+    type FieldOpts = {
+      live?: boolean;
+      conv?: "len" | "feed";
+      /** Smallest allowed value, in the STORED unit (mm, mm/min, rpm, degrees). */
+      min?: number;
+      /** `min` itself is not allowed (must be greater). */
+      minExclusive?: boolean;
+      /** Largest allowed value, exclusive. */
+      maxExclusive?: number;
+      /** Blank clears the field (`clear` is called) instead of being an error. */
+      clear?: () => void;
+      testid?: string;
+    };
     const numField = (
       label: string,
       get: () => number | undefined,
       set: (v: number) => void,
-      live = false,
-      unitConv?: "len" | "feed",
+      opts: FieldOpts = {},
     ) => {
+      const { live = false, conv: unitConv } = opts;
+      // Text, not type=number: a number input cannot hold 1/8 or 1/8", and what
+      // it did with them depended on the browser — read as "" (the old value
+      // silently stayed) or, through parseFloat, as 1.
       const inp = document.createElement("input");
-      inp.type = "number";
+      inp.type = "text";
+      inp.inputMode = "decimal";
+      inp.autocomplete = "off";
+      inp.spellcheck = false;
       inp.className = "dim";
-      inp.step = "any";
+      if (opts.testid) inp.dataset.testid = opts.testid;
+      if (opts.clear) inp.placeholder = t("toolLibrary.notSet");
 
       const toView = (v: number): string =>
         unitConv === "feed"
@@ -725,24 +995,88 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
           : unitConv === "len"
             ? lenView(v, tuVal)
             : String(v);
-      const toModel = (v: number) => (unitConv ? toMM(v, tuVal) : v);
+      // The stored value for what is typed, or null if it cannot be read. A length
+      // takes a unit and a fraction (1/8, 1/8", 3 1/4in, 3.175mm) through the same
+      // reader as every length box in the editor; anything else takes a plain
+      // number or a fraction, in the field's own unit.
+      const read = (raw: string): number | null => {
+        if (unitConv === "len") return parseLength(raw, tuVal);
+        const v = parseNumberOrFraction(raw.trim().replace(/(\d),(\d)/g, "$1.$2"));
+        return v === null ? null : unitConv ? toMM(v, tuVal) : v;
+      };
+      const inRange = (v: number): boolean => {
+        if (!Number.isFinite(v)) return false;
+        if (opts.min !== undefined && (opts.minExclusive ? v <= opts.min : v < opts.min)) return false;
+        if (opts.maxExclusive !== undefined && v >= opts.maxExclusive) return false;
+        return true;
+      };
+      /** What the field accepts, said in the field's own unit. */
+      const rangeText = (): string => {
+        const shown = (v: number) => (unitConv ? toView(v).replace(/\.?0+$/, "") : String(v));
+        if (opts.min !== undefined && opts.maxExclusive !== undefined)
+          return t("toolLibrary.rangeBetween", { min: shown(opts.min), max: shown(opts.maxExclusive) });
+        if (opts.min !== undefined)
+          return opts.minExclusive
+            ? t("toolLibrary.rangeAbove", { min: shown(opts.min) })
+            : t("toolLibrary.rangeAtLeast", { min: shown(opts.min) });
+        return "";
+      };
 
       const current = get();
       inp.value = current !== undefined ? toView(current) : "";
 
+      const field = makeField(label, inp);
+      const showError = (message: string | null) => {
+        field.querySelector(".tlib-field-error")?.remove();
+        if (message === null) {
+          inp.removeAttribute("aria-invalid");
+          return;
+        }
+        inp.setAttribute("aria-invalid", "true");
+        const err = document.createElement("div");
+        err.className = "tlib-field-error";
+        err.setAttribute("role", "alert");
+        err.textContent = message;
+        field.appendChild(err);
+      };
+
       inp.addEventListener("change", () => {
-        const v = parseFloat(inp.value);
-        if (Number.isFinite(v)) set(toModel(v));
+        const raw = inp.value.trim();
+        if (raw === "" && opts.clear) {
+          showError(null);
+          opts.clear();
+          return;
+        }
+        const v = read(raw);
+        // Say so and keep the text, so it can be fixed; the tool is unchanged.
+        if (v === null || !Number.isFinite(v)) {
+          showError(
+            unitConv === "len"
+              ? t("toolLibrary.invalidLength", { value: raw })
+              : t("toolLibrary.invalidNumber", { value: raw }),
+          );
+          return;
+        }
+        if (!inRange(v)) {
+          showError(t("toolLibrary.outOfRange", { value: raw, range: rangeText() }));
+          return;
+        }
+        showError(null);
+        set(v);
+        // Show what it was read as: 1/8" in a mm tool becomes 3.18.
+        const now = get();
+        if (now !== undefined) inp.value = toView(now);
+        if (live) redrawDiagram();
       });
       if (live)
         inp.addEventListener("input", () => {
-          const v = parseFloat(inp.value);
-          if (Number.isFinite(v)) {
-            set(toModel(v));
+          const v = read(inp.value);
+          if (v !== null && inRange(v)) {
+            set(v);
             redrawDiagram();
           }
         });
-      return makeField(label, inp);
+      return field;
     };
 
     editorWrap.appendChild(
@@ -753,8 +1087,7 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
           tDef.diameter = v;
           renderList();
         },
-        true,
-        "len",
+        { live: true, conv: "len", min: 0, minExclusive: true },
       ),
     );
 
@@ -766,7 +1099,8 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
           (v) => {
             tDef.vAngle = v;
           },
-          true,
+          // An included angle: 0 is a needle, 180 is flat. Neither cuts a V.
+          { live: true, min: 0, minExclusive: true, maxExclusive: 180 },
         ),
       );
       editorWrap.appendChild(
@@ -776,8 +1110,8 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
           (v) => {
             tDef.tipDiameter = v;
           },
-          true,
-          "len",
+          // 0 is a sharp tip, which is a real V-bit.
+          { live: true, conv: "len", min: 0 },
         ),
       );
     }
@@ -789,7 +1123,7 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
           (v) => {
             tDef.tipAngle = v;
           },
-          true,
+          { live: true, min: 0, minExclusive: true, maxExclusive: 180 },
         ),
       );
     }
@@ -803,6 +1137,8 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
         (v) => {
           tDef.spindleSpeed = Math.round(v);
         },
+        // 0 is allowed, as the format allows it: a drag knife or a hand-started spindle.
+        { min: 0 },
       ),
     );
     editorWrap.appendChild(
@@ -812,8 +1148,7 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
         (v) => {
           tDef.feedrate = v;
         },
-        false,
-        "feed",
+        { conv: "feed", min: 0, minExclusive: true },
       ),
     );
     editorWrap.appendChild(
@@ -823,8 +1158,28 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
         (v) => {
           tDef.plungeRate = v;
         },
-        false,
-        "feed",
+        { conv: "feed", min: 0, minExclusive: true },
+      ),
+    );
+    // Pass depth, carried into a toolpath when this tool is loaded into it, as
+    // Vectric's and Fusion's tool databases do. Optional: blank leaves the
+    // toolpath's own step down alone.
+    editorWrap.appendChild(
+      numField(
+        t("toolLibrary.stepdown", { unit: tuVal }),
+        () => tDef.stepdown,
+        (v) => {
+          tDef.stepdown = v;
+        },
+        {
+          conv: "len",
+          min: 0,
+          minExclusive: true,
+          testid: "tlib-stepdown",
+          clear: () => {
+            delete tDef.stepdown;
+          },
+        },
       ),
     );
     editorWrap.appendChild(
@@ -834,8 +1189,8 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
         (v) => {
           tDef.safeZ = v;
         },
-        false,
-        "len",
+        // Above the stock top: a retract at or below it drags the cutter through the work.
+        { conv: "len", min: 0, minExclusive: true },
       ),
     );
   };
