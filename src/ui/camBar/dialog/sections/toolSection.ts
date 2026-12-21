@@ -624,7 +624,7 @@ export function buildToolSection(
     // The user's own tool of that type, when the library has one: a V-bit
     // invented from the end mill's numbers kept the end mill's T-number, two
     // cutters on one number, which pre-flight then had to catch.
-    const lib = firstToolOfType(libraryInJob(loadLibrary(), doc.tools), t);
+    const lib = firstToolOfType(libraryInJob(loadLibrary(), doc.tools), t, doc.displayUnit);
     if (lib) {
       if (!displaced) displaced = snapshotTool();
       forcedToolId = lib.id;

@@ -180,7 +180,10 @@ ticked. `targets` are handles this run drew.
 
 Each toolpath runs a tool from the user's tool library: the one of the right
 type closest to `toolDiameter` and no wider than `maxToolDiameter`, or for
-`drill` a drill bit of exactly the hole's size. It takes that tool's feeds
+`drill` a drill bit of exactly the hole's size. A tool in the unit the user
+draws in comes first, so `toolDiameter: 6` gets a 1/4" end mill in an inch job
+and a 6 mm one in a metric job; a tool in the other unit is used only when none
+in theirs fits. It takes that tool's feeds
 and its T-number, unless another cutter in the user's job already holds that
 number, and then one nothing else uses. A `stepdown` you give still wins over the tool's.
 If the library has nothing that fits, the toolpath uses a cutter of

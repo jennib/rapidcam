@@ -46,7 +46,14 @@ describe("deleting tools", () => {
 
   test("several at once", () => {
     removeTools(["builtin-em-3175", "builtin-em-635", "builtin-vbit-60"]);
-    expect(ids()).toEqual(["builtin-vbit-90", "builtin-bn-3", "builtin-tbn-1", "builtin-drill-3"]);
+    expect(ids()).toEqual([
+      "builtin-vbit-90",
+      "builtin-bn-3",
+      "builtin-tbn-1",
+      "builtin-drill-3",
+      "builtin-em-3",
+      "builtin-em-6",
+    ]);
   });
 
   test("a built-in the library has never seen is still added", () => {
@@ -145,7 +152,7 @@ describe("Tool Library dialog", () => {
     expect(del.textContent).toMatch(/4/);
     click(del);
     await confirmYes();
-    expect(ids()).toEqual(["builtin-bn-3", "builtin-tbn-1", "builtin-drill-3"]);
+    expect(ids()).toEqual(["builtin-bn-3", "builtin-tbn-1", "builtin-drill-3", "builtin-em-3", "builtin-em-6"]);
   });
 
   test("Move up / Move down reorder the library", () => {
@@ -276,7 +283,7 @@ describe("Tool Library dialog: keyboard", () => {
   test("Ctrl+A selects every tool; the Delete key deletes the selection", async () => {
     openToolLibraryDialog("mm");
     key("a", { ctrlKey: true });
-    expect(document.querySelectorAll(".tlib-list-item.selected")).toHaveLength(7);
+    expect(document.querySelectorAll(".tlib-list-item.selected")).toHaveLength(9);
     key("Delete");
     await confirmYes();
     expect(ids()).toEqual([]);
