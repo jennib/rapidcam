@@ -15,11 +15,15 @@ import { beforeEach, expect, test } from "vitest";
 import { CADDocument } from "../src/model/document";
 import { CircleEntity, RectEntity } from "../src/model/entities";
 import { mountCamBar } from "./support/camBar";
+import { libraryWithoutEndMills } from "./support/library";
 
 // Each test opens its own dialog; without this `querySelector(".tp-dialog")`
 // finds the PREVIOUS test's dialog, bound to a different document.
 beforeEach(() => {
   document.body.innerHTML = "";
+  // Every diameter below is typed in millimetres, into the ⌀6 mm cutter's row.
+  // The library's 1/8" end mill reads in inches, where "6" is six inches.
+  libraryWithoutEndMills();
 });
 
 /** A 60×24 tag with a ⌀6 keyring hole — the reported design, reduced. */

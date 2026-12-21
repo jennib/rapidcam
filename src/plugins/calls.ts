@@ -276,6 +276,11 @@ function opSpec(v: unknown): OpSpec {
     if (tool <= 0) fail("suggestOp toolDiameter must be above 0");
     spec.toolDiameter = tool;
   }
+  const widest = optNum(o.maxToolDiameter, "suggestOp maxToolDiameter");
+  if (widest !== undefined) {
+    if (widest <= 0) fail("suggestOp maxToolDiameter must be above 0");
+    spec.maxToolDiameter = widest;
+  }
   if (o.tabs === false) spec.tabs = false;
   return spec;
 }

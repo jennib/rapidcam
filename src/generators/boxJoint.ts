@@ -94,6 +94,7 @@ export const boxJoint: Generator = {
       depth: "through",
       cornerStyle: "dogbone",
       toolDiameter: Math.min(6, w),
+      maxToolDiameter: w,
     });
     return [panel];
   },

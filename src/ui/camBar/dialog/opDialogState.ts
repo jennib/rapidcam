@@ -16,7 +16,14 @@ import type {
   ToolDef,
   ToolType,
 } from "../../../cam/types";
-import { DEFAULTS, opSeedDefaults } from "../../../cam/types";
+import { DEFAULTS, opSeedDefaults, resolveOpTool } from "../../../cam/types";
+import {
+  adoptTool,
+  firstToolOfType,
+  libraryInJob,
+  pickLibraryTool,
+  toolNumberInJob,
+} from "../../../cam/toolPick";
 import { heightfieldMeta } from "../../../core/imageManager";
 import type { Vec2 } from "../../../core/vec2";
 import type { Unit } from "../../../core/units";
@@ -281,10 +288,137 @@ function resolveToolUnit(toolId: string | undefined, doc: CADDocument): Unit {
   return doc.displayUnit;
 }
 
+/** The cutter a NEW toolpath starts with: a {@link ToolState}'s tool fields, plus the pass depth a library tool carries. */
+export interface StartingTool {
+  toolId?: string;
+  toolUnit?: Unit;
+  toolType: ToolType;
+  toolNumber: number;
+  diameter: number;
+  vAngle: number;
+  tipDiameter: number;
+  tipAngle: number;
+  feedrate: number;
+  plungeRate: number;
+  spindleSpeed: number;
+  safeZ: number;
+  stepdown?: number;
+}
+
+/**
+ * A library tool as a starting tool: the job's copy of it (added if the job has
+ * none, so the link resolves), on the number `toolNumberInJob` gives it.
+ * `avoid` is a number another stage of this same toolpath already holds.
+ */
+function fromLibrary(
+  doc: CADDocument,
+  picked: ToolDef,
+  library: readonly ToolDef[],
+  avoid?: number,
+): StartingTool {
+  const tool = adoptTool(doc.tools, picked);
+  const vAngle = tool.vAngle ?? DEFAULTS.vAngle;
+  const tipDiameter = tool.tipDiameter ?? DEFAULTS.tipDiameter;
+  const shape = { toolId: tool.id, toolType: tool.toolType, diameter: tool.diameter, vAngle, tipDiameter };
+  let toolNumber = toolNumberInJob(shape, tool.number, doc.operations, doc.tools, library);
+  if (toolNumber === avoid) {
+    const others = doc.operations.map((o) => o.toolNumber).concat(avoid);
+    toolNumber = 1;
+    while (others.includes(toolNumber) || library.some((t) => t.number === toolNumber)) toolNumber++;
+  }
+  return {
+    toolId: tool.id,
+    toolUnit: tool.unit,
+    toolType: tool.toolType,
+    toolNumber,
+    diameter: tool.diameter,
+    vAngle,
+    tipDiameter,
+    tipAngle: tool.tipAngle ?? DEFAULTS.tipAngle,
+    feedrate: tool.feedrate,
+    plungeRate: tool.plungeRate,
+    spindleSpeed: tool.spindleSpeed,
+    safeZ: tool.safeZ,
+    stepdown: typeof tool.stepdown === "number" && tool.stepdown > 0 ? tool.stepdown : undefined,
+  };
+}
+
+/**
+ * The tool a new toolpath of this type starts with, or undefined to keep the
+ * built-in default.
+ *
+ * The last toolpath's tool, as Fusion and Carbide Create do: the bit already in
+ * the spindle is the likeliest one for the next cut, and keeping it costs no
+ * tool change. Only one of the type this toolpath needs, though: a pocket after
+ * a V-carve must not inherit the V-bit, which every downstream check would let
+ * through (see `onReleaseToolType`). With no such toolpath yet, the library's
+ * tool of that type the user numbered first. Either way a real tool, linked,
+ * with its own T-number: before this every new toolpath was a ⌀6 end mill on T1,
+ * whatever T1 was, and pre-flight caught the clash in four benchmark jobs of six.
+ */
+export function startingTool(
+  doc: CADDocument,
+  toolType: ToolType,
+  library?: readonly ToolDef[],
+): StartingTool | undefined {
+  if (doc.isLaser || doc.isTufting) return undefined;
+  for (let i = doc.operations.length - 1; i >= 0; i--) {
+    const raw = doc.operations[i];
+    if (raw.type === "drag-knife") continue;
+    const op = resolveOpTool(raw, doc.tools);
+    if (op.toolType !== toolType) continue;
+    const linked = raw.toolId ? doc.tools.find((td) => td.id === raw.toolId) : undefined;
+    return {
+      toolId: linked?.id,
+      toolUnit: linked?.unit,
+      toolType: op.toolType,
+      toolNumber: raw.toolNumber,
+      diameter: op.diameter,
+      vAngle: op.vAngle ?? DEFAULTS.vAngle,
+      tipDiameter: op.tipDiameter ?? DEFAULTS.tipDiameter,
+      tipAngle: op.tipAngle ?? DEFAULTS.tipAngle,
+      feedrate: op.feedrate,
+      plungeRate: op.plungeRate,
+      spindleSpeed: op.spindleSpeed ?? DEFAULTS.spindleSpeed,
+      safeZ: op.safeZ ?? DEFAULTS.safeZ,
+    };
+  }
+  if (!library) return undefined;
+  const tool = firstToolOfType(libraryInJob(library, doc.tools), toolType);
+  return tool ? fromLibrary(doc, tool, library) : undefined;
+}
+
+/**
+ * A new relief's roughing tool from the library: the end mill closest to
+ * `preferred` (twice the finisher). Undefined without a library, or with no end
+ * mill in it, keeping the derived default below.
+ */
+function roughingTool(
+  doc: CADDocument,
+  preferred: number,
+  finishNumber: number,
+  library?: readonly ToolDef[],
+): StartingTool | undefined {
+  if (!library || doc.isLaser || doc.isTufting) return undefined;
+  const tool = pickLibraryTool(libraryInJob(library, doc.tools), {
+    toolType: "end-mill",
+    preferred,
+    max: Number.POSITIVE_INFINITY,
+  });
+  // Never the finisher's number: the post changes tools only where it changes.
+  return tool ? fromLibrary(doc, tool, library, finishNumber) : undefined;
+}
+
+/**
+ * `library` is the user's tool library, for a NEW toolpath's first tool
+ * ({@link startingTool}). Absent, a new toolpath starts with the built-in
+ * default cutter, as it always did; editing never reads it.
+ */
 export function createInitialOpState(
   existing: CAMOperation | null,
   doc: CADDocument,
   preSelectedEnts: Entity[],
+  library?: readonly ToolDef[],
 ): OpState {
   const isLaser = doc.isLaser;
   // Every default below comes from here rather than DEFAULTS directly, so a new
@@ -315,36 +449,44 @@ export function createInitialOpState(
         : findReliefPair(existing, doc)
       : null;
 
+  // A relief finish needs a depth-shaping bit, so a new one defaults to a
+  // ball-nose rather than the flat end mill (which carves nothing).
+  const newType: ToolType =
+    !isLaser &&
+    (initialCombo === "engrave" || initialCombo === "relief") &&
+    preSelectedEnts.some((e) => e instanceof RasterImageEntity)
+      ? "ball-nose"
+      : seed.toolType;
+  const start = existing ? undefined : startingTool(doc, newType, library);
+  // For every new toolpath, not only one that opens as a relief: the type list
+  // can switch to relief later, and the rough stage below is built once.
+  const roughStart = existing
+    ? undefined
+    : roughingTool(doc, (start?.diameter ?? seed.diameter) * 2, start?.toolNumber ?? seed.toolNumber, library);
+
   return {
     name: finish?.name ?? autoOpName(initialCombo, doc),
     combo: initialCombo,
     editingOpId: finish?.id ?? null,
-    toolId: finish?.toolId,
-    toolUnit: resolveToolUnit(finish?.toolId, doc),
-    // A relief finish needs a depth-shaping bit, so a new one defaults to a
-    // ball-nose rather than the flat end mill (which carves nothing). Done here
-    // so the tool selector reflects it on open.
-    toolType: (finish?.toolType ??
-      (!isLaser &&
-      (initialCombo === "engrave" || initialCombo === "relief") &&
-      preSelectedEnts.some((e) => e instanceof RasterImageEntity)
-        ? "ball-nose"
-        : seed.toolType)) as ToolType,
-    toolNumber: finish?.toolNumber ?? seed.toolNumber,
-    diameter: finish?.diameter ?? seed.diameter,
-    vAngle: finish?.vAngle ?? seed.vAngle,
-    tipDiameter: finish?.tipDiameter ?? seed.tipDiameter,
-    tipAngle: finish?.tipAngle ?? seed.tipAngle,
-    feedrate: finish?.feedrate ?? seed.feedrate,
-    plungeRate: finish?.plungeRate ?? seed.plungeRate,
-    spindleSpeed: finish?.spindleSpeed ?? seed.spindleSpeed,
-    safeZ: finish?.safeZ ?? seed.safeZ,
+    toolId: finish?.toolId ?? start?.toolId,
+    toolUnit: resolveToolUnit(finish?.toolId ?? start?.toolId, doc),
+    // Done here so the tool selector reflects it on open.
+    toolType: (finish?.toolType ?? start?.toolType ?? newType) as ToolType,
+    toolNumber: finish?.toolNumber ?? start?.toolNumber ?? seed.toolNumber,
+    diameter: finish?.diameter ?? start?.diameter ?? seed.diameter,
+    vAngle: finish?.vAngle ?? start?.vAngle ?? seed.vAngle,
+    tipDiameter: finish?.tipDiameter ?? start?.tipDiameter ?? seed.tipDiameter,
+    tipAngle: finish?.tipAngle ?? start?.tipAngle ?? seed.tipAngle,
+    feedrate: finish?.feedrate ?? start?.feedrate ?? seed.feedrate,
+    plungeRate: finish?.plungeRate ?? start?.plungeRate ?? seed.plungeRate,
+    spindleSpeed: finish?.spindleSpeed ?? start?.spindleSpeed ?? seed.spindleSpeed,
+    safeZ: finish?.safeZ ?? start?.safeZ ?? seed.safeZ,
     depth:
       (finish?.type === "drag-knife" ? undefined : finish?.depth) ??
       modelDepth(preSelectedEnts) ??
       seed.depth,
     startDepth: finish?.startDepth ?? seed.startDepth,
-    stepdown: finish?.stepdown ?? seed.stepdown,
+    stepdown: finish?.stepdown ?? start?.stepdown ?? seed.stepdown,
     peckDepth: finish?.peckDepth ?? seed.peckDepth,
     pocketBoundaryMode: (finish?.regions?.length ? "regions" : "entities") as
       | "regions"
@@ -445,9 +587,9 @@ export function createInitialOpState(
     // relief carries the existing rough op's values; otherwise these are the
     // default rough tool's.
     reliefRough: {
-      toolId: rough?.toolId,
-      toolUnit: resolveToolUnit(rough?.toolId, doc),
-      toolType: (rough?.toolType ?? "end-mill") as ToolType,
+      toolId: rough?.toolId ?? roughStart?.toolId,
+      toolUnit: resolveToolUnit(rough?.toolId ?? roughStart?.toolId, doc),
+      toolType: (rough?.toolType ?? roughStart?.toolType ?? "end-mill") as ToolType,
       // Derived from the FINISH tool, never from DEFAULTS, because both stages
       // defaulting to DEFAULTS is what made them collide. A relief job is two
       // physical tools, and `gcode.ts` emits a tool change only where
@@ -456,21 +598,23 @@ export function createInitialOpState(
       // ball-nose finish with no pause and no warning. `checkMissingToolChange`
       // cannot catch it either: with one number there is no manual-change marker
       // to find.
-      toolNumber: rough?.toolNumber ?? (finish?.toolNumber ?? seed.toolNumber) + 1,
+      // A library rougher has its own number, which is the answer to that.
+      toolNumber:
+        rough?.toolNumber ?? roughStart?.toolNumber ?? (finish?.toolNumber ?? start?.toolNumber ?? seed.toolNumber) + 1,
       // Twice the finisher. Roughing exists to move bulk, and a rougher the same
       // size as the finish tool also makes the stock model degenerate — the
       // opening it leaves is the one the finish would have cut anyway, so there
       // is nothing for the finish to skip. 2x matches the tier's own advice
       // (Easel pairs a 1/4in or 1/8in rougher with a 1/8in ball nose).
-      diameter: rough?.diameter ?? (finish?.diameter ?? seed.diameter) * 2,
-      vAngle: rough?.vAngle ?? seed.vAngle,
-      tipDiameter: rough?.tipDiameter ?? seed.tipDiameter,
-      tipAngle: rough?.tipAngle ?? seed.tipAngle,
-      feedrate: rough?.feedrate ?? seed.feedrate,
-      plungeRate: rough?.plungeRate ?? seed.plungeRate,
-      spindleSpeed: rough?.spindleSpeed ?? seed.spindleSpeed,
-      safeZ: rough?.safeZ ?? seed.safeZ,
-      stepdown: rough?.stepdown ?? seed.stepdown,
+      diameter: rough?.diameter ?? roughStart?.diameter ?? (finish?.diameter ?? start?.diameter ?? seed.diameter) * 2,
+      vAngle: rough?.vAngle ?? roughStart?.vAngle ?? seed.vAngle,
+      tipDiameter: rough?.tipDiameter ?? roughStart?.tipDiameter ?? seed.tipDiameter,
+      tipAngle: rough?.tipAngle ?? roughStart?.tipAngle ?? seed.tipAngle,
+      feedrate: rough?.feedrate ?? roughStart?.feedrate ?? seed.feedrate,
+      plungeRate: rough?.plungeRate ?? roughStart?.plungeRate ?? seed.plungeRate,
+      spindleSpeed: rough?.spindleSpeed ?? roughStart?.spindleSpeed ?? seed.spindleSpeed,
+      safeZ: rough?.safeZ ?? roughStart?.safeZ ?? seed.safeZ,
+      stepdown: rough?.stepdown ?? roughStart?.stepdown ?? seed.stepdown,
       stepover: rough?.stepover ?? seed.stepover,
       finishAllowance: rough?.finishAllowance ?? seed.finishAllowance,
       rampAngle: rough?.rampAngle,

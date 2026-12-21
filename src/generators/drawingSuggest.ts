@@ -27,7 +27,8 @@
 import { collectClosedLoops, type RegionLoop } from "../cam/loops";
 import { offsetPolygons } from "../cam/offset";
 import { interiorPoint } from "../cam/regions";
-import { type CAMOperation, DEFAULTS } from "../cam/types";
+import { libraryInJob, pickLibraryTool } from "../cam/toolPick";
+import { type CAMOperation, DEFAULTS, type ToolDef } from "../cam/types";
 import { pointInPolygon } from "../core/polygon";
 import type { CADDocument } from "../model/document";
 import {
@@ -80,6 +81,8 @@ interface Proposal {
   kind: OpSuggestion["kind"];
   ids: string[];
   toolDiameter: number;
+  /** A hole: whether a cutter of this diameter gets into it at all. */
+  fits?: (diameter: number) => boolean;
 }
 
 /** Unsigned area of a ring, by the shoelace formula. */
@@ -127,13 +130,20 @@ export function textVCarveOp(
   doc: CADDocument,
   name: string,
   entityIds: string[],
+  library?: readonly ToolDef[],
 ): CAMOperation | null {
-  const op = buildOp(doc, { name, kind: "engrave", depth: LETTERING_DEPTH_MM }, entityIds);
+  const op = buildOp(doc, { name, kind: "engrave", depth: LETTERING_DEPTH_MM }, entityIds, {
+    library,
+    toolType: "v-bit",
+  });
   if (!op) return null;
   op.type = "vcarve";
   op.toolType = "v-bit";
-  op.vAngle = DEFAULTS.vAngle;
-  op.tipDiameter = DEFAULTS.tipDiameter;
+  // The library's V-bit brings its own angle and tip; only an invented one needs them.
+  if (!op.toolId) {
+    op.vAngle = DEFAULTS.vAngle;
+    op.tipDiameter = DEFAULTS.tipDiameter;
+  }
   return op;
 }
 
@@ -142,7 +152,11 @@ function diameterLabel(d: number): string {
   return String(Math.round(d * 100) / 100);
 }
 
-export function suggestDrawingOps(doc: CADDocument): DrawingSuggestions {
+/**
+ * `library` is the user's tool library: each proposed toolpath runs the library
+ * tool that fits it (cam/toolPick.ts). Absent, they use the default cutters.
+ */
+export function suggestDrawingOps(doc: CADDocument, library?: readonly ToolDef[]): DrawingSuggestions {
   // Mill rules only: a laser and a tufting gun have their own toolpath types.
   if (doc.isLaser || doc.isTufting) return { ops: [], skipped: [] };
 
@@ -163,8 +177,13 @@ export function suggestDrawingOps(doc: CADDocument): DrawingSuggestions {
     for (const id of entityIds) accounted.add(id);
   };
   const proposals: Proposal[] = [];
-  const propose = (kind: OpSuggestion["kind"], ids: string[], toolDiameter: number) => {
-    proposals.push({ kind, ids, toolDiameter });
+  const propose = (
+    kind: OpSuggestion["kind"],
+    ids: string[],
+    toolDiameter: number,
+    fits?: (diameter: number) => boolean,
+  ) => {
+    proposals.push(fits ? { kind, ids, toolDiameter, fits } : { kind, ids, toolDiameter });
     for (const id of ids) accounted.add(id);
   };
 
@@ -231,11 +250,23 @@ export function suggestDrawingOps(doc: CADDocument): DrawingSuggestions {
     // Any other hole, or a round one too big to drill, is cut as an inside profile.
     // The cutter's centre runs inset from the hole's edge by its radius, so an
     // empty result means the hole is too small to take the cutter at all.
-    if (offsetPolygons([L.verts], -DEFAULTS.diameter / 2).length === 0) {
+    // A library end mill that gets in counts too: a 1/8" bit cuts a hole the
+    // default 6 mm cutter cannot.
+    const fitsHole = (d: number) => offsetPolygons([L.verts], -d / 2).length > 0;
+    const libraryFits =
+      !!library &&
+      // The same view buildOp picks from, or this could promise a tool it won't get.
+      !!pickLibraryTool(libraryInJob(library, doc.tools), {
+        toolType: "end-mill",
+        preferred: DEFAULTS.diameter,
+        max: Number.POSITIVE_INFINITY,
+        fits: fitsHole,
+      });
+    if (!fitsHole(DEFAULTS.diameter) && !libraryFits) {
       skip(L.ids, "tooSmall", DEFAULTS.diameter);
       continue;
     }
-    propose("profile-inside", L.ids, DEFAULTS.diameter);
+    propose("profile-inside", L.ids, DEFAULTS.diameter, fitsHole);
   }
 
   // Whatever no rule placed: open lines and arcs that never closed, and any shape
@@ -246,7 +277,7 @@ export function suggestDrawingOps(doc: CADDocument): DrawingSuggestions {
   const ops: CAMOperation[] = [];
   let letters = 0;
   for (const id of lettering) {
-    const op = textVCarveOp(doc, `Lettering ${++letters} — V-carve`, [id]);
+    const op = textVCarveOp(doc, `Lettering ${++letters} — V-carve`, [id], library);
     if (op) ops.push(op);
   }
 
@@ -259,12 +290,21 @@ export function suggestDrawingOps(doc: CADDocument): DrawingSuggestions {
     else name = `Outline ${++outlines} — Profile (outside)`;
     const op = buildOp(
       doc,
-      { name, kind: p.kind, depth: "through", toolDiameter: p.toolDiameter },
+      {
+        name,
+        kind: p.kind,
+        depth: "through",
+        toolDiameter: p.toolDiameter,
+        // An outline puts no limit on the cutter; a hole's is `fits`. A drill
+        // must be the hole's size, which the picker holds it to anyway.
+        ...(p.kind === "drill" ? {} : { maxToolDiameter: Number.POSITIVE_INFINITY }),
+      },
       p.ids,
+      { library, fits: p.fits },
     );
     if (op) ops.push(op);
   }
   orderInsideOut(ops, doc);
-  assignToolNumbers(doc, ops);
+  assignToolNumbers(doc, ops, library);
   return { ops, skipped };
 }

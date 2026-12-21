@@ -245,8 +245,21 @@ export interface OpSuggestion {
   cornerStyle?: "dogbone" | "tbone";
   /** Per-pass stepdown override (mm); omitted = host default. */
   stepdown?: number;
-  /** Tool-diameter override (mm), e.g. clamped small for a narrow bore. */
+  /**
+   * The cutter this cut is planned for, mm, e.g. clamped small for a narrow
+   * bore; for a drill, the hole. Inserted from the app, the toolpath runs the
+   * user's library tool of that type closest to it (cam/toolPick.ts), never
+   * wider than {@link maxToolDiameter}; with no library tool that fits, a cutter
+   * this size.
+   */
   toolDiameter?: number;
+  /**
+   * The widest cutter the cut can take at all, mm: the slot a finger has to fit,
+   * the groove a panel drops into. Lets a library tool a little wider than
+   * `toolDiameter` be chosen where the geometry allows it. Omitted = `toolDiameter`
+   * is the limit, which is always safe and sometimes needlessly small.
+   */
+  maxToolDiameter?: number;
   /**
    * Set false to opt out of the automatic hold-down tabs a through outside
    * profile gets by default (e.g. a vacuum-table generator).

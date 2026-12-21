@@ -173,6 +173,8 @@ export const shelf: Generator = {
       depth: -Math.abs(dadoDepth),
       cornerStyle: "dogbone",
       toolDiameter: Math.max(1, Math.min(6, t)),
+      // Just under the dado, which is t + clearance wide.
+      maxToolDiameter: t + clearance - 0.01,
     });
 
     s.suggestOp({

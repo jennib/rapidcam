@@ -68,6 +68,10 @@ export const StorageKeys = {
    *  it the backfill ran on EVERY load, so clearing a built-in's Tool # (blank =
    *  unassigned) was undone the moment the library was read again. */
   toolLibraryNumbersBackfilled: "rcam:tool-library-numbers-backfilled",
+  /** Set once the inch built-ins' feeds have been rounded in inches
+   *  (cam/toolLibrary.ts `INCH_ROUNDED`). Run once for the same reason as the
+   *  backfill: after it, a 1000 mm/min on the 1/8" end mill is one someone typed. */
+  toolLibraryInchFeedsRounded: "rcam:tool-library-inch-feeds-rounded",
   /** Saved reusable blocks (name + member snapshots in local frame). */
   blockLibrary: "rcam:block-library",
   /** Saved laser material recipes (power/speed/passes per material + job kind).

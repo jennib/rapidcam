@@ -8,6 +8,7 @@ import { type GCodeOptions, generateGCode } from "../../cam/gcode";
 import { isPluginPost } from "../../cam/postprocessors/controllers";
 import { buildJobFromLayers, type LayerSkip } from "../../cam/laserJob";
 import { generateMaterialTest } from "../../cam/materialTest";
+import { loadLibrary } from "../../cam/toolLibrary";
 import type { CAMOperation } from "../../cam/types";
 import { suggestDrawingOps } from "../../generators/drawingSuggest";
 import { t, tPlural } from "../../i18n";
@@ -87,7 +88,8 @@ function skipReason(s: LayerSkip): string {
  */
 export function suggestToolpathsWorkflow(ctx: CamWorkflowContext): void {
   const { doc, pushHistory, renderOps } = ctx;
-  const suggestions = suggestDrawingOps(doc);
+  // Your own tools, so the proposals cut with bits you have (cam/toolPick.ts).
+  const suggestions = suggestDrawingOps(doc, loadLibrary());
   if (suggestions.ops.length === 0 && suggestions.skipped.length === 0) {
     toast(t("cam.suggestNothing"), 4200);
     return;

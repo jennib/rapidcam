@@ -178,11 +178,21 @@ s.suggestOp({ name: "Outline", kind: "profile-outside", targets: [outline], dept
 Toolpaths created with the part when the user leaves **Create toolpaths**
 ticked. `targets` are handles this run drew.
 
+Each toolpath runs a tool from the user's tool library: the one of the right
+type closest to `toolDiameter` and no wider than `maxToolDiameter`, or for
+`drill` a drill bit of exactly the hole's size. It takes that tool's feeds
+and its T-number, unless another cutter in the user's job already holds that
+number, and then one nothing else uses. A `stepdown` you give still wins over the tool's.
+If the library has nothing that fits, the toolpath uses a cutter of
+`toolDiameter`, numbered so it doesn't clash with any library tool, and the
+Insert dialog tells the user which toolpath that is.
+
 | Field | |
 |---|---|
 | `kind` | `"profile-outside"`, `"profile-inside"`, `"pocket"`, `"engrave"` or `"drill"` |
 | `depth` | millimetres, negative (`-6` is 6 mm deep), or `"through"` for the stock's full thickness |
 | `toolDiameter` | optional; the cutter size in mm, or the hole size for `drill` |
+| `maxToolDiameter` | optional; the widest cutter the cut can take at all, in mm (a slot's width). Defaults to `toolDiameter` |
 | `stepdown` | optional; mm per pass |
 | `cornerStyle` | optional; `"dogbone"` or `"tbone"` relief in inside corners |
 | `tabs: false` | optional; no hold-down tabs on a through outside profile |

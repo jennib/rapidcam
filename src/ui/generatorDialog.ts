@@ -45,6 +45,8 @@ import { makeDialogDraggable, restoreDialogPosition } from "./dialogDrag";
 import { registerModal } from "./modal";
 import { uiScaleFactor } from "./overlayPlacement";
 import { toast } from "./toast";
+import { loadLibrary } from "../cam/toolLibrary";
+import { getToolTypeLabel } from "./modelLabels";
 
 interface BackdropEl extends HTMLElement {
   close: () => void;
@@ -535,13 +537,25 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
         }
       }
     } else {
-      measure(`generator:insert:${gen.id}`, () =>
+      const createOps = opsCheck?.checked ?? false;
+      const inserted = measure(`generator:insert:${gen.id}`, () =>
         runGenerator(doc, gen, params, {
           flatten: opts.flatten,
           paramExprs,
-          createOps: opsCheck?.checked ?? false,
+          createOps,
+          // The toolpaths cut with your tools (cam/toolPick.ts).
+          library: createOps ? loadLibrary() : undefined,
         }),
       );
+      // A toolpath nothing in the library fits keeps the generator's own cutter.
+      // That is a tool that exists nowhere but in this job, so say which.
+      const invented = doc.isLaser || doc.isTufting ? [] : inserted.operations.filter((op) => !op.toolId);
+      if (invented.length > 0) {
+        const list = invented
+          .map((op) => `${op.name}: ${getToolTypeLabel(op.toolType)} ⌀${formatLengthWithUnit(op.diameter, doc.displayUnit)}`)
+          .join("; ");
+        toast(t("generator.toolNotInLibrary", { list }), 9000);
+      }
       onInserted?.();
     }
     // AFTER both paths, before returning. The feature has changed the variable

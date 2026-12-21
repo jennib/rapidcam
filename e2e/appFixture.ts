@@ -258,6 +258,26 @@ export async function openPreview3D(page: Page): Promise<void> {
     .toBe(true);
 }
 
+/**
+ * A tool library with no end mill, so a new toolpath starts on the built-in ⌀6 mm
+ * cutter in millimetres, as every new toolpath did before they started on a
+ * library tool. For specs whose numbers were worked out against that cutter;
+ * `test/support/library.ts` is the unit-test twin.
+ *
+ * Writes storage only, after the app is up: the toolpath dialog reads the
+ * library each time it opens. An empty saved library with the end mills marked
+ * deleted loads as every other built-in and no end mill (`loadLibrary`).
+ */
+export async function libraryWithoutEndMills(page: Page): Promise<void> {
+  await page.evaluate(
+    ({ lib, removed }) => {
+      localStorage.setItem(lib, "[]");
+      localStorage.setItem(removed, JSON.stringify(["builtin-em-3175", "builtin-em-635"]));
+    },
+    { lib: StorageKeys.toolLibrary, removed: StorageKeys.toolLibraryRemovedBuiltins },
+  );
+}
+
 export async function openDoc(page: Page, rcamText: string): Promise<void> {
   await page.goto(await buildOpenUrl(rcamText, APP_URL));
   await waitForApp(page);

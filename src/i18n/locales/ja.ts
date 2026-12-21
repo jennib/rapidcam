@@ -1039,7 +1039,8 @@ export const ja: TranslationDictionary = {
     "update": "更新",
     "exprValue": "= {value}",
     "fromProject": "= {value}（プロジェクト設定）",
-    "lostGeometry": "「{name}」の形状が失われました。割り当て直すか削除してください。"
+    "lostGeometry": "「{name}」の形状が失われました。割り当て直すか削除してください。",
+    "toolNotInLibrary": "ライブラリに合う工具がないため、これらのツールパスはジェネレーターのサイズのビットを使います: {list}。合う工具をライブラリに追加するか、ツールパスで選んでください。"
   },
   "plugins": {
     "menuItem": "プラグイン…",

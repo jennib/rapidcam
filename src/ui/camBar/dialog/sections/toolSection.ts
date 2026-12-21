@@ -4,6 +4,7 @@
 
 import { CAM_TERMS } from "../../../../cam/camTerms";
 import { addTool, loadLibrary } from "../../../../cam/toolLibrary";
+import { adoptTool, embedTool, firstToolOfType, libraryInJob, toolNumberInJob } from "../../../../cam/toolPick";
 import { DEFAULTS, TOOL_TYPE_LABELS, type ToolDef, type ToolType } from "../../../../cam/types";
 import { formatFeed, formatNativeLength, type Unit } from "../../../../core/units";
 import { t } from "../../../../i18n";
@@ -86,9 +87,12 @@ export function buildToolSection(
 
   const describeTool = (): string => {
     const u = toolUnit();
+    // A library tool by the name the person gave it, which is how they know it;
+    // a one-off cutter by its type.
+    const linked = state.toolId ? doc.tools.find((x) => x.id === state.toolId) : undefined;
     // `formatNativeLength` already carries its unit; `formatFeed` does not, which
     // is why only the feed appends one here.
-    const parts = [getToolTypeLabel(state.toolType), `⌀${formatNativeLength(state.diameter, u)}`];
+    const parts = [linked?.name ?? getToolTypeLabel(state.toolType), `⌀${formatNativeLength(state.diameter, u)}`];
     if (state.toolType === "v-bit" || state.toolType === "tapered-ball-nose") {
       parts.push(`${state.vAngle}°`);
     }
@@ -428,14 +432,20 @@ export function buildToolSection(
     tipAngleRow.el.style.display = tt === "drill" ? "" : "none";
   };
 
-  const applyToolDef = (t: ToolDef) => {
+  /**
+   * Load a library tool. `deliberate` = the person picked it; false = a gate
+   * imposed it (V-Carve's V-bit), which must not become what a release hands
+   * back, and does not seed the pass depth, which a release could not undo.
+   */
+  const applyToolDef = (picked: ToolDef, deliberate = true) => {
+    // In the document so the file is self-contained and one tool can drive many
+    // operations. Loaded by hand, the library's copy replaces the job's, as it
+    // always has; imposed by a gate, the job's copy stands (`adoptTool`).
+    let t = picked;
+    if (deliberate) embedTool(doc.tools, picked);
+    else t = adoptTool(doc.tools, picked);
     state.toolId = t.id;
     state.toolUnit = t.unit ?? doc.displayUnit;
-    // Embed (upsert) the tool in the document so the file is self-contained
-    // and a single tool can drive multiple operations.
-    const existingIdx = doc.tools.findIndex((x) => x.id === t.id);
-    if (existingIdx >= 0) doc.tools[existingIdx] = { ...t };
-    else doc.tools.push({ ...t });
     state.toolType = t.toolType;
     state.diameter = t.diameter;
     state.vAngle = t.vAngle ?? DEFAULTS.vAngle;
@@ -448,9 +458,26 @@ export function buildToolSection(
     // The library tool's slot, where it has one. Seeded, not bound: the op owns
     // its T-number from here, so the row below stays editable and renumbering
     // this job never writes back to the library.
-    if (typeof t.number === "number") {
-      state.toolNumber = t.number;
-      toolNumRow.setValue(t.number);
+    // Imposed by a gate, the job's numbering decides (`toolNumberInJob`): a slot a
+    // different cutter in this job already holds is a clash nobody chose.
+    const slot = deliberate
+      ? t.number
+      : toolNumberInJob(
+          {
+            toolId: t.id,
+            toolType: t.toolType,
+            diameter: t.diameter,
+            vAngle: state.vAngle,
+            tipDiameter: state.tipDiameter,
+          },
+          t.number,
+          doc.operations,
+          doc.tools,
+          loadLibrary(),
+        );
+    if (typeof slot === "number") {
+      state.toolNumber = slot;
+      toolNumRow.setValue(slot);
     }
     toolTypeSelect.value = t.toolType;
     diamRow.setValue(t.diameter);
@@ -468,12 +495,64 @@ export function buildToolSection(
     // `change` — so the notification has to be sent by hand or sections gated on
     // the tool type miss the library route entirely.
     events.emitToolTypeChanged(state.toolType);
+    refreshToolSummary();
+    if (!deliberate) return;
     events.emitToolLoaded(t);
     // Picking from the library is as deliberate as picking a type, and it is the
     // one route that also sets an id worth handing back.
     chosenType = t.toolType;
     chosenToolId = t.id;
     forcedType = null;
+    displaced = null;
+  };
+
+  /** Every field that says which cutter this is, to put one back whole. */
+  type ToolSnapshot = Pick<
+    ToolState,
+    | "toolId"
+    | "toolUnit"
+    | "toolType"
+    | "toolNumber"
+    | "diameter"
+    | "vAngle"
+    | "tipDiameter"
+    | "tipAngle"
+    | "feedrate"
+    | "plungeRate"
+    | "spindleSpeed"
+    | "safeZ"
+  >;
+  const snapshotTool = (): ToolSnapshot => ({
+    toolId: state.toolId,
+    toolUnit: state.toolUnit,
+    toolType: state.toolType,
+    toolNumber: state.toolNumber,
+    diameter: state.diameter,
+    vAngle: state.vAngle,
+    tipDiameter: state.tipDiameter,
+    tipAngle: state.tipAngle,
+    feedrate: state.feedrate,
+    plungeRate: state.plungeRate,
+    spindleSpeed: state.spindleSpeed,
+    safeZ: state.safeZ,
+  });
+  const restoreTool = (snap: ToolSnapshot): void => {
+    Object.assign(state, snap);
+    toolTypeSelect.value = snap.toolType;
+    toolNumRow.setValue(snap.toolNumber);
+    diamRow.setValue(snap.diameter);
+    vAngleRow.setValue(snap.vAngle);
+    tipAngleRow.setValue(snap.tipAngle);
+    tipRow.setValue(snap.tipDiameter);
+    spindleRow.setValue(snap.spindleSpeed);
+    feedRow.setValue(snap.feedrate);
+    plungeRow.setValue(snap.plungeRate);
+    safeZRow.setValue(snap.safeZ);
+    updateUnitIndicator();
+    updateToolTypeVisibility();
+    refreshToolSummary();
+    events.emitCutGeometryChanged();
+    events.emitToolTypeChanged(state.toolType);
   };
 
   updateToolTypeVisibility();
@@ -520,6 +599,14 @@ export function buildToolSection(
   let chosenToolId: string | undefined = state.toolId;
   let forcedType: ToolType | null = null;
   let applyingForced = false;
+  /**
+   * The whole tool a gate replaced with one from the library, and the id of the
+   * tool it loaded. A library tool changes the diameter, the feeds and the
+   * T-number, not just the type, so handing back the type alone would leave a
+   * pocket cutting at a V-bit's numbers.
+   */
+  let displaced: ToolSnapshot | null = null;
+  let forcedToolId: string | undefined;
 
   const setToolTypeProgrammatically = (t: ToolType): void => {
     applyingForced = true;
@@ -534,11 +621,30 @@ export function buildToolSection(
     // gate firing over the first must not overwrite the user's original tool
     // with the first gate's substitute.
     forcedType = t;
+    // The user's own tool of that type, when the library has one: a V-bit
+    // invented from the end mill's numbers kept the end mill's T-number, two
+    // cutters on one number, which pre-flight then had to catch.
+    const lib = firstToolOfType(libraryInJob(loadLibrary(), doc.tools), t);
+    if (lib) {
+      if (!displaced) displaced = snapshotTool();
+      forcedToolId = lib.id;
+      applyToolDef(lib, false);
+      return;
+    }
     setToolTypeProgrammatically(t);
   });
 
   events.onReleaseToolType(() => {
     if (forcedType === null) return;
+    // A library tool a gate loaded, still loaded as it was: put back the whole
+    // tool it replaced. Anything else falls through to handing back the type.
+    if (displaced && state.toolId === forcedToolId && toolTypeSelect.value === forcedType) {
+      restoreTool(displaced);
+      displaced = null;
+      forcedType = null;
+      return;
+    }
+    displaced = null;
     // Someone has changed it since; whatever is loaded now is theirs.
     if (toolTypeSelect.value !== forcedType || chosenType === forcedType) {
       forcedType = null;

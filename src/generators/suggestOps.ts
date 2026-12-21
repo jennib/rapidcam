@@ -20,7 +20,23 @@
 
 import type { CADDocument } from "../model/document";
 import type { Bounds } from "../model/entities";
-import { type CAMOperation, cutterKey, DEFAULTS, resolveOpTool, seversOutline } from "../cam/types";
+import {
+  type CAMOperation,
+  cutterKey,
+  DEFAULTS,
+  resolveOpTool,
+  seversOutline,
+  type ToolDef,
+  type ToolType,
+} from "../cam/types";
+import {
+  adoptTool,
+  firstToolOfType,
+  libraryInJob,
+  linkOpToTool,
+  pickLibraryTool,
+  toolNumberInJob,
+} from "../cam/toolPick";
 import { refsFromSeeds, seedsFromEntityIds } from "../cam/regions";
 import { tabWidthFor } from "../cam/tabs";
 import { uniqueId } from "../model/ids";
@@ -110,6 +126,42 @@ function baseOp(doc: CADDocument, spec: OpSpec, entityIds: string[]): CAMOperati
   };
 }
 
+/** How {@link buildOp} chooses the cutter. All optional: absent, it cuts with the tool `spec` describes. */
+export interface BuildOpOptions {
+  /**
+   * The user's tool library. Given, the operation runs the library tool that
+   * fits the cut (cam/toolPick.ts), linked and embedded in the document, and the
+   * cutter `spec` describes is only what it is chosen against. Absent (the CLI,
+   * a worker, most tests) or with nothing that fits, the operation keeps that
+   * cutter, as every operation did before the library was consulted.
+   */
+  library?: readonly ToolDef[];
+  /** A test only the caller can make, e.g. whether a cutter that wide gets into a hole at all. */
+  fits?: (diameter: number) => boolean;
+  /** Cut with this type of tool rather than the one `spec.kind` implies: lettering is V-carved. */
+  toolType?: ToolType;
+}
+
+/**
+ * The library tool for this operation, or undefined. A V-bit is sized by its
+ * angle, not by the drawing, so it is the first one the user numbered; anything
+ * else is chosen by size against the spec's own cutter.
+ */
+function libraryToolFor(spec: OpSpec, op: CAMOperation, opts: BuildOpOptions): ToolDef | undefined {
+  const library = opts.library;
+  if (!library || library.length === 0) return undefined;
+  if (op.toolType === "v-bit") return firstToolOfType(library, "v-bit");
+  return pickLibraryTool(library, {
+    toolType: op.toolType,
+    preferred: op.diameter,
+    // A spec with no diameter of its own (an STL cutout, Suggest Toolpaths'
+    // outlines) has no limit to break; one that names a diameter is held to it
+    // unless it also says how wide the cut can really go.
+    max: spec.maxToolDiameter ?? (spec.toolDiameter === undefined ? Number.POSITIVE_INFINITY : op.diameter),
+    fits: opts.fits,
+  });
+}
+
 /**
  * Build ONE operation from a spec and the ids it cuts, honouring the document's
  * machine kind. `null` when this machine has no such operation — a laser has no
@@ -118,7 +170,15 @@ function baseOp(doc: CADDocument, spec: OpSpec, entityIds: string[]): CAMOperati
  * Must run AFTER the entities are committed to `doc` — pocket regions are seeded
  * against the live document geometry.
  */
-export function buildOp(doc: CADDocument, spec: OpSpec, entityIds: string[]): CAMOperation | null {
+export function buildOp(
+  doc: CADDocument,
+  spec: OpSpec,
+  entityIds: string[],
+  opts: BuildOpOptions = {},
+): CAMOperation | null {
+  // Picked from the library as this job has it (`libraryInJob`): a tool the job
+  // already carries keeps the job's copy, feeds and all.
+  const inJob: BuildOpOptions = opts.library ? { ...opts, library: libraryInJob(opts.library, doc.tools) } : opts;
   // A generator's operations are cuts; a tufting gun has none to offer, so the
   // geometry is left for the user to tuft.
   if (doc.isTufting) return null;
@@ -145,11 +205,27 @@ export function buildOp(doc: CADDocument, spec: OpSpec, entityIds: string[]): CA
     drill.type = "drill";
     drill.toolType = "drill";
     drill.tipAngle = DEFAULTS.tipAngle;
+    const bit = libraryToolFor(spec, drill, inJob);
+    if (bit) linkOpToTool(drill, adoptTool(doc.tools, bit));
     return drill;
   }
 
   const op = baseOp(doc, spec, entityIds);
-  applySmallToolScaling(op);
+  if (opts.toolType) op.toolType = opts.toolType;
+  const tool = libraryToolFor(spec, op, inJob);
+  if (tool) {
+    linkOpToTool(op, adoptTool(doc.tools, tool));
+    // The tool's own feeds stand: it is the user's, and `resolveOpTool` would
+    // put them back anyway. A pass depth the spec names is the cut's own and
+    // beats the tool's default; then the tool's, if it has one; if neither, the
+    // small-cutter cap below is the one part of the derating that still applies.
+    if (spec.stepdown !== undefined) op.stepdown = spec.stepdown;
+    else if (!(typeof tool.stepdown === "number" && tool.stepdown > 0)) {
+      if (op.diameter < DEFAULTS.diameter) op.stepdown = Math.min(op.stepdown, 0.5 * op.diameter);
+    }
+  } else {
+    applySmallToolScaling(op);
+  }
   switch (spec.kind) {
     case "pocket": {
       op.type = "pocket";
@@ -205,18 +281,23 @@ export function buildOp(doc: CADDocument, spec: OpSpec, entityIds: string[]): CA
  * document's machine kind. Must run AFTER the sketch's entities are committed
  * to `doc` — pocket regions are seeded against the live document geometry.
  */
-export function buildSuggestedOps(doc: CADDocument, sketch: Sketch): CAMOperation[] {
+export function buildSuggestedOps(
+  doc: CADDocument,
+  sketch: Sketch,
+  library?: readonly ToolDef[],
+): CAMOperation[] {
   const ops: CAMOperation[] = [];
   for (const spec of sketch.opSuggestions) {
     const op = buildOp(
       doc,
       spec,
       spec.targets.map((t) => t.id),
+      { library },
     );
     if (op) ops.push(op);
   }
   orderInsideOut(ops, doc);
-  assignToolNumbers(doc, ops);
+  assignToolNumbers(doc, ops, library);
   return ops;
 }
 
@@ -314,25 +395,50 @@ export function orderInsideOut(ops: CAMOperation[], doc: CADDocument): void {
  * Mutates in place — the ops are about to be committed in one history step and
  * a second list to keep in step is the drift this file already avoids.
  */
-export function assignToolNumbers(doc: CADDocument, ops: CAMOperation[]): void {
+export function assignToolNumbers(
+  doc: CADDocument,
+  ops: CAMOperation[],
+  library: readonly ToolDef[] = [],
+): void {
+  // An op running a numbered library tool takes that tool's number, unless the
+  // job already holds it for another cutter (`toolNumberInJob`). Placed first,
+  // in order, so the rest are numbered around them.
+  const placed: CAMOperation[] = [...doc.operations];
+  const numbered = new Map<string, ToolDef>();
+  for (const t of libraryInJob(library, doc.tools)) if (typeof t.number === "number") numbered.set(t.id, t);
+  const fromLibrary = (op: CAMOperation): boolean => op.toolId !== undefined && numbered.has(op.toolId);
+  for (const op of ops) {
+    if (!fromLibrary(op)) continue;
+    if (op.paramExprs?.toolNumber === undefined) {
+      const tool = numbered.get(op.toolId as string) as ToolDef;
+      op.toolNumber = toolNumberInJob(resolveOpTool(op, doc.tools), tool.number, placed, doc.tools, library);
+    }
+    placed.push(op);
+  }
+
   const byCutter = new Map<string, number>();
   const taken = new Set<number>();
-  for (const existing of doc.operations) {
-    const resolved = resolveOpTool(existing, doc.tools);
-    const key = cutterKey(resolved);
+  for (const existing of placed) {
+    const key = cutterKey(resolveOpTool(existing, doc.tools));
     if (!byCutter.has(key)) byCutter.set(key, existing.toolNumber);
     taken.add(existing.toolNumber);
   }
+  // A library tool's number belongs to that tool whether or not this job runs
+  // it yet. A cutter the library does not have must not be handed it, or the
+  // first toolpath that loads that tool clashes with this one.
+  const reserved = new Set<number>();
+  for (const t of library) if (typeof t.number === "number") reserved.add(t.number);
 
   let next = 1;
   for (const op of ops) {
+    if (fromLibrary(op)) continue;
     const key = cutterKey(resolveOpTool(op, doc.tools));
     const known = byCutter.get(key);
     if (known !== undefined) {
       op.toolNumber = known;
       continue;
     }
-    while (taken.has(next)) next++;
+    while (taken.has(next) || reserved.has(next)) next++;
     op.toolNumber = next;
     byCutter.set(key, next);
     taken.add(next);

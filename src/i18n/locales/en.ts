@@ -1055,7 +1055,8 @@ export const en = {
     "update": "Update",
     "exprValue": "= {value}",
     "fromProject": "= {value} (Project Settings)",
-    "lostGeometry": "\"{name}\" lost its geometry — reassign or delete it."
+    "lostGeometry": "\"{name}\" lost its geometry — reassign or delete it.",
+    "toolNotInLibrary": "No tool in your library fits, so these toolpaths use a bit of the generator's size: {list}. Add a tool that fits to your library, or pick one in the toolpath."
   },
   "plugins": {
     "menuItem": "Plugins…",

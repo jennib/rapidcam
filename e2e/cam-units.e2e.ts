@@ -48,7 +48,9 @@ test("CAM Add-Toolpath dialog labels and inputs use displayUnit (in)", async ({ 
   // the fallback for a field a saved file omits); only the dialog's seeding
   // varies. See test/opSeedDefaults.test.ts for the table and its rules.
   const diamInput = dialog.locator(FINISH_FIELD, { hasText: "Diameter (in)" }).locator("input");
-  await expect(diamInput).toHaveValue("0.250"); // a 1/4in cutter
+  // The library's first end mill, T1 (test/toolsFromLibrary.test.ts): a new
+  // toolpath starts on a tool you have, and its feed below is round in inches too.
+  await expect(diamInput).toHaveValue("0.125"); // your 1/8in end mill
 
   const feedInput = dialog.locator(FINISH_FIELD, { hasText: "Feed (in/min)" }).locator("input");
   await expect(feedInput).toHaveValue("40.0");
