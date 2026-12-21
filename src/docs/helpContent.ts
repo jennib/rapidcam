@@ -44,6 +44,7 @@ export interface HelpTopic {
     | "Post-Processors & G-Code"
     | "Simulation & CNC"
     | "Files & Version Control"
+    | "Plugins"
     | "Shortcuts";
   summary: string;
   keywords: string[];
@@ -1170,6 +1171,98 @@ export const HELP_TOPICS: HelpTopic[] = [
           type: "tip",
           title: "The full guide",
           text: "rcamhub.com/docs/version-control.md covers the measured behaviour of each case, and the fuller merge available if you have RapidCAM's source checked out.",
+        },
+      },
+    ],
+  },
+
+  {
+    id: "plugins",
+    title: "Plugins: Adding Parts, Controllers, Importers & Commands",
+    category: "Plugins",
+    summary:
+      "Install other people's plugins to add parts, machine controllers, tool library importers and commands on the shapes you select.",
+    keywords: [
+      "plugin",
+      "plugins",
+      "extension",
+      "add-on",
+      "addon",
+      "gadget",
+      "install",
+      "update",
+      "remove",
+      "sandbox",
+      "post plugin",
+      "importer",
+      "command",
+    ],
+    sections: [
+      {
+        heading: "What a plugin can add",
+        body: "A plugin is one file, written by someone other than RapidCAM, that adds any mix of four things. Once it is installed, the Plugins menu lists each plugin by name, with everything it adds underneath.",
+        table: {
+          headers: ["It adds", "Where you find it"],
+          rows: [
+            [
+              "Parts: a shape you set up with a few numbers, like the built-in Finger-Joint Box",
+              "The Insert menu, and the Plugins menu. Select a placed part and click Edit… to change its numbers.",
+            ],
+            [
+              "A controller, also called a post-processor: the dialect of G-code your machine reads",
+              "Machine Settings, next to GRBL, LinuxCNC and Smoothieware. Pick it there to use it.",
+            ],
+            [
+              "A tool library importer: reads another CAM program's tool file",
+              "Tool Library ▸ Import..., which then accepts that file type too.",
+            ],
+            [
+              "Commands: change the shapes you select",
+              "The Plugins menu, and Plugins in the right-click menu when something you selected is a shape the command works on.",
+            ],
+          ],
+        },
+      },
+      {
+        heading: "Installing, updating and removing",
+        body: "Plugins ▸ Browse plugins… shows RapidCAM's list, split into Official and Community: pick one and install it. Plugins ▸ Install from file… installs a plugin someone sent you, either the .js file or a .zip package. Before anything is installed, RapidCAM checks it and tells you what it adds; a plugin that fails the check is not installed, and you are told why.",
+        tips: [
+          "Plugins ▸ Manage plugins… lists what is installed. From there you can update a plugin, read what is new, check for updates, or remove one.",
+          "RapidCAM checks for plugin updates at most once a day, and a message tells you when one is available. Nothing updates until you click Update.",
+          "Plugins are kept by this browser, or by the desktop app. Clearing the site's data removes them, and a private window forgets them when it closes. If the browser will not keep them at all, the Plugins dialog says so.",
+        ],
+      },
+      {
+        heading: "What a plugin can and cannot reach",
+        body: "Plugins run in a sandbox. They cannot open your files, use the internet or reach your rcamhub account. A part plugin sees only the numbers you type, the size and place of your stock, and whether you work in mm or inches. A command is given a copy of the shapes you selected when you run it, and nothing else of your design.",
+        tips: [
+          "The first time you run a command, RapidCAM asks whether it may read your selection. It asks again after the plugin updates.",
+          "A command's whole change is one undo step. If it fails, nothing is changed.",
+          "A command removes the constraints, dimensions and formulas on the shapes it changes, and the message afterwards says how many. Undo brings them back.",
+          "A part or a command that runs longer than 4 seconds is stopped. A controller gets more time for a long program, up to a minute, and a tool library importer gets 10 seconds a file.",
+        ],
+        callout: {
+          type: "warning",
+          title: "The sandbox protects your computer, not your machine",
+          text: "A plugin can still draw the wrong part or suggest a toolpath that cuts too deep, as any design can. Install plugins from people you trust, and check the preview and the toolpaths before you cut.",
+        },
+      },
+      {
+        heading: "Controllers from a plugin",
+        body: "Every program a post plugin writes is compared with the GRBL program RapidCAM writes for the same job. Any difference in the moves, coordinates, feeds, spindle, coolant or tool is a pre-flight error naming the first line that differs. You can still click Export anyway, so read those errors before you do.",
+        tips: [
+          "A post plugin writes flat mill programs only. For a rotary job or stitch tiling, pick a built-in controller in Machine Settings.",
+          "Laser and tufting machines never use a post plugin.",
+          "If you remove the plugin your Machine Settings use, export tells you, and asks you to pick another controller.",
+        ],
+      },
+      {
+        heading: "Sharing designs that use a plugin",
+        body: "A design never installs a plugin. Opening a design that contains a plugin part without that plugin still shows the part, drawn as it was saved, and its toolpaths cut as before. Only its settings cannot be changed: the part names the plugin it needs. When you send someone a design like that, send the plugin file too.",
+        callout: {
+          type: "tip",
+          title: "Writing your own",
+          text: "rapidcam.app/docs/plugins.md is the guide to writing a plugin, with worked examples of each kind.",
         },
       },
     ],
