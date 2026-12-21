@@ -1037,7 +1037,8 @@ export const zh: TranslationDictionary = {
     "update": "更新",
     "exprValue": "= {value}",
     "fromProject": "= {value}（项目设置）",
-    "lostGeometry": "“{name}”丢失了几何图形 — 请重新指定或删除它。"
+    "lostGeometry": "“{name}”丢失了几何图形 — 请重新指定或删除它。",
+    "toolNotInLibrary": "您的刀具库中没有合适的刀具，因此这些刀路使用生成器尺寸的刀具：{list}。请把合适的刀具加入刀具库，或在刀路中选择一把。"
   },
   "plugins": {
     "menuItem": "插件…",

@@ -365,6 +365,8 @@ export const box: Generator = {
       depth: "through",
       cornerStyle: "dogbone",
       toolDiameter: Math.max(1, Math.min(6, slotW)),
+      // The cutter has to get into a corner slot, and nothing else limits it.
+      maxToolDiameter: slotW,
     });
     s.suggestOp({
       name: "Bottom grooves — Pocket",
@@ -378,6 +380,11 @@ export const box: Generator = {
       // panel has to drop into cannot absorb. Half the channel width always
       // fits, with room to clear it.
       toolDiameter: Math.min(6, t / 2),
+      // A library bit up to just under the channel still pockets it: the walls
+      // are where the drawing puts them whatever the bit, so a 1/8" end mill
+      // in a 6.1 mm groove is as good as a 3 mm one. Only an exact fit is
+      // the centre-line case above.
+      maxToolDiameter: t + clearance - 0.01,
     });
 
     return [...profiles, ...grooves];

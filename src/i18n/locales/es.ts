@@ -1069,7 +1069,8 @@ export const es: TranslationDictionary = {
     "update": "Actualizar",
     "exprValue": "= {value}",
     "fromProject": "= {value} (Ajustes del proyecto)",
-    "lostGeometry": "\"{name}\" perdió su geometría — vuelve a asignarla o elimínala."
+    "lostGeometry": "\"{name}\" perdió su geometría — vuelve a asignarla o elimínala.",
+    "toolNotInLibrary": "Ninguna herramienta de tu biblioteca encaja, así que estas trayectorias usan una fresa del tamaño del generador: {list}. Añade a tu biblioteca una herramienta que encaje o elige una en la trayectoria."
   },
   "plugins": {
     "menuItem": "Complementos…",

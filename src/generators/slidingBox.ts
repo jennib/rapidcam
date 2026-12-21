@@ -197,6 +197,8 @@ export const slidingBox: Generator = {
       depth: -t / 2,
       cornerStyle: "dogbone",
       toolDiameter: Math.max(1, Math.min(6, t / 2)),
+      // Just under the narrower channel, as for the finger box's grooves.
+      maxToolDiameter: Math.min(grooveW, track) - 0.01,
     });
 
     if (lidPulls.length > 0 && thumbPull === 1) {
@@ -224,6 +226,7 @@ export const slidingBox: Generator = {
       depth: "through",
       cornerStyle: "dogbone",
       toolDiameter: Math.max(1, Math.min(6, slotW)),
+      maxToolDiameter: slotW,
     });
 
     return [...profiles, ...grooves, ...lidPulls];

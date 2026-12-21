@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, FINISH_FIELD, openDoc, revealAllToolpathFields, test } from "./appFixture";
+import { expect, FINISH_FIELD, libraryWithoutEndMills, openDoc, revealAllToolpathFields, test } from "./appFixture";
 
 /**
  * The `profile-collision` lint (#162), driven through the real app.
@@ -20,6 +20,9 @@ const LEFT_PART = "ent1";
 
 test("an outside profile too close to its neighbour is refused at pre-flight", async ({ page }) => {
   await openDoc(page, rcam);
+  // The ⌀6 typed below is millimetres, into the default cutter's row; the
+  // library's first end mill is a 1/8" one, whose row reads in inches.
+  await libraryWithoutEndMills(page);
   const camTab = page.locator(".rtab", { hasText: "Toolpaths" });
   await camTab.click();
   await expect(camTab).toHaveClass(/active/);

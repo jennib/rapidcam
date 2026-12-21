@@ -54,6 +54,8 @@ const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   // T-number backfill has run (cam/toolLibrary.ts). New, no predecessor.
   "toolLibraryRemovedBuiltins",
   "toolLibraryNumbersBackfilled",
+  // And whether the inch built-ins' feeds were rounded in inches. New, no predecessor.
+  "toolLibraryInchFeedsRounded",
   // Finger Joint tool: last-used settings (ui/fingerJointPanel.ts). New
   // surface, new key, no predecessor.
   "fingerJointSettings",

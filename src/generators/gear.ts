@@ -104,6 +104,7 @@ export const gear: Generator = {
       targets: [body],
       depth: "through",
       toolDiameter: Math.min(6, rootGap),
+      maxToolDiameter: rootGap,
     });
     const out = [body];
     if (bore > 0) {

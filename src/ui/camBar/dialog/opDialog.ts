@@ -5,6 +5,7 @@
 
 import { collectClosedLoops } from "../../../cam/loops";
 import { regionAtPoint } from "../../../cam/regions";
+import { loadLibrary } from "../../../cam/toolLibrary";
 import { findReliefPair } from "../../../cam/reliefOps";
 import { type CAMOperation, OP_HONOURS_START_DEPTH } from "../../../cam/types";
 import { type CADDocument, headOf } from "../../../model/document";
@@ -69,7 +70,14 @@ export function openOpDialog(options: OpDialogOptions): void {
   const isTufting = doc.isTufting;
   const preSelectedEnts = doc.entities.filter((e) => e.selected && !e.isConstruction);
 
-  const state: OpState = createInitialOpState(existing, doc, preSelectedEnts);
+  // A new toolpath starts with a tool you have (opDialogState `startingTool`);
+  // editing one never reads the library.
+  const state: OpState = createInitialOpState(
+    existing,
+    doc,
+    preSelectedEnts,
+    isNew && !isLaser && !isTufting ? loadLibrary() : undefined,
+  );
 
   const events = new OpDialogEvents();
   let geomCleanup: () => void = () => {};

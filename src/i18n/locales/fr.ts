@@ -1061,7 +1061,8 @@ export const fr: TranslationDictionary = {
     "update": "Mettre à jour",
     "exprValue": "= {value}",
     "fromProject": "= {value} (Paramètres du projet)",
-    "lostGeometry": "« {name} » a perdu sa géométrie — réassignez-la ou supprimez-la."
+    "lostGeometry": "« {name} » a perdu sa géométrie — réassignez-la ou supprimez-la.",
+    "toolNotInLibrary": "Aucun outil de votre bibliothèque ne convient, donc ces parcours utilisent une fraise à la taille du générateur : {list}. Ajoutez un outil qui convient à votre bibliothèque, ou choisissez-en un dans le parcours."
   },
   "plugins": {
     "menuItem": "Extensions…",

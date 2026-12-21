@@ -24,10 +24,11 @@ const BUILTIN_DEFAULTS: ToolDef[] = [
     unit: "in",
     toolType: "end-mill",
     diameter: 3.175,
-    feedrate: 1000,
-    plungeRate: 300,
+    // 40 and 12 in/min, 0.2in: round in the tool's own unit (see INCH_ROUNDED).
+    feedrate: 1016,
+    plungeRate: 304.8,
     spindleSpeed: 18000,
-    safeZ: 5,
+    safeZ: 5.08,
   },
   {
     id: "builtin-em-635",
@@ -36,10 +37,11 @@ const BUILTIN_DEFAULTS: ToolDef[] = [
     unit: "in",
     toolType: "end-mill",
     diameter: 6.35,
-    feedrate: 1500,
-    plungeRate: 400,
+    // 60 and 16 in/min, 0.2in: round in the tool's own unit (see INCH_ROUNDED).
+    feedrate: 1524,
+    plungeRate: 406.4,
     spindleSpeed: 18000,
-    safeZ: 5,
+    safeZ: 5.08,
   },
   {
     id: "builtin-vbit-60",
@@ -108,6 +110,37 @@ const BUILTIN_DEFAULTS: ToolDef[] = [
   },
 ];
 
+/**
+ * The two inch built-ins were seeded with round METRIC numbers: 1000 mm/min,
+ * 300, a 5 mm safe Z. A tool's rows read in its own unit, so the 1/8" end mill
+ * showed 39.37 in/min and a 0.197in clearance, the converted-metric look the
+ * inch seeding was written to end. It mattered little while only a hand-loaded
+ * tool showed them; it is the first thing every new toolpath shows now that one
+ * starts on a library tool. Rounded in inches, each moves under 2%.
+ *
+ * Migrated once (`toolLibraryInchFeedsRounded`), and only where the stored tool
+ * still holds exactly the old seed: a feed someone typed is theirs.
+ */
+const INCH_ROUNDED: Record<string, { was: Pick<ToolDef, "feedrate" | "plungeRate" | "safeZ"> }> = {
+  "builtin-em-3175": { was: { feedrate: 1000, plungeRate: 300, safeZ: 5 } },
+  "builtin-em-635": { was: { feedrate: 1500, plungeRate: 400, safeZ: 5 } },
+};
+
+function roundInchBuiltins(tools: ToolDef[]): boolean {
+  let changed = false;
+  for (const t of tools) {
+    const r = INCH_ROUNDED[t.id];
+    const seed = BUILTIN_DEFAULTS.find((b) => b.id === t.id);
+    if (!r || !seed) continue;
+    if (t.feedrate !== r.was.feedrate || t.plungeRate !== r.was.plungeRate || t.safeZ !== r.was.safeZ) continue;
+    t.feedrate = seed.feedrate;
+    t.plungeRate = seed.plungeRate;
+    t.safeZ = seed.safeZ;
+    changed = true;
+  }
+  return changed;
+}
+
 export function loadLibrary(): ToolDef[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -146,8 +179,11 @@ export function loadLibrary(): ToolDef[] {
         }
       }
     }
+    const roundInch = localStorage.getItem(StorageKeys.toolLibraryInchFeedsRounded) === null;
+    if (roundInch && roundInchBuiltins(parsed)) changed = true;
     if (changed) saveLibrary(parsed);
     if (backfillNumbers) localStorage.setItem(StorageKeys.toolLibraryNumbersBackfilled, "1");
+    if (roundInch) localStorage.setItem(StorageKeys.toolLibraryInchFeedsRounded, "1");
     return parsed;
   } catch {
     localStorage.removeItem(STORAGE_KEY);
@@ -158,6 +194,7 @@ export function loadLibrary(): ToolDef[] {
 function seedDefaults(): ToolDef[] {
   // A fresh library is seeded already numbered; there is nothing to backfill.
   localStorage.setItem(StorageKeys.toolLibraryNumbersBackfilled, "1");
+  localStorage.setItem(StorageKeys.toolLibraryInchFeedsRounded, "1");
   saveLibrary(BUILTIN_DEFAULTS);
   return [...BUILTIN_DEFAULTS];
 }

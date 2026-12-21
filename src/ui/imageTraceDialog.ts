@@ -28,7 +28,8 @@ import {
 import type { CAMOperation } from "../cam/types";
 import { getImageEntry } from "../core/imageManager";
 import { formatLength, formatLengthWithUnit } from "../core/units";
-import { buildOp } from "../generators/suggestOps";
+import { loadLibrary } from "../cam/toolLibrary";
+import { assignToolNumbers, buildOp } from "../generators/suggestOps";
 import { t, tPlural } from "../i18n";
 import type { CADDocument } from "../model/document";
 import { PolylineEntity, type RasterImageEntity } from "../model/entities";
@@ -484,12 +485,18 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
     // the geometry, so one undo takes both (the generator commit precedent).
     let cutout: CAMOperation | null = null;
     if (cutCb.checked) {
+      // A bit from the user's library, numbered against the job already there.
+      const library = loadLibrary();
       cutout = buildOp(
         doc,
         { name: "Cutout — Profile (outside)", kind: "profile-outside", depth: "through" },
         createdPolylines.map((p) => p.id),
+        { library },
       );
-      if (cutout) doc.operations.push(cutout);
+      if (cutout) {
+        assignToolNumbers(doc, [cutout], library);
+        doc.operations.push(cutout);
+      }
     }
 
     // Leave the traced outlines selected, so the next click is Add Toolpath.

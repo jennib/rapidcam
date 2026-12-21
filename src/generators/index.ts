@@ -21,7 +21,7 @@ import {
   stockBox,
 } from "../model/document";
 import type { Bounds, Entity } from "../model/entities";
-import type { CAMOperation } from "../cam/types";
+import type { CAMOperation, ToolDef } from "../cam/types";
 import { uniqueId } from "../model/ids";
 import { evalExpr } from "../core/expr";
 import { varMap } from "../model/variables";
@@ -460,6 +460,11 @@ export function runGenerator(
     paramExprs?: Record<string, string>;
     /** Also create the generator's suggested CAM ops (see sketch.ts OpSuggestion). */
     createOps?: boolean;
+    /**
+     * The user's tool library: the created ops run its tools (cam/toolPick.ts).
+     * Absent (the CLI, tests), they keep the cutters the generator names.
+     */
+    library?: readonly ToolDef[];
   } = {},
 ): GeneratorResult {
   const sketch = new Sketch({
@@ -493,7 +498,7 @@ export function runGenerator(
   // Suggested ops must be built AFTER the entities land on the doc — pocket
   // regions are seeded against live document geometry. One history step with
   // the geometry (materialTest precedent: commit entities + ops together).
-  const operations = opts.createOps ? buildSuggestedOps(doc, sketch) : [];
+  const operations = opts.createOps ? buildSuggestedOps(doc, sketch, opts.library) : [];
   doc.operations.push(...operations);
 
   const group: GroupDef = {

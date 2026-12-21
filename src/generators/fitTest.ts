@@ -125,12 +125,16 @@ export const fitTest: Generator = {
     // One bit for the whole coupon, as the finger box's grooves choose it: half
     // the board, at most 6 mm, so it fits the tightest slot with room to clear.
     const bit = Math.min(6, t / 2);
+    // From the user's library, the bit has to fit the tightest slot. Both
+    // toolpaths state the same limit so both are given the same tool.
+    const widest = t + first - 0.01;
     s.suggestOp({
       name: "Fit test slots — Pocket",
       kind: "pocket",
       targets: slotHandles,
       depth: "through",
       toolDiameter: bit,
+      maxToolDiameter: widest,
     });
     s.suggestOp({
       name: "Fit test plate and key — Profile (outside)",
@@ -138,6 +142,7 @@ export const fitTest: Generator = {
       targets: [plateHandle, key],
       depth: "through",
       toolDiameter: bit,
+      maxToolDiameter: widest,
     });
 
     const unit = inch ? "in" : "mm";

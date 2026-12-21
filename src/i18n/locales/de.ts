@@ -1067,7 +1067,8 @@ export const de: TranslationDictionary = {
     "update": "Aktualisieren",
     "exprValue": "= {value}",
     "fromProject": "= {value} (Projekteinstellungen)",
-    "lostGeometry": "„{name}“ hat seine Geometrie verloren — weisen Sie sie neu zu oder löschen Sie sie."
+    "lostGeometry": "„{name}“ hat seine Geometrie verloren — weisen Sie sie neu zu oder löschen Sie sie.",
+    "toolNotInLibrary": "Kein Werkzeug in Ihrer Bibliothek passt, daher verwenden diese Werkzeugwege einen Fräser in der Größe des Generators: {list}. Fügen Sie Ihrer Bibliothek ein passendes Werkzeug hinzu oder wählen Sie eines im Werkzeugweg."
   },
   "plugins": {
     "menuItem": "Plugins…",

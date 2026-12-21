@@ -7,6 +7,7 @@ import { CADDocument } from "../src/model/document";
 import { RasterImageEntity, RectEntity } from "../src/model/entities";
 import { applyOpParam, makeVariable } from "../src/model/variables";
 import { mountCamBar } from "./support/camBar";
+import { libraryWithoutEndMills } from "./support/library";
 
 /**
  * DOM-level cover for the Add-Toolpath dialog, which until now was guarded only
@@ -316,6 +317,7 @@ describe("Add-Toolpath dialog: display units", () => {
   });
 
   test("an inch project is seeded with inch-shop numbers, not converted metric ones", () => {
+    localStorage.clear();
     // This test used to assert the diameter was 6/25.4 = 0.2362in, pinning the
     // conversion. That was the defect rather than the contract: no shop stocks a
     // 0.236in end mill, and every row read as a measurement of something rather
@@ -325,7 +327,9 @@ describe("Add-Toolpath dialog: display units", () => {
     const value = (label: string) =>
       Number((row(dialog, label).querySelector("input") as HTMLInputElement).value);
 
-    expect(value("Diameter"), "a 1/4in cutter").toBeCloseTo(0.25, 4);
+    // The tool is the library's first end mill, T1 (toolsFromLibrary.test.ts),
+    // whose feeds and clearance are round in inches as well.
+    expect(value("Diameter"), "your 1/8in end mill").toBeCloseTo(0.125, 4);
     expect(value("Depth"), "1/8in").toBeCloseTo(-0.125, 4);
     // 0.050in rather than 1/16in: inches display to three decimals, so 0.0625
     // would render "0.063" and stop being a round number at the only place the
@@ -342,11 +346,26 @@ describe("Add-Toolpath dialog: display units", () => {
 
   test("a millimetre document keeps mm labels and unconverted values", () => {
     // The control on the inch case above: the metric seeding is untouched, so
-    // the two columns cannot both be coming from one converted source.
+    // the two columns cannot both be coming from one converted source. The
+    // cut's own rows follow the project; the tool's rows read in the TOOL's unit,
+    // and the library's first end mill is a 1/8" one.
+    localStorage.clear();
     const dialog = openDialog(millDoc("mm"));
     expect(row(dialog, "Depth").querySelector("label")?.textContent).toContain("(mm)");
     const value = (label: string) =>
       Number((row(dialog, label).querySelector("input") as HTMLInputElement).value);
+    expect(value("Depth")).toBeCloseTo(-3, 6);
+    expect(value("Stepdown")).toBeCloseTo(1.5, 6);
+    expect(value("Diameter"), "1/8in, in its own unit").toBeCloseTo(0.125, 6);
+    expect(value("Feed"), "40 in/min, not 39.37").toBeCloseTo(40, 6);
+  });
+
+  test("with no end mill in the library, a millimetre document starts on the metric default", () => {
+    libraryWithoutEndMills();
+    const dialog = openDialog(millDoc("mm"));
+    const value = (label: string) =>
+      Number((row(dialog, label).querySelector("input") as HTMLInputElement).value);
+    expect(row(dialog, "Diameter").querySelector("label")?.textContent).toContain("(mm)");
     expect(value("Diameter")).toBeCloseTo(6, 6);
     expect(value("Depth")).toBeCloseTo(-3, 6);
     expect(value("Stepdown")).toBeCloseTo(1.5, 6);
@@ -818,6 +837,8 @@ describe("Add-Toolpath dialog: the cusp calculator", { timeout: 60_000 }, () => 
  * this readout is what makes the mistake visible while it can still be fixed.
  */
 describe("Add-Toolpath dialog: what the tab width actually leaves", () => {
+  // Worked out against the ⌀6 mm default cutter, which is what these numbers mean.
+  beforeEach(libraryWithoutEndMills);
   const hint = (dialog: HTMLElement): HTMLElement =>
     dialog.querySelector('[data-testid="tab-width-hint"]') as HTMLElement;
 

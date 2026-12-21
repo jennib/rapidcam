@@ -19,7 +19,8 @@ import {
 import { getBed } from "../core/prefs";
 import { selectionBounds } from "../core/transform";
 import { MM_PER_INCH } from "../core/units";
-import { buildOp } from "../generators/suggestOps";
+import { loadLibrary } from "../cam/toolLibrary";
+import { assignToolNumbers, buildOp } from "../generators/suggestOps";
 import { t, tPlural } from "../i18n";
 import { withMod } from "../shell/platformKeys";
 import { unreadableConstraintTypes } from "../model/constraints";
@@ -846,7 +847,10 @@ export class ProjectManager {
     const before = this.doc.snapshot();
     let result: Awaited<ReturnType<typeof buildAndCommit>>;
     try {
-      result = buildAndCommit(this.doc, gen, params, { createOps });
+      result = buildAndCommit(this.doc, gen, params, {
+        createOps,
+        library: createOps ? loadLibrary() : undefined,
+      });
     } catch (e) {
       this.keepUndoIfChanged(before);
       return { ok: false, error: `generator "${generatorId}" failed to build: ${(e as Error).message}` };
@@ -1418,15 +1422,21 @@ export class ProjectManager {
       // the tab rule, the laser handling and the small-tool derating cannot drift
       // from a second copy here. Same history step as the geometry.
       const outlineCount = outlineIds.length;
+      // A bit from the user's library, numbered against the job already there.
+      const library = loadLibrary();
       const cutout =
         outlineCount > 0
           ? buildOp(
               this.doc,
               { name: `${modelName} — Cutout`, kind: "profile-outside", depth: "through" },
               outlineIds,
+              { library },
             )
           : null;
-      if (cutout) this.doc.operations.push(cutout);
+      if (cutout) {
+        assignToolNumbers(this.doc, [cutout], library);
+        this.doc.operations.push(cutout);
+      }
 
       this.doc.emitChange();
       const outlineExtra = cutout
