@@ -1209,7 +1209,7 @@ export const HELP_TOPICS: HelpTopic[] = [
               "The Insert menu, and the Plugins menu. Select a placed part and click Edit… to change its numbers.",
             ],
             [
-              "A controller (post-processor): the dialect of G-code your machine reads",
+              "A controller, also called a post-processor: the dialect of G-code your machine reads",
               "Machine Settings, next to GRBL, LinuxCNC and Smoothieware. Pick it there to use it.",
             ],
             [
@@ -1229,17 +1229,17 @@ export const HELP_TOPICS: HelpTopic[] = [
         tips: [
           "Plugins ▸ Manage plugins… lists what is installed. From there you can update a plugin, read what is new, check for updates, or remove one.",
           "RapidCAM checks for plugin updates at most once a day, and a message tells you when one is available. Nothing updates until you click Update.",
-          "Plugins are kept by this browser (or this desktop app). Clearing the site's data removes them, and a private window forgets them when it closes. If the browser will not keep them at all, the Plugins dialog says so.",
+          "Plugins are kept by this browser, or by the desktop app. Clearing the site's data removes them, and a private window forgets them when it closes. If the browser will not keep them at all, the Plugins dialog says so.",
         ],
       },
       {
         heading: "What a plugin can and cannot reach",
-        body: "Plugins run in a sandbox. They cannot open your files, use the internet or reach your rcamhub account. A part plugin sees only the numbers you type and the size of your stock. A command is given a copy of the shapes you selected when you run it, and nothing else of your design.",
+        body: "Plugins run in a sandbox. They cannot open your files, use the internet or reach your rcamhub account. A part plugin sees only the numbers you type, the size and place of your stock, and whether you work in mm or inches. A command is given a copy of the shapes you selected when you run it, and nothing else of your design.",
         tips: [
           "The first time you run a command, RapidCAM asks whether it may read your selection. It asks again after the plugin updates.",
           "A command's whole change is one undo step. If it fails, nothing is changed.",
           "A command removes the constraints, dimensions and formulas on the shapes it changes, and the message afterwards says how many. Undo brings them back.",
-          "A run that takes longer than 4 seconds is stopped.",
+          "A part or a command that runs longer than 4 seconds is stopped. A controller gets more time for a long program, up to a minute, and a tool library importer gets 10 seconds a file.",
         ],
         callout: {
           type: "warning",
