@@ -64,9 +64,9 @@ describe("a fresh insert binds to the project", () => {
     const doc = plyDoc();
     insert(doc, "finger-box");
     const f = doc.features[0];
-    expect(f.paramExprs).toEqual({ thickness: "stock", clearance: "fit" });
+    expect(f.paramExprs).toEqual({ thickness: "stock", jointClearance: "fit" });
     expect(f.params.thickness).toBe(17.6);
-    expect(f.params.clearance).toBe(0.2);
+    expect(f.params.jointClearance).toBe(0.2);
   });
 
   test("each joint generator with a thickness or a clearance binds them", () => {
@@ -76,7 +76,7 @@ describe("a fresh insert binds to the project", () => {
       insert(doc, id);
       const exprs = doc.features[0].paramExprs ?? {};
       expect(exprs.thickness, id).toBe("stock");
-      expect(exprs.clearance, id).toBe("fit");
+      expect(exprs.jointClearance, id).toBe("fit");
     }
   });
 
@@ -105,7 +105,7 @@ describe("a fresh insert binds to the project", () => {
     insert(doc, "finger-box");
     const f = doc.features[0];
     expect(f.paramExprs).toEqual({ thickness: "stock" });
-    expect(f.params.clearance).toBe(0);
+    expect(f.params.jointClearance).toBe(0);
   });
 
   test("editing a feature keeps what it stored, and binds nothing new", () => {
@@ -151,7 +151,7 @@ describe("changing the project refits the part", () => {
     const before = shapes(doc);
     doc.fitAllowance = 0.4;
     expect(regenerateStaleFeatures(doc)).toBe(true);
-    expect(doc.features[0].params.clearance).toBe(0.4);
+    expect(doc.features[0].params.jointClearance).toBe(0.4);
     expect(shapes(doc)).not.toBe(before);
   });
 
@@ -170,7 +170,7 @@ describe("changing the project refits the part", () => {
 
 describe("the shelf's dados take the clearance", () => {
   const dados = (clearance: number) => {
-    const s = new Sketch({ params: { thickness: 18, clearance, topBottomRabbet: 0 } });
+    const s = new Sketch({ params: { thickness: 18, jointClearance: clearance, topBottomRabbet: 0 } });
     GENERATORS["cabinet-shelf"].build(s);
     return s.entities
       .filter((_, i) => s.entityKeys[i]?.startsWith("dado-left-"))
@@ -195,7 +195,7 @@ describe("the shelf's dados take the clearance", () => {
   });
 
   test("a rabbet at the panel's end widens inward, not off the panel", () => {
-    const s = new Sketch({ params: { height: 600, thickness: 18, clearance: 0.3, topBottomRabbet: 1 } });
+    const s = new Sketch({ params: { height: 600, thickness: 18, jointClearance: 0.3, topBottomRabbet: 1 } });
     GENERATORS["cabinet-shelf"].build(s);
     const spans = s.entities
       .filter((_, i) => s.entityKeys[i]?.startsWith("dado-left-"))

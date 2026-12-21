@@ -406,7 +406,7 @@ export const en = {
     "sheetHeight": "Sheet height",
     "thickness": "Thickness",
     "jointClearance": "Joint clearance",
-    "jointClearanceTip": "Extra room every generated joint leaves between a part and its slot, so the parts slide together. Generators follow it as the formula fit. It depends on the board and the machine: test it on a scrap cut.",
+    "jointClearanceTip": "How much wider a slot is than the part that goes into it, in total, so the parts slide together. Every generated joint follows it, as the formula fit. It depends on the board, the bit and the machine: Insert ▸ Fit Test Coupon cuts a test that finds it.",
     "offsetNote": "Measured from the sheet's bottom-left corner.",
     "stockOverflow": "The stock runs past the sheet edge. Shrink it, move it, or make the sheet bigger.",
     "stockThickness": "Stock thickness",
@@ -2822,7 +2822,7 @@ export const en = {
         "height": "Height",
         "thickness": "Material thickness",
         "fingers": "Fingers",
-        "clearance": "Joint clearance"
+        "jointClearance": "Joint clearance"
       }
     },
     "spur-gear": {
@@ -2844,7 +2844,7 @@ export const en = {
         "height": "Height (Z)",
         "thickness": "Material thickness",
         "fingerWidth": "Finger width",
-        "clearance": "Joint clearance"
+        "jointClearance": "Joint clearance"
       }
     },
     "clamp": {
@@ -2935,7 +2935,7 @@ export const en = {
         "height": "Internal height",
         "thickness": "Material thickness",
         "fingerW": "Finger comb width",
-        "clearance": "Joint clearance",
+        "jointClearance": "Joint clearance",
         "lidClearance": "Lid clearance",
         "thumbPull": "Thumb pull style"
       },
@@ -2954,7 +2954,7 @@ export const en = {
         "height": "Side panel height",
         "depth": "Cabinet depth",
         "thickness": "Material thickness",
-        "clearance": "Joint clearance",
+        "jointClearance": "Joint clearance",
         "shelfCount": "Interior shelves",
         "shelfWidth": "Shelf width span",
         "dadoDepth": "Dado pocket depth",
@@ -2971,6 +2971,16 @@ export const en = {
           "0": "None (butt joints)",
           "1": "Rabbet top & bottom panels"
         }
+      }
+    },
+    "fit-test": {
+      "name": "Fit Test Coupon",
+      "description": "A plate of slots that step up in width and a key from the same board: the first slot the key fits gives your Joint clearance.",
+      "params": {
+        "thickness": "Material thickness",
+        "firstGap": "First slot's clearance",
+        "step": "Step between slots",
+        "slots": "Slots"
       }
     },
     "spoilboard-grid": {
@@ -3001,6 +3011,8 @@ export const en = {
   "generatorNotes": {
     "boxGrooves": "Grooves are pockets ≈ thickness/2 deep; the bottom panel drops into them.",
     "clearanceGap": "Clearance adds ~{gap} of gap per mating face.",
+    "fitTestSlots": "From the clipped corner, the slots are wider than the board by {list}.",
+    "fitTestHowTo": "Cut it with the bit you cut joints with. Push the key's edge into each slot from the clipped corner: the first one it goes into by hand, without forcing, is your Joint clearance. Set it in Project Settings.",
     "oddFingers": "{n} fingers is an odd count, so this panel will not mesh with a flipped copy of itself — a tab meets a tab at each end. Use an even count for a self-mating pair.",
     "clampNoStock": "This document has no stock to clamp against — set a stock size in Project Settings first.",
     "clampOverhangCapped": "Overhang can't exceed reach ({reach}) — using {used}.",

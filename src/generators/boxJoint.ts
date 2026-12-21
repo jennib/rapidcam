@@ -25,13 +25,15 @@ export const boxJoint: Generator = {
       label: "Material thickness",
     });
     const fingers = s.param("fingers", 6, { min: 1, int: true, label: "Fingers" });
+    // The total room a finger gets in its slot (model/featureUpgrade.ts).
+    const clearance = s.param("jointClearance", 0, { unit: "len", min: 0, label: "Joint clearance" });
+
+    const w = width / fingers;
+    // `c` is the gap at ONE face: half the clearance, since a finger has two.
     // Clamped so a boundary can never cross the middle of a run's neighbour —
     // at c = w the two shifts at a boundary (±c/2 each) would meet, degenerating
     // a tab/slot to zero width; 0.9 keeps a visible margin short of that.
-    const clearance = s.param("clearance", 0, { unit: "len", min: 0, label: "Joint clearance" });
-
-    const w = width / fingers;
-    const c = Math.min(clearance, (w / 2) * 0.9);
+    const c = Math.min(clearance / 2, (w / 2) * 0.9);
     if (c > 0)
       s.note(`Clearance adds ~${s.len(c)} of gap per mating face.`, {
         key: "clearanceGap",
@@ -54,10 +56,10 @@ export const boxJoint: Generator = {
     }
     const top = height;
 
-    // Boundary x-positions between runs, nominally k·w. Clearance shifts each
-    // INTERIOR boundary (k = 1…fingers-1) by c/2 into whichever neighbour is a
-    // tab, so every slot widens by c/2 per mating face and tabs narrow to match
-    // (a snugger printed/cut fit compensates for kerf/tolerance). Run k-1 lies
+    // Boundary x-positions between runs, nominally k·w. Each INTERIOR boundary
+    // (k = 1…fingers-1) shifts c/2 into whichever neighbour is a tab, so at each
+    // face a slot gains c/2 and the mating copy's tab loses c/2: a gap of c at
+    // the face, the whole clearance across a finger's two. Run k-1 lies
     // left of boundary k; it's a tab when (k-1) is even, i.e. k is odd — shift
     // left (into the tab) by c/2. When k is even the left run is a slot — shift
     // right (still into the tab on the right) by c/2. Panel ends never move.

@@ -46,6 +46,7 @@ import { tray } from "./tray";
 import { livingHinge } from "./livingHinge";
 import { slidingBox } from "./slidingBox";
 import { shelf } from "./shelf";
+import { fitTest } from "./fitTest";
 import { spoilboard } from "./spoilboard";
 
 export interface Generator {
@@ -152,6 +153,7 @@ export const GENERATORS: Record<string, Generator> = {
   [livingHinge.id]: livingHinge,
   [slidingBox.id]: slidingBox,
   [shelf.id]: shelf,
+  [fitTest.id]: fitTest,
   [spoilboard.id]: spoilboard,
 };
 

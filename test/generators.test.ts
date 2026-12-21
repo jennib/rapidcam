@@ -602,7 +602,7 @@ test("clearance note appears only when clearance > 0", () => {
   const s0 = new Sketch();
   boxJoint.build(s0);
   expect(s0.notes.some((n) => n.includes("mating face"))).toBe(false);
-  const s1 = new Sketch({ params: { clearance: 1 } });
+  const s1 = new Sketch({ params: { jointClearance: 1 } });
   boxJoint.build(s1);
   expect(s1.notes.some((n) => n.includes("mating face"))).toBe(true);
 });
@@ -722,13 +722,13 @@ describe("box joint: two panels actually mesh", () => {
   });
 });
 
-test("boxJoint clearance widens every slot and narrows interior tabs by exactly the clearance", () => {
+test("boxJoint clearance is the total: every slot gains half of it and every interior tab loses half", () => {
   const width = 100,
     height = 50,
     thickness = 6,
     fingers = 5, // odd, so BOTH slots land strictly interior (edges are always tabs)
     clearance = 1;
-  const s = new Sketch({ params: { width, height, thickness, fingers, clearance } });
+  const s = new Sketch({ params: { width, height, thickness, fingers, jointClearance: clearance } });
   const [h] = boxJoint.build(s);
   const poly = h.entity as PolylineEntity;
   const w = width / fingers;
@@ -748,10 +748,11 @@ test("boxJoint clearance widens every slot and narrows interior tabs by exactly 
     const bp = topProfile[2 * i + 1];
     const span = Math.abs(bp.x - a.x);
     const isTab = i % 2 === 0;
+    // A slot meets a flipped copy's tab, so slot − tab is the whole clearance.
     if (isTab) {
-      if (i > 0 && i < fingers - 1) expect(span).toBeCloseTo(w - clearance); // interior tab
+      if (i > 0 && i < fingers - 1) expect(span).toBeCloseTo(w - clearance / 2); // interior tab
     } else {
-      expect(span).toBeCloseTo(w + clearance); // every slot (all interior here)
+      expect(span).toBeCloseTo(w + clearance / 2); // every slot (all interior here)
     }
   }
 });
@@ -760,7 +761,7 @@ test("box clearance keeps wall bounds fixed (notches recede inward) but widens t
   const t = 6,
     clearance = 1;
   const s = new Sketch({
-    params: { length: 100, width: 60, height: 40, thickness: t, fingerWidth: 12, clearance },
+    params: { length: 100, width: 60, height: 40, thickness: t, fingerWidth: 12, jointClearance: clearance },
   });
   const parts = box.build(s);
   const size = (h: (typeof parts)[number]) => {
@@ -783,14 +784,14 @@ test("box clearance keeps wall bounds fixed (notches recede inward) but widens t
 
 test("clearance = 0 is byte-identical to a build with no clearance override (regression guard)", () => {
   const bjParams = { width: 120, height: 50, thickness: 6, fingers: 6 };
-  const bjWith = boxJoint.build(new Sketch({ params: { ...bjParams, clearance: 0 } }));
+  const bjWith = boxJoint.build(new Sketch({ params: { ...bjParams, jointClearance: 0 } }));
   const bjWithout = boxJoint.build(new Sketch({ params: bjParams }));
   expect((bjWith[0].entity as PolylineEntity).points).toEqual(
     (bjWithout[0].entity as PolylineEntity).points,
   );
 
   const boxParams = { length: 100, width: 60, height: 40, thickness: 6, fingerWidth: 12 };
-  const boxWith = box.build(new Sketch({ params: { ...boxParams, clearance: 0 } }));
+  const boxWith = box.build(new Sketch({ params: { ...boxParams, jointClearance: 0 } }));
   const boxWithout = box.build(new Sketch({ params: boxParams }));
   expect(boxWith.length).toBe(boxWithout.length);
   for (let i = 0; i < boxWith.length; i++) {
@@ -816,18 +817,18 @@ function runsOf(pts: Pt[]): { x0: number; x1: number; y: number }[] {
   return runs;
 }
 
-test("comb: front/back vs. side corner phases stay complementary across a height×fingerWidth×clearance grid", () => {
+test("comb: front/back vs. side corner phases stay complementary across a height×fingerWidth×faceGap grid", () => {
   const t = 6;
   for (const height of [40, 50, 63.7]) {
     for (const fingerW of [5, 8, 12]) {
-      for (const clearance of [0, 0.2, 0.4]) {
+      for (const faceGap of [0, 0.2, 0.4]) {
         const base: Omit<CombSpec, "firstActive"> = {
           fingerW,
           depth: t,
           protrude: false,
           insetStart: 0,
           insetEnd: 0,
-          clearance,
+          faceGap,
         };
         const runsFB = runsOf(comb(height, { ...base, firstActive: false }));
         const runsSide = runsOf(comb(height, { ...base, firstActive: true }));
@@ -850,16 +851,16 @@ test("comb: front/back vs. side corner phases stay complementary across a height
         expect(runsSide[0].x0).toBeCloseTo(0, 9);
         expect(runsSide[n - 1].x1).toBeCloseTo(height, 9);
 
-        // (c) every interior boundary is exactly `clearance` wider on one side
-        // than the other, alternating by parity — each notch is clearance/2
-        // wider per mating face than its counterpart's tab. Boundaries are read
+        // (c) every interior boundary is exactly `faceGap` apart on the two
+        // edges, alternating by parity: that is the gap at the face where a
+        // notch meets its counterpart's tab. Boundaries are read
         // off the shared run edges (run k-1's x1 === run k's x0).
         for (let k = 1; k < n; k++) {
           expect(runsFB[k].x0).toBeCloseTo(runsFB[k - 1].x1, 9); // contiguous, no gap
           expect(runsSide[k].x0).toBeCloseTo(runsSide[k - 1].x1, 9);
           const fbBoundary = runsFB[k - 1].x1;
           const sideBoundary = runsSide[k - 1].x1;
-          const expectedDelta = k % 2 === 0 ? clearance : -clearance;
+          const expectedDelta = k % 2 === 0 ? faceGap : -faceGap;
           expect(fbBoundary - sideBoundary).toBeCloseTo(expectedDelta, 9);
         }
       }
@@ -908,21 +909,21 @@ test("dialogWarnings: a generator with no thickness param (gear) never warns abo
 test("dialogWarnings: laser + clearance 0 recommends kerf compensation", () => {
   const doc = new CADDocument({ width: 200, height: 200 });
   doc.machineKind = "laser";
-  const warnings = dialogWarnings([spec("clearance", 0)], { clearance: 0 }, doc);
+  const warnings = dialogWarnings([spec("jointClearance", 0)], { jointClearance: 0 }, doc);
   expect(warnings.some((w) => /kerf compensation/.test(w))).toBe(true);
 });
 
 test("dialogWarnings: laser + clearance > 0 warns clearance stacks with kerf", () => {
   const doc = new CADDocument({ width: 200, height: 200 });
   doc.machineKind = "laser";
-  const warnings = dialogWarnings([spec("clearance", 0.2)], { clearance: 0.2 }, doc);
+  const warnings = dialogWarnings([spec("jointClearance", 0.2)], { jointClearance: 0.2 }, doc);
   expect(warnings.some((w) => /clearance adds to it/.test(w))).toBe(true);
 });
 
 test("dialogWarnings: mill + clearance never triggers the laser kerf warning", () => {
   const doc = new CADDocument({ width: 200, height: 200 });
   doc.machineKind = "mill";
-  const warnings = dialogWarnings([spec("clearance", 0.2)], { clearance: 0.2 }, doc);
+  const warnings = dialogWarnings([spec("jointClearance", 0.2)], { jointClearance: 0.2 }, doc);
   expect(warnings).toHaveLength(0);
 });
 

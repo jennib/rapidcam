@@ -756,7 +756,7 @@ built-in). The set present depends on the machine kind:
 | Math constants | `pi`, `PI` · `e`, `E` | π ≈ 3.141592653589793 · Euler's number ≈ 2.718281828459045 |
 | Flat stock | `stock`, `stock_thickness`, `stockThickness`, `stock_t` | material thickness (mm) |
 | | `stock_width`, `stockWidth`, `stock_w` · `stock_height`, `stockHeight`, `stock_h` | blank width/height (mm) |
-| Fit | `fit`, `fit_allowance`, `fitAllowance` | the project's joint fit allowance (mm): the gap a joint leaves between a part and its slot |
+| Fit | `fit`, `fit_allowance`, `fitAllowance` | the project's joint fit allowance (mm): how much wider a slot is than the part that goes into it, in total |
 | Rotary stock (rotary only) | `stock_diameter`, `stockDiameter`, `stock_dia`, `stock_d` | cylinder diameter (mm) |
 | | `stock_length`, `stockLength`, `stock_len` | cylinder length (mm) |
 | | `stock_circumference`, `stockCircumference` | π·diameter (mm of surface per revolution) |
@@ -949,9 +949,16 @@ regenerated in place.
   evaluate keeps its cached number. So a file never needs an expression to
   evaluate in order to load.
 - **A part inserted in the app is bound to the project:** its `thickness`
-  param gets `"stock"` and its `clearance` param `"fit"` (except on a laser,
-  where the kerf is the fit), so a new board thickness or a new
-  `fitAllowance` rebuilds it. A rebuild keeps each part where it sits: a part
+  param gets `"stock"` and its `jointClearance` param `"fit"` (except on a
+  laser, where the kerf is the fit), so a new board thickness or a new
+  `fitAllowance` rebuilds it. `jointClearance` is always the total: how much
+  wider a slot is than the part that goes into it.
+- **`clearance` is the old name of `jointClearance`,** and is upgraded as a
+  file opens. On `finger-box`, `box-joint` and `sliding-box` it was the gap at
+  each face of a finger, so it becomes twice the value (a formula `e` becomes
+  `2*(e)`), which cuts the same fingers; on `cabinet-shelf` it already meant
+  the total and is only renamed. A feature that has `jointClearance` keeps it
+  and drops any `clearance`. Write `jointClearance`. A rebuild keeps each part where it sits: a part
   nested, turned or dragged on its own is rebuilt with the same turn and shift.
 - **`keyIds` survives reordering.** A generator names the entities it cares about
   (`"front-wall"`), and regeneration pairs them up by KEY rather than by emit

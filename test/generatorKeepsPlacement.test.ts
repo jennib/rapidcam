@@ -31,7 +31,7 @@ import { buildLintContext, lintGCode } from "../src/cam/lint";
  */
 
 const layout: SheetLayout = { origin: { x: 0, y: 0 }, sheetW: 1219, sheetH: 610, gap: 50 };
-const BOX = { length: 300, width: 200, height: 120, thickness: 17.6, fingerWidth: 25, clearance: 0.2 };
+const BOX = { length: 300, width: 200, height: 120, thickness: 17.6, fingerWidth: 25, jointClearance: 0.2 };
 
 function boxDoc() {
   const doc = new CADDocument({ width: 1300, height: 1300 });

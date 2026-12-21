@@ -126,6 +126,14 @@ The name is letters, digits and `_`, starting with a letter. A user can also
 type a formula into the field, such as `stock_width - 20`; you still receive a
 number.
 
+Two names are filled in from the project when the part is inserted. A length
+named `thickness` starts as the formula `stock`, the board thickness in Project
+Settings. A length named `jointClearance` starts as `fit`, the project's Joint
+clearance: how much wider a slot is than the part that goes into it, in total,
+not per side. Change the board or the clearance and the part is rebuilt to
+match. On a laser `jointClearance` keeps your default, because the beam's kerf
+already loosens a joint.
+
 ### Keys: keeping toolpaths attached through an edit
 
 ```js

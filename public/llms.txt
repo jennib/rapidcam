@@ -42,8 +42,11 @@ integration guide, inlined as one plain-text document.
   overrides a built-in); `params` holds the
   last resolved values as cache/fallback for params with no expression, or
   whose expression fails to evaluate. Bind a generator's `thickness` to
-  `"stock"` and its `clearance` to `"fit"` (the project's `fitAllowance`), as
-  the app does on insert, so a new board or a new fit refits the part.
+  `"stock"` and its `jointClearance` to `"fit"` (the project's `fitAllowance`:
+  how much wider a slot is than the part in it, in total), as the app does on
+  insert, so a new board or a new fit refits the part. `clearance` is the old
+  name, upgraded on open (doubled on finger-box, box-joint and sliding-box,
+  which read it per face); write `jointClearance`.
 - Features regenerate automatically when a variable they reference changes
   (and are self-healed on file open if `params` doesn't match what the
   expressions currently resolve to).

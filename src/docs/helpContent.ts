@@ -214,6 +214,11 @@ export const HELP_TOPICS: HelpTopic[] = [
       "group",
       "rigid",
       "freeze",
+      "joint clearance",
+      "fit test",
+      "coupon",
+      "tight joint",
+      "loose joint",
     ],
     sections: [
       {
@@ -250,6 +255,17 @@ export const HELP_TOPICS: HelpTopic[] = [
           title: "Closed Contours for Pockets & Profiles",
           text: "When creating a Pocket or Profile Outside toolpath, ensure your vector contour is fully closed (endpoints connected). RapidCAM's Join command (Ctrl+J) automatically detects endpoint tolerances and welds open chains.",
         },
+      },
+      {
+        heading: "Joint Clearance & the Fit Test Coupon",
+        body: "Joint clearance, in Project Settings, is how much wider a slot is than the part that goes into it: the total, not the room at each side. Every joint RapidCAM draws follows it unless you type it its own number: the fingers of the Finger-Joint Box, the Sliding-Lid Box and the Box Joint Panel, the grooves the two boxes' bottoms drop into, the dados of the Cabinet Shelf / Dado, and the Finger Joint tool. Change it and they all rebuild. On a laser the beam's kerf is the fit, so generators keep their own.",
+        tips: [
+          "No clearance is right for everyone: it depends on the board, the bit and the machine. Find yours with Insert ▸ Fit Test Coupon. It draws a plate with a row of slots, starting at the board's own thickness and each a step wider than the last, and a key from the same board. Cut it with the bit you cut joints with.",
+          "Push the key's edge into each slot, starting at the clipped corner, which marks the tightest. The first slot it goes into by hand, without forcing, is your clearance: the dialog lists what each slot adds to the board. Type that number into Joint clearance.",
+          "Loose even in the first slot, or will not go into any? Then the board is not the thickness the project says, or the bit cuts wider or narrower than its size. Measure the board with calipers in a few places, set Thickness in Project Settings, and cut the coupon again.",
+          "The coupon follows the project's thickness, so it is cut for the board you measured. It never follows the Joint clearance, the number it is there to find.",
+          "A box saved by an older version may show twice the clearance it was made with: it counted the room at each side of a finger. Its fingers cut exactly as before. Rebuilt, its bottom gets a little more room in its grooves, never less.",
+        ],
       },
       {
         heading: "Rigid Blocks (Solver-Aware Grouping)",

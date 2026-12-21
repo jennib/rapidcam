@@ -24,7 +24,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-const BOX = { length: 200, width: 150, height: 100, thickness: 17.6, fingerWidth: 25, clearance: 0.1 };
+const BOX = { length: 200, width: 150, height: 100, thickness: 17.6, fingerWidth: 25, jointClearance: 0.1 };
 const SHEET = { x: 0, y: 0, width: 600, height: 400 };
 
 function nestedBox(spacing: number, opts: { createOps?: boolean; sheet?: typeof SHEET } = {}) {
@@ -33,7 +33,7 @@ function nestedBox(spacing: number, opts: { createOps?: boolean; sheet?: typeof 
   doc.stockThickness = 17.6;
   doc.stockRect = { ...sheet };
   const { feature } = runGenerator(doc, GENERATORS["finger-box"], BOX, {
-    paramExprs: { thickness: "stock", clearance: "fit" },
+    paramExprs: { thickness: "stock", jointClearance: "fit" },
     createOps: opts.createOps ?? true,
   });
   const scan = scanParts(doc);

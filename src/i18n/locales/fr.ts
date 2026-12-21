@@ -412,7 +412,7 @@ export const fr: TranslationDictionary = {
     "sheetHeight": "Hauteur de la feuille",
     "thickness": "Épaisseur",
     "jointClearance": "Jeu des assemblages",
-    "jointClearanceTip": "Espace supplémentaire que chaque assemblage généré laisse entre une pièce et sa rainure, pour que les pièces s'emboîtent en glissant. Les générateurs le suivent avec la formule fit. Il dépend du panneau et de la machine : testez-le sur une chute.",
+    "jointClearanceTip": "De combien une fente est plus large que la pièce qui y entre, au total, pour que les pièces glissent l'une dans l'autre. Chaque assemblage généré le suit, sous la formule fit. Il dépend du panneau, de la fraise et de la machine : Insérer ▸ Éprouvette d'ajustement usine un test qui le trouve.",
     "offsetNote": "Mesuré depuis le coin inférieur gauche de la feuille.",
     "stockOverflow": "Le brut dépasse le bord de la feuille. Réduisez-le, déplacez-le ou agrandissez la feuille.",
     "stockThickness": "Épaisseur du brut",
@@ -2828,7 +2828,7 @@ export const fr: TranslationDictionary = {
         "height": "Hauteur",
         "thickness": "Épaisseur du matériau",
         "fingers": "Doigts",
-        "clearance": "Jeu d'assemblage"
+        "jointClearance": "Jeu d'assemblage"
       }
     },
     "spur-gear": {
@@ -2850,7 +2850,7 @@ export const fr: TranslationDictionary = {
         "height": "Hauteur (Z)",
         "thickness": "Épaisseur du matériau",
         "fingerWidth": "Largeur des doigts",
-        "clearance": "Jeu d'assemblage"
+        "jointClearance": "Jeu d'assemblage"
       }
     },
     "clamp": {
@@ -2941,7 +2941,7 @@ export const fr: TranslationDictionary = {
         "height": "Hauteur intérieure",
         "thickness": "Épaisseur du matériau",
         "fingerW": "Largeur des doigts",
-        "clearance": "Jeu d'assemblage",
+        "jointClearance": "Jeu d'assemblage",
         "lidClearance": "Jeu du couvercle",
         "thumbPull": "Style de prise"
       },
@@ -2960,7 +2960,7 @@ export const fr: TranslationDictionary = {
         "height": "Hauteur des côtés",
         "depth": "Profondeur du meuble",
         "thickness": "Épaisseur du matériau",
-        "clearance": "Jeu d'assemblage",
+        "jointClearance": "Jeu d'assemblage",
         "shelfCount": "Étagères intérieures",
         "shelfWidth": "Portée des étagères",
         "dadoDepth": "Profondeur de rainure",
@@ -2977,6 +2977,16 @@ export const fr: TranslationDictionary = {
           "0": "Aucun (assemblage bout à bout)",
           "1": "Feuillure des panneaux haut et bas"
         }
+      }
+    },
+    "fit-test": {
+      "name": "Éprouvette d'ajustement",
+      "description": "Une plaque de fentes qui s'élargissent pas à pas et une clé tirée du même panneau : la première fente où entre la clé donne votre jeu des assemblages.",
+      "params": {
+        "thickness": "Épaisseur du matériau",
+        "firstGap": "Jeu de la première fente",
+        "step": "Pas entre les fentes",
+        "slots": "Fentes"
       }
     },
     "spoilboard-grid": {
@@ -3007,6 +3017,8 @@ export const fr: TranslationDictionary = {
   "generatorNotes": {
     "boxGrooves": "Les rainures sont des poches d'environ l'épaisseur/2 ; le fond s'y insère.",
     "clearanceGap": "Le jeu ajoute ~{gap} d'écart par face d'assemblage.",
+    "fitTestSlots": "Depuis le coin coupé, les fentes sont plus larges que le panneau de {list}.",
+    "fitTestHowTo": "Usinez-la avec la fraise qui sert à vos assemblages. Enfoncez le chant de la clé dans chaque fente en partant du coin coupé : la première où elle entre à la main, sans forcer, donne votre jeu des assemblages. Réglez-le dans Paramètres du projet.",
     "oddFingers": "{n} doigts est un nombre impair : ce panneau ne s'emboîtera pas avec une copie retournée de lui-même — un doigt rencontre un doigt à chaque extrémité. Utilisez un nombre pair pour une paire identique.",
     "clampNoStock": "Ce document n'a pas de brut à brider — définissez d'abord une taille de brut dans les paramètres du projet.",
     "clampOverhangCapped": "Le débord ne peut pas dépasser la portée ({reach}) — {used} utilisé.",

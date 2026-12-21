@@ -49,7 +49,7 @@ export const shelf: Generator = {
     const t = s.param("thickness", 18, { unit: "len", min: 3, label: "Material thickness" });
     // How much wider than the board each dado is cut, so the shelf slides in.
     // 0 is the old output exactly: a file saved before the field has none.
-    const clearance = s.param("clearance", 0, { unit: "len", min: 0, label: "Joint clearance" });
+    const clearance = s.param("jointClearance", 0, { unit: "len", min: 0, label: "Joint clearance" });
     const shelfCount = s.param("shelfCount", 2, {
       int: true,
       min: 1,

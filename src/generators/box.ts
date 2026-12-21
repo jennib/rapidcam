@@ -41,10 +41,13 @@ export interface CombSpec {
    *  Ends abutting a perpendicular joint inset by t; a free rim (open top) insets 0. */
   insetStart: number;
   insetEnd: number;
-  /** Joint clearance (mm): each active (notch) run widens by clearance/2 per
-   *  mating face, at the expense of its inactive neighbours, for a snugger fit
-   *  after kerf/tolerance. 0 reproduces the un-relieved comb exactly. */
-  clearance: number;
+  /** Gap (mm) left at each face where this edge meets a mate built with the
+   *  same figure: every interior run boundary moves faceGap/2 into the inactive
+   *  run, so at each face this edge's notch gains faceGap/2 and the mate's tab
+   *  loses faceGap/2. A finger has two faces, so its total room is 2 × faceGap:
+   *  a generator passes HALF its Joint clearance (which is the total). 0
+   *  reproduces the un-relieved comb exactly. */
+  faceGap: number;
 }
 
 /**
@@ -64,15 +67,15 @@ export function comb(len: number, spec: CombSpec): Pt[] {
   const n = Math.max(2, Math.round(span / spec.fingerW));
   const w = span / n;
   const sign = spec.protrude ? 1 : -1;
-  const c = spec.clearance;
+  const c = spec.faceGap;
   const isActive = (i: number) => (spec.firstActive ? i % 2 === 0 : i % 2 === 1);
 
   // Boundary x-positions between runs (n+1 of them), nominally s + w·k — the
   // same expression the un-relieved code used, so c = 0 reproduces it exactly.
   // The comb-span ends (k = 0, n) stay pinned to s/e. An interior boundary sits
   // between exactly one active run and one inactive run (active alternates
-  // every run), and moves clearance/2 into the INACTIVE run's territory —
-  // widening the active notch by c/2 per mating face — clamped so it can't
+  // every run), and moves c/2 into the INACTIVE run's territory, widening the
+  // active notch by c/2 at that face, clamped so it can't
   // cross the comb's own ends. Runs are read off these shared boundaries, so
   // they stay contiguous with no gap or overlap (holds for c < w).
   const boundary = (k: number): number => {
@@ -252,14 +255,16 @@ export const box: Generator = {
     const height = s.param("height", 40, { unit: "len", min: 10, label: "Height (Z)" });
     const t = s.param("thickness", 6, { unit: "len", min: 0.5, label: "Material thickness" });
     const f = s.param("fingerWidth", 12, { unit: "len", min: 2, label: "Finger width" });
-    const clearance = s.param("clearance", 0, { unit: "len", min: 0, label: "Joint clearance" });
+    // The total room a part gets in its slot (model/featureUpgrade.ts): a finger
+    // has it split across its two faces, the bottom across its two grooves.
+    const clearance = s.param("jointClearance", 0, { unit: "len", min: 0, label: "Joint clearance" });
     s.note("Grooves are pockets ≈ thickness/2 deep; the bottom panel drops into them.", {
       key: "boxGrooves",
     });
     if (clearance > 0)
-      s.note(`Clearance adds ~${s.len(clearance)} of gap per mating face.`, {
+      s.note(`Clearance adds ~${s.len(clearance / 2)} of gap per mating face.`, {
         key: "clearanceGap",
-        params: { gap: s.len(clearance) },
+        params: { gap: s.len(clearance / 2) },
       });
 
     // Vertical corner joints run the FULL height (no inset — the bottom is held
@@ -274,7 +279,7 @@ export const box: Generator = {
       firstActive: false,
       insetStart: 0,
       insetEnd: 0,
-      clearance,
+      faceGap: clearance / 2,
     };
     const cornerSide: CombSpec = {
       fingerW: f,
@@ -283,7 +288,7 @@ export const box: Generator = {
       firstActive: true,
       insetStart: 0,
       insetEnd: 0,
-      clearance,
+      faceGap: clearance / 2,
     };
 
     const frontBack: PanelSpecs = { left: cornerFB, right: cornerFB };

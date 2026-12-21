@@ -420,7 +420,7 @@ export const es: TranslationDictionary = {
     "sheetHeight": "Alto de la hoja",
     "thickness": "Grosor",
     "jointClearance": "Holgura de las uniones",
-    "jointClearanceTip": "Espacio extra que deja cada unión generada entre una pieza y su ranura, para que las piezas encajen deslizando. Los generadores lo siguen con la fórmula fit. Depende del tablero y de la máquina: pruébalo en un corte de retal.",
+    "jointClearanceTip": "Cuánto más ancha es una ranura que la pieza que entra en ella, en total, para que las piezas encajen deslizando. Todas las uniones generadas la siguen, como la fórmula fit. Depende del tablero, la fresa y la máquina: Insertar ▸ Probeta de ajuste corta una prueba que la encuentra.",
     "offsetNote": "Medido desde la esquina inferior izquierda de la hoja.",
     "stockOverflow": "El material sobresale del borde de la hoja. Redúcelo, muévelo o agranda la hoja.",
     "stockThickness": "Espesor del material",
@@ -2836,7 +2836,7 @@ export const es: TranslationDictionary = {
         "height": "Altura",
         "thickness": "Espesor del material",
         "fingers": "Espigas",
-        "clearance": "Holgura de unión"
+        "jointClearance": "Holgura de unión"
       }
     },
     "spur-gear": {
@@ -2858,7 +2858,7 @@ export const es: TranslationDictionary = {
         "height": "Altura (Z)",
         "thickness": "Espesor del material",
         "fingerWidth": "Anchura de espigas",
-        "clearance": "Holgura de unión"
+        "jointClearance": "Holgura de unión"
       }
     },
     "clamp": {
@@ -2949,7 +2949,7 @@ export const es: TranslationDictionary = {
         "height": "Altura interna",
         "thickness": "Espesor del material",
         "fingerW": "Anchura de espigas",
-        "clearance": "Holgura de unión",
+        "jointClearance": "Holgura de unión",
         "lidClearance": "Holgura de tapa",
         "thumbPull": "Tipo de tirador de tapa"
       },
@@ -2968,7 +2968,7 @@ export const es: TranslationDictionary = {
         "height": "Altura de panel lateral",
         "depth": "Profundidad de armario",
         "thickness": "Espesor del material",
-        "clearance": "Holgura de unión",
+        "jointClearance": "Holgura de unión",
         "shelfCount": "Estantes interiores",
         "shelfWidth": "Anchura de balda",
         "dadoDepth": "Profundidad de ranura (dado)",
@@ -2985,6 +2985,16 @@ export const es: TranslationDictionary = {
           "0": "Ninguno (a tope)",
           "1": "Rebaje en paneles superior e inferior"
         }
+      }
+    },
+    "fit-test": {
+      "name": "Probeta de ajuste",
+      "description": "Una placa con ranuras que se ensanchan paso a paso y una llave del mismo tablero: la primera ranura en la que entra la llave te da la holgura de las uniones.",
+      "params": {
+        "thickness": "Espesor del material",
+        "firstGap": "Holgura de la primera ranura",
+        "step": "Paso entre ranuras",
+        "slots": "Ranuras"
       }
     },
     "spoilboard-grid": {
@@ -3015,6 +3025,8 @@ export const es: TranslationDictionary = {
   "generatorNotes": {
     "boxGrooves": "Las ranuras son vaciados de profundidad ≈ espesor/2; el panel inferior encaja en ellas.",
     "clearanceGap": "La holgura añade ~{gap} de separación por cara de contacto.",
+    "fitTestSlots": "Desde la esquina recortada, las ranuras son más anchas que el tablero en {list}.",
+    "fitTestHowTo": "Córtala con la fresa con la que cortas las uniones. Mete el canto de la llave en cada ranura empezando por la esquina recortada: la primera en la que entra a mano, sin forzar, es tu holgura de las uniones. Ponla en Ajustes del proyecto.",
     "oddFingers": "{n} espigas es un número impar, por lo que este panel no encajará con una copia volteada de sí mismo. Usa un número par para un par autoensamblable.",
     "clampNoStock": "Este documento no tiene material bruto definido contra el que apoyar la brida — define las dimensiones del material en Ajustes del proyecto primero.",
     "clampOverhangCapped": "El apoyo no puede superar el alcance ({reach}) — usando {used}.",
