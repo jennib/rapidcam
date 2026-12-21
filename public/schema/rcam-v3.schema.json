@@ -36,7 +36,7 @@
     "fitAllowance": {
       "type": "number",
       "minimum": 0,
-      "description": "Joint fit allowance in mm: the gap a joint leaves between a part and the slot it fits into, one figure for the whole project. Exposed to expressions as the fit / fit_allowance / fitAllowance keyword; generators bind their joint clearance to it. Default 0.1 if omitted (omitted when 0.1)."
+      "description": "Joint fit allowance in mm: how much wider a slot is than the part that fits into it, in total rather than per side, one figure for the whole project. Exposed to expressions as the fit / fit_allowance / fitAllowance keyword; generators bind their joint clearance to it. Default 0.1 if omitted (omitted when 0.1)."
     },
     "counter": {
       "type": "number",

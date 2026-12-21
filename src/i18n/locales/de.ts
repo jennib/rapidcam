@@ -418,7 +418,7 @@ export const de: TranslationDictionary = {
     "sheetHeight": "Plattenhöhe",
     "thickness": "Dicke",
     "jointClearance": "Fugenspiel",
-    "jointClearanceTip": "Zusätzlicher Platz, den jede generierte Verbindung zwischen einem Teil und seiner Nut lässt, damit die Teile ineinandergleiten. Generatoren folgen ihm über die Formel fit. Er hängt von der Platte und der Maschine ab: an einem Reststück testen.",
+    "jointClearanceTip": "Wie viel breiter ein Schlitz ist als das Teil, das hineingehört, insgesamt, damit die Teile zusammengleiten. Jede erzeugte Verbindung folgt ihm als Formel fit. Es hängt von Platte, Fräser und Maschine ab: Einfügen ▸ Passungstest-Platte fräst einen Test, der es ermittelt.",
     "offsetNote": "Gemessen von der linken unteren Ecke der Platte.",
     "stockOverflow": "Das Rohmaterial ragt über den Plattenrand hinaus. Verkleinern, verschieben oder die Platte vergrößern.",
     "stockThickness": "Rohlingsdicke",
@@ -2835,7 +2835,7 @@ export const de: TranslationDictionary = {
         "height": "Höhe",
         "thickness": "Materialstärke",
         "fingers": "Zinken",
-        "clearance": "Fugenspiel"
+        "jointClearance": "Fugenspiel"
       }
     },
     "spur-gear": {
@@ -2857,7 +2857,7 @@ export const de: TranslationDictionary = {
         "height": "Höhe (Z)",
         "thickness": "Materialstärke",
         "fingerWidth": "Zinkenbreite",
-        "clearance": "Fugenspiel"
+        "jointClearance": "Fugenspiel"
       }
     },
     "clamp": {
@@ -2948,7 +2948,7 @@ export const de: TranslationDictionary = {
         "height": "Innenhöhe",
         "thickness": "Materialstärke",
         "fingerW": "Zinkenkammbreite",
-        "clearance": "Fugenspiel",
+        "jointClearance": "Fugenspiel",
         "lidClearance": "Deckelspiel",
         "thumbPull": "Form des Fingergriffs"
       },
@@ -2967,7 +2967,7 @@ export const de: TranslationDictionary = {
         "height": "Höhe der Seitenteile",
         "depth": "Schranktiefe",
         "thickness": "Materialstärke",
-        "clearance": "Fugenspiel",
+        "jointClearance": "Fugenspiel",
         "shelfCount": "Innenböden",
         "shelfWidth": "Breite der Böden",
         "dadoDepth": "Tiefe der Nut",
@@ -2984,6 +2984,16 @@ export const de: TranslationDictionary = {
           "0": "Keine (Stoßverbindungen)",
           "1": "Falz an oberem und unterem Seitenteil"
         }
+      }
+    },
+    "fit-test": {
+      "name": "Passungstest-Platte",
+      "description": "Eine Platte mit Schlitzen, die Schritt für Schritt breiter werden, und ein Schlüssel aus derselben Platte: Der erste Schlitz, in den der Schlüssel passt, ergibt Ihr Fugenspiel.",
+      "params": {
+        "thickness": "Materialstärke",
+        "firstGap": "Fugenspiel des ersten Schlitzes",
+        "step": "Schritt zwischen den Schlitzen",
+        "slots": "Schlitze"
       }
     },
     "spoilboard-grid": {
@@ -3014,6 +3024,8 @@ export const de: TranslationDictionary = {
   "generatorNotes": {
     "boxGrooves": "Die Nuten sind Taschen von etwa Materialstärke/2 Tiefe; die Bodenplatte wird in sie eingesetzt.",
     "clearanceGap": "Das Fugenspiel ergibt etwa {gap} Spalt an jeder Passfläche.",
+    "fitTestSlots": "Von der abgeschrägten Ecke aus sind die Schlitze um {list} breiter als die Platte.",
+    "fitTestHowTo": "Fräsen Sie sie mit dem Fräser, mit dem Sie auch Ihre Verbindungen fräsen. Schieben Sie die Kante des Schlüssels von der abgeschrägten Ecke aus in jeden Schlitz: Der erste, in den er sich von Hand ohne Gewalt schieben lässt, ist Ihr Fugenspiel. Stellen Sie es in den Projekteinstellungen ein.",
     "oddFingers": "{n} Zinken ist eine ungerade Anzahl, daher lässt sich diese Platte nicht mit einer gedrehten Kopie ihrer selbst verzahnen — an jedem Ende trifft ein Zinken auf einen Zinken. Verwenden Sie für ein sich selbst verzahnendes Paar eine gerade Anzahl.",
     "clampNoStock": "Dieses Dokument hat keinen Rohling, an dem geklemmt werden könnte — legen Sie zuerst eine Rohlingsgröße in den Projekteinstellungen fest.",
     "clampOverhangCapped": "Der Überstand darf die Reichweite ({reach}) nicht überschreiten — es wird {used} verwendet.",

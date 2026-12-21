@@ -407,7 +407,7 @@ export const ja: TranslationDictionary = {
     "sheetHeight": "シートの高さ",
     "thickness": "厚さ",
     "jointClearance": "継手のクリアランス",
-    "jointClearanceTip": "生成された各継手が部品と溝の間に残す余裕です。これで部品がすっと組み合わさります。ジェネレーターは数式 fit でこの値に従います。板材と機械によって変わるので、端材で試し削りしてください。",
+    "jointClearanceTip": "溝が、そこに入る部品より合計でどれだけ広いか。部品がすっと組み合わさるための隙間です。生成されるすべての継手が、数式 fit としてこれに従います。板・ビット・機械によって変わります。挿入 ▸ はめあい試験片 で、値を見つけるテストを切削できます。",
     "offsetNote": "シートの左下隅からの距離です。",
     "stockOverflow": "素材がシートの端からはみ出しています。縮小するか、移動するか、シートを大きくしてください。",
     "stockThickness": "素材の厚さ",
@@ -2761,7 +2761,7 @@ export const ja: TranslationDictionary = {
         "height": "高さ",
         "thickness": "材料の厚さ",
         "fingers": "指の数",
-        "clearance": "継ぎ手の隙間"
+        "jointClearance": "継ぎ手の隙間"
       }
     },
     "spur-gear": {
@@ -2783,7 +2783,7 @@ export const ja: TranslationDictionary = {
         "height": "高さ (Z)",
         "thickness": "材料の厚さ",
         "fingerWidth": "指の幅",
-        "clearance": "継ぎ手の隙間"
+        "jointClearance": "継ぎ手の隙間"
       }
     },
     "clamp": {
@@ -2874,7 +2874,7 @@ export const ja: TranslationDictionary = {
         "height": "内寸の高さ",
         "thickness": "材料の厚さ",
         "fingerW": "指組みの幅",
-        "clearance": "継ぎ手の隙間",
+        "jointClearance": "継ぎ手の隙間",
         "lidClearance": "蓋の隙間",
         "thumbPull": "つまみの形式"
       },
@@ -2893,7 +2893,7 @@ export const ja: TranslationDictionary = {
         "height": "側板の高さ",
         "depth": "キャビネットの奥行き",
         "thickness": "材料の厚さ",
-        "clearance": "継ぎ手の隙間",
+        "jointClearance": "継ぎ手の隙間",
         "shelfCount": "内部の棚",
         "shelfWidth": "棚の幅の寸法",
         "dadoDepth": "溝ポケットの深さ",
@@ -2910,6 +2910,16 @@ export const ja: TranslationDictionary = {
           "0": "なし（突き付け継ぎ）",
           "1": "上下の板に段欠き"
         }
+      }
+    },
+    "fit-test": {
+      "name": "はめあい試験片",
+      "description": "幅が少しずつ広くなる溝のプレートと、同じ板から切るキー。キーが最初に入る溝が継手のクリアランスです。",
+      "params": {
+        "thickness": "材料の厚さ",
+        "firstGap": "最初の溝のクリアランス",
+        "step": "溝ごとの増分",
+        "slots": "溝の数"
       }
     },
     "spoilboard-grid": {
@@ -2940,6 +2950,8 @@ export const ja: TranslationDictionary = {
   "generatorNotes": {
     "boxGrooves": "溝は約 厚さ/2 の深さのポケットです。底板はそこにはまります。",
     "clearanceGap": "隙間の見込みとして、接する面ごとに約 {gap} の隙間を加えます。",
+    "fitTestSlots": "面取りした角から順に、溝は板より {list} 広くなっています。",
+    "fitTestHowTo": "継手を切るのと同じビットで切ってください。面取りした角の溝から順に、キーの縁を差し込みます。手で押して無理なく入る最初の溝が、継手のクリアランスです。プロジェクト設定で入力してください。",
     "oddFingers": "{n} 本の指は奇数なので、このパネルは反転した自分自身とはかみ合いません — 両端で突起同士がぶつかります。対になって組めるように偶数にしてください。",
     "clampNoStock": "このドキュメントには、クランプの相手になる素材がありません — 先にプロジェクト設定で素材の大きさを設定してください。",
     "clampOverhangCapped": "張り出しは届く範囲（{reach}）を超えられません — {used} を使います。",

@@ -1471,9 +1471,9 @@ describe("generator notes", () => {
     const cases: [string, Record<string, number>][] = [
       ["spur-gear", { teeth: 10 }],
       ["kumiko-asanoha", {}],
-      ["finger-box", { clearance: 0.2 }],
+      ["finger-box", { jointClearance: 0.2 }],
       ["clamp", {}],
-      ["box-joint", { fingers: 5, clearance: 0.1 }],
+      ["box-joint", { fingers: 5, jointClearance: 0.1 }],
     ];
     let seen = 0;
     for (const [id, params] of cases) {

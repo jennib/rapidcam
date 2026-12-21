@@ -104,7 +104,7 @@ describe("finger-joint box", () => {
   for (const params of <Record<string, number>[]>[
     {},
     { length: 160, width: 90, height: 55, thickness: 9, fingerWidth: 10 },
-    { thickness: 6, clearance: 0.4 },
+    { thickness: 6, jointClearance: 0.4 },
   ]) {
     test(`no two parts claim the same wood (${JSON.stringify(params)})`, () => {
       const cs = clashes(assemble(params).parts, H);
@@ -219,7 +219,7 @@ describe("sliding-lid box", () => {
   for (const params of <Record<string, number>[]>[
     {},
     { length: 200, width: 60, height: 40, thickness: 6, fingerW: 10 },
-    { thumbPull: 2, clearance: 0, lidClearance: 0 },
+    { thumbPull: 2, jointClearance: 0, lidClearance: 0 },
     { thumbPull: 0, length: 90, width: 90, height: 30, thickness: 3, fingerW: 5 },
   ]) {
     test(`no two parts claim the same wood (${JSON.stringify(params)})`, () => {
@@ -229,7 +229,7 @@ describe("sliding-lid box", () => {
   }
 
   test("every corner joint is solid wood up to the top of its front or back wall", () => {
-    const { parts, t, outerL, outerW, totalH, frontH } = assemble({ clearance: 0 });
+    const { parts, t, outerL, outerW, totalH, frontH } = assemble({ jointClearance: 0 });
     for (const [x0, y0, top] of [
       [0, 0, frontH],
       [outerL - t, 0, frontH],
@@ -389,7 +389,7 @@ describe("box-joint panel", () => {
     return { parts, t, W, Hh };
   }
 
-  for (const params of <Record<string, number>[]>[{}, { fingers: 4, width: 80, thickness: 9 }, { fingers: 8, clearance: 0.3 }]) {
+  for (const params of <Record<string, number>[]>[{}, { fingers: 4, width: 80, thickness: 9 }, { fingers: 8, jointClearance: 0.3 }]) {
     test(`a flipped copy meshes without a clash (${JSON.stringify(params)})`, () => {
       const cs = clashes(assemble(params).parts, H);
       expect(cs, describeClashes(cs)).toEqual([]);

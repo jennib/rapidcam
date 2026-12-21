@@ -57,9 +57,21 @@ interface BackdropEl extends HTMLElement {
  */
 type ParamInput = HTMLInputElement | HTMLSelectElement;
 
+/**
+ * Whether a generator parameter is a joint's fit gap: the total room a part gets
+ * in its slot, which the project holds as Joint clearance (`fit`). Named
+ * "jointClearance" by every built-in joint generator and, per docs/plugins.md,
+ * by a plugin that wants the same. It was "clearance" until it was found to
+ * mean half that in some generators (model/featureUpgrade.ts); the old name is
+ * no longer bound, since a parameter called just "clearance" can be anything.
+ */
+export function isJointClearanceParam(name: string): boolean {
+  return name === "jointClearance";
+}
+
 /** Host-side advisory warnings for the current parameter values. Conventions:
- *  a generator param named "thickness" is the joint/material thickness; one
- *  named "clearance" is a per-mating-face fit gap. (Dialog-side because these
+ *  a generator param named "thickness" is the joint/material thickness; a
+ *  joint clearance ({@link isJointClearanceParam}) is the total fit gap. (Dialog-side because these
  *  need document knowledge — stock, machine kind — that the pure Sketch
  *  deliberately never sees.) */
 export function dialogWarnings(
@@ -79,8 +91,9 @@ export function dialogWarnings(
     }
   }
 
-  if (doc.isLaser && specs.some((s) => s.name === "clearance")) {
-    const clearance = params.clearance;
+  const fitSpec = specs.find((s) => isJointClearanceParam(s.name));
+  if (doc.isLaser && fitSpec) {
+    const clearance = params[fitSpec.name];
     if (!clearance || clearance <= 0) {
       warnings.push(
         "On a laser, the beam removes ~kerf width from every edge, loosening joints — enable kerf compensation in the post settings for a snug fit.",
@@ -98,7 +111,7 @@ export function dialogWarnings(
 /**
  * The formula a fresh insert seeds a parameter with, when the PROJECT already
  * knows the answer: a generator's "thickness" is the stock (`stock`), its
- * "clearance" the project's joint fit allowance (`fit`).
+ * joint clearance the project's joint fit allowance (`fit`).
  *
  * A formula, not a copy of today's number. A copy is what made a Finger-Joint
  * Box keep 17.6 mm fingers after the stock was changed to 12.1 mm ply: the
@@ -116,7 +129,7 @@ export function projectBinding(
 ): { expr: string; mm: number } | null {
   if (spec.unit !== "len" || spec.choices) return null;
   if (spec.name === "thickness") return { expr: "stock", mm: doc.stockThickness };
-  if (spec.name === "clearance" && !doc.isLaser) return { expr: "fit", mm: doc.fitAllowance };
+  if (isJointClearanceParam(spec.name) && !doc.isLaser) return { expr: "fit", mm: doc.fitAllowance };
   return null;
 }
 

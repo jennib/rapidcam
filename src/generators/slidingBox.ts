@@ -50,7 +50,9 @@ export const slidingBox: Generator = {
     const height = s.param("height", 50, { unit: "len", min: 20, label: "Internal height" });
     const t = s.param("thickness", 4, { unit: "len", min: 1.5, label: "Material thickness" });
     const f = s.param("fingerW", 8, { unit: "len", min: 2, label: "Finger comb width" });
-    const clearance = s.param("clearance", 0.1, { unit: "len", min: 0, label: "Joint clearance" });
+    // The total room a part gets in its slot, split across a finger's two faces
+    // (model/featureUpgrade.ts).
+    const clearance = s.param("jointClearance", 0.1, { unit: "len", min: 0, label: "Joint clearance" });
     const lidClearance = s.param("lidClearance", 0.3, {
       unit: "len",
       min: 0,
@@ -86,7 +88,7 @@ export const slidingBox: Generator = {
       firstActive,
       insetStart: 0,
       insetEnd,
-      clearance,
+      faceGap: clearance / 2,
     });
     const fbEdge = corner(false, 0);
     const sideFront = corner(true, totalH - frontH);

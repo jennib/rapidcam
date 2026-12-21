@@ -770,6 +770,7 @@ import { type Dimension, dimensionHitDistance } from "./dimensions";
 import { uniqueId } from "./ids";
 import { clonePatternDef, type PatternDef } from "./patterns";
 import { cloneFingerJoint, type FingerJointDef } from "./fingerJoint";
+import { upgradeFeatureParams } from "./featureUpgrade";
 import { syncFingerJoints, type JointSyncProblem } from "./fingerJointSync";
 import type { StockContext, Variable } from "./variables";
 
@@ -3063,8 +3064,10 @@ export class CADDocument {
     // without this the app would run on it: overlapping membership gives a
     // nested block phantom degrees of freedom, and a parent cycle hangs any walk.
     this.blockTreeRepairs = repairBlockTree(this);
+    // Old generator parameters are rewritten here, once, so nothing downstream
+    // reads a legacy name (model/featureUpgrade.ts says which and why).
     this.features = s.features
-      ? s.features.map((f) => ({
+      ? s.features.map(upgradeFeatureParams).map((f) => ({
           ...f,
           params: { ...f.params },
           ...(f.offset ? { offset: { ...f.offset } } : {}),

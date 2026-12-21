@@ -405,7 +405,7 @@ export const zh: TranslationDictionary = {
     "sheetHeight": "板材高度",
     "thickness": "厚度",
     "jointClearance": "接合间隙",
-    "jointClearanceTip": "每个生成的接合在零件与其槽之间留出的额外空间，使零件能滑入配合。生成器通过公式 fit 跟随此值。它取决于板材和机器：请在边角料上试切。",
+    "jointClearanceTip": "槽比插入它的零件总共宽多少，让零件能顺滑地装配。所有生成的接合都以公式 fit 跟随它。它取决于板材、刀具和机器：绘制 ▸ 配合测试片 可以切出一个测试来找到它。",
     "offsetNote": "从板材左下角量起。",
     "stockOverflow": "毛坯超出了板材边缘。请缩小、移动它，或加大板材。",
     "stockThickness": "毛坯厚度",
@@ -2759,7 +2759,7 @@ export const zh: TranslationDictionary = {
         "height": "高度",
         "thickness": "材料厚度",
         "fingers": "指接齿数",
-        "clearance": "接缝间隙"
+        "jointClearance": "接缝间隙"
       }
     },
     "spur-gear": {
@@ -2781,7 +2781,7 @@ export const zh: TranslationDictionary = {
         "height": "高度 (Z)",
         "thickness": "材料厚度",
         "fingerWidth": "指接齿宽度",
-        "clearance": "接缝间隙"
+        "jointClearance": "接缝间隙"
       }
     },
     "clamp": {
@@ -2872,7 +2872,7 @@ export const zh: TranslationDictionary = {
         "height": "内部高度",
         "thickness": "材料厚度",
         "fingerW": "指接齿宽度",
-        "clearance": "接缝间隙",
+        "jointClearance": "接缝间隙",
         "lidClearance": "盖子间隙",
         "thumbPull": "拉口样式"
       },
@@ -2891,7 +2891,7 @@ export const zh: TranslationDictionary = {
         "height": "侧板高度",
         "depth": "柜体深度",
         "thickness": "材料厚度",
-        "clearance": "接缝间隙",
+        "jointClearance": "接缝间隙",
         "shelfCount": "内部层板数",
         "shelfWidth": "层板跨度",
         "dadoDepth": "槽深",
@@ -2908,6 +2908,16 @@ export const zh: TranslationDictionary = {
           "0": "无（对接）",
           "1": "顶底板企口"
         }
+      }
+    },
+    "fit-test": {
+      "name": "配合测试片",
+      "description": "一块槽宽逐级加大的板和一把用同一块板材切出的键：键能插入的第一个槽就是你的接合间隙。",
+      "params": {
+        "thickness": "材料厚度",
+        "firstGap": "第一个槽的间隙",
+        "step": "槽与槽的增量",
+        "slots": "槽数"
       }
     },
     "spoilboard-grid": {
@@ -2938,6 +2948,8 @@ export const zh: TranslationDictionary = {
   "generatorNotes": {
     "boxGrooves": "槽是约为厚度一半深的型腔，底板嵌入其中。",
     "clearanceGap": "间隙会在每个配合面上增加约 {gap} 的缝。",
+    "fitTestSlots": "从切角那一端起，各槽比板材宽 {list}。",
+    "fitTestHowTo": "用你加工接合时用的刀具来切。从切角那一端开始，把键的边缘依次推入每个槽：第一个用手就能推进、不必用力的槽，就是你的接合间隙。在项目设置中填入它。",
     "oddFingers": "{n} 个指接齿是奇数，此板无法与翻转后的自身副本咬合 — 两端都是齿对齿。要让两块相同的板咬合，请使用偶数。",
     "clampNoStock": "此文档没有可压紧的毛坯 — 请先在项目设置中设定毛坯尺寸。",
     "clampOverhangCapped": "压入长度不能超过伸出长度（{reach}）— 改用 {used}。",
