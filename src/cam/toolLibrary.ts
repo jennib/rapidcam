@@ -185,13 +185,28 @@ function roundInchBuiltins(tools: ToolDef[]): boolean {
 function backfillBuiltinFlutes(tools: ToolDef[]): boolean {
   let changed = false;
   for (const t of tools) {
-    const seed = BUILTIN_DEFAULTS.find((b) => b.id === t.id);
-    if (!seed || seed.flutes === undefined || t.flutes !== undefined) continue;
-    if (t.toolType !== seed.toolType || Math.abs(t.diameter - seed.diameter) > 1e-6) continue;
-    t.flutes = seed.flutes;
+    if (t.flutes !== undefined) continue;
+    const flutes = builtinFlutes(t);
+    if (flutes === undefined) continue;
+    t.flutes = flutes;
     changed = true;
   }
   return changed;
+}
+
+/**
+ * The flute count of the built-in that `tool` is a copy of, or undefined. A copy
+ * is still the shipped bit only while it has the built-in's type and size: a
+ * built-in someone re-typed into another cutter is theirs. Shared by the
+ * library's one-time backfill and by opening a file (`io/fileio.ts`), whose
+ * copies of the built-ins predate the count the same way.
+ */
+export function builtinFlutes(tool: Pick<ToolDef, "id" | "toolType" | "diameter">): number | undefined {
+  const seed = BUILTIN_DEFAULTS.find((b) => b.id === tool.id);
+  if (!seed || seed.flutes === undefined) return undefined;
+  // Written so a damaged diameter (NaN) never counts as the built-in's size.
+  if (tool.toolType !== seed.toolType || !(Math.abs(tool.diameter - seed.diameter) <= 1e-6)) return undefined;
+  return seed.flutes;
 }
 
 export function loadLibrary(): ToolDef[] {

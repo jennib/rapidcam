@@ -3,7 +3,7 @@
  */
 
 import { CAM_TERMS } from "../../../../cam/camTerms";
-import { publishedCutFor } from "../../../../cam/materials";
+import { needsFluteCount, publishedCutFor } from "../../../../cam/materials";
 import { addTool, loadLibrary } from "../../../../cam/toolLibrary";
 import { adoptTool, embedTool, firstToolOfType, libraryInJob, toolNumberInJob } from "../../../../cam/toolPick";
 import { DEFAULTS, TOOL_TYPE_LABELS, type ToolDef, type ToolType } from "../../../../cam/types";
@@ -133,7 +133,7 @@ export function buildToolSection(
         size: cut.size,
         flutes: tPlural("toolpath.flutesCount", cut.flutes),
       });
-    } else if (tool.toolType === "end-mill" && tool.flutes === undefined && publishedCutFor({ ...tool, flutes: 2 }, m)) {
+    } else if (needsFluteCount(tool, m)) {
       // The one case the person can fix in a second: say how.
       materialNote.textContent = t("toolpath.materialNoFlutes", { material });
     } else {

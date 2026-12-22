@@ -425,6 +425,7 @@ export const en = {
       "other": "{count} depths per pass set by a formula were kept."
     },
     "materialUncovered": "Nothing published for {tools}: they kept their own numbers.",
+    "materialNoFlutes": "{tools}: no flute count, and the published numbers depend on it, so they kept their own. Set Flutes on the tool in the Tool Library, then load it again in its toolpath with Load from Library.",
     "materialUnlinked": {
       "one": "{count} toolpath not on a Tool Library tool kept its own numbers.",
       "other": "{count} toolpaths not on a Tool Library tool kept their own numbers."
@@ -1408,7 +1409,7 @@ export const en = {
     "pastStartTip": "Set Depth to one Stepdown past Start depth ({depth})",
     "stepdown": "Stepdown ({unit})",
     "materialCut": "{material}: Sienci Labs' published numbers for a {size} end mill with {flutes} (Regular speed), a starting point for an average hobby CNC.",
-    "materialNoFlutes": "{material}: set this end mill's Flutes in the Tool Library to use Sienci Labs' published numbers.",
+    "materialNoFlutes": "{material}: this end mill has no flute count, and Sienci Labs' numbers depend on it. Set its Flutes in the Tool Library, then load it again here with Load from Library.",
     "materialNoCut": "{material}: nothing published for this tool, so it keeps its own numbers.",
     "flutesCount": {
       "one": "{count} flute",

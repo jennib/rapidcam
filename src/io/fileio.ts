@@ -1,5 +1,6 @@
 import { isMaterialId } from "../cam/materials";
-import { DEFAULTS } from "../cam/types";
+import { builtinFlutes } from "../cam/toolLibrary";
+import { DEFAULTS, type ToolDef } from "../cam/types";
 import { collectEmbeddedFonts, type EmbeddedFont, registerEmbeddedFont } from "../core/fontManager";
 import {
   collectEmbeddedImages,
@@ -470,6 +471,25 @@ function repairTools(tools: unknown[] | undefined): unknown[] | undefined {
   });
 }
 
+/**
+ * A job's copies of the built-in end mills, saved before flute counts existed,
+ * take the count the built-in ships with: the rule, and the reason, of the
+ * library's own one-time backfill (`builtinFlutes` in `cam/toolLibrary.ts`).
+ * Without it a material reaches none of an older job's toolpaths. A tool of the
+ * person's own with no count stays without one: a count is never guessed, since
+ * a single-flute bit on the two-flute row takes twice the chip it was tested at.
+ */
+function withBuiltinFlutes(tools: unknown[] | undefined): unknown[] | undefined {
+  return tools?.map((raw) => {
+    const tool = raw as Record<string, unknown>;
+    // Only an ABSENT count: the file predates it. A damaged one says the file
+    // meant some count, and `repairTools` drops it rather than overrule it.
+    if ("flutes" in tool) return tool;
+    const flutes = builtinFlutes(tool as unknown as ToolDef);
+    return flutes === undefined ? tool : { ...tool, flutes };
+  });
+}
+
 function normalizeOperations(ops: unknown[] | undefined): unknown[] {
   return (ops ?? []).map((raw) => {
     const op = { ...(raw as Record<string, unknown>) };
@@ -502,7 +522,7 @@ export function applyFile(doc: CADDocument, fileIn: RcamFile): void {
     patterns: file.patterns as DocSnapshot["patterns"],
     fingerJoints: file.fingerJoints as DocSnapshot["fingerJoints"],
     operations: normalizeOperations(file.operations) as DocSnapshot["operations"],
-    tools: repairTools(file.tools) as DocSnapshot["tools"],
+    tools: repairTools(withBuiltinFlutes(file.tools)) as DocSnapshot["tools"],
     groups: file.groups as DocSnapshot["groups"],
     blockDefinitions: file.blockDefinitions as DocSnapshot["blockDefinitions"],
     features: file.features as DocSnapshot["features"],

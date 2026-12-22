@@ -200,7 +200,22 @@ export const example: Example = {
       doc.addDimension(withId(d, id));
     }
 
+    // Both toolpaths on one tool, so choosing a material in Project Settings
+    // reaches them.
+    doc.tools.push({
+      id: "tool-em-6",
+      name: "6mm End Mill",
+      toolType: "end-mill",
+      flutes: 2,
+      diameter: 6,
+      feedrate: 900,
+      plungeRate: 250,
+      spindleSpeed: 18000,
+      safeZ: 5,
+    });
+
     const cut = {
+      toolId: "tool-em-6",
       toolType: "end-mill",
       toolNumber: 1,
       diameter: 6,

@@ -166,6 +166,20 @@ export function publishedCutFor(
 }
 
 /**
+ * True when `tool` would take a published row in `material` if only its flute
+ * count were known: an end mill of a published size that has none. The one case
+ * a person can fix, so the app names the cause instead of "nothing published".
+ * Files and examples from before flute counts existed are full of these.
+ */
+export function needsFluteCount(tool: CutterForLookup, material: MaterialId | undefined): boolean {
+  if (tool.flutes !== undefined) return false;
+  return (
+    publishedCutFor({ ...tool, flutes: 2 }, material) !== undefined ||
+    publishedCutFor({ ...tool, flutes: 1 }, material) !== undefined
+  );
+}
+
+/**
  * `tool` as it cuts `material`: a copy carrying the published feed, plunge,
  * spindle speed and pass depth, or `tool` itself when nothing is published for
  * it. The tool's geometry, number and safe height are its own either way.

@@ -167,6 +167,7 @@
         "ent-panel"
       ],
       "side": "outside",
+      "toolId": "tool-em-3",
       "toolType": "end-mill",
       "toolNumber": 1,
       "diameter": 3,
@@ -189,5 +190,17 @@
       }
     }
   ],
-  "tools": []
+  "tools": [
+    {
+      "id": "tool-em-3",
+      "name": "3mm End Mill",
+      "toolType": "end-mill",
+      "flutes": 2,
+      "diameter": 3,
+      "feedrate": 800,
+      "plungeRate": 250,
+      "spindleSpeed": 18000,
+      "safeZ": 5
+    }
+  ]
 }

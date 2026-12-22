@@ -692,6 +692,7 @@
       "id": "tool-em-quarter",
       "name": "¼ in End Mill",
       "toolType": "end-mill",
+      "flutes": 2,
       "diameter": 6.35,
       "feedrate": 1524,
       "plungeRate": 508,

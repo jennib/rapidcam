@@ -127,6 +127,8 @@ export const example: Example = {
         type: "profile",
         entityIds: [panel.id],
         side: "outside",
+        // On a tool, so choosing a material in Project Settings reaches it.
+        toolId: "tool-em-3",
         toolType: "end-mill",
         toolNumber: 1,
         // A 3mm cutter, so the T-bone relief stays small enough to hide in the
@@ -147,6 +149,17 @@ export const example: Example = {
         tabs: { enabled: true, count: 4, width: 5, height: 1.5 },
       },
     ] as CAMOperation[];
+    doc.tools.push({
+      id: "tool-em-3",
+      name: "3mm End Mill",
+      toolType: "end-mill",
+      flutes: 2,
+      diameter: 3,
+      feedrate: 800,
+      plungeRate: 250,
+      spindleSpeed: 18000,
+      safeZ: 5,
+    });
     doc.operations.push(...ops);
 
     return doc;
