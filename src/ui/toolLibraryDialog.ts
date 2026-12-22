@@ -1090,6 +1090,27 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
         { live: true, conv: "len", min: 0, minExclusive: true },
       ),
     );
+    // How many cutting edges. Optional, like the stepdown: blank is "not said",
+    // and a material's published numbers reach an end mill only when it is said
+    // (cam/materials.ts), since a single flute on the two-flute row takes twice
+    // the chip it was tested at.
+    editorWrap.appendChild(
+      numField(
+        t("toolLibrary.flutes"),
+        () => tDef.flutes,
+        (v) => {
+          tDef.flutes = Math.round(v);
+        },
+        {
+          min: 1,
+          maxExclusive: 21,
+          testid: "tlib-flutes",
+          clear: () => {
+            delete tDef.flutes;
+          },
+        },
+      ),
+    );
 
     if (tDef.toolType === "v-bit" || tDef.toolType === "tapered-ball-nose") {
       editorWrap.appendChild(

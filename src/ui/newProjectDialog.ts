@@ -1,3 +1,4 @@
+import { isMaterialId, type MaterialId } from "../cam/materials";
 import { StorageKeys } from "../core/storageKeys";
 import { formatLength, parseLength, type Unit } from "../core/units";
 import { onLocaleChange, t } from "../i18n";
@@ -14,6 +15,7 @@ import {
   type RotarySettings,
 } from "../model/document";
 import { registerModal } from "./modal";
+import { fillMaterialSelect } from "./materialLabels";
 import { getMachineKindLabel } from "./modelLabels";
 import { withProcessIcon } from "./processIcons";
 
@@ -25,6 +27,8 @@ export interface NewProjectConfig {
   displayUnit: Unit;
   origin: OriginDef;
   machineKind: MachineKind;
+  /** What the board is (`cam/materials.ts`); absent = not set. A mill's only. */
+  material?: MaterialId;
   /**
    * Per-job cylinder params, present only for a `mill-rotary` machine. `width`
    * is the cylinder length and `height` is its circumference (π·diameter), so the
@@ -248,7 +252,17 @@ export function openNewProjectDialog(
   const hRow = row(t("newProject.height"), hInp);
   const dRow = row(t("newProject.diameter"), dInp);
   const tRow = row(t("newProject.thickness"), tInp);
-  stockSec.append(wRow, hRow, dRow, tRow);
+  // Asked here, with the board's size, because it is the same question: what
+  // are you cutting. A fresh project has no toolpaths yet, so all it does is
+  // give every tool the job takes on its published numbers (`adoptTool`).
+  const matSel = document.createElement("select");
+  matSel.className = "unit";
+  matSel.dataset.testid = "new-project-material";
+  const savedMaterial = initial.material ?? defaults.material;
+  fillMaterialSelect(matSel, isMaterialId(savedMaterial) ? savedMaterial : undefined);
+  const matRow = row(t("newProject.material"), matSel);
+  matRow.title = t("projectSettings.materialTip");
+  stockSec.append(wRow, hRow, dRow, tRow, matRow);
   body.appendChild(stockSec);
   const setRowLabel = (rowEl: HTMLElement, text: string): void => {
     const l = rowEl.querySelector("label");
@@ -379,6 +393,8 @@ export function openNewProjectDialog(
     // Tufting: the "stock" is a frame of cloth on an upright frame — it has no
     // thickness worth asking for, and its Y runs bottom to top.
     tRow.style.display = tufting ? "none" : "";
+    // A beam's numbers are its laser recipes, and a gun has no feeds to set.
+    matRow.style.display = tufting || laser ? "none" : "";
     setSecTitle(stockSec, tufting ? t("newProject.frame") : t("newProject.stock"));
     if (oySel.options[0])
       oySel.options[0].textContent = tufting ? t("newProject.originYBottom") : t("newProject.originYFront");
@@ -513,6 +529,11 @@ export function openNewProjectDialog(
         z: rotary ? "top" : (ozSel.value as OriginZ),
       },
       machineKind: mkSel.value as MachineKind,
+      ...(isMaterialId(matSel.value) &&
+      !isLaser(mkSel.value as MachineKind) &&
+      !isTufting(mkSel.value as MachineKind)
+        ? { material: matSel.value }
+        : {}),
       ...(rotarySettings ? { rotary: rotarySettings } : {}),
     };
 
@@ -525,6 +546,7 @@ export function openNewProjectDialog(
           displayUnit: cfg.displayUnit,
           origin: cfg.origin,
           machineKind: cfg.machineKind,
+          ...(cfg.material ? { material: cfg.material } : {}),
           ...(cfg.rotary ? { rotary: cfg.rotary } : {}),
         };
         // Explicitly ensure the project name is never saved with the default settings

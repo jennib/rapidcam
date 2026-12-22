@@ -56,6 +56,8 @@ const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   "toolLibraryNumbersBackfilled",
   // And whether the inch built-ins' feeds were rounded in inches. New, no predecessor.
   "toolLibraryInchFeedsRounded",
+  // And whether the built-in end mills were given their flute count. New, no predecessor.
+  "toolLibraryFlutesBackfilled",
   // Finger Joint tool: last-used settings (ui/fingerJointPanel.ts). New
   // surface, new key, no predecessor.
   "fingerJointSettings",

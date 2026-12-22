@@ -256,7 +256,7 @@ export function suggestDrawingOps(doc: CADDocument, library?: readonly ToolDef[]
     const libraryFits =
       !!library &&
       // The same view buildOp picks from, or this could promise a tool it won't get.
-      !!pickLibraryTool(libraryInJob(library, doc.tools), {
+      !!pickLibraryTool(libraryInJob(library, doc.tools, doc.material), {
         toolType: "end-mill",
         preferred: DEFAULTS.diameter,
         max: Number.POSITIVE_INFINITY,

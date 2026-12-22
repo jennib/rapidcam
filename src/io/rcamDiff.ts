@@ -91,6 +91,7 @@ const SCALARS = [
   "displayUnit",
   "stockThickness",
   "fitAllowance",
+  "material",
   "stockRect",
   "origin",
   "machineKind",

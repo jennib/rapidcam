@@ -23,6 +23,7 @@ const BUILTIN_DEFAULTS: ToolDef[] = [
     name: '1/8" End Mill',
     unit: "in",
     toolType: "end-mill",
+    flutes: 2,
     diameter: 3.175,
     // 40 and 12 in/min, 0.2in: round in the tool's own unit (see INCH_ROUNDED).
     feedrate: 1016,
@@ -36,6 +37,7 @@ const BUILTIN_DEFAULTS: ToolDef[] = [
     name: '1/4" End Mill',
     unit: "in",
     toolType: "end-mill",
+    flutes: 2,
     diameter: 6.35,
     // 60 and 16 in/min, 0.2in: round in the tool's own unit (see INCH_ROUNDED).
     feedrate: 1524,
@@ -119,6 +121,7 @@ const BUILTIN_DEFAULTS: ToolDef[] = [
     name: "3mm End Mill",
     unit: "mm",
     toolType: "end-mill",
+    flutes: 2,
     diameter: 3,
     feedrate: 1000,
     plungeRate: 300,
@@ -131,6 +134,7 @@ const BUILTIN_DEFAULTS: ToolDef[] = [
     name: "6mm End Mill",
     unit: "mm",
     toolType: "end-mill",
+    flutes: 2,
     diameter: 6,
     feedrate: 1500,
     plungeRate: 400,
@@ -165,6 +169,26 @@ function roundInchBuiltins(tools: ToolDef[]): boolean {
     t.feedrate = seed.feedrate;
     t.plungeRate = seed.plungeRate;
     t.safeZ = seed.safeZ;
+    changed = true;
+  }
+  return changed;
+}
+
+/**
+ * The built-in end mills ship with `flutes: 2`, and a material's published
+ * numbers reach a tool only when its flute count is known (`cam/materials.ts`).
+ * A library saved before the count existed holds the built-ins without it, so
+ * they would never take a material's numbers. Migrated once
+ * (`toolLibraryFlutesBackfilled`), and only where the stored tool is still the
+ * bit it shipped as: a built-in someone re-typed into another cutter is theirs.
+ */
+function backfillBuiltinFlutes(tools: ToolDef[]): boolean {
+  let changed = false;
+  for (const t of tools) {
+    const seed = BUILTIN_DEFAULTS.find((b) => b.id === t.id);
+    if (!seed || seed.flutes === undefined || t.flutes !== undefined) continue;
+    if (t.toolType !== seed.toolType || Math.abs(t.diameter - seed.diameter) > 1e-6) continue;
+    t.flutes = seed.flutes;
     changed = true;
   }
   return changed;
@@ -220,9 +244,12 @@ export function loadLibrary(): ToolDef[] {
     }
     const roundInch = localStorage.getItem(StorageKeys.toolLibraryInchFeedsRounded) === null;
     if (roundInch && roundInchBuiltins(parsed)) changed = true;
+    const fillFlutes = localStorage.getItem(StorageKeys.toolLibraryFlutesBackfilled) === null;
+    if (fillFlutes && backfillBuiltinFlutes(parsed)) changed = true;
     if (changed) saveLibrary(parsed);
     if (backfillNumbers) localStorage.setItem(StorageKeys.toolLibraryNumbersBackfilled, "1");
     if (roundInch) localStorage.setItem(StorageKeys.toolLibraryInchFeedsRounded, "1");
+    if (fillFlutes) localStorage.setItem(StorageKeys.toolLibraryFlutesBackfilled, "1");
     return parsed;
   } catch {
     localStorage.removeItem(STORAGE_KEY);
@@ -234,6 +261,7 @@ function seedDefaults(): ToolDef[] {
   // A fresh library is seeded already numbered; there is nothing to backfill.
   localStorage.setItem(StorageKeys.toolLibraryNumbersBackfilled, "1");
   localStorage.setItem(StorageKeys.toolLibraryInchFeedsRounded, "1");
+  localStorage.setItem(StorageKeys.toolLibraryFlutesBackfilled, "1");
   saveLibrary(BUILTIN_DEFAULTS);
   return [...BUILTIN_DEFAULTS];
 }

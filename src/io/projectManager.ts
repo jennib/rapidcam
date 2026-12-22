@@ -343,6 +343,9 @@ export class ProjectManager {
         this.doc.displayUnit = cfg.displayUnit;
         this.doc.origin = { ...cfg.origin };
         this.doc.machineKind = cfg.machineKind;
+        // No toolpaths yet, so nothing to rewrite: the tools the job takes on
+        // from here get the material's numbers on the way in (`adoptTool`).
+        this.doc.material = cfg.material;
         this.doc.rotary = cfg.rotary ?? null;
         // What the dialog asks for under "Stock" IS the stock. It used to land on
         // doc.canvas (the sheet) — self-consistent under the old model, where a

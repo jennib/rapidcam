@@ -421,6 +421,28 @@ export const es: TranslationDictionary = {
     "thickness": "Grosor",
     "jointClearance": "Holgura de las uniones",
     "jointClearanceTip": "Cuánto más ancha es una ranura que la pieza que entra en ella, en total, para que las piezas encajen deslizando. Todas las uniones generadas la siguen, como la fórmula fit. Depende del tablero, la fresa y la máquina: Insertar ▸ Probeta de ajuste corta una prueba que la encuentra.",
+    "materialType": "Tipo",
+    "materialTip": "De qué es la pieza. Al elegirlo se ajustan el avance, la penetración, la velocidad del husillo y el paso vertical de cada fresa plana de 1/8\" y 1/4\" del trabajo (y las de 3 mm y 6 mm junto a ellas) a los valores que Sienci Labs publica para una CNC de aficionado media (Regular Speed). Es un punto de partida: tu máquina puede necesitar otros. Las demás herramientas conservan sus propios valores.",
+    "materialNotSet": "Sin definir",
+    "materialSoftwood": "Madera blanda, MDF, contrachapado blando",
+    "materialHardwood": "Madera dura, contrachapado de madera dura",
+    "materialPlastic": "Plástico (acrílico, PVC, HDPE, acetal)",
+    "materialAluminium": "Aluminio 6061",
+    "materialForNewToolpaths": "{material}: las nuevas trayectorias con una fresa plana de 1/8\" o 1/4\" (o de 3 mm o 6 mm) usarán el avance, la velocidad y el paso vertical que Sienci Labs publica para ella.",
+    "materialApplied": {
+      "one": "{material}: {count} trayectoria usa ahora el avance, la velocidad y el paso vertical que publica Sienci Labs. Deshacer la devuelve a como estaba.",
+      "other": "{material}: {count} trayectorias usan ahora el avance, la velocidad y el paso vertical que publica Sienci Labs. Deshacer las devuelve a como estaban."
+    },
+    "materialNoneApplied": "{material}: ninguna trayectoria usa una herramienta con valores publicados por Sienci Labs, así que no cambió nada.",
+    "materialFormulaDepth": {
+      "one": "Se conservó {count} paso vertical definido por una fórmula.",
+      "other": "Se conservaron {count} pasos verticales definidos por una fórmula."
+    },
+    "materialUncovered": "Nada publicado para {tools}: conservaron sus propios valores.",
+    "materialUnlinked": {
+      "one": "{count} trayectoria sin herramienta de la biblioteca conservó sus propios valores.",
+      "other": "{count} trayectorias sin herramienta de la biblioteca conservaron sus propios valores."
+    },
     "offsetNote": "Medido desde la esquina inferior izquierda de la hoja.",
     "stockOverflow": "El material sobresale del borde de la hoja. Redúcelo, muévelo o agranda la hoja.",
     "stockThickness": "Espesor del material",
@@ -816,6 +838,7 @@ export const es: TranslationDictionary = {
     "invalidNumber": "No se puede leer \"{value}\" como número.",
     "notSet": "sin definir",
     "stepdown": "Profundidad por pasada ({unit})",
+    "flutes": "Filos",
     "rangeBetween": "entre {min} y {max}",
     "rangeAbove": "mayor que {min}",
     "rangeAtLeast": "{min} o más",
@@ -907,6 +930,7 @@ export const es: TranslationDictionary = {
     "height": "Altura",
     "diameter": "Diámetro",
     "thickness": "Espesor",
+    "material": "Material",
     "lengthWithUnit": "Longitud ({unit})",
     "wallCutDepth": "Pared / profundidad de corte",
     "originWcs": "Origen (WCS - Sistema de Coordenadas de Trabajo)",
@@ -1397,6 +1421,13 @@ export const es: TranslationDictionary = {
     "pastStart": "↓ pasada inicial",
     "pastStartTip": "Establecer profundidad a un paso vertical tras la profundidad inicial ({depth})",
     "stepdown": "Paso vertical ({unit})",
+    "materialCut": "{material}: valores publicados por Sienci Labs para una fresa plana de {size} con {flutes} (Regular Speed), un punto de partida para una CNC de aficionado media.",
+    "materialNoFlutes": "{material}: indica los filos de esta fresa en la biblioteca de herramientas para usar los valores publicados por Sienci Labs.",
+    "materialNoCut": "{material}: no hay nada publicado para esta herramienta, así que conserva sus propios valores.",
+    "flutesCount": {
+      "one": "{count} filo",
+      "other": "{count} filos"
+    },
     "peckDepth": "Profundidad de picoteo ({unit}, 0=desactivado)",
     "stepover": "Paso lateral (0–1)",
     "halftone": "Semitono en V (foto como ranuras en V)",
@@ -3511,6 +3542,7 @@ export const es: TranslationDictionary = {
     "relief-through-stock": "{name}: el relieve tiene {depth}mm de profundidad pero el material solo {stock}mm — las partes más profundas atravesarán la pieza y cortarán el mártir. Usa material más grueso o reduce la profundidad de tallado.",
     "tab-width-under-tool": "\"{name}\": los puentes están activados, pero un puente de {tabWidth}mm cortado con fresa ⌀{diameter}mm no deja nada en pie — la fresa elimina medio diámetro por cada extremo, así que el puente tiene que ser MÁS ANCHO que la herramienta. Nada sujetará la pieza en la última pasada. Usa al menos {minTabWidth}mm para un puente de {standingTab}mm.",
     "tabs-on-shallow-cut": "\"{name}\": los puentes están activados, pero el corte solo llega a {depth}mm en material de {stock}mm, por lo que la pieza nunca se corta del todo y los puentes no sujetan nada. Aumenta la profundidad a al menos {stock}mm o desactiva los puentes.",
+    "deeper-than-published": "\"{name}\": {pass} mm por pasada es más profundo que los {published} mm que Sienci Labs publica para una fresa plana de {size} en {material}. Las pasadas más profundas de lo probado para un material son las que rompen fresas. Pon el paso vertical en {published} mm o menos, o elige en Ajustes del proyecto el material que vas a cortar.",
     "relief-pass-mismatch": "Las pasadas de relieve sobre la misma imagen no describen la misma superficie: {problems}. Cada pasada deduce su campo de la imagen y de su PROPIA profundidad, así que una discrepancia significa que el sobreespesor que deja no es el que espera la herramienta siguiente: se encuentra con una pared de material irregular, posiblemente a profundidad completa. Una pasada de repaso lo tiene aún peor: calcula lo que dejó la herramienta anterior comparando las dos, de modo que una discrepancia le da sencillamente la respuesta equivocada. Iguala los ajustes de todas las trayectorias que comparten la imagen.",
     "relief-stepover-gap": {
       "one": "{count} trayectoria de relieve ({names}) separa las pasadas más que el diámetro de la herramienta, dejando crestas sin cortar a altura completa. Ajusta el paso lateral según una altura de cresta objetivo o al {fraction}% del diámetro de la fresa.",

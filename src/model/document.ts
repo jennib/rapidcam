@@ -347,6 +347,7 @@ export function builtinContext(doc: CADDocument): StockContext {
 }
 
 import type { ToolpathSegment } from "../cam/gcodePath";
+import type { MaterialId } from "../cam/materials";
 import type { CAMOperation, LaserRecipe, ToolDef } from "../cam/types";
 import { DEFAULT_LINE_SPACING, type TextAlign } from "../core/fontManager";
 import {
@@ -1533,6 +1534,8 @@ export interface DocSnapshot {
   stockThickness?: number;
   /** Joint fit allowance (mm). Absent in snapshots older than the field. */
   fitAllowance?: number;
+  /** The project's material (`cam/materials.ts`); absent = not set. */
+  material?: MaterialId;
   /** Incrementing serial counter. Default 1 when absent (older files). */
   counter?: number;
   stockRect?: StockRect | null;
@@ -1792,6 +1795,14 @@ export class CADDocument {
    * `fit` keyword), so finding the right fit once refits every joint.
    */
   fitAllowance = DEFAULT_FIT_ALLOWANCE;
+  /**
+   * What the board is, or undefined when nobody has said. Not read by anything
+   * that cuts: choosing it WRITES the published numbers into the job's tools
+   * and toolpaths (`cam/applyMaterial.ts`), and every new tool copy takes them
+   * on the way in (`adoptTool`/`embedTool`). So a job's G-code never depends on
+   * this field, only on what choosing it set, which is what the file records.
+   */
+  material: MaterialId | undefined = undefined;
   /**
    * Incrementing serial counter (the `counter`/`serial`/`seq` built-in keywords).
    * A user-facing serial number: bumped by the Settings "+1" button, serialized in
@@ -2252,6 +2263,7 @@ export class CADDocument {
     this.displayUnit = "mm";
     this.stockThickness = DEFAULT_STOCK_THICKNESS;
     this.fitAllowance = DEFAULT_FIT_ALLOWANCE;
+    this.material = undefined;
     this.stockRect = null;
     this.origin = { x: "left", y: "front", z: "top" };
     this.machineKind = "mill";
@@ -2909,6 +2921,7 @@ export class CADDocument {
       displayUnit: this.displayUnit,
       stockThickness: this.stockThickness,
       fitAllowance: this.fitAllowance,
+      material: this.material,
       counter: this.counter,
       stockRect: this.stockRect ? { ...this.stockRect } : null,
       nestSheets: this.nestSheets ? { ...this.nestSheets } : null,
@@ -3041,6 +3054,7 @@ export class CADDocument {
     if (s.displayUnit !== undefined) this.displayUnit = s.displayUnit;
     if (s.stockThickness !== undefined) this.stockThickness = s.stockThickness;
     this.fitAllowance = s.fitAllowance ?? DEFAULT_FIT_ALLOWANCE;
+    this.material = s.material;
     if (s.counter !== undefined) this.counter = s.counter;
     this.stockRect = s.stockRect ? { ...s.stockRect } : null;
     this.nestSheets = s.nestSheets ? { ...s.nestSheets } : null;

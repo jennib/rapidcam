@@ -72,6 +72,10 @@ export const StorageKeys = {
    *  (cam/toolLibrary.ts `INCH_ROUNDED`). Run once for the same reason as the
    *  backfill: after it, a 1000 mm/min on the 1/8" end mill is one someone typed. */
   toolLibraryInchFeedsRounded: "rcam:tool-library-inch-feeds-rounded",
+  /** Set once the built-in end mills have been given their flute count
+   *  (cam/toolLibrary.ts `backfillBuiltinFlutes`). Run once: after it, a
+   *  built-in with no count is one the user cleared on purpose. */
+  toolLibraryFlutesBackfilled: "rcam:tool-library-flutes-backfilled",
   /** Saved reusable blocks (name + member snapshots in local frame). */
   blockLibrary: "rcam:block-library",
   /** Saved laser material recipes (power/speed/passes per material + job kind).

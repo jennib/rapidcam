@@ -38,6 +38,10 @@
       "minimum": 0,
       "description": "Joint fit allowance in mm: how much wider a slot is than the part that fits into it, in total rather than per side, one figure for the whole project. Exposed to expressions as the fit / fit_allowance / fitAllowance keyword; generators bind their joint clearance to it. Default 0.1 if omitted (omitted when 0.1)."
     },
+    "material": {
+      "enum": ["softwood", "hardwood", "plastic", "aluminium"],
+      "description": "What the stock is: softwood (softwood, MDF, soft plywood), hardwood (hardwood, hardwood plywood), plastic (acrylic, PVC, HDPE, acetal) or aluminium (6061). Omitted = not set. Nothing is cut from this field: choosing it in the app WRITES the published feeds, spindle speed and stepdown (Sienci Labs' LongMill tables, Regular Speed) into the tools and operations it covers, and those are what the file records. A reader that does not know a value may ignore it."
+    },
     "counter": {
       "type": "number",
       "description": "Incrementing serial counter, exposed to expressions as the counter/serial/seq keyword. Default 1 if omitted."
@@ -1134,7 +1138,8 @@
         "plungeRate": { "type": "number", "exclusiveMinimum": 0, "description": "mm/min" },
         "spindleSpeed": { "type": "number", "minimum": 0, "description": "rpm" },
         "safeZ": { "type": "number", "description": "mm above work surface" },
-        "stepdown": { "type": "number", "exclusiveMinimum": 0, "description": "Pass depth for this cutter, mm. Optional. A seed, like number: loading the tool into an operation sets that operation's stepdown (unless the stepdown is bound to an expression), and operation.stepdown stays authoritative from there." }
+        "stepdown": { "type": "number", "exclusiveMinimum": 0, "description": "Pass depth for this cutter, mm. Optional. A seed, like number: loading the tool into an operation sets that operation's stepdown (unless the stepdown is bound to an expression), and operation.stepdown stays authoritative from there." },
+        "flutes": { "type": "integer", "minimum": 1, "maximum": 20, "description": "Number of cutting edges. Optional; absent = not known. An end mill takes a material's published numbers only when this is known." }
       }
     }
   }

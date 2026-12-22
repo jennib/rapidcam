@@ -1,3 +1,4 @@
+import { isMaterialId } from "../cam/materials";
 import { DEFAULTS } from "../cam/types";
 import { collectEmbeddedFonts, type EmbeddedFont, registerEmbeddedFont } from "../core/fontManager";
 import {
@@ -26,6 +27,8 @@ export interface RcamFile {
   stockThickness?: number;
   /** Joint fit allowance, mm (the `fit` keyword). Omitted/absent = 0.1. */
   fitAllowance?: number;
+  /** The project's material (`cam/materials.ts` MATERIAL_IDS). Omitted = not set. */
+  material?: string;
   /** Incrementing serial counter. Omitted/absent = 1. */
   counter?: number;
   /** Optional positioned flat stock within the work area (canvas). Omitted = fills the work area. */
@@ -312,6 +315,8 @@ export function serializeDoc(doc: CADDocument, name: string, opts?: SerializeDoc
     // Omitted when it is the default, like `counter` below: a file saved before
     // the field existed must not gain a line on its next save.
     ...(doc.fitAllowance !== DEFAULT_FIT_ALLOWANCE ? { fitAllowance: doc.fitAllowance } : {}),
+    // Omitted when not set, for the same reason.
+    ...(doc.material ? { material: doc.material } : {}),
     // Omitted when it is the default. The format says "absent = 1", and every
     // file shipped in examples/ omits it, so writing it unconditionally made a
     // first save differ from the committed file by a line nobody had edited.
@@ -440,7 +445,7 @@ export function damagedNumbers(file: RcamFile): DamagedNumber[] {
   const tools = (file.tools ?? []) as Record<string, unknown>[];
   tools.forEach((tool, i) => {
     const where = `tool ${typeof tool.name === "string" && tool.name ? tool.name : i + 1}`;
-    for (const f of [...TOOL_NUMBER_FIELDS, "number"])
+    for (const f of [...TOOL_NUMBER_FIELDS, "number", "flutes"])
       if (f in tool && tool[f] !== undefined && !isNumber(tool[f])) out.push({ where, field: f });
   });
   if (file.stockThickness !== undefined && !isNumber(file.stockThickness)) {
@@ -458,6 +463,9 @@ function repairTools(tools: unknown[] | undefined): unknown[] | undefined {
     const tool = { ...(raw as Record<string, unknown>) };
     for (const f of TOOL_NUMBER_FIELDS) if (f in tool && !isNumber(tool[f])) tool[f] = DEFAULTS[f];
     if ("number" in tool && tool.number !== undefined && !isNumber(tool.number)) delete tool.number;
+    // A damaged flute count is dropped, not defaulted: an unknown count gets no
+    // published numbers, where a guessed one could get the wrong row.
+    if ("flutes" in tool && tool.flutes !== undefined && !isNumber(tool.flutes)) delete tool.flutes;
     return tool;
   });
 }
@@ -511,6 +519,9 @@ export function applyFile(doc: CADDocument, fileIn: RcamFile): void {
       file.fitAllowance === undefined || isNumber(file.fitAllowance)
         ? file.fitAllowance
         : DEFAULT_FIT_ALLOWANCE,
+    // One this version does not know (a newer app's) is dropped: nothing cuts
+    // from this field, only from the numbers choosing it wrote into the tools.
+    material: isMaterialId(file.material) ? file.material : undefined,
     counter: file.counter,
     stockRect: file.stockRect ?? null,
     nestSheets: file.nestSheets ?? null,
