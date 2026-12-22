@@ -3044,11 +3044,11 @@ function toolpathBody(
         );
       else if (ent instanceof RectEntity)
         lines.push(
-          ...profilePolygon(ent.outlinePoints(), op, ox, oy, zOff, doc.stockThickness, jointKeepOut(ent)),
+          ...profilePolygon(ent.outlinePoints(), op, ox, oy, zOff, doc.stockThickness, jointKeepOut(ent, doc.stockThickness)),
         );
       else if (ent instanceof PolylineEntity && ent.closed)
         lines.push(
-          ...profilePolygon(ent.outlinePoints(), op, ox, oy, zOff, doc.stockThickness, jointKeepOut(ent)),
+          ...profilePolygon(ent.outlinePoints(), op, ox, oy, zOff, doc.stockThickness, jointKeepOut(ent, doc.stockThickness)),
         );
       else if (ent instanceof PolylineEntity)
         lines.push(`; NOTE: open polyline (${ent.id}) skipped — profile requires closed geometry`);

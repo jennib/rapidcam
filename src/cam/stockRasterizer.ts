@@ -856,9 +856,9 @@ function rasterizeOp(
           sweep,
         );
       else if (ent instanceof RectEntity)
-        rasProfilePolygon(ent.outlinePoints(), op, data, gridW, gridH, stockT, sweep, jointKeepOut(ent));
+        rasProfilePolygon(ent.outlinePoints(), op, data, gridW, gridH, stockT, sweep, jointKeepOut(ent, stockT));
       else if (ent instanceof PolylineEntity && ent.closed)
-        rasProfilePolygon(ent.outlinePoints(), op, data, gridW, gridH, stockT, sweep, jointKeepOut(ent));
+        rasProfilePolygon(ent.outlinePoints(), op, data, gridW, gridH, stockT, sweep, jointKeepOut(ent, stockT));
     }
   }
 }

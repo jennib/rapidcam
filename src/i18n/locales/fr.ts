@@ -2676,6 +2676,12 @@ export const fr: TranslationDictionary = {
       "other": "{count} pièces ont grandi avec votre modification et empiètent maintenant sur leurs voisines ou dépassent du brut."
     },
     "outgrownHint": "Imbriquez à nouveau les pièces pour leur faire de la place.",
+    "offStock": {
+      "one": "{count} pièce ne tient pas sur le brut.",
+      "other": "{count} pièces ne tiennent pas sur le brut."
+    },
+    "offStockHint": "L'imbrication peut tourner les pièces et utiliser plusieurs plaques. Ou agrandissez le brut.",
+    "nestParts": "Imbriquer les pièces…",
     "badInput": "Saisissez une taille de panneau, un écart et une marge.",
     "noneFit": "Aucune pièce ne tient sur ce panneau. Vérifiez la taille et la marge.",
     "verifyFailed": "L'imbrication a échoué au contrôle d'écart, rien n'a donc été déplacé. Merci de signaler ce fichier.",
@@ -2882,9 +2888,16 @@ export const fr: TranslationDictionary = {
         "length": "Longueur (X)",
         "width": "Largeur (Y)",
         "height": "Hauteur (Z)",
+        "sizeMode": "Les cotes sont pour",
         "thickness": "Épaisseur du matériau",
         "fingerWidth": "Largeur des doigts",
         "jointClearance": "Jeu d'assemblage"
+      },
+      "choices": {
+        "sizeMode": {
+          "0": "L'extérieur",
+          "1": "L'intérieur"
+        }
       }
     },
     "clamp": {
@@ -2970,9 +2983,10 @@ export const fr: TranslationDictionary = {
       "name": "Boîte à couvercle coulissant",
       "description": "Une boîte cadeau à 6 panneaux avec angles à entures, rainure de fond et couvercle coulissant avec prise pour le pouce.",
       "params": {
-        "length": "Longueur intérieure",
-        "width": "Largeur intérieure",
-        "height": "Hauteur intérieure",
+        "length": "Longueur",
+        "width": "Largeur",
+        "height": "Hauteur",
+        "sizeMode": "Les cotes sont pour",
         "thickness": "Épaisseur du matériau",
         "fingerW": "Largeur des doigts",
         "jointClearance": "Jeu d'assemblage",
@@ -2980,6 +2994,10 @@ export const fr: TranslationDictionary = {
         "thumbPull": "Style de prise"
       },
       "choices": {
+        "sizeMode": {
+          "0": "L'extérieur",
+          "1": "L'intérieur"
+        },
         "thumbPull": {
           "0": "Aucune",
           "1": "Trou pour le doigt",
@@ -2996,6 +3014,8 @@ export const fr: TranslationDictionary = {
         "thickness": "Épaisseur du matériau",
         "jointClearance": "Jeu d'assemblage",
         "shelfCount": "Étagères intérieures",
+        "shelfPlacement": "Hauteur des étagères",
+        "shelfAt": "Étagère {n} : du bord inférieur à son centre",
         "shelfWidth": "Portée des étagères",
         "dadoDepth": "Profondeur de rainure",
         "blindDado": "Type de rainure",
@@ -3003,6 +3023,10 @@ export const fr: TranslationDictionary = {
         "topBottomRabbet": "Assemblage haut/bas"
       },
       "choices": {
+        "shelfPlacement": {
+          "0": "Réparties également",
+          "1": "Aux hauteurs que je fixe"
+        },
         "blindDado": {
           "0": "Rainure traversante (toute la profondeur)",
           "1": "Rainure borgne (arrêt en retrait à l'avant)"
@@ -3032,15 +3056,39 @@ export const fr: TranslationDictionary = {
         "spacingX": "Espacement des trous X",
         "spacingY": "Espacement des trous Y",
         "margin": "Marge du bord",
+        "holeFor": "Les trous sont pour",
         "holeDiameter": "Trou traversant Ø",
         "counterboreDiameter": "Lamage Ø (0 = aucun)",
         "counterboreDepth": "Profondeur du lamage",
         "stagger": "Disposition des trous",
         "tSlotWidth": "Largeur de rainure en T (0 = aucune)",
+        "tSlotLayout": "Les rainures en T vont",
         "tSlotSpacing": "Espacement des rainures en T",
+        "tSlotInset": "Du bord à l'axe de la rainure en T",
         "tSlotDepth": "Profondeur des rainures en T"
       },
       "choices": {
+        "holeFor": {
+          "0": "Diamètre personnalisé",
+          "1": "Insert à visser M4, trou de 5.95 mm",
+          "2": "Insert à visser M6, trou de 9.13 mm",
+          "3": "Insert à visser M8, trou de 11.11 mm",
+          "4": "Insert à visser #10, trou de 9/32 in",
+          "5": "Insert à visser 1/4-20, trou de 23/64 in",
+          "6": "Insert à visser 5/16-18, trou de 7/16 in",
+          "7": "Écrou à griffes M6, trou de 7.9 mm",
+          "8": "Écrou à griffes M8, trou de 10.2 mm",
+          "9": "Écrou à griffes 1/4-20, trou de 5/16 in",
+          "10": "Écrou à griffes 5/16-18, trou de 3/8 in"
+        },
+        "tSlotLayout": {
+          "0": "D'avant en arrière, répétées",
+          "1": "D'un côté à l'autre, répétées",
+          "2": "Une le long du bord avant",
+          "3": "Une le long du bord arrière",
+          "4": "Une le long du bord gauche",
+          "5": "Une le long du bord droit"
+        },
         "stagger": {
           "0": "Grille orthogonale standard",
           "1": "Grille décalée / isométrique"
@@ -3077,6 +3125,16 @@ export const fr: TranslationDictionary = {
     "hingeMarginTooLarge": "La marge est trop grande pour les dimensions de la charnière — découpes de charnière omises.",
     "panelPocket": "Le panneau intérieur est une poche ; le bord extérieur est une découpe de contour traversante.",
     "panelInsetTooLarge": "Le retrait est trop grand pour la taille du panneau — panneau intérieur omis.",
+    "boxSizes": "Intérieur : {inside}. Extérieur : {outside}.",
+    "boxNoRoom": "Les panneaux sont trop épais pour une boîte aussi petite : il ne reste pas de place à l'intérieur.",
+    "shelfOpenings": "Hauteurs libres, de bas en haut : {list}.",
+    "shelfOverlap": "Deux étagères sont au même endroit, ou l'une touche le haut ou le bas.",
+    "hardwareHole": "Les trous font {hole}. Cela varie selon les fabricants : vérifiez l'emballage, et choisissez Diamètre personnalisé si le vôtre en demande un autre.",
+    "spoilboardHolesInTrack": {
+      "one": "{count} trou est omis là où passe une rainure en T.",
+      "other": "{count} trous sont omis là où passe une rainure en T."
+    },
+    "spoilboardWholeBoard": "La table occupe tout le panneau : son contour n'est donc pas découpé.",
     "spoilboardMarginTooLarge": "La marge est trop grande pour les dimensions de la grille — réseau de trous omis.",
     "trayWallTooLarge": "La paroi extérieure est trop épaisse pour la taille du plateau — poches omises.",
     "trayDivider": "La séparation est trop épaisse pour {n} poches."

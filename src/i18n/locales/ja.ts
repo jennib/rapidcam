@@ -2608,6 +2608,12 @@ export const ja: TranslationDictionary = {
       "other": "変更により {count} 個のパーツが大きくなり、隣のパーツに近づきすぎているか、素材からはみ出しています。"
     },
     "outgrownHint": "パーツをもう一度ネスティングして、間隔を空けてください。",
+    "offStock": {
+      "one": "{count} 個のパーツが素材に収まりません。",
+      "other": "{count} 個のパーツが素材に収まりません。"
+    },
+    "offStockHint": "ネスティングではパーツを回転し、複数の板を使えます。または素材を大きくしてください。",
+    "nestParts": "パーツをネスティング…",
     "badInput": "板材サイズ、間隔、余白を入力してください。",
     "noneFit": "その板材に収まるパーツがありません。サイズと余白を確認してください。",
     "verifyFailed": "ネスティングが間隔チェックに失敗したため、何も移動していません。このファイルを報告してください。",
@@ -2811,9 +2817,16 @@ export const ja: TranslationDictionary = {
         "length": "長さ (X)",
         "width": "幅 (Y)",
         "height": "高さ (Z)",
+        "sizeMode": "寸法の基準",
         "thickness": "材料の厚さ",
         "fingerWidth": "指の幅",
         "jointClearance": "継ぎ手の隙間"
+      },
+      "choices": {
+        "sizeMode": {
+          "0": "外寸",
+          "1": "内寸"
+        }
       }
     },
     "clamp": {
@@ -2899,9 +2912,10 @@ export const ja: TranslationDictionary = {
       "name": "スライド蓋の箱",
       "description": "指組みの角、底の溝、親指で引くつまみ付きのスライド蓋を持つ、6 枚パネルのギフトボックス。",
       "params": {
-        "length": "内寸の長さ",
-        "width": "内寸の幅",
-        "height": "内寸の高さ",
+        "length": "長さ",
+        "width": "幅",
+        "height": "高さ",
+        "sizeMode": "寸法の基準",
         "thickness": "材料の厚さ",
         "fingerW": "指組みの幅",
         "jointClearance": "継ぎ手の隙間",
@@ -2909,6 +2923,10 @@ export const ja: TranslationDictionary = {
         "thumbPull": "つまみの形式"
       },
       "choices": {
+        "sizeMode": {
+          "0": "外寸",
+          "1": "内寸"
+        },
         "thumbPull": {
           "0": "なし",
           "1": "指穴",
@@ -2925,6 +2943,8 @@ export const ja: TranslationDictionary = {
         "thickness": "材料の厚さ",
         "jointClearance": "継ぎ手の隙間",
         "shelfCount": "内部の棚",
+        "shelfPlacement": "棚の高さ",
+        "shelfAt": "棚 {n}：下端から棚の中心まで",
         "shelfWidth": "棚の幅の寸法",
         "dadoDepth": "溝ポケットの深さ",
         "blindDado": "溝の形式",
@@ -2932,6 +2952,10 @@ export const ja: TranslationDictionary = {
         "topBottomRabbet": "上下の継ぎ手"
       },
       "choices": {
+        "shelfPlacement": {
+          "0": "等間隔",
+          "1": "自分で指定"
+        },
         "blindDado": {
           "0": "通し溝（全深さ）",
           "1": "止め溝（手前の止め）"
@@ -2961,15 +2985,39 @@ export const ja: TranslationDictionary = {
         "spacingX": "穴の間隔 X",
         "spacingY": "穴の間隔 Y",
         "margin": "縁の余白",
+        "holeFor": "穴の用途",
         "holeDiameter": "貫通穴の Ø",
         "counterboreDiameter": "座ぐりの Ø（0 = なし）",
         "counterboreDepth": "座ぐりの深さ",
         "stagger": "穴の配置",
         "tSlotWidth": "T 溝の幅（0 = なし）",
+        "tSlotLayout": "T 溝の向き",
         "tSlotSpacing": "T 溝の間隔",
+        "tSlotInset": "縁から T 溝の中心まで",
         "tSlotDepth": "T 溝の深さ"
       },
       "choices": {
+        "holeFor": {
+          "0": "任意の寸法",
+          "1": "M4 ねじ込みインサート、穴 5.95 mm",
+          "2": "M6 ねじ込みインサート、穴 9.13 mm",
+          "3": "M8 ねじ込みインサート、穴 11.11 mm",
+          "4": "#10 ねじ込みインサート、穴 9/32 in",
+          "5": "1/4-20 ねじ込みインサート、穴 23/64 in",
+          "6": "5/16-18 ねじ込みインサート、穴 7/16 in",
+          "7": "M6 爪付き T ナット、穴 7.9 mm",
+          "8": "M8 爪付き T ナット、穴 10.2 mm",
+          "9": "1/4-20 爪付き T ナット、穴 5/16 in",
+          "10": "5/16-18 爪付き T ナット、穴 3/8 in"
+        },
+        "tSlotLayout": {
+          "0": "前後方向、繰り返し",
+          "1": "左右方向、繰り返し",
+          "2": "手前の縁に 1 本",
+          "3": "奥の縁に 1 本",
+          "4": "左の縁に 1 本",
+          "5": "右の縁に 1 本"
+        },
         "stagger": {
           "0": "標準の直交格子",
           "1": "千鳥 / 等角格子"
@@ -3005,6 +3053,16 @@ export const ja: TranslationDictionary = {
     "hingeMarginTooLarge": "縁の余白がヒンジの寸法に対して大きすぎます — ヒンジの切り込みは省略しました。",
     "panelPocket": "内側のパネルはポケット。外側の縁は貫通する輪郭切り抜きです。",
     "panelInsetTooLarge": "パネルの入りが、パネルの大きさに対して大きすぎます — 内側のパネルは省略しました。",
+    "boxSizes": "内寸：{inside}。外寸：{outside}。",
+    "boxNoRoom": "この小ささの箱には板が厚すぎます。内側に空間が残りません。",
+    "shelfOpenings": "棚の間の有効高さ（下から上へ）：{list}。",
+    "shelfOverlap": "2 枚の棚が同じ位置にあるか、棚が上板または底板に当たっています。",
+    "hardwareHole": "穴は {hole} です。メーカーによって異なります。パッケージを確認し、違う場合は「任意の寸法」を選んでください。",
+    "spoilboardHolesInTrack": {
+      "one": "T 溝が通る位置の穴 {count} 個を省きました。",
+      "other": "T 溝が通る位置の穴 {count} 個を省きました。"
+    },
+    "spoilboardWholeBoard": "テーブルは板全体の大きさなので、外形は切りません。",
     "spoilboardMarginTooLarge": "余白が格子の大きさに対して大きすぎます — 穴の配列は省略しました。",
     "trayWallTooLarge": "外周の壁の厚さが、トレイの大きさに対して大きすぎます — ポケットは省略しました。",
     "trayDivider": "仕切りの厚さが、{n} 個のポケットには広すぎます。"

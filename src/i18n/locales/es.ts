@@ -2684,6 +2684,12 @@ export const es: TranslationDictionary = {
       "other": "{count} piezas crecieron con tu cambio y ahora invaden a sus vecinas o se salen del material."
     },
     "outgrownHint": "Vuelve a anidar las piezas para hacerles sitio.",
+    "offStock": {
+      "one": "{count} pieza no cabe en el material.",
+      "other": "{count} piezas no caben en el material."
+    },
+    "offStockHint": "El anidado puede girar piezas y usar más de una plancha. O amplía el material.",
+    "nestParts": "Anidar piezas…",
     "badInput": "Indica un tamaño de tablero, una separación y un margen.",
     "noneFit": "Ninguna pieza cabe en ese tablero. Revisa el tamaño y el margen.",
     "verifyFailed": "El anidado no pasó la comprobación de separación, así que no se movió nada. Por favor, informa de este archivo.",
@@ -2890,9 +2896,16 @@ export const es: TranslationDictionary = {
         "length": "Longitud (X)",
         "width": "Anchura (Y)",
         "height": "Altura (Z)",
+        "sizeMode": "Las medidas son del",
         "thickness": "Espesor del material",
         "fingerWidth": "Anchura de espigas",
         "jointClearance": "Holgura de unión"
+      },
+      "choices": {
+        "sizeMode": {
+          "0": "Exterior",
+          "1": "Interior"
+        }
       }
     },
     "clamp": {
@@ -2978,9 +2991,10 @@ export const es: TranslationDictionary = {
       "name": "Caja con tapa deslizante",
       "description": "Caja de regalo de 6 piezas con esquinas ensambladas, ranura para fondo y tapa deslizante con tirador.",
       "params": {
-        "length": "Longitud interna",
-        "width": "Anchura interna",
-        "height": "Altura interna",
+        "length": "Longitud",
+        "width": "Anchura",
+        "height": "Altura",
+        "sizeMode": "Las medidas son del",
         "thickness": "Espesor del material",
         "fingerW": "Anchura de espigas",
         "jointClearance": "Holgura de unión",
@@ -2988,6 +3002,10 @@ export const es: TranslationDictionary = {
         "thumbPull": "Tipo de tirador de tapa"
       },
       "choices": {
+        "sizeMode": {
+          "0": "Exterior",
+          "1": "Interior"
+        },
         "thumbPull": {
           "0": "Ninguno",
           "1": "Agujero para el dedo",
@@ -3004,6 +3022,8 @@ export const es: TranslationDictionary = {
         "thickness": "Espesor del material",
         "jointClearance": "Holgura de unión",
         "shelfCount": "Estantes interiores",
+        "shelfPlacement": "Altura de los estantes",
+        "shelfAt": "Estante {n}: del borde inferior a su centro",
         "shelfWidth": "Anchura de balda",
         "dadoDepth": "Profundidad de ranura (dado)",
         "blindDado": "Tipo de ranura",
@@ -3011,6 +3031,10 @@ export const es: TranslationDictionary = {
         "topBottomRabbet": "Ensamble superior/inferior"
       },
       "choices": {
+        "shelfPlacement": {
+          "0": "Repartidos por igual",
+          "1": "A las alturas que indique"
+        },
         "blindDado": {
           "0": "Ranura pasante (profundidad total)",
           "1": "Ranura ciega (tope frontal)"
@@ -3040,15 +3064,39 @@ export const es: TranslationDictionary = {
         "spacingX": "Espaciado de orificios X",
         "spacingY": "Espaciado de orificios Y",
         "margin": "Margen perimetral",
+        "holeFor": "Los orificios son para",
         "holeDiameter": "Ø de orificio pasante",
         "counterboreDiameter": "Ø de avellanado (0 = ninguno)",
         "counterboreDepth": "Profundidad de avellanado",
         "stagger": "Disposición de orificios",
         "tSlotWidth": "Anchura de ranura en T (0 = ninguna)",
+        "tSlotLayout": "Las guías en T van",
         "tSlotSpacing": "Espaciado de ranuras en T",
+        "tSlotInset": "Del borde al centro de la guía en T",
         "tSlotDepth": "Profundidad de ranuras en T"
       },
       "choices": {
+        "holeFor": {
+          "0": "Medida propia",
+          "1": "Inserto roscado M4, orificio de 5.95 mm",
+          "2": "Inserto roscado M6, orificio de 9.13 mm",
+          "3": "Inserto roscado M8, orificio de 11.11 mm",
+          "4": "Inserto roscado #10, orificio de 9/32 in",
+          "5": "Inserto roscado 1/4-20, orificio de 23/64 in",
+          "6": "Inserto roscado 5/16-18, orificio de 7/16 in",
+          "7": "Tuerca en T M6, orificio de 7.9 mm",
+          "8": "Tuerca en T M8, orificio de 10.2 mm",
+          "9": "Tuerca en T 1/4-20, orificio de 5/16 in",
+          "10": "Tuerca en T 5/16-18, orificio de 3/8 in"
+        },
+        "tSlotLayout": {
+          "0": "De delante a atrás, repetidas",
+          "1": "De lado a lado, repetidas",
+          "2": "Una junto al borde delantero",
+          "3": "Una junto al borde trasero",
+          "4": "Una junto al borde izquierdo",
+          "5": "Una junto al borde derecho"
+        },
         "stagger": {
           "0": "Rejilla ortogonal estándar",
           "1": "Rejilla isométrica alternada"
@@ -3085,6 +3133,16 @@ export const es: TranslationDictionary = {
     "hingeMarginTooLarge": "El margen perimetral es demasiado grande para las dimensiones de la bisagra — cortes omitidos.",
     "panelPocket": "El panel interior es un vaciado; el borde exterior es un corte de perfil pasante.",
     "panelInsetTooLarge": "El margen del panel es excesivo para su tamaño — panel interior omitido.",
+    "boxSizes": "Interior: {inside}. Exterior: {outside}.",
+    "boxNoRoom": "Los tableros son demasiado gruesos para una caja tan pequeña: no queda espacio dentro.",
+    "shelfOpenings": "Alturas libres, de abajo arriba: {list}.",
+    "shelfOverlap": "Dos estantes están en el mismo sitio, o uno choca con la parte superior o inferior.",
+    "hardwareHole": "Los orificios son de {hole}. Cada fabricante pide lo suyo: mira el envase y elige Medida propia si el tuyo pide otra.",
+    "spoilboardHolesInTrack": {
+      "one": "Se omite {count} orificio por donde pasa una guía en T.",
+      "other": "Se omiten {count} orificios por donde pasa una guía en T."
+    },
+    "spoilboardWholeBoard": "La mesa ocupa todo el tablero, así que su contorno no se corta.",
     "spoilboardMarginTooLarge": "El margen es excesivo para las dimensiones de la rejilla — orificios omitidos.",
     "trayWallTooLarge": "El espesor de pared perimetral es excesivo para el tamaño de la bandeja — cavidades omitidas.",
     "trayDivider": "El espesor del separador es demasiado ancho para {n} cavidades."

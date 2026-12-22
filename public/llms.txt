@@ -47,6 +47,9 @@ integration guide, inlined as one plain-text document.
   insert, so a new board or a new fit refits the part. `clearance` is the old
   name, upgraded on open (doubled on finger-box, box-joint and sliding-box,
   which read it per face); write `jointClearance`.
+- `finger-box` and `sliding-box` take `sizeMode`: `0` when `length`, `width`
+  and `height` are the outside of the box, `1` the inside. Left out, it is `0`
+  on `finger-box` and `1` on `sliding-box`.
 - Features regenerate automatically when a variable they reference changes
   (and are self-healed on file open if `params` doesn't match what the
   expressions currently resolve to).

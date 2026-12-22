@@ -3,7 +3,9 @@
  * panels and mating shelves with through or blind dado slots and optional rabbets.
  *
  * Emits:
- *  - 2× Side panels (left and right with mirrored dado slots).
+ *  - 2× Side panels. Evenly spaced dados read the same from either end, so the
+ *    two are the same cut part, one turned end over end. Dados at heights of the
+ *    user's own do not, so then the right side is the left one's mirror image.
  *  - N× Shelves (notched for blind dados when blind style is selected).
  *  - Optional top and bottom panels.
  *  - Dado/rabbet pocket rectangles on a "Dado Pockets" layer.
@@ -56,6 +58,31 @@ export const shelf: Generator = {
       max: 10,
       label: "Interior shelves",
     });
+    const shelfPlacement = s.param("shelfPlacement", 0, {
+      choices: [
+        { value: 0, label: "Evenly spaced" },
+        { value: 1, label: "At heights I set" },
+      ],
+      label: "Shelf heights",
+    });
+    // Where each shelf's centre line is, up from the side's bottom edge. Its
+    // dado is cut about the same line, whatever the clearance.
+    const evenCentre = (i: number) => t + (i * (height - 2 * t)) / (shelfCount + 1);
+    const centres: number[] = [];
+    for (let i = 1; i <= shelfCount; i++) {
+      centres.push(
+        shelfPlacement === 1
+          ? s.param(`shelfAt${i}`, evenCentre(i), {
+              unit: "len",
+              min: t / 2,
+              max: height - t / 2,
+              label: `Shelf ${i}: bottom edge to its centre`,
+              labelKey: "shelfAt",
+              labelParams: { n: i },
+            })
+          : evenCentre(i),
+      );
+    }
     const shelfWidth = s.param("shelfWidth", 400, {
       unit: "len",
       min: 50,
@@ -88,17 +115,28 @@ export const shelf: Generator = {
 
     const g = Math.max(2 * t, 12);
 
-    // Calculate Y positions for shelves (evenly spaced between top and bottom)
-    const shelfYPositions: number[] = [];
-    const usableH = height - 2 * t;
-    const shelfSpacing = usableH / (shelfCount + 1);
-    for (let i = 1; i <= shelfCount; i++) {
-      shelfYPositions.push(t + i * shelfSpacing - t / 2);
-    }
+    // Lower face of each shelf.
+    const shelfYPositions = centres.map((c) => c - t / 2);
 
     if (topBottomRabbet === 1) {
       shelfYPositions.unshift(0); // bottom rabbet
       shelfYPositions.push(height - t); // top rabbet
+    }
+
+    // The clear heights are what a shelf is FOR (will the binders fit?), and no
+    // field states them.
+    const ledges = [...shelfYPositions].sort((a, b) => a - b);
+    const lowest = topBottomRabbet === 1 ? 0 : -t;
+    const highest = topBottomRabbet === 1 ? height - t : height;
+    const faces = topBottomRabbet === 1 ? ledges : [lowest, ...ledges, highest];
+    const openings = faces.slice(1).map((y, i) => y - (faces[i] + t));
+    if (openings.some((o) => o < 0)) {
+      s.note("Two shelves are in the same place, or one runs into the top or bottom.", {
+        key: "shelfOverlap",
+      });
+    } else {
+      const list = openings.map((o) => s.len(o)).join(", ");
+      s.note(`Clear heights, bottom to top: ${list}.`, { key: "shelfOpenings", params: { list } });
     }
 
     const sidePanelOutline = rectPoly(0, 0, depth, height);
@@ -156,8 +194,9 @@ export const shelf: Generator = {
       const w = t + clearance;
       // Left side dado (front is on left X = 0, so through from right to blindInset)
       const leftDadoPts = rectPoly(actualBlindInset, sy, dadoLength, w);
-      // Right side dado (mirrored)
-      const rightDadoPts = rectPoly(actualBlindInset, sy, dadoLength, w);
+      // Right side: the same part again, or its mirror image (front on the right)
+      // when the heights are the user's and turning it over would invert them.
+      const rightDadoPts = rectPoly(shelfPlacement === 1 ? 0 : actualBlindInset, sy, dadoLength, w);
 
       dadoPockets.push(
         keyed(`dado-left-${i}`, shift(leftDadoPts, xSideLeft, 0)),

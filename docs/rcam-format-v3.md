@@ -972,7 +972,18 @@ regenerated in place.
   param gets `"stock"` and its `jointClearance` param `"fit"` (except on a
   laser, where the kerf is the fit), so a new board thickness or a new
   `fitAllowance` rebuilds it. `jointClearance` is always the total: how much
-  wider a slot is than the part that goes into it.
+  wider a slot is than the part that goes into it. A `spoilboard-grid`'s
+  `gridWidth` and `gridHeight` get `"stockWidth"` and `"stockHeight"`; bound to
+  both, it is centred on the stock again whenever it rebuilds.
+- **Some params exist only with others.** `shelfAt1`…`shelfAtN` (each shelf's
+  centre line, up from the side's bottom edge) are read when a `cabinet-shelf`
+  has `shelfPlacement: 1`; a `spoilboard-grid` reads `holeDiameter` when
+  `holeFor` is `0`, and its other `tSlot…` params when `tSlotWidth` is above 0.
+  One that does not apply is ignored. A `spoilboard-grid` with a `holeDiameter`
+  and no `holeFor` drills that diameter.
+- **`sizeMode` says what a box's `length`, `width` and `height` measure:** `0`
+  the outside, `1` the inside. Left out, it is `0` on `finger-box` and `1` on
+  `sliding-box`, which is what each always meant.
 - **`clearance` is the old name of `jointClearance`,** and is upgraded as a
   file opens. On `finger-box`, `box-joint` and `sliding-box` it was the gap at
   each face of a finger, so it becomes twice the value (a formula `e` becomes

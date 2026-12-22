@@ -1,20 +1,30 @@
 /**
  * The finger-jointed edges of a part, for tab placement (`placeTabRegions` in
- * cam/tabs.ts). Read from the shape's `edgeJoints`, which the document's joint
- * sync writes from `doc.fingerJoints`; empty for every unjointed shape, which
- * keeps its tabs exactly where they always were.
+ * cam/tabs.ts). Two sources:
+ *
+ * - the shape's `edgeJoints`, which the document's joint sync writes from
+ *   `doc.fingerJoints`: a joint made with the Finger Joint tool;
+ * - for a closed outline without any, the fingers drawn into it. The box
+ *   generators' panels are plain outlines, and so is a box from another program;
+ *   neither says where its joints are, but fingers have a shape of their own
+ *   ({@link drawnCombs}). Read from the outline rather than recorded beside it, so
+ *   there is nothing to go stale when a part is turned, nested or edited.
+ *
+ * Empty for every other shape, which keeps its tabs exactly where they always
+ * were.
  *
  * The program (cam/gcode.ts) and the 3-D preview (cam/stockRasterizer.ts) both
  * call this, for the same reason they both call `placeTabRegions`.
  */
 import { type Entity, PolylineEntity, RECT_EDGE_KEYS, RectEntity } from "../model/entities";
 import type { EdgeJointSpec } from "../model/fingerJoint";
+import type { Vec2 } from "../core/vec2";
 import type { TabKeepOut } from "./tabs";
 
 /** How far the comb reaches either side of the drawn edge: the deeper of its two sides. */
 const reachOf = (spec: EdgeJointSpec): number => Math.max(spec.settings.depthA, spec.settings.depthB);
 
-export function jointKeepOut(ent: Entity | undefined): TabKeepOut[] {
+export function jointKeepOut(ent: Entity | undefined, stockThickness: number): TabKeepOut[] {
   if (ent instanceof RectEntity) {
     if (ent.edgeJoints.size === 0) return [];
     const c = ent.corners();
@@ -26,7 +36,8 @@ export function jointKeepOut(ent: Entity | undefined): TabKeepOut[] {
     return out;
   }
   if (ent instanceof PolylineEntity) {
-    if (!ent.closed || ent.edgeJoints.size === 0) return [];
+    if (!ent.closed) return [];
+    if (ent.edgeJoints.size === 0) return drawnCombs(ent.outlinePoints(), stockThickness);
     const n = ent.points.length;
     const out: TabKeepOut[] = [];
     for (let i = 0; i < n; i++) {
@@ -36,4 +47,81 @@ export function jointKeepOut(ent: Entity | undefined): TabKeepOut[] {
     return out;
   }
   return [];
+}
+
+/** A finger is as deep as the board it meets is thick; more than this is not a finger. */
+const MAX_DEPTH = 1.5;
+/** Steps closer to square than this many times their depth are a notched corner, not a finger. */
+const MIN_RUN = 1.2;
+
+/**
+ * The finger joints drawn into the closed outline `pts`, one entry per comb.
+ *
+ * A comb is an edge that steps in and out: runs all going the same way, joined
+ * by square steps of one depth, alternately in and out. The depth has to be
+ * about the board's thickness ({@link MAX_DEPTH}), which is what keeps a cross-lap
+ * slot or an L-shaped part from being taken for one. A single step counts too
+ * (a corner with two fingers has only one), if it is not the notched corner of a
+ * drawer bottom, whose step is as long as it is deep.
+ *
+ * Each entry lies along the comb's middle, reaching to the finger ends on one
+ * side and the slot floors on the other. Wrong either way only moves a tab.
+ */
+export function drawnCombs(pts: readonly Vec2[], stockThickness: number): TabKeepOut[] {
+  const v = pts.filter((p, i) => {
+    const q = pts[(i + 1) % pts.length];
+    return Math.hypot(q.x - p.x, q.y - p.y) > 1e-6;
+  });
+  const n = v.length;
+  if (n < 6 || !(stockThickness > 0)) return [];
+  const edge = v.map((p, i) => {
+    const q = v[(i + 1) % n];
+    const len = Math.hypot(q.x - p.x, q.y - p.y);
+    return { len, x: (q.x - p.x) / len, y: (q.y - p.y) / len };
+  });
+  /** Which way edge `i` steps between two parallel runs: +1 left, −1 right, 0 not a step. */
+  const stepAt = (i: number): number => {
+    const r = edge[i];
+    const a = edge[(i - 1 + n) % n];
+    const b = edge[(i + 1) % n];
+    if (r.len > MAX_DEPTH * stockThickness) return 0;
+    if (a.x * b.x + a.y * b.y < 1 - 1e-6 || Math.abs(a.x * r.x + a.y * r.y) > 1e-3) return 0;
+    if (Math.min(a.len, b.len) < MIN_RUN * r.len) return 0;
+    return a.x * r.y - a.y * r.x > 0 ? 1 : -1;
+  };
+  const step = v.map((_, i) => stepAt(i));
+  /** Step `i + 2` carries on the comb step `i` is in. */
+  const goesOn = (i: number): boolean => {
+    const j = (i + 2) % n;
+    return step[i] !== 0 && step[j] === -step[i] && Math.abs(edge[i].len - edge[j].len) < 1e-3;
+  };
+
+  const out: TabKeepOut[] = [];
+  for (let i = 0; i < n; i++) {
+    if (step[i] === 0 || goesOn((i - 2 + n) % n)) continue; // not a comb's first step
+    let last = i;
+    let widest = 0;
+    while (goesOn(last % n) && last - i < n) {
+      widest = Math.max(widest, edge[(last + 1) % n].len);
+      last += 2;
+    }
+    const depth = edge[i].len;
+    // The runs at the comb's two ends are fingers too, but on a long edge with
+    // one small step they are the edge itself: count no more than a finger's worth.
+    const cap = Math.max(widest, 4 * depth);
+    const d = edge[(i - 1 + n) % n];
+    const head = Math.min(cap, edge[(i - 1 + n) % n].len);
+    const tail = Math.min(cap, edge[(last + 1) % n].len);
+    // Middle of the comb's depth, at the first and the last step.
+    const p = v[i % n];
+    const q = v[last % n];
+    const inward = { x: (edge[i].x * depth) / 2, y: (edge[i].y * depth) / 2 };
+    const sign = step[last % n] === step[i] ? 1 : -1;
+    out.push({
+      a: { x: p.x + inward.x - d.x * head, y: p.y + inward.y - d.y * head },
+      b: { x: q.x + sign * inward.x + d.x * tail, y: q.y + sign * inward.y + d.y * tail },
+      reach: depth / 2,
+    });
+  }
+  return out;
 }

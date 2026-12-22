@@ -226,8 +226,10 @@ export class App {
     this.generatorPreview = s;
     // Set every call, so clearing the ghost always restores what it stood in for.
     this.renderer.previewHiddenIds = new Set(hiddenIds ?? []);
+    this.startHint?.update();
     this.requestRender();
   };
+  private startHint: StartHint | null = null;
   /** Flip (double-sided) preview (flip axis + registration pins), if any. */
   private flipPreview: FlipPreview | null = null;
   private renderScheduled = false;
@@ -432,7 +434,11 @@ export class App {
         doc: this.doc,
         pushHistory: this.project.pushHistory,
         gen,
-        onInserted: () => this.fitView(),
+        onInserted: (offStock) => {
+          this.fitView();
+          const off = crowdedParts(this.doc, offStock);
+          if (off.length > 0) showRenestNotice(this.doc, off, () => this.openRenest(), "inserted");
+        },
         onPreview: this.generatorPreviewSink,
       });
     };
@@ -707,12 +713,13 @@ export class App {
       this.project.pushHistory,
     );
 
-    const startHint = new StartHint(
+    this.startHint = new StartHint(
       dom.canvasHost,
       this.doc,
-      () => this.tools.active.id === "select",
+      // An Insert dialog's preview is drawn on the canvas, and the prompt covered it.
+      () => this.tools.active.id === "select" && !this.generatorPreview,
     );
-    this.tools.onActiveChange(() => startHint.update());
+    this.tools.onActiveChange(() => this.startHint?.update());
 
     this.doc.onChange(this.requestRender);
     this.doc.onChange(() => this.schedulePreviewUpdate());

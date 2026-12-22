@@ -36,6 +36,11 @@ export function generatorDescription(g: Pick<Generator, "id" | "description">): 
 }
 
 export function paramLabel(genId: string, spec: ParamSpec): string {
+  if (spec.labelKey) {
+    const key = `generators.${genId}.params.${spec.labelKey}`;
+    const s = t(key, spec.labelParams);
+    return s !== key ? s : (spec.label ?? spec.name);
+  }
   return tOr(`generators.${genId}.params.${spec.name}`, spec.label ?? spec.name);
 }
 

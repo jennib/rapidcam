@@ -2606,6 +2606,12 @@ export const zh: TranslationDictionary = {
       "other": "您的修改使 {count} 个零件变大，现在它们离相邻零件太近或超出了毛坯。"
     },
     "outgrownHint": "请重新排版这些零件，为它们腾出空间。",
+    "offStock": {
+      "one": "{count} 个零件放不进毛坯。",
+      "other": "{count} 个零件放不进毛坯。"
+    },
+    "offStockHint": "排版可以旋转零件并使用多张板。或者加大毛坯。",
+    "nestParts": "零件排版…",
     "badInput": "请输入板材尺寸、间距和留白。",
     "noneFit": "没有零件能放进该板材。请检查尺寸和留白。",
     "verifyFailed": "排版未通过间距检查，因此没有移动任何内容。请报告此文件。",
@@ -2809,9 +2815,16 @@ export const zh: TranslationDictionary = {
         "length": "长度 (X)",
         "width": "宽度 (Y)",
         "height": "高度 (Z)",
+        "sizeMode": "尺寸指的是",
         "thickness": "材料厚度",
         "fingerWidth": "指接齿宽度",
         "jointClearance": "接缝间隙"
+      },
+      "choices": {
+        "sizeMode": {
+          "0": "外部",
+          "1": "内部"
+        }
       }
     },
     "clamp": {
@@ -2897,9 +2910,10 @@ export const zh: TranslationDictionary = {
       "name": "抽盖盒",
       "description": "六块板组成的礼盒，指接转角、底部槽，以及带拇指拉口的抽拉盖。",
       "params": {
-        "length": "内部长度",
-        "width": "内部宽度",
-        "height": "内部高度",
+        "length": "长度",
+        "width": "宽度",
+        "height": "高度",
+        "sizeMode": "尺寸指的是",
         "thickness": "材料厚度",
         "fingerW": "指接齿宽度",
         "jointClearance": "接缝间隙",
@@ -2907,6 +2921,10 @@ export const zh: TranslationDictionary = {
         "thumbPull": "拉口样式"
       },
       "choices": {
+        "sizeMode": {
+          "0": "外部",
+          "1": "内部"
+        },
         "thumbPull": {
           "0": "无",
           "1": "指孔",
@@ -2923,6 +2941,8 @@ export const zh: TranslationDictionary = {
         "thickness": "材料厚度",
         "jointClearance": "接缝间隙",
         "shelfCount": "内部层板数",
+        "shelfPlacement": "层板高度",
+        "shelfAt": "层板 {n}：底边到其中心",
         "shelfWidth": "层板跨度",
         "dadoDepth": "槽深",
         "blindDado": "槽型",
@@ -2930,6 +2950,10 @@ export const zh: TranslationDictionary = {
         "topBottomRabbet": "顶/底板接合"
       },
       "choices": {
+        "shelfPlacement": {
+          "0": "均匀分布",
+          "1": "由我指定高度"
+        },
         "blindDado": {
           "0": "通槽（全深）",
           "1": "暗槽（前端止位）"
@@ -2959,15 +2983,39 @@ export const zh: TranslationDictionary = {
         "spacingX": "孔距 X",
         "spacingY": "孔距 Y",
         "margin": "边缘余量",
+        "holeFor": "孔的用途",
         "holeDiameter": "通孔 Ø",
         "counterboreDiameter": "沉孔 Ø（0 = 无）",
         "counterboreDepth": "沉孔深度",
         "stagger": "孔位排列",
         "tSlotWidth": "T 型槽宽度（0 = 无）",
+        "tSlotLayout": "T 型槽走向",
         "tSlotSpacing": "T 型槽间距",
+        "tSlotInset": "边缘到 T 型槽中心",
         "tSlotDepth": "T 型槽深度"
       },
       "choices": {
+        "holeFor": {
+          "0": "自定义尺寸",
+          "1": "M4 旋入式嵌件，孔径 5.95 mm",
+          "2": "M6 旋入式嵌件，孔径 9.13 mm",
+          "3": "M8 旋入式嵌件，孔径 11.11 mm",
+          "4": "#10 旋入式嵌件，孔径 9/32 in",
+          "5": "1/4-20 旋入式嵌件，孔径 23/64 in",
+          "6": "5/16-18 旋入式嵌件，孔径 7/16 in",
+          "7": "M6 四爪螺母，孔径 7.9 mm",
+          "8": "M8 四爪螺母，孔径 10.2 mm",
+          "9": "1/4-20 四爪螺母，孔径 5/16 in",
+          "10": "5/16-18 四爪螺母，孔径 3/8 in"
+        },
+        "tSlotLayout": {
+          "0": "前后方向，重复排列",
+          "1": "左右方向，重复排列",
+          "2": "沿前边一条",
+          "3": "沿后边一条",
+          "4": "沿左边一条",
+          "5": "沿右边一条"
+        },
         "stagger": {
           "0": "标准正交网格",
           "1": "交错 / 等距网格"
@@ -3003,6 +3051,16 @@ export const zh: TranslationDictionary = {
     "hingeMarginTooLarge": "边距对铰链尺寸来说太大 — 已省略铰链切缝。",
     "panelPocket": "内板是型腔；外边是切透的轮廓切割。",
     "panelInsetTooLarge": "内板缩进对面板尺寸来说太大 — 已省略内板。",
+    "boxSizes": "内部：{inside}。外部：{outside}。",
+    "boxNoRoom": "对这么小的盒子来说板材太厚：内部没有空间。",
+    "shelfOpenings": "净高，从下到上：{list}。",
+    "shelfOverlap": "两块层板位于同一位置，或有层板碰到顶板或底板。",
+    "hardwareHole": "孔径为 {hole}。不同厂家有差异：请查看包装，如果要求不同，请选择“自定义尺寸”。",
+    "spoilboardHolesInTrack": {
+      "one": "已省略 T 型槽经过处的 {count} 个孔。",
+      "other": "已省略 T 型槽经过处的 {count} 个孔。"
+    },
+    "spoilboardWholeBoard": "台面就是整块板，因此不切割其外轮廓。",
     "spoilboardMarginTooLarge": "边距对网格尺寸来说太大 — 已省略孔阵列。",
     "trayWallTooLarge": "外围壁厚对托盘尺寸来说太大 — 已省略格位。",
     "trayDivider": "隔板厚度对 {n} 个格位来说太宽。"

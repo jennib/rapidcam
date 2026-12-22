@@ -113,6 +113,9 @@ interface CentreSpan {
  *     never down in a slot, whose floor a finger has to seat against.
  *  3. Any straight run at all; failing that, even spacing as before.
  *
+ * Tabs that a tier has no room for are left out rather than run together: ten
+ * tabs on one short clear edge would leave that whole edge uncut.
+ *
  * Every tab placed by tiers 1–3 lies wholly on ONE straight edge of the path,
  * so none straddles a corner.
  */
@@ -170,6 +173,9 @@ export function placeTabRegions(
 
   // Spread the tab centres evenly along the candidate spans laid end to end.
   const C = spans.reduce((a, sp) => a + (sp.hi - sp.lo), 0);
+  // Room for one tab per span, and another for each tab-and-a-half beyond it.
+  const room = spans.reduce((a, sp) => a + 1 + Math.floor((sp.hi - sp.lo) / (1.5 * tabWidth)), 0);
+  count = Math.min(count, room);
   const regions: TabRegion[] = [];
   for (let k = 0; k < count; k++) {
     let centre = spans[Math.floor((k * spans.length) / count)].lo; // all spans are points
