@@ -101,6 +101,13 @@ export interface ToolDef {
    */
   stepdown?: number;
   /**
+   * How many cutting edges the bit has, or absent when nobody has said. Read by
+   * the published-numbers lookup (`cam/materials.ts`), which gives an end mill
+   * its material's numbers only when this is known: a single-flute bit on the
+   * two-flute row takes twice the chip it was tested at.
+   */
+  flutes?: number;
+  /**
    * The unit this tool is conventionally entered and displayed in ("mm" or
    * "in") — a 1/4" end mill is "in", a 3mm ball nose is "mm". Display/entry
    * hint ONLY: every numeric field above is always stored in millimetres.

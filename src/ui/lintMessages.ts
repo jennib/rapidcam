@@ -20,7 +20,9 @@
  */
 
 import type { LintFinding, LintFix } from "../cam/lint";
+import { isMaterialId } from "../cam/materials";
 import { t, tPlural } from "../i18n";
+import { materialLabel } from "./materialLabels";
 
 /**
  * A second, independent plural — resolved before the main template fills in.
@@ -55,6 +57,14 @@ function withOpPhrase(
   return { ...params, opPhrase: name ? t("lintFindings._inToolpath", { name }) : "" };
 }
 
+/** A `materialId` param becomes `material`, the group's name in the reader's language. */
+function withMaterialName(
+  params: Record<string, string | number> | undefined,
+): Record<string, string | number> | undefined {
+  if (!params || !isMaterialId(params.materialId)) return params;
+  return { ...params, material: materialLabel(params.materialId) };
+}
+
 type Item = NonNullable<LintFinding["items"]>[number];
 
 /** One item's own template, under the shared `_items` namespace. */
@@ -83,7 +93,7 @@ function resolveExtraItems(items: LintFinding["extraItems"]): string {
 /** A pre-flight finding's message in the reader's language; its English otherwise. */
 export function lintMessage(f: LintFinding): string {
   const key = `lintFindings.${f.i18nKey ?? f.code}`;
-  let params = withOpPhrase(withToolpathWord(f.params));
+  let params = withMaterialName(withOpPhrase(withToolpathWord(f.params)));
   const problems = resolveItems(f.items);
   if (problems !== undefined) params = { ...params, problems };
   if (f.extraItems) params = { ...params, extra: resolveExtraItems(f.extraItems) };

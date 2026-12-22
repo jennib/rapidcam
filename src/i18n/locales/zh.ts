@@ -406,6 +406,25 @@ export const zh: TranslationDictionary = {
     "thickness": "厚度",
     "jointClearance": "接合间隙",
     "jointClearanceTip": "槽比插入它的零件总共宽多少，让零件能顺滑地装配。所有生成的接合都以公式 fit 跟随它。它取决于板材、刀具和机器：绘制 ▸ 配合测试片 可以切出一个测试来找到它。",
+    "materialType": "类型",
+    "materialTip": "板材是什么。选择后，作业中每把 1/8\" 和 1/4\" 平底铣刀（以及旁边的 3 mm 和 6 mm 铣刀）的进给、下刀速度、主轴转速和每次下刀深度，都会设为 Sienci Labs 为普通业余 CNC 公布的数值（Regular Speed）。这只是起点：你的机器可能需要别的数值。其他刀具保留自己的数值。",
+    "materialNotSet": "未设置",
+    "materialSoftwood": "软木、MDF、软胶合板",
+    "materialHardwood": "硬木、硬木胶合板",
+    "materialPlastic": "塑料（亚克力、PVC、HDPE、POM）",
+    "materialAluminium": "铝 6061",
+    "materialForNewToolpaths": "{material}：使用 1/8\" 或 1/4\"（或 3 mm、6 mm）平底铣刀的新刀路将使用 Sienci Labs 公布的进给、转速和每次下刀深度。",
+    "materialApplied": {
+      "other": "{material}：{count} 条刀路现在使用 Sienci Labs 公布的进给、转速和每次下刀深度。撤销可恢复。"
+    },
+    "materialNoneApplied": "{material}：这里没有刀路使用 Sienci Labs 公布了数值的刀具，因此没有变化。",
+    "materialFormulaDepth": {
+      "other": "由公式决定的 {count} 个每次下刀深度保持不变。"
+    },
+    "materialUncovered": "{tools} 没有公布的数值：保留各自的数值。",
+    "materialUnlinked": {
+      "other": "{count} 条不使用刀具库刀具的刀路保留了自己的数值。"
+    },
     "offsetNote": "从板材左下角量起。",
     "stockOverflow": "毛坯超出了板材边缘。请缩小、移动它，或加大板材。",
     "stockThickness": "毛坯厚度",
@@ -794,6 +813,7 @@ export const zh: TranslationDictionary = {
     "invalidNumber": "无法将“{value}”读作数字。",
     "notSet": "未设置",
     "stepdown": "每层切深 ({unit})",
+    "flutes": "刃数",
     "rangeBetween": "在 {min} 到 {max} 之间",
     "rangeAbove": "大于 {min}",
     "rangeAtLeast": "{min} 或以上",
@@ -884,6 +904,7 @@ export const zh: TranslationDictionary = {
     "height": "高度",
     "diameter": "直径",
     "thickness": "厚度",
+    "material": "材料",
     "lengthWithUnit": "长度 ({unit})",
     "wallCutDepth": "壁厚 / 切削深度",
     "originWcs": "原点 (WCS - 工件坐标系)",
@@ -1363,6 +1384,12 @@ export const zh: TranslationDictionary = {
     "pastStart": "↓ 起始之后",
     "pastStartTip": "将深度设为起始深度（{depth}）再加一次下刀深度",
     "stepdown": "每次下刀深度 ({unit})",
+    "materialCut": "{material}：Sienci Labs 为 {size} 平底铣刀（{flutes}）公布的数值（Regular Speed），是普通业余 CNC 的起点。",
+    "materialNoFlutes": "{material}：在刀具库中设置这把铣刀的刃数，即可使用 Sienci Labs 公布的数值。",
+    "materialNoCut": "{material}：这把刀具没有公布的数值，因此保留自己的数值。",
+    "flutesCount": {
+      "other": "{count} 刃"
+    },
     "peckDepth": "啄钻深度 ({unit}，0 = 关闭)",
     "stepover": "行距 (0–1)",
     "halftone": "V型半色调雕刻 (照片点阵凹槽)",
@@ -3409,6 +3436,7 @@ export const zh: TranslationDictionary = {
     "relief-through-stock": "{name}：浮雕深度为 {depth}mm，但毛坯厚度只有 {stock}mm — 最深处会切穿毛坯并进入垫板。请使用更厚的毛坯，或减小雕刻深度以缩小模型比例。",
     "tab-width-under-tool": "“{name}”：已启用搭桥，但用 ⌀{diameter}mm 刀具切削 {tabWidth}mm 宽的搭桥会使其完全消失 — 刀具会在搭桥两端各切除半个直径的宽度，因此搭桥宽度必须大于刀具直径。最后一刀完成后将没有任何东西固定住零件。此 {standingTab}mm 的搭桥请至少设为 {minTabWidth}mm。",
     "tabs-on-shallow-cut": "“{name}”：已启用搭桥，但此次切削只切入了 {stock}mm 毛坯中的 {depth}mm，零件从未被切透分离，搭桥也就无物可固定。请将深度设为至少 {stock}mm 以切透，或者如果此走刀本就只需浅切，请关闭搭桥。",
+    "deeper-than-published": "“{name}”：每次 {pass}mm 比 Sienci Labs 为 {material} 中 {size} 平底铣刀公布的 {published}mm 更深。比材料测试值更深的下刀正是断刀的原因。请把每次下刀深度设为 {published}mm 或更小，或在项目设置中选择你要加工的材料。",
     "relief-pass-mismatch": "同一图像上的多个浮雕走刀所描述的表面并不一致：{problems}。每次走刀都是从图像本身及其各自的深度推导表面，因此不一致意味着留下的加工余量并非下一把刀具所预期的样子 — 它会遇到一堵高低不平、甚至全深度的材料墙。二次精加工（rest）走刀受影响更大：它通过比较两者来推算前一把刀具留下了什么，不一致只会让它得到错误的结果。请将共用同一图像的每条刀路设置保持一致。",
     "relief-stepover-gap": {
       "other": "{count} 条浮雕刀路（{names}）的扫描行距大于刀具直径，导致相邻走刀永远无法相接 — 雕刻结果会在走刀之间留下全高度的未切削材料脊。请根据目标残留高度设置行距，或设为刀具直径的 {fraction}%。"

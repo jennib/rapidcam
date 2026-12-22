@@ -233,6 +233,9 @@ export function createToolDefFromImport(item: FusionImportItem, assignedNumber?:
     safeZ: item.safeZ,
     unit: item.unit,
   };
+  // Kept: a material's published numbers reach an end mill only when its flute
+  // count is known (`cam/materials.ts`), and the import is where it is known.
+  if (item.flutes !== undefined) def.flutes = item.flutes;
 
   if (assignedNumber !== undefined) {
     def.number = assignedNumber;

@@ -4,6 +4,7 @@
  * tool library, laser engraving, feeds & speeds, post-processors, 3D simulation, and CNC control.
  */
 
+import { CUT_SOURCE, MATERIAL_NAME_EN, NEAREST_SIZE, PUBLISHED_CUTS } from "../cam/materials";
 import { toolReferenceRows } from "../tools/shortcuts";
 
 export interface HelpCallout {
@@ -843,7 +844,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: "Tool Library & Feeds and Speeds Reference",
     category: "Tool Library & Speeds",
     summary:
-      "Keep your cutters in the Tool Library, with each one's default spindle speed and feed rates. Plus reference formulas and starting values for working out feeds and speeds yourself.",
+      "Keep your cutters in the Tool Library, with each one's default spindle speed and feed rates. Set the project's material and its end mills take published feeds and speeds. Plus reference formulas for working them out yourself.",
     keywords: [
       "tool library",
       "feeds",
@@ -856,11 +857,23 @@ export const HELP_TOPICS: HelpTopic[] = [
       "ballnose",
       "v-bit",
       "materials",
+      "material",
+      "softwood",
+      "hardwood",
+      "plywood",
+      "mdf",
+      "acrylic",
+      "plastic",
+      "aluminium",
+      "aluminum",
+      "flutes",
+      "stepdown",
+      "sienci",
     ],
     sections: [
       {
         heading: "Tool Library Management",
-        body: "Open the Tool Library with Manage Tools in the CAM bar. Each tool stores its shape (type, diameter, and the angle or tip size its type needs), a tool number, and the defaults an operation starts from: spindle speed, feed rate, plunge rate, safe Z, and optionally a stepdown. Loading a tool that has a stepdown into a toolpath sets that toolpath's Stepdown, unless the Stepdown is a formula. There are five tool types:",
+        body: "Open the Tool Library with Manage Tools in the CAM bar. Each tool stores its shape (type, diameter, and the angle or tip size its type needs), a tool number, and the defaults an operation starts from: spindle speed, feed rate, plunge rate, safe Z, and optionally a stepdown and its number of flutes. Loading a tool that has a stepdown into a toolpath sets that toolpath's Stepdown, unless the Stepdown is a formula. There are five tool types:",
         tips: [
           "End Mill: square bottom, for profiles, pockets, and facing.",
           "Ball Nose: rounded tip, for 3D relief carving and smooth contoured surfaces.",
@@ -895,61 +908,41 @@ export const HELP_TOPICS: HelpTopic[] = [
         ],
       },
       {
-        heading: "Feeds & Speeds Reference",
-        body: "RapidCAM does not calculate feeds and speeds for you: you type the spindle speed and feed rate into each tool or operation. These are the standard formulas for working them out by hand. A good feed rate and spindle speed prevent tool breakage, chatter, a poor surface finish, and burned material:",
-        codeSnippet: {
-          title: "Feeds & Speeds Formulas (reference)",
-          code: "Feed Rate (mm/min) = Spindle RPM × Number of Flutes × Chip Load (mm/tooth)\nSurface Speed (SFM) = (Spindle RPM × Tool Diameter in Inches × π) / 12\nChip Load per Tooth = Feed Rate / (RPM × Number of Flutes)",
-        },
-      },
-      {
-        heading: "Material Starting Points (reference)",
-        body: 'Typical starting values for common materials with a 1/4" (6.35mm) 2-flute carbide end mill. These are a reference to type in yourself, not settings the app applies; start low and adjust for your machine:',
+        heading: "Material: published feeds and speeds",
+        body: `Project Settings ▸ Material ▸ Type, also asked in New Project, says what the board is. Choosing one sets the spindle speed, feed rate, plunge rate and depth per pass (Stepdown) of every toolpath on a 1/8" or 1/4" flat end mill to the numbers ${CUT_SOURCE.publisher} publishes in its LongMill ${CUT_SOURCE.title} tables (${CUT_SOURCE.set}), tested on ${CUT_SOURCE.machine}. They are a starting point, not a promise: your machine, bit and board may want different ones.`,
+        tips: [
+          "What it sets: every tool in this job that has published numbers, and every toolpath that runs one, a depth per pass you typed included. A depth per pass that a formula drives is kept. A message says how many toolpaths changed and which tools have nothing published. Undo puts it all back.",
+          `Which tools: a flat end mill with 1 or 2 flutes, within ${Math.round(NEAREST_SIZE * 100)}% of 1/8" or 1/4". A 3 mm bit takes the 1/8" numbers and a 6 mm bit the 1/4" ones, and the toolpath dialog says which it uses. The built-in end mills have 2 flutes; for your own, set Flutes in the Tool Library. An end mill with no flute count gets nothing: a single-flute bit on the two-flute numbers would take twice the chip it was tested at.`,
+          "Not covered: V-bits, ball noses, drills, other sizes, bits with 3 or more flutes, and a toolpath that isn't on a Tool Library tool keep their own numbers.",
+          "New toolpaths take the numbers too: a tool that joins the job while a material is set comes in with them. Your Tool Library itself never changes.",
+          "Not set changes nothing: the numbers already in the job stay.",
+          "Edit a feed or speed in a toolpath and that toolpath has its own numbers from then on.",
+          "The depth per pass is the one published for slotting, a cut as wide as the bit, which every profile is and the first pass of every pocket is. The deeper one published for pocketing is not used.",
+          "Pre-flight warns when a profile, pocket or engraving cuts deeper per pass than the published depth for its tool in the project's material.",
+        ],
         table: {
-          headers: [
-            "Material",
-            "Spindle RPM",
-            "Feed Rate (mm/min)",
-            "Pass Depth (Stepdown)",
-            "Chip Load (mm/tooth)",
-          ],
-          rows: [
-            [
-              "Softwood (Pine, Cedar)",
-              "18,000 – 20,000",
-              "2,500 – 3,500",
-              "3.0 – 6.0 mm",
-              "0.07 – 0.10 mm",
-            ],
-            [
-              "Hardwood (Oak, Walnut, Maple)",
-              "16,000 – 18,000",
-              "1,800 – 2,500",
-              "2.0 – 4.0 mm",
-              "0.05 – 0.08 mm",
-            ],
-            ["Plywood & MDF", "18,000 – 22,000", "2,200 – 3,200", "3.0 – 5.0 mm", "0.06 – 0.09 mm"],
-            [
-              "Plastics (Acrylic, Delrin, HDPE)",
-              "14,000 – 16,000",
-              "1,500 – 2,200",
-              "1.5 – 3.0 mm",
-              "0.05 – 0.08 mm",
-            ],
-            [
-              "Aluminum 6061 (with lubricant)",
-              "12,000 – 16,000",
-              "600 – 1,000",
-              "0.3 – 0.8 mm",
-              "0.02 – 0.04 mm",
-            ],
-            ["Brass & Bronze", "10,000 – 14,000", "400 – 800", "0.2 – 0.5 mm", "0.015 – 0.03 mm"],
-          ],
+          headers: ["Material", "End mill", "Spindle (rpm)", "Feed (mm/min)", "Plunge (mm/min)", "Depth per pass (mm)"],
+          rows: PUBLISHED_CUTS.map((c) => [
+            MATERIAL_NAME_EN[c.material].replace(/^./, (ch) => ch.toUpperCase()),
+            `${c.size}, ${c.flutes === 1 ? "1 flute" : `${c.flutes} flutes`}`,
+            c.spindleSpeed.toLocaleString("en-US"),
+            c.feedrate.toLocaleString("en-US"),
+            c.plungeRate.toLocaleString("en-US"),
+            String(c.stepdown),
+          ]),
         },
         callout: {
           type: "warning",
-          title: "Preventing Plastic Melting & Fire",
-          text: "When cutting Acrylic or HDPE, use a single O-flute endmill with higher feedrates and lower RPM to eject large, cool chips. Rubbing without chip evacuation causes plastic to melt around the bit.",
+          title: "Plastics melt",
+          text: `For acrylic and polycarbonate, ${CUT_SOURCE.publisher} advises an upcut single-flute bit at a low spindle speed, so the chips are big enough to carry the heat away. If chips stick to the bit or melt onto the work, raise the feed or lower the speed. Use cast acrylic rather than extruded where you can.`,
+        },
+      },
+      {
+        heading: "Feeds & Speeds Reference",
+        body: "For any tool the material table above does not cover, RapidCAM does not work feeds and speeds out for you: you type the spindle speed and feed rate into the tool or the toolpath. These are the standard formulas for working them out by hand. A good feed rate and spindle speed prevent tool breakage, chatter, a poor surface finish, and burned material:",
+        codeSnippet: {
+          title: "Feeds & Speeds Formulas (reference)",
+          code: "Feed Rate (mm/min) = Spindle RPM × Number of Flutes × Chip Load (mm/tooth)\nSurface Speed (SFM) = (Spindle RPM × Tool Diameter in Inches × π) / 12\nChip Load per Tooth = Feed Rate / (RPM × Number of Flutes)",
         },
       },
     ],

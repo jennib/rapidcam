@@ -407,6 +407,28 @@ export const en = {
     "thickness": "Thickness",
     "jointClearance": "Joint clearance",
     "jointClearanceTip": "How much wider a slot is than the part that goes into it, in total, so the parts slide together. Every generated joint follows it, as the formula fit. It depends on the board, the bit and the machine: Insert ▸ Fit Test Coupon cuts a test that finds it.",
+    "materialType": "Type",
+    "materialTip": "What the board is. Choosing one sets the feed, plunge, spindle speed and depth per pass of every 1/8\" and 1/4\" end mill in the job, and the 3 mm and 6 mm beside them, to the numbers Sienci Labs publishes for an average hobby CNC (Regular speed). A starting point: your machine may want different ones. Other tools keep their own numbers.",
+    "materialNotSet": "Not set",
+    "materialSoftwood": "Softwood, MDF, soft plywood",
+    "materialHardwood": "Hardwood, hardwood plywood",
+    "materialPlastic": "Plastic (acrylic, PVC, HDPE, acetal)",
+    "materialAluminium": "Aluminium 6061",
+    "materialForNewToolpaths": "{material}: new toolpaths on a 1/8\" or 1/4\" end mill (or a 3 mm or 6 mm one) will use the feeds, speed and depth per pass Sienci Labs publishes for it.",
+    "materialApplied": {
+      "one": "{material}: {count} toolpath now uses the feeds, speed and depth per pass Sienci Labs publishes. Undo puts it back.",
+      "other": "{material}: {count} toolpaths now use the feeds, speed and depth per pass Sienci Labs publishes. Undo puts them back."
+    },
+    "materialNoneApplied": "{material}: no toolpath here runs a tool Sienci Labs publishes numbers for, so nothing changed.",
+    "materialFormulaDepth": {
+      "one": "{count} depth per pass set by a formula was kept.",
+      "other": "{count} depths per pass set by a formula were kept."
+    },
+    "materialUncovered": "Nothing published for {tools}: they kept their own numbers.",
+    "materialUnlinked": {
+      "one": "{count} toolpath not on a Tool Library tool kept its own numbers.",
+      "other": "{count} toolpaths not on a Tool Library tool kept their own numbers."
+    },
     "offsetNote": "Measured from the sheet's bottom-left corner.",
     "stockOverflow": "The stock runs past the sheet edge. Shrink it, move it, or make the sheet bigger.",
     "stockThickness": "Stock thickness",
@@ -791,6 +813,7 @@ export const en = {
     "deleteConfirmMessage": "Delete \"{name}\" from the tool library?",
     "notSet": "not set",
     "stepdown": "Stepdown ({unit})",
+    "flutes": "Flutes",
     "rangeBetween": "between {min} and {max}",
     "rangeAbove": "more than {min}",
     "rangeAtLeast": "{min} or more",
@@ -893,6 +916,7 @@ export const en = {
     "height": "Height",
     "diameter": "Diameter",
     "thickness": "Thickness",
+    "material": "Material",
     "lengthWithUnit": "Length ({unit})",
     "wallCutDepth": "Wall / cut depth",
     "originWcs": "Origin (WCS - Work Coordinate System)",
@@ -1383,6 +1407,13 @@ export const en = {
     "pastStart": "↓ past start",
     "pastStartTip": "Set Depth to one Stepdown past Start depth ({depth})",
     "stepdown": "Stepdown ({unit})",
+    "materialCut": "{material}: Sienci Labs' published numbers for a {size} end mill with {flutes} (Regular speed), a starting point for an average hobby CNC.",
+    "materialNoFlutes": "{material}: set this end mill's Flutes in the Tool Library to use Sienci Labs' published numbers.",
+    "materialNoCut": "{material}: nothing published for this tool, so it keeps its own numbers.",
+    "flutesCount": {
+      "one": "{count} flute",
+      "other": "{count} flutes"
+    },
     "peckDepth": "Peck depth ({unit}, 0=off)",
     "stepover": "Stepover (0–1)",
     "halftone": "V-carve halftone (photo as V-grooves)",
@@ -3497,6 +3528,7 @@ export const en = {
     "relief-through-stock": "{name}: the relief is {depth}mm deep but the stock is only {stock}mm — the deepest parts cut through the blank and into the spoilboard. Use thicker stock, or reduce the carve depth to scale the model down.",
     "tab-width-under-tool": "\"{name}\": tabs are on, but a {tabWidth}mm tab cut with a ⌀{diameter}mm tool leaves nothing standing — the cutter takes half its diameter off each end, so the tab has to be WIDER than the tool. Nothing will hold the part on the last pass. Use at least {minTabWidth}mm for a {standingTab}mm tab.",
     "tabs-on-shallow-cut": "\"{name}\": tabs are on, but the cut only reaches {depth}mm into {stock}mm stock, so the part is never cut free and the tabs hold nothing. Set the depth to at least {stock}mm to cut through, or turn the tabs off if this pass is meant to be shallow.",
+    "deeper-than-published": "\"{name}\": {pass}mm per pass is deeper than the {published}mm Sienci Labs publishes for a {size} end mill in {material}. Deeper passes than a material was tested at are how bits break. Set the Stepdown to {published}mm or less, or set the material you are cutting in Project Settings.",
     "relief-pass-mismatch": "Relief passes on the same image do not describe the same surface: {problems}. Each pass derives its field from the image and its OWN depth, so a mismatch means the allowance left behind is not the one the next tool expects — it meets an uneven, possibly full-depth wall of material instead. A rest pass is worse off still: it works out what the earlier tool left by comparing the two, so a mismatch simply gives it the wrong answer. Match the settings on every toolpath sharing the image.",
     "relief-stepover-gap": {
       "one": "{count} relief toolpath ({names}) spaces the scan rows wider than the cutter, so adjacent passes never touch — the carve comes out as ridges of uncut stock at full height between them. Set the stepover from a target cusp height, or to {fraction}% of the bit diameter.",

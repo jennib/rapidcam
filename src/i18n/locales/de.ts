@@ -419,6 +419,28 @@ export const de: TranslationDictionary = {
     "thickness": "Dicke",
     "jointClearance": "Fugenspiel",
     "jointClearanceTip": "Wie viel breiter ein Schlitz ist als das Teil, das hineingehört, insgesamt, damit die Teile zusammengleiten. Jede erzeugte Verbindung folgt ihm als Formel fit. Es hängt von Platte, Fräser und Maschine ab: Einfügen ▸ Passungstest-Platte fräst einen Test, der es ermittelt.",
+    "materialType": "Art",
+    "materialTip": "Woraus das Werkstück ist. Die Auswahl setzt Vorschub, Eintauchvorschub, Drehzahl und Tiefenzustellung jedes 1/8\"- und 1/4\"-Schaftfräsers im Projekt (und der 3-mm- und 6-mm-Fräser daneben) auf die Werte, die Sienci Labs für eine durchschnittliche Hobby-CNC veröffentlicht (Regular Speed). Ein Ausgangspunkt: Ihre Maschine braucht vielleicht andere. Andere Werkzeuge behalten ihre eigenen Werte.",
+    "materialNotSet": "Nicht festgelegt",
+    "materialSoftwood": "Weichholz, MDF, weiches Sperrholz",
+    "materialHardwood": "Hartholz, Hartholz-Sperrholz",
+    "materialPlastic": "Kunststoff (Acryl, PVC, HDPE, POM)",
+    "materialAluminium": "Aluminium 6061",
+    "materialForNewToolpaths": "{material}: Neue Werkzeugwege mit einem 1/8\"- oder 1/4\"-Schaftfräser (oder 3 mm, 6 mm) verwenden die von Sienci Labs veröffentlichten Werte für Vorschub, Drehzahl und Tiefenzustellung.",
+    "materialApplied": {
+      "one": "{material}: {count} Werkzeugweg verwendet jetzt die von Sienci Labs veröffentlichten Werte für Vorschub, Drehzahl und Tiefenzustellung. Rückgängig stellt ihn wieder her.",
+      "other": "{material}: {count} Werkzeugwege verwenden jetzt die von Sienci Labs veröffentlichten Werte für Vorschub, Drehzahl und Tiefenzustellung. Rückgängig stellt sie wieder her."
+    },
+    "materialNoneApplied": "{material}: Kein Werkzeugweg hier nutzt ein Werkzeug, für das Sienci Labs Werte veröffentlicht; nichts wurde geändert.",
+    "materialFormulaDepth": {
+      "one": "{count} Tiefenzustellung aus einer Formel wurde beibehalten.",
+      "other": "{count} Tiefenzustellungen aus einer Formel wurden beibehalten."
+    },
+    "materialUncovered": "Keine veröffentlichten Werte für {tools}: Sie behalten ihre eigenen Werte.",
+    "materialUnlinked": {
+      "one": "{count} Werkzeugweg ohne Werkzeug aus der Werkzeugbibliothek behielt seine eigenen Werte.",
+      "other": "{count} Werkzeugwege ohne Werkzeug aus der Werkzeugbibliothek behielten ihre eigenen Werte."
+    },
     "offsetNote": "Gemessen von der linken unteren Ecke der Platte.",
     "stockOverflow": "Das Rohmaterial ragt über den Plattenrand hinaus. Verkleinern, verschieben oder die Platte vergrößern.",
     "stockThickness": "Rohlingsdicke",
@@ -814,6 +836,7 @@ export const de: TranslationDictionary = {
     "invalidNumber": "„{value}“ ist keine lesbare Zahl.",
     "notSet": "nicht gesetzt",
     "stepdown": "Zustellung ({unit})",
+    "flutes": "Schneiden",
     "rangeBetween": "zwischen {min} und {max}",
     "rangeAbove": "größer als {min}",
     "rangeAtLeast": "{min} oder mehr",
@@ -905,6 +928,7 @@ export const de: TranslationDictionary = {
     "height": "Höhe",
     "diameter": "Durchmesser",
     "thickness": "Dicke",
+    "material": "Material",
     "lengthWithUnit": "Länge ({unit})",
     "wallCutDepth": "Wand- / Schnitttiefe",
     "originWcs": "Nullpunkt (WKS – Werkstückkoordinatensystem)",
@@ -1395,6 +1419,13 @@ export const de: TranslationDictionary = {
     "pastStart": "↓ über Start",
     "pastStartTip": "Tiefe auf eine Zustellung unter der Starttiefe setzen ({depth})",
     "stepdown": "Tiefenzustellung ({unit})",
+    "materialCut": "{material}: von Sienci Labs veröffentlichte Werte für einen {size}-Schaftfräser mit {flutes} (Regular Speed), ein Ausgangspunkt für eine durchschnittliche Hobby-CNC.",
+    "materialNoFlutes": "{material}: Tragen Sie in der Werkzeugbibliothek die Schneiden dieses Schaftfräsers ein, um die Werte von Sienci Labs zu verwenden.",
+    "materialNoCut": "{material}: Für dieses Werkzeug ist nichts veröffentlicht, es behält seine eigenen Werte.",
+    "flutesCount": {
+      "one": "{count} Schneide",
+      "other": "{count} Schneiden"
+    },
     "peckDepth": "Pecktiefe ({unit}, 0 = aus)",
     // The \u2060 after the dash keeps "(0–1)" on one line when the label wraps. test/i18n.test.ts strips it.
     "stepover": "Seitenzustellung (0–\u20601)",
@@ -3510,6 +3541,7 @@ export const de: TranslationDictionary = {
     "relief-through-stock": "{name}: Das Relief ist {depth} mm tief, der Rohling aber nur {stock} mm dick — die tiefsten Stellen schneiden durch den Rohling und in die Opferplatte. Verwenden Sie dickeres Material oder verringern Sie die Gravurtiefe, um das Modell zu verkleinern.",
     "tab-width-under-tool": "„{name}“: Stege sind aktiviert, aber ein {tabWidth} mm breiter Steg, mit einem ⌀{diameter} mm Werkzeug geschnitten, lässt nichts stehen — der Fräser nimmt an jedem Ende den halben Durchmesser weg, daher muss der Steg BREITER sein als das Werkzeug. Beim letzten Durchgang hält dann nichts das Teil. Verwenden Sie mindestens {minTabWidth} mm für einen {standingTab} mm hohen Steg.",
     "tabs-on-shallow-cut": "„{name}“: Stege sind aktiviert, aber der Schnitt erreicht nur {depth} mm in den {stock} mm Rohling, daher wird das Teil nie freigeschnitten und die Stege halten nichts. Stellen Sie die Tiefe auf mindestens {stock} mm, um durchzuschneiden, oder schalten Sie die Stege aus, wenn dieser Durchgang flach sein soll.",
+    "deeper-than-published": "\"{name}\": {pass} mm pro Durchgang ist tiefer als die {published} mm, die Sienci Labs für einen {size}-Schaftfräser in {material} veröffentlicht. Tiefere Durchgänge, als ein Material getestet wurde, sind der Grund, warum Fräser brechen. Setzen Sie die Tiefenzustellung auf {published} mm oder weniger, oder wählen Sie in den Projekteinstellungen das Material, das Sie fräsen.",
     "relief-pass-mismatch": "Relief-Durchgänge auf demselben Bild beschreiben nicht dieselbe Fläche: {problems}. Jeder Durchgang leitet seine Fläche aus dem Bild und seiner EIGENEN Tiefe ab; eine Abweichung heißt also, dass die übrig gelassene Zugabe nicht die ist, die das nächste Werkzeug erwartet — es trifft stattdessen auf eine ungleichmäßige, möglicherweise voll tiefe Materialwand. Ein Restdurchgang ist noch schlechter dran: Er ermittelt, was das frühere Werkzeug hinterlassen hat, indem er beide vergleicht; eine Abweichung gibt ihm also einfach die falsche Antwort. Gleichen Sie die Einstellungen aller Werkzeugwege ab, die sich dasselbe Bild teilen.",
     "relief-stepover-gap": {
       "one": "{count} Relief-Werkzeugweg ({names}) setzt die Abtastzeilen weiter auseinander, als der Fräser breit ist, sodass benachbarte Durchgänge sich nie berühren — die Gravur entsteht als Grate aus ungeschnittenem Material in voller Höhe dazwischen. Stellen Sie die Seitenzustellung anhand einer Ziel-Riefenhöhe ein oder auf {fraction} % des Fräserdurchmessers.",

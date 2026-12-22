@@ -316,7 +316,7 @@ function fromLibrary(
   library: readonly ToolDef[],
   avoid?: number,
 ): StartingTool {
-  const tool = adoptTool(doc.tools, picked);
+  const tool = adoptTool(doc.tools, picked, doc.material);
   const vAngle = tool.vAngle ?? DEFAULTS.vAngle;
   const tipDiameter = tool.tipDiameter ?? DEFAULTS.tipDiameter;
   const shape = { toolId: tool.id, toolType: tool.toolType, diameter: tool.diameter, vAngle, tipDiameter };
@@ -384,7 +384,7 @@ export function startingTool(
     };
   }
   if (!library) return undefined;
-  const tool = firstToolOfType(libraryInJob(library, doc.tools), toolType, doc.displayUnit);
+  const tool = firstToolOfType(libraryInJob(library, doc.tools, doc.material), toolType, doc.displayUnit);
   return tool ? fromLibrary(doc, tool, library) : undefined;
 }
 
@@ -400,7 +400,7 @@ function roughingTool(
   library?: readonly ToolDef[],
 ): StartingTool | undefined {
   if (!library || doc.isLaser || doc.isTufting) return undefined;
-  const tool = pickLibraryTool(libraryInJob(library, doc.tools), {
+  const tool = pickLibraryTool(libraryInJob(library, doc.tools, doc.material), {
     toolType: "end-mill",
     preferred,
     max: Number.POSITIVE_INFINITY,

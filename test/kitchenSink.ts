@@ -32,6 +32,8 @@ export function kitchenSinkDoc(): CADDocument {
   doc.nestSheets = { count: 2, gap: 50 };
   // Not the default, so the field is written and meets the schema.
   doc.fitAllowance = 0.15;
+  // Set, so the field is written and meets the schema's enum.
+  doc.material = "hardwood";
   const circle = doc.add(new CircleEntity({ x: 50, y: 50 }, 10));
   const outer = doc.add(
     new PolylineEntity(
@@ -71,6 +73,7 @@ export function kitchenSinkDoc(): CADDocument {
       diameter: 6,
       unit: "mm",
       stepdown: 1.5,
+      flutes: 2,
       ...toolFeeds,
     },
     {

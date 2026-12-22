@@ -12,6 +12,7 @@ import type { Vec2 } from "../src/core/vec2";
 import { CADDocument } from "../src/model/document";
 import { TextEntity } from "../src/model/entities";
 import { VCARVE_FLAT_DEPTH_LABEL } from "../src/cam/camTerms";
+import { CUT_SOURCE, PUBLISHED_CUTS } from "../src/cam/materials";
 import { DEFAULTS, TOOL_TYPE_LABELS } from "../src/cam/types";
 import { HELP_TOPICS } from "../src/docs/helpContent";
 import { allChords } from "../src/shell/appCommands";
@@ -632,10 +633,22 @@ describe("Help content stays true to the app", () => {
     }
     expect(new Set(typeTips)).toEqual(labels);
 
-    // The formulas and the material table stay, labelled as reference.
+    // The formulas stay, labelled as reference.
     const ref = topic.sections.filter((s) => /reference/i.test(`${s.heading} ${s.body}`));
     expect(ref.some((s) => s.codeSnippet)).toBe(true);
-    expect(ref.some((s) => s.table)).toBe(true);
+    // The material table used to be a reference to type in by hand, from no
+    // named source. It is now what choosing a material applies, so it names
+    // where its numbers come from and is built from the very rows the app
+    // writes (cam/materials.ts): a table typed out a second time would drift.
+    const tables = topic.sections.filter((s) => s.table && /material/i.test(s.heading));
+    expect(tables).toHaveLength(1);
+    expect(tables[0].body).toContain(CUT_SOURCE.publisher);
+    expect(tables[0].table!.rows).toHaveLength(PUBLISHED_CUTS.length);
+    for (const [i, c] of PUBLISHED_CUTS.entries()) {
+      expect(tables[0].table!.rows[i].slice(2)).toEqual(
+        [c.spindleSpeed, c.feedrate, c.plungeRate].map((n) => n.toLocaleString("en-US")).concat(String(c.stepdown)),
+      );
+    }
   });
 
   it("does not present a table of single-key constraint shortcuts", () => {

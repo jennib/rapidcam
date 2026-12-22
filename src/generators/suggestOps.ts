@@ -180,7 +180,7 @@ export function buildOp(
 ): CAMOperation | null {
   // Picked from the library as this job has it (`libraryInJob`): a tool the job
   // already carries keeps the job's copy, feeds and all.
-  const inJob: BuildOpOptions = opts.library ? { ...opts, library: libraryInJob(opts.library, doc.tools) } : opts;
+  const inJob: BuildOpOptions = opts.library ? { ...opts, library: libraryInJob(opts.library, doc.tools, doc.material) } : opts;
   // A generator's operations are cuts; a tufting gun has none to offer, so the
   // geometry is left for the user to tuft.
   if (doc.isTufting) return null;
@@ -208,7 +208,7 @@ export function buildOp(
     drill.toolType = "drill";
     drill.tipAngle = DEFAULTS.tipAngle;
     const bit = libraryToolFor(spec, drill, inJob, doc.displayUnit);
-    if (bit) linkOpToTool(drill, adoptTool(doc.tools, bit));
+    if (bit) linkOpToTool(drill, adoptTool(doc.tools, bit, doc.material));
     return drill;
   }
 
@@ -216,7 +216,7 @@ export function buildOp(
   if (opts.toolType) op.toolType = opts.toolType;
   const tool = libraryToolFor(spec, op, inJob, doc.displayUnit);
   if (tool) {
-    linkOpToTool(op, adoptTool(doc.tools, tool));
+    linkOpToTool(op, adoptTool(doc.tools, tool, doc.material));
     // The tool's own feeds stand: it is the user's, and `resolveOpTool` would
     // put them back anyway. A pass depth the spec names is the cut's own and
     // beats the tool's default; then the tool's, if it has one; if neither, the
@@ -407,7 +407,7 @@ export function assignToolNumbers(
   // in order, so the rest are numbered around them.
   const placed: CAMOperation[] = [...doc.operations];
   const numbered = new Map<string, ToolDef>();
-  for (const t of libraryInJob(library, doc.tools)) if (typeof t.number === "number") numbered.set(t.id, t);
+  for (const t of libraryInJob(library, doc.tools, doc.material)) if (typeof t.number === "number") numbered.set(t.id, t);
   const fromLibrary = (op: CAMOperation): boolean => op.toolId !== undefined && numbered.has(op.toolId);
   for (const op of ops) {
     if (!fromLibrary(op)) continue;

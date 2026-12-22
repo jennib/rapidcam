@@ -37,6 +37,7 @@ import { fixtureHits, LIFT_MARGIN } from "./fixtureLift";
 import { SPOILBOARD_NO_BED_NOTE, STOCK_EDGE_NOTHING_NOTE } from "./gcode";
 import { regionFacePasses, regionFaceSpan } from "./facing";
 import { finishAllowance } from "./finishAllowance";
+import { MATERIAL_NAME_EN, publishedCutFor } from "./materials";
 import { circumference, defaultRotarySettings, wrapAngleDeg } from "./klein";
 import { emittedFixtures, type Fixture } from "./fixtures";
 import { EPS, type Move, parseMoves } from "./moveStream";
@@ -1183,6 +1184,46 @@ function checkTabsOnShallowCut(doc: CADDocument): LintFinding[] {
         `Set the depth to at least ${stock.thickness}mm to cut through, or turn the tabs off ` +
         `if this pass is meant to be shallow.`,
       params: { name: op.name, depth: r(Math.abs(op.depth)), stock: r(stock.thickness) },
+      entityIds: op.entityIds,
+    });
+  }
+  return findings;
+}
+
+/**
+ * WARNING: a pass deeper than the one published for this bit in the project's
+ * material.
+ *
+ * Choosing a material sets every pass depth it covers (`cam/applyMaterial.ts`),
+ * so this is what is left after that: a depth typed afterwards, one a formula
+ * drives, or a plugin's own. Deeper passes in a harder board than the numbers
+ * were tested in are how bits break, and nothing else here would say so: every
+ * other check is about where the cutter goes, not how hard it is pushed.
+ *
+ * The pass actually cut is the smaller of the step down and the whole depth,
+ * so a 1mm engraving with a 3mm step down is a 1mm pass. Only the cuts the
+ * published slotting depth is true of: a profile, a pocket, an engraving.
+ */
+function checkDeeperThanPublished(doc: CADDocument): LintFinding[] {
+  const findings: LintFinding[] = [];
+  const material = doc.material;
+  if (!material || isLaser(doc.machineKind)) return findings;
+  for (const op of doc.operations) {
+    if (op.type !== "profile" && op.type !== "pocket" && op.type !== "engrave") continue;
+    const tool = op.toolId ? doc.tools.find((t) => t.id === op.toolId) : undefined;
+    const cut = tool ? publishedCutFor(tool, material) : undefined;
+    if (!cut) continue;
+    const pass = Math.min(op.stepdown, Math.abs(op.depth));
+    if (!(pass > cut.stepdown + EPS)) continue;
+    findings.push({
+      code: "deeper-than-published",
+      severity: "warning",
+      message:
+        `"${op.name}": ${r(pass)}mm per pass is deeper than the ${cut.stepdown}mm Sienci Labs ` +
+        `publishes for a ${cut.size} end mill in ${MATERIAL_NAME_EN[material]}. Deeper passes ` +
+        `than a material was tested at are how bits break. Set the Stepdown to ${cut.stepdown}mm ` +
+        `or less, or set the material you are cutting in Project Settings.`,
+      params: { name: op.name, pass: r(pass), published: cut.stepdown, size: cut.size, materialId: material },
       entityIds: op.entityIds,
     });
   }
@@ -2468,6 +2509,7 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
   findings.push(checkAreaClearingTool(doc));
   findings.push(...checkTabWidth(doc));
   findings.push(...checkTabsOnShallowCut(doc));
+  findings.push(...checkDeeperThanPublished(doc));
   findings.push(...checkPocketNestedOutlines(doc));
   findings.push(...checkDrillSizeMismatch(doc));
   findings.push(...checkRotaryWrapOverlap(doc));

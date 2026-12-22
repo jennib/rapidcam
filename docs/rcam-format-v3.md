@@ -101,6 +101,7 @@ vocabularies is unchanged.
   "displayUnit": "mm",                          // "mm" | "in" (display only)
   "stockThickness": 10,                         // mm, default 10
   "fitAllowance": 0.15,                         // mm, joint fit allowance, default 0.1 (omitted when 0.1)
+  "material": "hardwood",                       // optional: "softwood" | "hardwood" | "plastic" | "aluminium"; see below
   "counter": 1,                                 // incrementing serial counter, default 1 (omitted when 1)
   "origin": { "x": "left", "y": "front", "z": "top" },
   "machineKind": "mill",                         // "mill" | "laser" | "mill-rotary" | "laser-rotary" | "tufting", default "mill"
@@ -213,6 +214,20 @@ Defaults applied when omitted: `stockThickness` → 10, `fitAllowance` → 0.1,
 `origin` → front-left-top, `machineKind` → `"mill"`,
 `endPosition` → `null`, `layers` → one `"layer-0"` "Default" layer,
 `groups`/`variables`/`patterns`/`operations`/`tools`/`fonts`/`blockDefinitions` → empty.
+`material` → not set.
+
+`material` says what the stock is: `"softwood"` (softwood, MDF, soft plywood),
+`"hardwood"` (hardwood, hardwood plywood), `"plastic"` (acrylic, PVC, HDPE,
+acetal) or `"aluminium"` (6061). **Nothing is cut from this field.** Choosing a
+material in the app writes the numbers Sienci Labs publishes for it (its LongMill
+Feeds & Speeds tables, Regular Speed) into every tool that has a published row
+and every operation running one: `feedrate`, `plungeRate`, `spindleSpeed`, and
+the `stepdown` (unless a `paramExprs.stepdown` drives it). Those numbers are what
+the file records and what is posted, so a reader that ignores `material` cuts
+exactly what the app would. A row exists for a flat `end-mill` whose `flutes` is
+1 or 2 and whose `diameter` is within 6% of 1/8" or 1/4" (so 3 mm and 6 mm are
+covered); every other tool keeps its own numbers. Pre-flight warns when an
+operation's pass is deeper than the published `stepdown` for its tool.
 
 `machineKind` is two independent choices in one field — the **head** and the
 **stock**.
@@ -1481,6 +1496,11 @@ three numbers.
 { "id": "tool-em-6", "name": "6mm End Mill", "number": 1, "toolType": "end-mill",
   "diameter": 6, "feedrate": 900, "plungeRate": 250, "spindleSpeed": 18000, "safeZ": 5 }
 ```
+
+`flutes` (optional, an integer 1–20) is the number of cutting edges. Absent
+means nobody has said, and such an end mill takes no material numbers (see
+`material` above): a single-flute bit run on the two-flute row would take twice
+the chip it was tested at.
 
 When RapidCAM saves a file it embeds only the tools actually referenced by an
 operation, so the file is self-contained and portable. See

@@ -413,6 +413,28 @@ export const fr: TranslationDictionary = {
     "thickness": "Épaisseur",
     "jointClearance": "Jeu des assemblages",
     "jointClearanceTip": "De combien une fente est plus large que la pièce qui y entre, au total, pour que les pièces glissent l'une dans l'autre. Chaque assemblage généré le suit, sous la formule fit. Il dépend du panneau, de la fraise et de la machine : Insérer ▸ Éprouvette d'ajustement usine un test qui le trouve.",
+    "materialType": "Type",
+    "materialTip": "En quoi est la pièce. Le choisir règle l'avance, la plongée, la vitesse de broche et la profondeur de passe de chaque fraise droite de 1/8\" et 1/4\" du projet (et des fraises de 3 mm et 6 mm à côté) sur les valeurs que Sienci Labs publie pour une CNC de loisir moyenne (Regular Speed). Un point de départ : votre machine peut en demander d'autres. Les autres outils gardent leurs propres valeurs.",
+    "materialNotSet": "Non défini",
+    "materialSoftwood": "Bois tendre, MDF, contreplaqué tendre",
+    "materialHardwood": "Bois dur, contreplaqué de bois dur",
+    "materialPlastic": "Plastique (acrylique, PVC, PEHD, acétal)",
+    "materialAluminium": "Aluminium 6061",
+    "materialForNewToolpaths": "{material} : les nouveaux parcours avec une fraise droite de 1/8\" ou 1/4\" (ou de 3 mm ou 6 mm) utiliseront l'avance, la vitesse et la profondeur de passe que Sienci Labs publie pour elle.",
+    "materialApplied": {
+      "one": "{material} : {count} parcours utilise maintenant l'avance, la vitesse et la profondeur de passe publiées par Sienci Labs. Annuler le remet comme avant.",
+      "other": "{material} : {count} parcours utilisent maintenant l'avance, la vitesse et la profondeur de passe publiées par Sienci Labs. Annuler les remet comme avant."
+    },
+    "materialNoneApplied": "{material} : aucun parcours n'utilise un outil pour lequel Sienci Labs publie des valeurs ; rien n'a changé.",
+    "materialFormulaDepth": {
+      "one": "{count} profondeur de passe fixée par une formule a été conservée.",
+      "other": "{count} profondeurs de passe fixées par une formule ont été conservées."
+    },
+    "materialUncovered": "Rien de publié pour {tools} : ils gardent leurs propres valeurs.",
+    "materialUnlinked": {
+      "one": "{count} parcours sans outil de la bibliothèque a gardé ses propres valeurs.",
+      "other": "{count} parcours sans outil de la bibliothèque ont gardé leurs propres valeurs."
+    },
     "offsetNote": "Mesuré depuis le coin inférieur gauche de la feuille.",
     "stockOverflow": "Le brut dépasse le bord de la feuille. Réduisez-le, déplacez-le ou agrandissez la feuille.",
     "stockThickness": "Épaisseur du brut",
@@ -808,6 +830,7 @@ export const fr: TranslationDictionary = {
     "invalidNumber": "Impossible de lire « {value} » comme un nombre.",
     "notSet": "non défini",
     "stepdown": "Profondeur de passe ({unit})",
+    "flutes": "Dents",
     "rangeBetween": "entre {min} et {max}",
     "rangeAbove": "supérieur à {min}",
     "rangeAtLeast": "{min} ou plus",
@@ -899,6 +922,7 @@ export const fr: TranslationDictionary = {
     "height": "Hauteur",
     "diameter": "Diamètre",
     "thickness": "Épaisseur",
+    "material": "Matériau",
     "lengthWithUnit": "Longueur ({unit})",
     "wallCutDepth": "Paroi / prof. de passe",
     "originWcs": "Origine (WCS - Système de coordonnées de travail)",
@@ -1389,6 +1413,13 @@ export const fr: TranslationDictionary = {
     "pastStart": "↓ après le départ",
     "pastStartTip": "Régler la profondeur à une passe sous la profondeur de départ ({depth})",
     "stepdown": "Profondeur de passe ({unit})",
+    "materialCut": "{material} : valeurs publiées par Sienci Labs pour une fraise droite de {size} à {flutes} (Regular Speed), un point de départ pour une CNC de loisir moyenne.",
+    "materialNoFlutes": "{material} : indiquez le nombre de dents de cette fraise dans la bibliothèque d'outils pour utiliser les valeurs publiées par Sienci Labs.",
+    "materialNoCut": "{material} : rien de publié pour cet outil, il garde donc ses propres valeurs.",
+    "flutesCount": {
+      "one": "{count} dent",
+      "other": "{count} dents"
+    },
     "peckDepth": "Profondeur de débourrage ({unit}, 0 = désactivé)",
     "stepover": "Pas latéral (0–1)",
     "halftone": "Demi-teintes en V (photo en rainures en V)",
@@ -3503,6 +3534,7 @@ export const fr: TranslationDictionary = {
     "relief-through-stock": "{name} : le relief fait {depth}mm de profondeur mais le brut ne fait que {stock}mm — les parties les plus profondes traversent la pièce et atteignent le martyr. Utilisez un brut plus épais, ou réduisez la profondeur de gravure pour réduire le modèle.",
     "tab-width-under-tool": "« {name} » : les attaches sont activées, mais une attache de {tabWidth}mm coupée avec un outil ⌀{diameter}mm ne laisse rien debout — la fraise retire la moitié de son diamètre à chaque extrémité, donc l'attache doit être PLUS LARGE que l'outil. Rien ne maintiendra la pièce à la dernière passe. Utilisez au moins {minTabWidth}mm pour une attache de {standingTab}mm.",
     "tabs-on-shallow-cut": "« {name} » : les attaches sont activées, mais la coupe n'atteint que {depth}mm dans un brut de {stock}mm, donc la pièce n'est jamais détachée et les attaches ne retiennent rien. Réglez la profondeur à au moins {stock}mm pour traverser, ou désactivez les attaches si cette passe est censée être peu profonde.",
+    "deeper-than-published": "« {name} » : {pass} mm par passe, c'est plus profond que les {published} mm que Sienci Labs publie pour une fraise droite de {size} dans {material}. Des passes plus profondes que celles testées pour un matériau, c'est ainsi que les fraises cassent. Réglez la profondeur de passe à {published} mm ou moins, ou choisissez le matériau que vous usinez dans les Paramètres du projet.",
     "relief-pass-mismatch": "Les passes de relief sur la même image ne décrivent pas la même surface : {problems}. Chaque passe dérive son champ de l'image et de sa PROPRE profondeur, donc un décalage signifie que la surépaisseur laissée n'est pas celle attendue par l'outil suivant — il rencontre une paroi de matière inégale, potentiellement pleine profondeur. Une passe de reprise est encore plus affectée : elle déduit ce que l'outil précédent a laissé en comparant les deux, donc un décalage lui donne simplement la mauvaise réponse. Faites correspondre les réglages de chaque trajectoire partageant l'image.",
     "relief-stepover-gap": {
       "one": "{count} trajectoire de relief ({names}) espace les lignes de balayage plus large que la fraise, donc les passes voisines ne se touchent jamais — le relief présente des crêtes de matière non coupée à pleine hauteur entre elles. Réglez le pas latéral à partir d'une hauteur de crête cible, ou à {fraction}% du diamètre de la fraise.",

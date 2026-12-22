@@ -408,6 +408,25 @@ export const ja: TranslationDictionary = {
     "thickness": "厚さ",
     "jointClearance": "継手のクリアランス",
     "jointClearanceTip": "溝が、そこに入る部品より合計でどれだけ広いか。部品がすっと組み合わさるための隙間です。生成されるすべての継手が、数式 fit としてこれに従います。板・ビット・機械によって変わります。挿入 ▸ はめあい試験片 で、値を見つけるテストを切削できます。",
+    "materialType": "種類",
+    "materialTip": "加工する材料です。選ぶと、ジョブ内のすべての 1/8\" と 1/4\" のフラットエンドミル（およびそれに近い 3 mm と 6 mm）の送り速度、突っ込み速度、主軸回転数、ステップダウンが、Sienci Labs が一般的なホビー CNC 向けに公開している値（Regular Speed）に設定されます。あくまで出発点で、お使いの機械には別の値が合うこともあります。その他の工具は自分の値のままです。",
+    "materialNotSet": "未設定",
+    "materialSoftwood": "軟材、MDF、軟らかい合板",
+    "materialHardwood": "硬材、硬材合板",
+    "materialPlastic": "樹脂（アクリル、PVC、HDPE、POM）",
+    "materialAluminium": "アルミニウム 6061",
+    "materialForNewToolpaths": "{material}：1/8\" または 1/4\"（または 3 mm、6 mm）のエンドミルを使う新しいツールパスは、Sienci Labs が公開している送り、回転数、ステップダウンを使います。",
+    "materialApplied": {
+      "other": "{material}：{count} 個のツールパスが Sienci Labs の公開値（送り、回転数、ステップダウン）を使うようになりました。元に戻すで戻せます。"
+    },
+    "materialNoneApplied": "{material}：Sienci Labs が値を公開している工具を使うツールパスがないため、何も変わりませんでした。",
+    "materialFormulaDepth": {
+      "other": "数式で決まる {count} 個のステップダウンはそのままです。"
+    },
+    "materialUncovered": "{tools} には公開値がないため、それぞれの値のままです。",
+    "materialUnlinked": {
+      "other": "工具ライブラリの工具を使っていない {count} 個のツールパスは、それぞれの値のままです。"
+    },
     "offsetNote": "シートの左下隅からの距離です。",
     "stockOverflow": "素材がシートの端からはみ出しています。縮小するか、移動するか、シートを大きくしてください。",
     "stockThickness": "素材の厚さ",
@@ -796,6 +815,7 @@ export const ja: TranslationDictionary = {
     "invalidNumber": "「{value}」を数値として読み取れません。",
     "notSet": "未設定",
     "stepdown": "切込み深さ ({unit})",
+    "flutes": "刃数",
     "rangeBetween": "{min} から {max} の間",
     "rangeAbove": "{min} より大きい値",
     "rangeAtLeast": "{min} 以上",
@@ -886,6 +906,7 @@ export const ja: TranslationDictionary = {
     "height": "高さ",
     "diameter": "直径",
     "thickness": "厚さ",
+    "material": "材料",
     "lengthWithUnit": "長さ ({unit})",
     "wallCutDepth": "壁 / 切り込みの深さ",
     "originWcs": "原点（WCS - ワーク座標系）",
@@ -1365,6 +1386,12 @@ export const ja: TranslationDictionary = {
     "pastStart": "↓ 開始より先",
     "pastStartTip": "深さを、開始の深さ ({depth}) より 1 段（ステップダウン）先に設定",
     "stepdown": "ステップダウン ({unit})",
+    "materialCut": "{material}：{size} のエンドミル（{flutes}）について Sienci Labs が公開している値（Regular Speed）。一般的なホビー CNC 向けの出発点です。",
+    "materialNoFlutes": "{material}：Sienci Labs の公開値を使うには、工具ライブラリでこのエンドミルの刃数を設定してください。",
+    "materialNoCut": "{material}：この工具には公開値がないため、自分の値のままです。",
+    "flutesCount": {
+      "other": "{count} 枚刃"
+    },
     "peckDepth": "ペック深さ ({unit}、0=オフ)",
     "stepover": "ステップオーバー (0–1)",
     "halftone": "V 彫りのハーフトーン（写真を V 溝で）",
@@ -3415,6 +3442,7 @@ export const ja: TranslationDictionary = {
     "relief-through-stock": "{name}: レリーフの深さは {depth}mm ですが、素材は {stock}mm しかありません — 最も深い部分がブランクを貫通し、捨て板まで届いてしまいます。より厚い素材を使うか、彫りの深さを減らしてモデルを縮小してください。",
     "tab-width-under-tool": "「{name}」: タブが有効ですが、⌀{diameter}mm の工具で切った {tabWidth}mm のタブは何も残しません — 刃が両端から直径の半分ずつ削るため、タブは工具より広くなければなりません。最後の工程で部品を支えるものがなくなります。{standingTab}mm のタブには、少なくとも {minTabWidth}mm を使ってください。",
     "tabs-on-shallow-cut": "「{name}」: タブが有効ですが、切削は {stock}mm の素材のうち {depth}mm にしか届かないため、部品は切り離されず、タブは何も支えません。貫通させるには深さを少なくとも {stock}mm に設定するか、この工程を浅くするつもりなら、タブをオフにしてください。",
+    "deeper-than-published": "「{name}」：1 パス {pass}mm は、Sienci Labs が {material} での {size} エンドミルに公開している {published}mm より深くなっています。材料の試験値より深いパスは刃物が折れる原因です。ステップダウンを {published}mm 以下にするか、プロジェクト設定で加工する材料を選んでください。",
     "relief-pass-mismatch": "同じ画像のレリーフのパスが、同じ面を表していません: {problems}。各パスは、画像と自分自身の深さから面を求めるため、不一致は、残された取り代が次の工具が想定するものと違うことを意味します — その結果、平らでない、場合によっては全深さの材料の壁にぶつかります。残り加工のパスは、さらに悪くなります。2 つを比べて前の工具が残したものを求めるので、不一致は誤った答えを与えるだけです。この画像を共有するすべてのツールパスの設定を揃えてください。",
     "relief-stepover-gap": {
       "other": "レリーフのツールパス {count} 個（{names}）は、走査線の間隔が工具の幅より広いため、隣り合うパスが決して接しません — 彫りは、その間に全高のまま削られていない材料の山として残ります。送り幅は目標のカスプ高さから、またはビットの直径の {fraction}% に設定してください。"

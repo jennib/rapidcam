@@ -17,6 +17,7 @@
  */
 
 import type { Unit } from "../core/units";
+import { type MaterialId, toolForMaterial } from "./materials";
 import { type CAMOperation, cutterKey, resolveOpTool, type ToolDef, type ToolType } from "./types";
 
 /** What an operation needs from a cutter. */
@@ -123,20 +124,29 @@ export function firstToolOfType(
  * changes cuts they did not touch. That is what "Load from Library" has always
  * meant, and nothing the app does on its own may do it.
  */
-export function embedTool(docTools: ToolDef[], tool: ToolDef): void {
+export function embedTool(docTools: ToolDef[], tool: ToolDef, material: MaterialId | undefined): ToolDef {
+  const copy = { ...toolForMaterial(tool, material) };
   const i = docTools.findIndex((t) => t.id === tool.id);
-  if (i >= 0) docTools[i] = { ...tool };
-  else docTools.push({ ...tool });
+  if (i >= 0) docTools[i] = copy;
+  else docTools.push(copy);
+  return copy;
 }
 
 /**
  * The job's copy of `tool`, adding one if the job has none. For a tool the app
  * chose: the job's copy stands, whatever the library says now.
+ *
+ * `material` is the job's (`doc.material`), and REQUIRED on this, `embedTool`
+ * and `libraryInJob` on purpose: these three are every way a library tool gets
+ * into a job, so a copy made here carries the material's published numbers
+ * (`toolForMaterial`) and nothing downstream has to know materials exist. Every
+ * toolpath reads its feeds from the job's copy (`resolveOpTool`), so a copy made
+ * without them would post the library's numbers while the job says Hardwood.
  */
-export function adoptTool(docTools: ToolDef[], tool: ToolDef): ToolDef {
+export function adoptTool(docTools: ToolDef[], tool: ToolDef, material: MaterialId | undefined): ToolDef {
   const mine = docTools.find((t) => t.id === tool.id);
   if (mine) return mine;
-  const copy = { ...tool };
+  const copy = { ...toolForMaterial(tool, material) };
   docTools.push(copy);
   return copy;
 }
@@ -145,12 +155,17 @@ export function adoptTool(docTools: ToolDef[], tool: ToolDef): ToolDef {
  * The library as this job sees it: each tool replaced by the job's own copy
  * where it has one. Pick from this, not the raw library, so the fit check runs
  * against the cutter that will actually cut: a job's 1/4" end mill is the one
- * its toolpaths resolve to, even after the library's has been edited.
+ * its toolpaths resolve to, even after the library's has been edited. A tool
+ * the job has no copy of yet is shown as it would cut the job's material, so
+ * what a dialog shows before the pick is what `adoptTool` puts in the job.
  */
-export function libraryInJob(library: readonly ToolDef[], docTools: readonly ToolDef[]): ToolDef[] {
-  if (docTools.length === 0) return [...library];
+export function libraryInJob(
+  library: readonly ToolDef[],
+  docTools: readonly ToolDef[],
+  material: MaterialId | undefined,
+): ToolDef[] {
   const mine = new Map(docTools.map((t) => [t.id, t] as const));
-  return library.map((t) => mine.get(t.id) ?? t);
+  return library.map((t) => mine.get(t.id) ?? toolForMaterial(t, material));
 }
 
 /** What makes two cutters one, for numbering. */

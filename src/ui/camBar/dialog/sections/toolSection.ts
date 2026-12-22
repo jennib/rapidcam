@@ -3,13 +3,15 @@
  */
 
 import { CAM_TERMS } from "../../../../cam/camTerms";
+import { publishedCutFor } from "../../../../cam/materials";
 import { addTool, loadLibrary } from "../../../../cam/toolLibrary";
 import { adoptTool, embedTool, firstToolOfType, libraryInJob, toolNumberInJob } from "../../../../cam/toolPick";
 import { DEFAULTS, TOOL_TYPE_LABELS, type ToolDef, type ToolType } from "../../../../cam/types";
 import { formatFeed, formatNativeLength, type Unit } from "../../../../core/units";
-import { t } from "../../../../i18n";
+import { t, tPlural } from "../../../../i18n";
 import type { CADDocument } from "../../../../model/document";
 import { promptDialog } from "../../../modal";
+import { materialLabel } from "../../../materialLabels";
 import { getToolTypeLabel } from "../../../modelLabels";
 import { toast } from "../../../toast";
 import { dField, dSection, paramRow } from "../dialogDom";
@@ -107,7 +109,40 @@ export function buildToolSection(
    * Write the one-line readout. Only while collapsed: expanded, the summary is
    * hidden and the rows are the readout.
    */
+  /**
+   * Where this tool's numbers come from when the project has a material: the
+   * published row by name, so a 6 mm bit running 1/4" numbers says so. Shown
+   * collapsed and expanded alike. Read off the JOB's copy, the one the
+   * toolpath posts; an edited field forks the toolpath off it and the note goes.
+   */
+  const materialNote = document.createElement("div");
+  materialNote.dataset.testid = "toolpath-material-note";
+  materialNote.style.cssText = "font-size:11px;color:var(--text-dim);margin:2px 0 6px;line-height:1.35;";
+  const refreshMaterialNote = () => {
+    const m = doc.material;
+    const tool = state.toolId ? doc.tools.find((x) => x.id === state.toolId) : undefined;
+    if (!m || !tool || doc.isLaser || doc.isTufting) {
+      materialNote.style.display = "none";
+      return;
+    }
+    const material = materialLabel(m);
+    const cut = publishedCutFor(tool, m);
+    if (cut) {
+      materialNote.textContent = t("toolpath.materialCut", {
+        material,
+        size: cut.size,
+        flutes: tPlural("toolpath.flutesCount", cut.flutes),
+      });
+    } else if (tool.toolType === "end-mill" && tool.flutes === undefined && publishedCutFor({ ...tool, flutes: 2 }, m)) {
+      // The one case the person can fix in a second: say how.
+      materialNote.textContent = t("toolpath.materialNoFlutes", { material });
+    } else {
+      materialNote.textContent = t("toolpath.materialNoCut", { material });
+    }
+    materialNote.style.display = "";
+  };
   const refreshToolSummary = () => {
+    refreshMaterialNote();
     if (toolExpanded) return;
     toolSummary.textContent = describeTool();
     toolSummary.title = t("toolpath.toolSummaryTip");
@@ -129,6 +164,7 @@ export function buildToolSection(
     applyToolCollapse();
   });
   toolSec.appendChild(toolSummary);
+  toolSec.appendChild(materialNote);
 
   // --- library row ---
   const libRow = document.createElement("div");
@@ -279,6 +315,7 @@ export function buildToolSection(
   // Manual edits to any tool-defining field fork the op off its library tool.
   const fork = () => {
     state.toolId = undefined;
+    refreshMaterialNote();
   };
 
   // Deliberately NOT an `onFork` row. Every other field here describes the
@@ -441,9 +478,10 @@ export function buildToolSection(
     // In the document so the file is self-contained and one tool can drive many
     // operations. Loaded by hand, the library's copy replaces the job's, as it
     // always has; imposed by a gate, the job's copy stands (`adoptTool`).
-    let t = picked;
-    if (deliberate) embedTool(doc.tools, picked);
-    else t = adoptTool(doc.tools, picked);
+    // Either way `t` is the job's copy, the one every toolpath on it posts: with
+    // a material set it carries the published numbers, so the fields below show
+    // what will be cut, not the library's numbers.
+    const t = deliberate ? embedTool(doc.tools, picked, doc.material) : adoptTool(doc.tools, picked, doc.material);
     state.toolId = t.id;
     state.toolUnit = t.unit ?? doc.displayUnit;
     state.toolType = t.toolType;
@@ -624,7 +662,7 @@ export function buildToolSection(
     // The user's own tool of that type, when the library has one: a V-bit
     // invented from the end mill's numbers kept the end mill's T-number, two
     // cutters on one number, which pre-flight then had to catch.
-    const lib = firstToolOfType(libraryInJob(loadLibrary(), doc.tools), t, doc.displayUnit);
+    const lib = firstToolOfType(libraryInJob(loadLibrary(), doc.tools, doc.material), t, doc.displayUnit);
     if (lib) {
       if (!displaced) displaced = snapshotTool();
       forcedToolId = lib.id;

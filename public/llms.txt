@@ -119,6 +119,12 @@ integration guide, inlined as one plain-text document.
   Ignored while `tabs`/`leadIn`/`leadOut`/`perforate` is absent.
 - `"depth": "-stock"` is the common case — a profile that always cuts through
   whatever the stock currently is.
+- A top-level `material` (`"softwood"|"hardwood"|"plastic"|"aluminium"`) is a
+  record of what the user chose, never an instruction: the app wrote that
+  material's published feeds, spindle speed and `stepdown` into the tools and
+  operations it covers, and those plain numbers are what is cut. Writing
+  `material` alone changes nothing; write the numbers too. A tool's optional
+  `flutes` (1–20) is the cutting-edge count.
 
 ## Laser jobs from layers
 

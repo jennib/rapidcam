@@ -5,6 +5,10 @@ import { pinVariableUnits } from "../model/variables";
 import { getBed } from "../core/prefs";
 import { defaultRotarySettings } from "../cam/klein";
 import { onLocaleChange, t } from "../i18n";
+import { applyMaterial } from "../cam/applyMaterial";
+import { isMaterialId } from "../cam/materials";
+import { fillMaterialSelect, materialAppliedNotice } from "./materialLabels";
+import { toast } from "./toast";
 
 /**
  * True when the blank sits where New Project puts it: at the standard margin on
@@ -83,6 +87,8 @@ export class SettingsBar {
   private stockThicknessField!: HTMLElement;
   private fitInput!: HTMLInputElement;
   private fitField!: HTMLElement;
+  private materialSelect!: HTMLSelectElement;
+  private materialField!: HTMLElement;
   private originXField!: HTMLElement;
   private originYField!: HTMLElement;
   private originZField!: HTMLElement;
@@ -191,6 +197,15 @@ export class SettingsBar {
     this.fitInput = this.dimInput();
     this.fitField = this.field("Joint clearance", this.fitInput);
     this.stockGroup.appendChild(this.fitField);
+    // What the board is. Beside the thickness for the same reason as the
+    // clearance; choosing it sets the job's feeds (`cam/applyMaterial.ts`).
+    this.materialSelect = document.createElement("select");
+    this.materialSelect.className = "unit";
+    this.materialSelect.dataset.testid = "project-material";
+    fillMaterialSelect(this.materialSelect, this.doc.material);
+    // Labelled "Type": its group is already called Material.
+    this.materialField = this.field("Type", this.materialSelect);
+    this.stockGroup.appendChild(this.materialField);
     // A blank that hangs off the sheet is silently clipped from view: say so.
     this.stockOverflowEl = document.createElement("p");
     this.stockOverflowEl.className = "post-settings-note settings-stock-overflow";
@@ -359,6 +374,17 @@ export class SettingsBar {
       } else {
         this.fitInput.value = formatLength(this.doc.fitAllowance, this.doc.displayUnit);
       }
+    });
+    this.materialSelect.addEventListener("change", () => {
+      const v = this.materialSelect.value;
+      const material = isMaterialId(v) ? v : undefined;
+      if (material === this.doc.material) return;
+      this.pushHistory();
+      const applied = applyMaterial(this.doc, material);
+      this.doc.emitChange();
+      // Said, not just done: it rewrites numbers in toolpaths nobody opened.
+      const notice = materialAppliedNotice(material, applied, this.doc.operations.length);
+      if (notice) toast(notice, 9000);
     });
     this.stockFillsCheck.addEventListener("change", () => this.commitStockRect());
     // Width/Height: the blank's size. While the stock fills the sheet the blank
@@ -725,6 +751,9 @@ export class SettingsBar {
     this.setFieldLabel(this.stockThicknessField, t("projectSettings.thickness"));
     this.setFieldLabel(this.fitField, t("projectSettings.jointClearance"));
     this.fitField.title = t("projectSettings.jointClearanceTip");
+    this.setFieldLabel(this.materialField, t("projectSettings.materialType"));
+    this.materialField.title = t("projectSettings.materialTip");
+    fillMaterialSelect(this.materialSelect, this.doc.material);
     this.setFieldLabel(this.originXField, t("projectSettings.x"));
     this.setFieldLabel(this.originYField, t("projectSettings.y"));
     this.setFieldLabel(this.originZField, t("projectSettings.z"));
@@ -833,6 +862,7 @@ export class SettingsBar {
       this.stockInput.value = formatLength(this.doc.stockThickness, u);
     if (document.activeElement !== this.fitInput)
       this.fitInput.value = formatLength(this.doc.fitAllowance, u);
+    this.materialSelect.value = this.doc.material ?? "";
 
     // Stock (positioned blank) — hidden for a rotary job. The checkbox reflects
     // whether the stock fills the work area; the fields show the effective blank
@@ -890,6 +920,8 @@ export class SettingsBar {
     // Nothing on a laser follows it (a beam's kerf already loosens a joint;
     // see projectBinding), and a tufting frame has no joints at all.
     this.fitField.style.display = tufting || this.doc.isLaser ? "none" : "";
+    // A beam's numbers are its laser recipes, and a gun has no feeds to set.
+    this.materialField.style.display = tufting || this.doc.isLaser ? "none" : "";
     this.originZField.style.display = tufting ? "none" : "";
     this.relabelForMachine();
     const tp = this.doc.toolChangePosition;
