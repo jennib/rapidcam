@@ -2711,6 +2711,10 @@ export const en = {
       "one": "{count} pattern could not move with its parts, so its copies are now plain shapes. Nothing was deleted.",
       "other": "{count} patterns could not move with their parts, so their copies are now plain shapes. Nothing was deleted."
     },
+    "keptSize": {
+      "one": "{count} part from Insert took its size from the stock. It now keeps the size it had.",
+      "other": "{count} parts from Insert took their size from the stock. They now keep the size they had."
+    },
     "looseStay": {
       "one": "{count} item outside every part stays where it is.",
       "other": "{count} items outside every part stay where they are."

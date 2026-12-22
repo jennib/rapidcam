@@ -322,6 +322,7 @@ export function openRenestDialog(deps: RenestDeps): void {
       if (removed > 0) notes.push(tPlural("nest.removedLinks", removed));
       if (report.removedPatterns > 0)
         notes.push(tPlural("nest.removedPatterns", report.removedPatterns));
+      if (report.keptSize > 0) notes.push(tPlural("nest.keptSize", report.keptSize));
       if (scan.loose.length > 0) notes.push(tPlural("nest.looseStay", scan.loose.length));
       toast(notes.join(" "), 9000);
       finish();

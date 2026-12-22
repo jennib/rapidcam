@@ -2647,6 +2647,10 @@ export const zh: TranslationDictionary = {
       "one": "{count} 个阵列无法随零件移动，其副本现在是普通图形。没有删除任何内容。",
       "other": "{count} 个阵列无法随零件移动，其副本现在是普通图形。没有删除任何内容。"
     },
+    "keptSize": {
+      "one": "{count} 个通过“插入”添加的零件原来跟随毛坯尺寸，现在保持原有尺寸不变。",
+      "other": "{count} 个通过“插入”添加的零件原来跟随毛坯尺寸，现在保持原有尺寸不变。"
+    },
     "looseStay": {
       "one": "{count} 个不属于任何零件的对象保持原位。",
       "other": "{count} 个不属于任何零件的对象保持原位。"

@@ -2724,6 +2724,10 @@ export const de: TranslationDictionary = {
       "one": "{count} Muster konnte nicht mit seinen Teilen verschoben werden; seine Kopien sind jetzt einfache Formen. Nichts wurde gelöscht.",
       "other": "{count} Muster konnten nicht mit ihren Teilen verschoben werden; ihre Kopien sind jetzt einfache Formen. Nichts wurde gelöscht."
     },
+    "keptSize": {
+      "one": "{count} Teil aus „Einfügen“ richtete seine Größe nach dem Rohling. Es behält jetzt die Größe, die es hatte.",
+      "other": "{count} Teile aus „Einfügen“ richteten ihre Größe nach dem Rohling. Sie behalten jetzt die Größe, die sie hatten."
+    },
     "looseStay": {
       "one": "{count} Element außerhalb aller Teile bleibt, wo es ist.",
       "other": "{count} Elemente außerhalb aller Teile bleiben, wo sie sind."

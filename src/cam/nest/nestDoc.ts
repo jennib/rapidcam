@@ -32,19 +32,28 @@
  * gains the turn). A constraint or dimension that ties one part to another, to
  * the origin, or to the stock cannot survive parts moving independently, so it
  * is removed — and counted, so the user is told.
+ *
+ * ## Generated parts sized by the stock
+ *
+ * A fixture table's width is `stockWidth` until someone types another, and the
+ * nest is about to make the stock a different size. The next rebuild (opening
+ * the file is one) would redraw the table as big as the new sheet, on top of
+ * whatever was nested beside it. So a size read from the stock becomes the number
+ * it stands at, and that is counted too.
  */
 
 import type { Vec2 } from "../../core/vec2";
 import { applyRotate, rotateBlock, translateBlock } from "../../core/transform";
 import { pointInPolygon, runsThrough } from "../../core/polygon";
 import { constraintEntityIds } from "../../model/constraints";
-import type { CADDocument, GroupDef } from "../../model/document";
+import { builtinContext, type CADDocument, type GroupDef } from "../../model/document";
 import { patternStepKeys, patternTurns, turnPattern } from "../../model/patternEngine";
 import type { PatternDef } from "../../model/patterns";
 import type { Dimension } from "../../model/dimensions";
 import type { Entity, EntityId } from "../../model/entities";
 import { blockSubtreeEntityIds } from "../../model/blockTree";
 import { ORIGIN_ENTITY_ID } from "../../model/ids";
+import { builtinKeywords, readsKeyword } from "../../model/variables";
 import { finishAllowance } from "../finishAllowance";
 import { collectClosedLoops, type RegionLoop } from "../loops";
 import { isMachinable } from "../machinable";
@@ -154,13 +163,19 @@ function hull(points: Vec2[]): Vec2[] {
  * Is this top-level outline the OLD sheet rather than a part? An axis-aligned
  * rectangle that is either the size of the stock, a standard panel, or a frame
  * that no operation cuts around parts that are cut.
+ *
+ * Never one a generator drew. A fixture table is the whole board by default, and
+ * its outline is not cut, so by size and use alone it reads as a sheet; but a
+ * generator draws parts, and a sheet comes with a drawing.
  */
 function isSheetOutline(
   doc: CADDocument,
   info: LoopInfo,
   children: LoopInfo[],
   cutIds: Set<string>,
+  generated: ReadonlySet<EntityId>,
 ): boolean {
+  if (info.loop.ids.every((id) => generated.has(id))) return false;
   const w = info.box.x1 - info.box.x0;
   const h = info.box.y1 - info.box.y0;
   if (!near(Math.abs(info.area), w * h, w * h * 0.005)) return false;
@@ -205,12 +220,17 @@ export function scanParts(doc: CADDocument, only?: ReadonlySet<EntityId>): PartS
   }
   const cutIds = new Set(doc.operations.flatMap((op) => op.entityIds));
 
+  const ofFeature = new Set(doc.features.map((f) => f.groupId));
+  const generated = new Set(
+    doc.groups.filter((g) => ofFeature.has(g.id)).flatMap((g) => g.entityIds),
+  );
+
   // Peel off the old sheet: its children become the top level.
   const sheetOutline = new Set<EntityId>();
   const childrenOf = (i: number) => loops.filter((l) => l.parent === i);
   for (let i = 0; i < loops.length; i++) {
     if (loops[i].parent !== -1) continue;
-    if (!isSheetOutline(doc, loops[i], childrenOf(i), cutIds)) continue;
+    if (!isSheetOutline(doc, loops[i], childrenOf(i), cutIds, generated)) continue;
     for (const id of loops[i].loop.ids) sheetOutline.add(id);
     for (const l of loops) if (l.parent === i) l.parent = -1;
     loops[i].parent = -2; // gone
@@ -423,6 +443,8 @@ export interface ApplyReport {
    * geometry stays; only the link that would regenerate it is forgotten.
    */
   removedPatterns: number;
+  /** Generated features that took a size from the stock and now hold it as a number. */
+  keptSize: number;
   /** Pocket/carve regions that stopped naming a loop which no longer surrounds them. */
   regionsFixed: number;
   /** Expected position of every part DOF point after the move, for {@link partsMovedRigidly}. */
@@ -488,6 +510,8 @@ export function applyNest(
     list.push({ pat, keys: patternStepKeys(doc, pat) });
     patternPlans.set(owner, list);
   }
+
+  const keptSize = keepSizes(doc, partOf);
 
   const byId = new Map(scan.parts.map((p) => [p.id, p]));
   for (const pl of placements) {
@@ -559,7 +583,44 @@ export function applyNest(
     if (!moving.has(partOf.get(e.id) ?? "")) continue;
     for (const p of e.dofPoints()) expected.set(pointKey(e.id, p.key), { x: p.pos.x, y: p.pos.y });
   }
-  return { removedConstraints, removedDimensions, removedPatterns, regionsFixed, expected };
+  return { removedConstraints, removedDimensions, removedPatterns, keptSize, regionsFixed, expected };
+}
+
+/** Every built-in keyword whose value a nest can change: the sheet's size, and what is measured from it. */
+function sheetKeywords(doc: CADDocument): Set<string> {
+  const now = builtinContext(doc);
+  const add = (v: number | null) => (v === null ? null : v + 1);
+  const before = builtinKeywords(now);
+  const after = builtinKeywords({
+    ...now,
+    stockWidth: add(now.stockWidth),
+    stockHeight: add(now.stockHeight),
+    sheetWidth: add(now.sheetWidth),
+    sheetHeight: add(now.sheetHeight),
+    originX: now.originX + 1,
+    originY: now.originY + 1,
+  });
+  return new Set([...after].filter(([k, v]) => v !== before.get(k)).map(([k]) => k));
+}
+
+/**
+ * Untie the scanned features' parameters from the sheet, at the values they were
+ * drawn with. Parts too big to place count as well: they are to stay as they are.
+ */
+function keepSizes(doc: CADDocument, partOf: ReadonlyMap<EntityId, string>): number {
+  const keywords = sheetKeywords(doc);
+  let kept = 0;
+  for (const f of doc.features) {
+    if (!f.paramExprs) continue;
+    const group = doc.groups.find((g) => g.id === f.groupId);
+    if (!group?.entityIds.some((id) => partOf.has(id))) continue;
+    const all = Object.entries(f.paramExprs);
+    const left = all.filter(([, expr]) => !readsKeyword(expr, doc.variables, keywords));
+    if (left.length === all.length) continue;
+    f.paramExprs = left.length > 0 ? Object.fromEntries(left) : undefined;
+    kept++;
+  }
+  return kept;
 }
 
 function fixRegionsForMove(

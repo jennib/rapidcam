@@ -2717,6 +2717,10 @@ export const fr: TranslationDictionary = {
       "one": "{count} motif n'a pas pu suivre ses pièces : ses copies sont désormais des formes simples. Rien n'a été supprimé.",
       "other": "{count} motifs n'ont pas pu suivre leurs pièces : leurs copies sont désormais des formes simples. Rien n'a été supprimé."
     },
+    "keptSize": {
+      "one": "{count} pièce venue d'Insérer prenait sa taille sur le brut. Elle garde désormais la taille qu'elle avait.",
+      "other": "{count} pièces venues d'Insérer prenaient leur taille sur le brut. Elles gardent désormais la taille qu'elles avaient."
+    },
     "looseStay": {
       "one": "{count} élément hors de toute pièce reste en place.",
       "other": "{count} éléments hors de toute pièce restent en place."
