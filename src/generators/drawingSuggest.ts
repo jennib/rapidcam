@@ -50,6 +50,21 @@ import { assignToolNumbers, buildOp, orderInsideOut } from "./suggestOps";
  */
 export const DRILL_MAX_MM = 12;
 
+/**
+ * The closed loops that enclose `L`: none for an outline, one for a hole in it,
+ * more for a shape nested deeper. The interior point is taken so a shared edge
+ * cannot put a loop on the boundary of its neighbour.
+ *
+ * Shared with the toolpath dialog's starting type (`selectionStart`), so "a
+ * hole" means the same thing to + Add Toolpath as it does to Suggest Toolpaths.
+ */
+export function enclosingLoops(L: RegionLoop, loops: readonly RegionLoop[]): RegionLoop[] {
+  const p = interiorPoint(L.verts);
+  if (!p) return [];
+  const area = areaOf(L.verts);
+  return loops.filter((M) => M !== L && areaOf(M.verts) > area && pointInPolygon(p, M.verts));
+}
+
 /** Why a shape was not proposed. Shown to the user beside the shape. */
 export type DrawingSkipReason =
   | "open"
@@ -210,13 +225,7 @@ export function suggestDrawingOps(doc: CADDocument, library?: readonly ToolDef[]
       continue;
     }
 
-    // Loops that contain this one. The interior point is taken so a shared edge
-    // cannot put a loop on the boundary of its neighbour.
-    const p = interiorPoint(L.verts);
-    const area = areaOf(L.verts);
-    const containers = p
-      ? loops.filter((M) => M !== L && areaOf(M.verts) > area && pointInPolygon(p, M.verts))
-      : [];
+    const containers = enclosingLoops(L, loops);
 
     if (containers.length === 0) {
       propose("profile-outside", L.ids, DEFAULTS.diameter);

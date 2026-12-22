@@ -1,0 +1,346 @@
+// @vitest-environment happy-dom
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { collectClosedLoops } from "../src/cam/loops";
+import { loadLibrary, saveLibrary } from "../src/cam/toolLibrary";
+import { loadFromFile } from "../src/core/fontManager";
+import type { CAMOperation, ToolDef } from "../src/cam/types";
+import { CADDocument } from "../src/model/document";
+import { DRILL_MAX_MM, enclosingLoops } from "../src/generators/drawingSuggest";
+import { CircleEntity, type Entity, LineEntity, RectEntity, TextEntity } from "../src/model/entities";
+import { selectionStart } from "../src/ui/camBar/dialog/selectionStart";
+import { closeAllModals } from "../src/ui/modal";
+import { mountCamBar } from "./support/camBar";
+
+/**
+ * "+ Add Toolpath" starts from what is selected.
+ *
+ * It opened every closed shape as Profile (outside). On a hole that cuts the
+ * hole a cutter's width too big, and the v3 benchmark hit it in jobs 3, 4 and 5:
+ * a shelf side's pin holes, a jig plate's slot, an enclosure's cut-outs. Job 5
+ * was also told "no part of its geometry is reachable by the ⌀6 mm tool" with a
+ * ⌀3 bit already in the job. A hole limits the cutter, so the start honours it.
+ *
+ * Driven through the real dialog: the start is decided in `createInitialOpState`
+ * and only the dialog shows whether the type list and the tool agree with it.
+ */
+
+let fontId: string;
+beforeAll(async () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const bytes = readFileSync(join(here, "..", "public", "fonts", "roboto-regular.woff"));
+  const file = {
+    name: "roboto.woff",
+    arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+  } as unknown as File;
+  ({ id: fontId } = await loadFromFile(file));
+});
+
+beforeEach(() => {
+  document.body.innerHTML = "";
+  localStorage.clear();
+});
+afterEach(() => {
+  closeAllModals();
+  document.body.innerHTML = "";
+});
+
+/** A 200 × 100 plate. Callers add holes; `select` marks what is selected. */
+function plateDoc(): { doc: CADDocument; plate: RectEntity } {
+  const doc = new CADDocument({ width: 300, height: 200 }, "mm");
+  doc.stockThickness = 12;
+  const plate = doc.add(new RectEntity({ x: 10, y: 10 }, { x: 210, y: 110 })) as RectEntity;
+  return { doc, plate };
+}
+
+function select(...es: Entity[]): void {
+  for (const e of es) e.selected = true;
+}
+
+function openAddToolpath(doc: CADDocument): HTMLElement {
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  mountCamBar(host, doc);
+  const add = [...host.querySelectorAll<HTMLButtonElement>("button.cam-add-btn")].find((b) =>
+    b.textContent?.includes("Add Toolpath"),
+  );
+  if (!add) throw new Error("no '+ Add Toolpath' button");
+  add.click();
+  const dialog = document.querySelector<HTMLElement>(".tp-dialog");
+  if (!dialog) throw new Error("dialog did not open");
+  return dialog;
+}
+
+const typeOf = (dialog: HTMLElement): string =>
+  (dialog.querySelector('[data-testid="op-type-select"]') as HTMLSelectElement).value;
+
+/** Apply the dialog as opened and return the toolpath it made. */
+function applied(doc: CADDocument, dialog: HTMLElement): CAMOperation {
+  (dialog.querySelector(".tp-apply-btn") as HTMLButtonElement).click();
+  const op = doc.operations.at(-1);
+  if (!op) throw new Error("Apply made no toolpath");
+  return op;
+}
+
+const mill = (id: string, d: number): ToolDef => ({
+  id,
+  name: id,
+  toolType: "end-mill",
+  diameter: d,
+  unit: "mm",
+  feedrate: 1000,
+  plungeRate: 300,
+  spindleSpeed: 18000,
+  safeZ: 5,
+});
+
+const drill = (d: number): ToolDef => ({
+  id: `test-drill-${d}`,
+  name: `${d} mm drill`,
+  toolType: "drill",
+  diameter: d,
+  unit: "mm",
+  feedrate: 300,
+  plungeRate: 300,
+  spindleSpeed: 12000,
+  safeZ: 5,
+});
+
+describe("a selection of holes", () => {
+  test("a round hole with no drill its size starts as Profile (inside), on an end mill that gets in", () => {
+    const { doc } = plateDoc();
+    const hole = doc.add(new CircleEntity({ x: 50, y: 60 }, 2.5)); // ⌀5: no ⌀5 drill built in
+    select(hole);
+    const dialog = openAddToolpath(doc);
+    expect(typeOf(dialog)).toBe("profile-inside");
+
+    const op = applied(doc, dialog);
+    expect(op.type).toBe("profile");
+    expect(op.side).toBe("inside");
+    expect(op.toolType).toBe("end-mill");
+    expect(op.diameter).toBeLessThan(5); // the ⌀6 and 1/4" cannot enter a ⌀5 hole
+  });
+
+  test("a round hole with a drill its size in the library starts as Drill, on that drill", () => {
+    saveLibrary([...loadLibrary(), drill(5)]);
+    const { doc } = plateDoc();
+    const holes = [30, 60, 90].map((x) => doc.add(new CircleEntity({ x, y: 60 }, 2.5)));
+    select(...holes);
+    const dialog = openAddToolpath(doc);
+    expect(typeOf(dialog)).toBe("drill");
+
+    const op = applied(doc, dialog);
+    expect(op.type).toBe("drill");
+    expect(op.toolType).toBe("drill");
+    expect(op.diameter).toBeCloseTo(5, 6);
+    expect(op.entityIds.sort()).toEqual(holes.map((h) => h.id).sort());
+  });
+
+  test("holes of two sizes are not drilled with one bit: Profile (inside)", () => {
+    saveLibrary([...loadLibrary(), drill(5)]);
+    const { doc } = plateDoc();
+    const a = doc.add(new CircleEntity({ x: 30, y: 60 }, 2.5));
+    const b = doc.add(new CircleEntity({ x: 90, y: 60 }, 4));
+    select(a, b);
+    expect(typeOf(openAddToolpath(doc))).toBe("profile-inside");
+  });
+
+  test("a square cut-out in the plate starts as Profile (inside)", () => {
+    const { doc } = plateDoc();
+    const slot = doc.add(new RectEntity({ x: 40, y: 40 }, { x: 140, y: 50 }));
+    select(slot);
+    expect(typeOf(openAddToolpath(doc))).toBe("profile-inside");
+  });
+
+  /**
+   * Two end mills added to the library: ⌀6 numbered first (so every new
+   * toolpath starts on it) and ⌀2. The built-ins are merged back in on load.
+   */
+  const twoMills = (): void =>
+    saveLibrary([
+      { ...mill("test-em-6", 6), number: 1 },
+      { ...mill("test-em-2", 2), number: 5 },
+    ]);
+
+  test("the bit the job is using is kept when it gets in; passed over for one that does when it doesn't", () => {
+    twoMills();
+    const { doc, plate } = plateDoc();
+    // Cut the outline first, the way the benchmark jobs did.
+    select(plate);
+    const outline = applied(doc, openAddToolpath(doc));
+    closeAllModals();
+    document.body.innerHTML = "";
+    expect(outline.side).toBe("outside");
+    expect(outline.diameter).toBe(6);
+    plate.selected = false;
+
+    // A ⌀20 hole: the job's ⌀6 gets in, so it stays (no tool change).
+    const big = doc.add(new CircleEntity({ x: 60, y: 60 }, 10));
+    select(big);
+    const bigOp = applied(doc, openAddToolpath(doc));
+    closeAllModals();
+    document.body.innerHTML = "";
+    expect(bigOp.side).toBe("inside");
+    expect(bigOp.diameter).toBe(6);
+    expect(bigOp.toolNumber).toBe(outline.toolNumber);
+    big.selected = false;
+
+    // A ⌀2.8 hole: the ⌀6 cannot enter, nor can the built-in ⌀3 and 1/8"
+    // (the library always carries those), so the ⌀2 that can is the start.
+    const small = doc.add(new CircleEntity({ x: 150, y: 60 }, 1.4));
+    select(small);
+    const smallOp = applied(doc, openAddToolpath(doc));
+    expect(smallOp.side).toBe("inside");
+    expect(smallOp.diameter).toBe(2);
+    expect(smallOp.toolId).toBe("test-em-2");
+  });
+
+  test("a bit the job already uses that gets in beats a new one from the library", () => {
+    // Job 5: grooves on a ⌀3, then the outline on a ⌀6. A ⌀5 cut-out: the ⌀6
+    // cannot enter, and the library's 1/8" is nearer the ⌀6 than the ⌀3 is, so
+    // a library pick would add a tool change the job does not need.
+    const { doc } = plateDoc();
+    const job = (over: Partial<CAMOperation>): CAMOperation => ({
+      id: "op",
+      name: "op",
+      type: "profile",
+      side: "outside",
+      entityIds: [],
+      toolType: "end-mill",
+      toolNumber: 1,
+      diameter: 6,
+      feedrate: 1000,
+      plungeRate: 300,
+      spindleSpeed: 18000,
+      safeZ: 5,
+      depth: -12,
+      stepdown: 1,
+      stepover: 0.4,
+      ...over,
+    });
+    doc.operations.push(
+      job({ id: "groove", name: "Grooves", type: "pocket", toolNumber: 2, diameter: 3, depth: -3 }),
+      job({ id: "outline", name: "Outline" }),
+    );
+    select(doc.add(new CircleEntity({ x: 50, y: 60 }, 2.5)));
+    const op = applied(doc, openAddToolpath(doc));
+    expect(op.side).toBe("inside");
+    expect(op.diameter).toBe(3);
+    expect(op.toolNumber).toBe(2);
+  });
+
+  test("passing over the library's first end mill does not add it to the job", () => {
+    twoMills();
+    const { doc } = plateDoc();
+    select(doc.add(new CircleEntity({ x: 50, y: 60 }, 1.4))); // ⌀2.8: only the ⌀2 gets in
+    const op = applied(doc, openAddToolpath(doc));
+    expect(op.toolId).toBe("test-em-2");
+    // Asking the library for "the first end mill" ADDS that tool to the job; the
+    // ⌀6 must not be left there for a toolpath that never uses it.
+    expect(doc.tools.map((t) => t.id)).not.toContain("test-em-6");
+  });
+});
+
+describe("what keeps the usual start", () => {
+  test("an outline: Profile (outside), cut free", () => {
+    const { doc, plate } = plateDoc();
+    select(plate);
+    expect(typeOf(openAddToolpath(doc))).toBe("profile-outside");
+  });
+
+  test("a shape with nothing around it, even a small circle: Profile (outside)", () => {
+    const doc = new CADDocument({ width: 300, height: 200 }, "mm");
+    select(doc.add(new CircleEntity({ x: 50, y: 50 }, 2.5)));
+    expect(typeOf(openAddToolpath(doc))).toBe("profile-outside");
+  });
+
+  test("an outline and its holes together: Profile (outside), the user's call", () => {
+    const { doc, plate } = plateDoc();
+    select(plate, doc.add(new CircleEntity({ x: 50, y: 60 }, 2.5)));
+    expect(typeOf(openAddToolpath(doc))).toBe("profile-outside");
+  });
+
+  test("nothing selected: Profile (outside)", () => {
+    const { doc } = plateDoc();
+    doc.add(new CircleEntity({ x: 50, y: 60 }, 2.5));
+    expect(typeOf(openAddToolpath(doc))).toBe("profile-outside");
+  });
+});
+
+describe("selectionStart (the rule on its own)", () => {
+  test("a laser keeps its own start: the beam's cut has no inside/outside cutter to fit", () => {
+    const { doc } = plateDoc();
+    const hole = doc.add(new CircleEntity({ x: 50, y: 60 }, 2.5));
+    expect(selectionStart(doc, [hole], loadLibrary())).not.toBeNull(); // control: a mill sees a hole
+    doc.machineKind = "laser";
+    expect(selectionStart(doc, [hole], loadLibrary())).toBeNull();
+  });
+
+  test("lettering inside the plate is not a hole", () => {
+    const { doc } = plateDoc();
+    // Letters with no counters: each contour's only container is the plate, so
+    // the deeper-nesting rule cannot be what refuses them.
+    const text = doc.add(new TextEntity("LT", fontId, 20, { x: 40, y: 40 }));
+    // Control: the letters really are closed contours inside the plate, so the
+    // null below is the rule speaking, not a text that drew nothing.
+    expect(collectClosedLoops(doc.entities).filter((L) => L.ids.includes(text.id)).length).toBeGreaterThan(1);
+    expect(selectionStart(doc, [text], loadLibrary())).toBeNull();
+  });
+
+  test("a shape inside a letter is not a hole in a part", () => {
+    const doc = new CADDocument({ width: 300, height: 200 }, "mm");
+    const text = doc.add(new TextEntity("I", fontId, 120, { x: 40, y: 20 }));
+    const [stroke] = collectClosedLoops(doc.entities).filter((L) => L.ids.includes(text.id));
+    const xs = stroke.verts.map((v) => v.x);
+    const ys = stroke.verts.map((v) => v.y);
+    const mid = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+    const dot = doc.add(new CircleEntity(mid, 1));
+    // Control: the dot really sits inside the stroke, its one container.
+    const loops = collectClosedLoops(doc.entities);
+    const dotLoop = loops.find((L) => L.ids.includes(dot.id));
+    expect(dotLoop && enclosingLoops(dotLoop, loops).map((L) => L.sub !== undefined)).toEqual([true]);
+    expect(selectionStart(doc, [dot], loadLibrary())).toBeNull();
+  });
+
+  test("a hole inside a hole is nested too deep to guess", () => {
+    const { doc } = plateDoc();
+    const inner = doc.add(new CircleEntity({ x: 60, y: 60 }, 5));
+    expect(selectionStart(doc, [inner], loadLibrary())).not.toBeNull(); // control: one level is a hole
+    doc.add(new RectEntity({ x: 30, y: 30 }, { x: 120, y: 90 }));
+    expect(selectionStart(doc, [inner], loadLibrary())).toBeNull();
+  });
+
+  test("half a hole is not a hole: two of a square's four lines selected", () => {
+    const { doc } = plateDoc();
+    const c = [
+      { x: 40, y: 40 },
+      { x: 60, y: 40 },
+      { x: 60, y: 60 },
+      { x: 40, y: 60 },
+    ];
+    const sides = c.map((a, i) => doc.add(new LineEntity(a, c[(i + 1) % 4])));
+    expect(selectionStart(doc, sides, loadLibrary())?.combo).toBe("profile-inside"); // control: all four
+    expect(selectionStart(doc, sides.slice(0, 2), loadLibrary())).toBeNull();
+  });
+
+  test("a round hole bigger than a drill is asked to make is cut, even with a drill its size", () => {
+    saveLibrary([...loadLibrary(), drill(DRILL_MAX_MM + 4)]);
+    const { doc } = plateDoc();
+    const hole = doc.add(new CircleEntity({ x: 60, y: 60 }, (DRILL_MAX_MM + 4) / 2));
+    expect(selectionStart(doc, [hole], loadLibrary())?.combo).toBe("profile-inside");
+    // Control: at a drill's size, the same rule drills.
+    saveLibrary([...loadLibrary(), drill(8)]);
+    const small = doc.add(new CircleEntity({ x: 150, y: 60 }, 4));
+    expect(selectionStart(doc, [small], loadLibrary())?.combo).toBe("drill");
+  });
+
+  test("fits() is the hole's own limit", () => {
+    const { doc } = plateDoc();
+    const hole = doc.add(new CircleEntity({ x: 50, y: 60 }, 2.5));
+    const start = selectionStart(doc, [hole], loadLibrary());
+    expect(start?.fits(3)).toBe(true);
+    expect(start?.fits(6)).toBe(false);
+  });
+});

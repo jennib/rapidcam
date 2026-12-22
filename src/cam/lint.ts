@@ -1758,6 +1758,62 @@ function clearanceTo(paths: Vec2[][], victim: Vec2[], sign: 1 | -1, reach: numbe
  * neighbour; the real hazard there is heat, which this models nothing about.
  */
 /**
+ * What `later` machines inside one piece `freeing` cuts loose: its target
+ * entities (all three ways an op names geometry) whose box lies within the
+ * piece's outline, the piece's own outline excepted.
+ */
+function strandedIn(
+  set: { paths: Vec2[][] },
+  own: ReadonlySet<string>,
+  later: CAMOperation,
+  byId: ReadonlyMap<string, Entity>,
+): Entity[] {
+  // All three ways an op names geometry, not just `entityIds`. A pocket
+  // picked by flood-fill has none of those and carries its target in
+  // `regions` — and a pocket is precisely the thing that has to run before
+  // the outline is severed, so reading `entityIds` alone made the check
+  // blind to its own commonest case.
+  return opTargetEntityIds(later)
+    .map((id) => byId.get(id))
+    .filter((e): e is Entity => !!e && !own.has(e.id))
+    .filter((e) => {
+      // The corners as well as the area: a straight horizontal or vertical
+      // line has a box of zero area, and zero area is "inside" any loop by
+      // area alone — every such line of a later op read as stranded in
+      // every freed hole on the sheet.
+      const box = boundsPolygon(e.bounds());
+      return box.every((p) => pointInPolygon(p, set.paths[0])) && enclosedBy([box], set.paths[0]);
+    });
+}
+
+/**
+ * Where a NEW operation goes so that nothing cuts its part free first: before
+ * the first operation that `cut-free-before-finish` would report it running
+ * after, or at the end when there is none.
+ *
+ * "+ Add Toolpath" appended every toolpath, so a hole added after its part's
+ * outline ran on a loose part, and pre-flight said so: in jobs 3 and 5 of the v3
+ * benchmark, every time, fixed by a hand drag. The dialog asks this instead, and
+ * because it is the check's own test, a toolpath it places is one the check
+ * passes. Only the new operation moves; the order the user set stays as it is.
+ */
+export function insertIndexForNewOp(doc: CADDocument, op: CAMOperation): number {
+  const machinable = doc.entities.filter((e) => isMachinable(doc, e));
+  const liveIds = new Set(machinable.map((e) => e.id));
+  const byId = new Map(machinable.map((e) => [e.id, e]));
+  const stock = { thickness: doc.stockThickness, isLaser: isLaser(doc.machineKind) };
+  for (let i = 0; i < doc.operations.length; i++) {
+    const freeing = doc.operations[i];
+    if (!seversOutline(freeing, stock)) continue;
+    if (!freeing.entityIds.some((id) => liveIds.has(id))) continue; // emits nothing
+    for (const set of nominalSets(doc, freeing)) {
+      if (strandedIn(set, new Set(set.ids), op, byId).length > 0) return i;
+    }
+  }
+  return doc.operations.length;
+}
+
+/**
  * ERROR/WARNING: an operation that runs after the part it cuts has been cut free.
  *
  * Cutting a shape out is the last thing you do. Everything else — holes,
@@ -1819,19 +1875,7 @@ function checkCutFreeBeforeFinish(doc: CADDocument): LintFinding[] {
         // `regions` — and a pocket is precisely the thing that has to run before
         // the outline is severed, so reading `entityIds` alone made the check
         // blind to its own commonest case.
-        const stranded = opTargetEntityIds(later)
-          .map((id) => byId.get(id))
-          .filter((e): e is Entity => !!e && !own.has(e.id))
-          .filter((e) => {
-            // The corners as well as the area: a straight horizontal or vertical
-            // line has a box of zero area, and zero area is "inside" any loop by
-            // area alone — every such line of a later op read as stranded in
-            // every freed hole on the sheet.
-            const box = boundsPolygon(e.bounds());
-            return (
-              box.every((p) => pointInPolygon(p, set.paths[0])) && enclosedBy([box], set.paths[0])
-            );
-          });
+        const stranded = strandedIn(set, own, later, byId);
         if (stranded.length === 0) continue;
 
         // Held by tabs only if they are still there: cut off by a last lap,

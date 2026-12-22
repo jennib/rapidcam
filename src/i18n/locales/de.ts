@@ -1550,6 +1550,7 @@ export const de: TranslationDictionary = {
       "one": "{n} weitere anzeigen ▾",
       "other": "{n} weitere anzeigen ▾"
     },
+    "placedBeforeOutline": "Vor „{outline}“ eingereiht: Das Teil bleibt gehalten, während dies schneidet.",
     "showAdvancedTip": "Die Einstellungen anzeigen, die die meisten Aufträge unverändert lassen",
     "hideAdvancedTip": "Die Einstellungen ausblenden, die die meisten Aufträge unverändert lassen",
     "formulaTip": "Klicken, um dies mit einer Variable oder Formel zu steuern (z. B. Rohling, Breite/2)",
@@ -1775,7 +1776,7 @@ export const de: TranslationDictionary = {
     "finishAllowance": "Material, das für den Schlichtdurchgang stehen bleibt, damit ein Schruppdurchgang schnell schneiden kann, ohne die endgültige Oberfläche festzulegen.",
     "finishPass": "Ein abschließender leichter Durchgang, der die Oberfläche auf ihr Endmaß abzieht.",
     "skipStockEdges": "Für ein Teil bündig mit einem bereits zugeschnittenen Brett: Die Seiten auf der Brettkante würden mit dem Werkzeug komplett in der Luft gefräst, daher werden sie ausgelassen, und die Schnitte, die zu ihnen führen, enden dort, wo das Werkzeug das Brett verlassen hat.",
-    "cornerOvercut": "Eine Innenecke leicht überschneiden (Dogbone oder T-Bone), damit ein rechtwinklig passendes Gegenstück trotz des Eckradius des Werkzeugs sitzt.",
+    "cornerOvercut": "Jede Innenecke überschneiden (die Ecken einer Tasche oder den Grund eines Schlitzes, der in die Kante eines Teils geschnitten ist) mit Dogbone oder T-Bone, damit ein rechtwinkliges Gegenstück trotz des Eckradius des Werkzeugs sitzt.",
     "cutDirection": "Gleichlauf schneidet mit der Drehrichtung des Werkzeugs; Gegenlauf dagegen. Gleichlauf hinterlässt auf stabilen Maschinen eine sauberere Kante.",
     "rampAngle": "Schräg in den Schnitt einfahren statt senkrecht einzutauchen, um das Werkzeug zu schonen. Leer lässt einen sinnvollen Standardwert gelten.",
     "tabs": "Kleine Stege, die ungeschnitten bleiben, damit das Teil am Rohling hängt, bis Sie es herausbrechen. Die Stegbreite ist die Strecke, über die der Fräser fährt; davon wird sein eigener Durchmesser abgezogen — der Steg muss also breiter als das Werkzeug sein, sonst bleibt nichts übrig.",

@@ -1551,6 +1551,7 @@ export const es: TranslationDictionary = {
       "one": "Mostrar {n} más ▾",
       "other": "Mostrar {n} más ▾"
     },
+    "placedBeforeOutline": "Colocado antes de «{outline}»: la pieza sigue sujeta mientras se corta.",
     "showAdvancedTip": "Mostrar opciones avanzadas que la mayoría de trabajos no necesitan",
     "hideAdvancedTip": "Ocultar opciones avanzadas",
     "formulaTip": "Clic para controlar con una variable o fórmula (ej. espesor, ancho/2)",
@@ -1776,7 +1777,7 @@ export const es: TranslationDictionary = {
     "finishAllowance": "Material remanente reservado para la pasada de acabado, permitiendo un desbaste rápido y seguro.",
     "finishPass": "Pasada ligera final que repasa la superficie hasta sus dimensiones exactas.",
     "skipStockEdges": "Para una pieza a ras de un tablero ya cortado a medida: los lados que quedan en el borde del tablero se cortarían con la herramienta totalmente en el aire, así que se omiten, y los cortes que llegan hasta ellos terminan donde la herramienta sale del tablero.",
-    "cornerOvercut": "Mecanizado adicional en esquinas interiores (hueso de perro / hueso en T) para permitir el ensamble de piezas de arista viva.",
+    "cornerOvercut": "Sobrecorta cada esquina interior (las esquinas de un vaciado, o el fondo de una ranura cortada en el borde de una pieza) con un hueso de perro o en T, para que una pieza de arista viva encaje pese al radio de la herramienta.",
     "cutDirection": "Fresado en concordancia (a favor de giro) o en oposición (a contra giro). En concordancia ofrece mejor acabado en máquinas rígidas.",
     "rampAngle": "Entrada en rampa inclinada en lugar de penetración vertical directa para proteger la punta de la herramienta.",
     "tabs": "Pequeños puentes que se dejan sin cortar para que la pieza siga unida al material en bruto hasta que la sueltes a mano. El ancho del puente es el tramo sobre el que pasa la fresa, y de él se descuenta el diámetro de la propia fresa: por eso el puente debe ser más ancho que la herramienta, o no queda nada.",

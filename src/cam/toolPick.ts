@@ -50,7 +50,7 @@ export interface ToolWant {
 }
 
 /** How close a drill must be to the hole it makes, mm. Drills come in steps far coarser. */
-const DRILL_TOLERANCE_MM = 0.02;
+export const DRILL_TOLERANCE_MM = 0.02;
 
 /**
  * 0 for a tool in `unit`, 1 for one in the other; 0 for every tool when no unit

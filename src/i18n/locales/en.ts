@@ -1537,6 +1537,7 @@ export const en = {
       "one": "Show {n} more ▾",
       "other": "Show {n} more ▾"
     },
+    "placedBeforeOutline": "Placed before \"{outline}\": the part stays held while this cuts.",
     "showAdvancedTip": "Show the settings most jobs leave alone",
     "hideAdvancedTip": "Hide the settings most jobs leave alone",
     "formulaTip": "Click to drive this with a variable or formula (e.g. stock, width/2)",
@@ -1762,7 +1763,7 @@ export const en = {
     "finishAllowance": "Material left for the finishing pass, so a roughing pass can cut fast without deciding the final surface.",
     "finishPass": "A final light pass that shaves the surface to its finished size.",
     "skipStockEdges": "For a part flush with a board already cut to size: the sides that lie on the board's edge would be cut with the tool entirely in air, so they are left out, and the cuts running up to them stop where the tool clears the board.",
-    "cornerOvercut": "Over-cut an inside corner (a dog-bone or T-bone) so a square-edged mating part seats despite the tool's corner radius.",
+    "cornerOvercut": "Over-cut each inside corner (a pocket's corners, or the floor of a slot cut into a part's edge) with a dog-bone or T-bone, so a square-edged mating part seats despite the tool's corner radius.",
     "cutDirection": "Climb cuts with the tool's rotation; conventional cuts against it. Climb leaves a cleaner edge on rigid machines.",
     "rampAngle": "Descend into the cut along a slope instead of plunging straight down, to spare the tool. Empty uses a sensible default.",
     "tabs": "Small bridges left uncut so the part stays attached to the blank until you snap it free. Tab width is the span the cutter rides over, and it takes its own diameter out of that — so the tab must be wider than the tool, or nothing is left.",

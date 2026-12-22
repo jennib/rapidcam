@@ -1042,9 +1042,10 @@ export function buildCutSection(
     showSkipEdges();
   });
 
-  // Corner overcut — female (inside profile / pocket) cuts only. A dog-bone
-  // relieves each inside corner so a mating square part seats despite the
-  // tool's corner radius. Visibility is toggled in the combo handler below.
+  // Corner overcut — every cut that leaves a filleted inside corner: pockets,
+  // inside profiles, and an outside profile's concave corners (an edge slot).
+  // A dog-bone relieves each such corner so a mating square part seats despite
+  // the tool's corner radius. Visibility is toggled in the combo handler below.
   const cornerSelect = document.createElement("select");
   cornerSelect.className = "unit";
   for (const [v, l] of [
@@ -1358,9 +1359,19 @@ export function buildCutSection(
     finishRow.style.display = showFinish ? "" : "none";
     finishAllowRow.el.style.display = showFinish && state.finishPass ? "" : "none";
     showSkipEdges();
-    // Corner overcut is a female-feature relief — inside profiles and pockets only.
+    // Corner overcut relieves the corners a round cutter leaves filleted: a
+    // pocket's corners, an inside profile's, AND an outside profile's concave
+    // ones — the floor of a slot cut into a part's edge (a cross-lap, a
+    // tab-and-slot). The emitter has relieved those since 5e1fbb36 and the save
+    // path below writes it for every profile but on-the-line; the camBar split
+    // (2da114a7) put the old inside-only rule back here, so the one place a
+    // maker cuts an edge slot had no control. On the line there is no side for
+    // the notch to go, so it stays off there, matching the save path.
     cornerRow.style.display =
-      state.combo === "profile-inside" || state.combo === "pocket" ? "" : "none";
+      (state.combo.startsWith("profile") && state.combo !== "profile-on") ||
+      state.combo === "pocket"
+        ? ""
+        : "none";
     // Cut direction — mill profile contours only (a laser beam has no climb/conventional).
     // On the line the cutter is buried full width — one flank climbs while the
     // other is conventional — so there is no direction to pick.

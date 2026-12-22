@@ -1543,6 +1543,7 @@ export const fr: TranslationDictionary = {
       "one": "Afficher {n} paramètre de plus ▾",
       "other": "Afficher {n} paramètres de plus ▾"
     },
+    "placedBeforeOutline": "Placé avant « {outline} » : la pièce reste tenue pendant cette coupe.",
     "showAdvancedTip": "Afficher les paramètres secondaires",
     "hideAdvancedTip": "Masquer les paramètres secondaires",
     "formulaTip": "Cliquer pour lier à une variable ou une formule (ex. stock, width/2)",
@@ -1768,7 +1769,7 @@ export const fr: TranslationDictionary = {
     "finishAllowance": "Surépaisseur laissée pour la passe de finition afin que l'ébauche usine rapidement sans fixer la surface finale.",
     "finishPass": "Passe finale légère rectifiant la surface à sa cote définitive.",
     "skipStockEdges": "Pour une pièce à fleur d'une planche déjà mise à dimension : les côtés situés sur le bord de la planche seraient usinés avec l'outil entièrement dans le vide, ils sont donc omis, et les passes qui y mènent s'arrêtent là où l'outil quitte la planche.",
-    "cornerOvercut": "Dégagement des angles intérieurs (dégagement en os de chien ou en T) pour permettre l'insertion de pièces à angles vifs.",
+    "cornerOvercut": "Dégage chaque angle intérieur (les angles d'une poche, ou le fond d'une fente taillée dans le bord d'une pièce) en os de chien ou en T, pour qu'une pièce à angles vifs s'emboîte malgré le rayon de l'outil.",
     "cutDirection": "En avalant usine dans le sens de rotation de la fraise ; en opposition usine à contre-sens. L'avalant donne un état de surface plus net.",
     "rampAngle": "Pénétration inclinée en rampe plutôt qu'en plongée directe afin de ménager l'outil. Laisser vide pour la valeur automatique.",
     "tabs": "Petits ponts de matière maintenant la pièce fixée au brut. La largeur doit être supérieure au diamètre de l'outil, sinon l'attache disparaît.",

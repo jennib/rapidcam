@@ -4,6 +4,7 @@
  */
 
 import { collectClosedLoops } from "../../../cam/loops";
+import { insertIndexForNewOp } from "../../../cam/lint";
 import { regionAtPoint } from "../../../cam/regions";
 import { loadLibrary } from "../../../cam/toolLibrary";
 import { findReliefPair } from "../../../cam/reliefOps";
@@ -630,11 +631,21 @@ Pairs with ${info.pairsWith}`
       paramExprs: Object.keys(state.paramExprs).length > 0 ? { ...state.paramExprs } : undefined,
     };
 
+    // Shown after the dialog closes, so it is not lost behind it.
+    let placedNote: string | undefined;
     if (existingFinish) {
       const idx = doc.operations.findIndex((o) => o.id === existingFinish.id);
       if (idx >= 0) doc.operations[idx] = op;
     } else {
-      doc.operations.push(op);
+      // Before the outline that would cut its part free, not after it: a hole
+      // added once the outline exists would otherwise run on a loose part. The
+      // place is pre-flight's own `cut-free-before-finish` test, so the two
+      // agree. An edit keeps its place: the user may have set it.
+      const at = insertIndexForNewOp(doc, op);
+      if (at < doc.operations.length) {
+        placedNote = t("toolpath.placedBeforeOutline", { outline: doc.operations[at].name });
+      }
+      doc.operations.splice(at, 0, op);
     }
 
     // The merged relief also writes (or removes) its roughing pass, sharing the
@@ -703,6 +714,7 @@ Pairs with ${info.pairsWith}`
     doc.emitChange();
     renderOps?.();
     closeDialog();
+    if (placedNote) toast(placedNote, 4000);
   });
 
   footer.appendChild(cancelBtn);
