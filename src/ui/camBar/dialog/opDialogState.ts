@@ -29,6 +29,7 @@ import type { Vec2 } from "../../../core/vec2";
 import type { Unit } from "../../../core/units";
 import type { CADDocument } from "../../../model/document";
 import { type Entity, RasterImageEntity } from "../../../model/entities";
+import { type SelectionStart, selectionStart } from "./selectionStart";
 import {
   autoName,
   comboOf,
@@ -365,6 +366,8 @@ export function startingTool(
   doc: CADDocument,
   toolType: ToolType,
   library?: readonly ToolDef[],
+  /** Only a job's tool of a diameter (mm) this accepts; the library fallback ignores it. */
+  accepts?: (diameter: number) => boolean,
 ): StartingTool | undefined {
   if (doc.isLaser || doc.isTufting) return undefined;
   for (let i = doc.operations.length - 1; i >= 0; i--) {
@@ -372,6 +375,7 @@ export function startingTool(
     if (raw.type === "drag-knife") continue;
     const op = resolveOpTool(raw, doc.tools);
     if (op.toolType !== toolType) continue;
+    if (accepts && !accepts(op.diameter)) continue;
     const linked = raw.toolId ? doc.tools.find((td) => td.id === raw.toolId) : undefined;
     return {
       toolId: linked?.id,
@@ -421,6 +425,46 @@ function roughingTool(
 }
 
 /**
+ * The cutter a toolpath on selected holes starts with ({@link selectionStart}).
+ *
+ * Drill: the drill of the holes' size, found in the job or the library.
+ * Profile (inside): the end mill of the latest toolpath whose bit gets into
+ * every hole, so the bit already in the spindle when it fits, and a bit the job
+ * already uses before any new one (no extra tool change). With none, the end
+ * mill in the library closest to the last one that does. Job 5 of the v3
+ * benchmark was told "no part of its geometry is reachable by the ⌀6 mm tool"
+ * with a ⌀3 bit already in the job: a hole is a cut whose size limits the
+ * cutter, so the start honours it. Nothing fits: the usual start, and the
+ * geometry check says why.
+ *
+ * The job is asked first and without the library, because the library branch
+ * ADDS its pick to the job's tools: asking it for a tool that is then passed
+ * over would leave a stray copy behind.
+ */
+function holeTool(
+  doc: CADDocument,
+  holes: SelectionStart,
+  seedDiameter: number,
+  library?: readonly ToolDef[],
+): StartingTool | undefined {
+  if (holes.drill && library) return fromLibrary(doc, holes.drill, library);
+  const fitsInJob = startingTool(doc, "end-mill", undefined, holes.fits);
+  if (fitsInJob) return fitsInJob;
+  const inJob = startingTool(doc, "end-mill");
+  if (library) {
+    const fit = pickLibraryTool(libraryInJob(library, doc.tools, doc.material), {
+      toolType: "end-mill",
+      preferred: inJob?.diameter ?? seedDiameter,
+      max: Number.POSITIVE_INFINITY,
+      fits: holes.fits,
+      unit: doc.displayUnit,
+    });
+    if (fit) return fromLibrary(doc, fit, library);
+  }
+  return inJob ?? startingTool(doc, "end-mill", library);
+}
+
+/**
  * `library` is the user's tool library, for a NEW toolpath's first tool
  * ({@link startingTool}). Absent, a new toolpath starts with the built-in
  * default cutter, as it always did; editing never reads it.
@@ -440,7 +484,11 @@ export function createInitialOpState(
   const preSelected = new Set(preSelectedEnts.map((e) => e.id));
   // initialCombo picks the starting op type (and defaults an image selection to
   // Engrave so it isn't stripped as invalid-for-profile — see defaultCombo).
-  const initialCombo: OpCombo = defaultCombo(existing, preSelectedEnts, isLaser, doc);
+  // A selection of holes overrides only the generic Profile (outside) start: an
+  // image, an open line or a tufting doc keeps the start defaultCombo gave it.
+  const baseCombo: OpCombo = defaultCombo(existing, preSelectedEnts, isLaser, doc);
+  const holes = existing ? null : selectionStart(doc, preSelectedEnts, library);
+  const initialCombo: OpCombo = holes && baseCombo === "profile-outside" ? holes.combo : baseCombo;
 
   // Editing a relief edits BOTH its ops. The top-level fields below carry the
   // FINISH (the engrave); `reliefRough` carries the roughing stage. When a relief
@@ -468,7 +516,11 @@ export function createInitialOpState(
     preSelectedEnts.some((e) => e instanceof RasterImageEntity)
       ? "ball-nose"
       : seed.toolType;
-  const start = existing ? undefined : startingTool(doc, newType, library);
+  const start = existing
+    ? undefined
+    : initialCombo === holes?.combo
+      ? holeTool(doc, holes, seed.diameter, library)
+      : startingTool(doc, newType, library);
   // For every new toolpath, not only one that opens as a relief: the type list
   // can switch to relief later, and the rough stage below is built once.
   const roughStart = existing

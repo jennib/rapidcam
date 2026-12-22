@@ -50,7 +50,7 @@ export const CAM_TERMS = {
     "edge would be cut with the tool entirely in air, so they are left out, and the cuts " +
     "running up to them stop where the tool clears the board.",
   cornerOvercut:
-    "Over-cut an inside corner (a dog-bone or T-bone) so a square-edged mating part seats despite the tool's corner radius.",
+    "Over-cut each inside corner (a pocket's corners, or the floor of a slot cut into a part's edge) with a dog-bone or T-bone, so a square-edged mating part seats despite the tool's corner radius.",
   cutDirection:
     "Climb cuts with the tool's rotation; conventional cuts against it. Climb leaves a cleaner edge on rigid machines.",
   rampAngle:

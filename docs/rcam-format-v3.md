@@ -1157,10 +1157,13 @@ Three optional cut-control fields apply across operation types:
   relative to a standard M3 (clockwise) spindle: `"climb"` (CW around an outside
   profile / CCW inside) finishes cleanly on rigid machines, `"conventional"` is
   the reverse. Omitted = the raw offset winding is left untouched.
-- `cornerStyle` (`"none"` | `"dogbone"`, inside profiles and pockets) — corner
-  relief: `"dogbone"` adds a diagonal overcut at each convex inside corner so a
-  mating square part seats instead of hitting the tool-radius fillet. Default
-  `"none"`.
+- `cornerStyle` (`"none"` | `"dogbone"` | `"tbone"`, pockets and inside and
+  outside profiles; ignored on the line) — corner relief at each corner the
+  cutter would leave filleted: a pocket's or inside profile's corners, and an
+  outside profile's concave corners (the floor of a slot cut into the part's
+  edge). `"dogbone"` overcuts along the corner's diagonal, `"tbone"` along one
+  wall, so a mating square part seats instead of hitting the tool-radius fillet.
+  Default `"none"`.
 - `rampAngle` (degrees off horizontal, clamped 0.5–45) — entry angle for
   operations that descend into the cut gradually (the pocket helical/linear
   entry, the profile's descent around its own contour, the relief-rough ramp).

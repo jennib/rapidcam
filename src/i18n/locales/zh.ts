@@ -1512,6 +1512,7 @@ export const zh: TranslationDictionary = {
     "showMore": {
       "other": "展开其余 {n} 项高级参数 ▾"
     },
+    "placedBeforeOutline": "已放在“{outline}”之前：加工时零件仍被固定。",
     "showAdvancedTip": "显示默认折叠的高级工艺设置",
     "hideAdvancedTip": "折叠收起高级工艺设置",
     "formulaTip": "点击可通过变量或公式驱动此参数 (例如 stock, width/2)",
@@ -1737,7 +1738,7 @@ export const zh: TranslationDictionary = {
     "finishAllowance": "为精加工留下的材料余量，使粗加工可以快速去除大宗材料。",
     "finishPass": "最后一道轻量切削走刀，将工件修整至最终尺寸。",
     "skipStockEdges": "适用于与已裁好尺寸的板材边缘齐平的零件：位于板材边缘上的边，刀具切削时完全在空中，因此省略；通往这些边的切削也在刀具离开板材处停止。",
-    "cornerOvercut": "内角过度切削（狗骨角或 T骨角），以便具有直角的配合零件能够完全安装到位。",
+    "cornerOvercut": "对每个内角（型腔的角，或在零件边缘切出的槽的底部）进行狗骨角或 T骨角过切，使直角配合零件在刀具圆角下也能完全装入。",
     "cutDirection": "顺铣随刀具旋转方向切削；逆铣逆着旋转方向切削。刚性良好的机床上顺铣边缘更光洁。",
     "rampAngle": "以斜坡角度切入材料而非垂直下刀，以保护刀尖。留空时使用合理的默认值。",
     "tabs": "保留不切透的工艺搭桥支撑点，使零件保持固定在毛坯上。搭桥宽度必须大于刀具直径，否则会被切除。",

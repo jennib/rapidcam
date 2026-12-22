@@ -463,6 +463,15 @@ export const HELP_TOPICS: HelpTopic[] = [
         ],
       },
       {
+        heading: "Adding a toolpath: its type and its place",
+        body: "+ Add Toolpath opens with the type your selection suggests, and puts the new toolpath where the part is still held while it cuts. Both are only a start: change the type, or drag the toolpath, as you like.",
+        tips: [
+          "Holes in a part (shapes with the part's outline around them, and nothing else selected) start as Profile (inside), so each hole keeps the size you drew. Round holes all of one size, up to 12 mm, start as Drill when your Tool Library has a drill of that size.",
+          "Anything else starts as Profile (outside): an outline, a shape with nothing around it, or holes selected together with their outline. Open lines start as Profile (on the line), and a picture as a relief. A pocket is never guessed, because a through-hole and a pocket can be the same drawing.",
+          "A new toolpath on anything inside a part goes before the toolpath that cuts that part's outline all the way through, and a note says where it went. A toolpath you edit keeps its place.",
+        ],
+      },
+      {
         heading: "Seeing your toolpaths on the drawing",
         body: "As soon as a document has toolpaths, the 2-D canvas draws each operation's cutter path in that operation's colour — the offset side, the lead-in arc, the ramps and the tabs. The paths are backplotted from the *posted* programs, not re-derived, so the line on the drawing is the line in the file you send to the machine.",
         tips: [
@@ -491,8 +500,8 @@ export const HELP_TOPICS: HelpTopic[] = [
         body: "Because CNC endmills are round cylinders, they cannot cut sharp internal 90° inside corners, leaving an uncut radius equal to the tool radius. This prevents square mating tenons or tabs from fitting flush in mortises and box joints.",
         callout: {
           type: "best-practice",
-          title: "Automatic Corner Overcut (Dogbone Relief)",
-          text: "Enable 'Dogbone Overcut' in your Profile operation settings. RapidCAM automatically calculates corner trajectories and extends the toolpath just enough into internal sharp corners so square parts slide together perfectly without manual filing!",
+          title: "Corner overcut (dog-bone or T-bone)",
+          text: "In the toolpath's Cut section, press Show more and set Corner overcut to Dog-bone or T-bone. The cutter then runs just far enough into each inside corner to reach the sharp corner, so a square part seats. It is offered on pockets, inside profiles and outside profiles. On an outside profile it relieves the part's own inside corners: the floor of a slot cut into the part's edge, as in a cross-lap or a tab-and-slot joint. It is not offered on Profile (on the line), which has no side for the notch to go.",
         },
       },
       {
@@ -899,6 +908,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         body: "RapidCAM picks a toolpath's tool from your Tool Library, so the toolpath posts the tool number and the feeds you gave that tool.",
         tips: [
           "A new toolpath starts with the tool of the last toolpath that uses the same type of tool: the bit already in the spindle costs no tool change. With none yet, it starts with your library's tool of that type in the unit you draw in, the one with the lowest tool number. Out of the box that is the 3mm End Mill, T8, when you draw in millimetres, and the 1/8\" End Mill, T1, in inches.",
+          "On holes, a new toolpath starts with a bit that gets into every hole: the bit of the latest toolpath that does, so one the job already uses before a new one. With none, it starts with the end mill in your library that gets in, closest in size to the one the last toolpath used.",
           "V-Carve and Chamfer load your library's first V-bit, and a 3-D relief of a picture its first ball nose. Change to a type that needs neither and the tool you had comes back.",
           "Parts from the Insert menu with Create toolpaths ticked, and Suggest Toolpaths, give each toolpath the library tool closest to the size the cut was planned for, never one wider than the cut can take. A hole is drilled only with a drill of the hole's own size.",
           "A tool in the unit you draw in comes first: in an inch job, a cut planned for 6 mm gets your 1/4\" End Mill, not the 6mm End Mill that is closer. A tool in the other unit is used only when none in yours fits.",
