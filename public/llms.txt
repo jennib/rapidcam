@@ -47,9 +47,12 @@ integration guide, inlined as one plain-text document.
   insert, so a new board or a new fit refits the part. `clearance` is the old
   name, upgraded on open (doubled on finger-box, box-joint and sliding-box,
   which read it per face); write `jointClearance`.
-- `finger-box` and `sliding-box` take `sizeMode`: `0` when `length`, `width`
+- `finger-box`, `sliding-box` and `closed-box` take `sizeMode`: `0` when `length`, `width`
   and `height` are the outside of the box, `1` the inside. Left out, it is `0`
-  on `finger-box` and `1` on `sliding-box`.
+  on `finger-box` and `1` on the other two.
+- For a laser use `closed-box`: finger joints on every edge and no grooves
+  (`lid`: `1` with a lid, `0` open). `finger-box` and `sliding-box` need a
+  pocket, which a beam cannot cut. Give the cutting operation a `kerfWidth`.
 - Features regenerate automatically when a variable they reference changes
   (and are self-healed on file open if `params` doesn't match what the
   expressions currently resolve to).

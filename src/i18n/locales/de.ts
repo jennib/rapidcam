@@ -1093,7 +1093,10 @@ export const de: TranslationDictionary = {
     "exprValue": "= {value}",
     "fromProject": "= {value} (Projekteinstellungen)",
     "lostGeometry": "„{name}“ hat seine Geometrie verloren — weisen Sie sie neu zu oder löschen Sie sie.",
-    "toolNotInLibrary": "Kein Werkzeug in Ihrer Bibliothek passt, daher verwenden diese Werkzeugwege einen Fräser in der Größe des Generators: {list}. Fügen Sie Ihrer Bibliothek ein passendes Werkzeug hinzu oder wählen Sie eines im Werkzeugweg."
+    "toolNotInLibrary": "Kein Werkzeug in Ihrer Bibliothek passt, daher verwenden diese Werkzeugwege einen Fräser in der Größe des Generators: {list}. Fügen Sie Ihrer Bibliothek ein passendes Werkzeug hinzu oder wählen Sie eines im Werkzeugweg.",
+    "laserNoKerf": "Keine Schnittfugenbreite angegeben, daher macht die Breite des Strahls jede Verbindung locker. Schneiden Sie ein Testquadrat, messen Sie, wie viel kleiner als gezeichnet es geworden ist, und geben Sie diesen Wert hier ein.",
+    "laserNoKerfToolpath": "Der Werkzeugweg, der dieses Teil schneidet, hat keine Schnittfugenbreite, daher macht die Breite des Strahls jede Verbindung locker. Stellen Sie die Schnittfugenbreite in diesem Werkzeugweg ein.",
+    "laserNoPockets": "Dieses Teil hat Nuten oder Taschen, die ein Laser nicht auf Teiltiefe schneiden kann; dafür wird kein Werkzeugweg erstellt. {name} ist ein Kasten ohne Nuten."
   },
   "plugins": {
     "menuItem": "Plugins…",
@@ -2907,6 +2910,30 @@ export const de: TranslationDictionary = {
         }
       }
     },
+    "closed-box": {
+      "name": "Geschlossener Kasten",
+      "description": "Ein Kasten mit Zinken an jeder Kante, Deckel und Boden eingeschlossen. Ohne Nuten, daher kann ihn ein Laser ebenso schneiden wie eine Fräse.",
+      "params": {
+        "length": "Länge (X)",
+        "width": "Breite (Y)",
+        "height": "Höhe (Z)",
+        "sizeMode": "Maße gelten",
+        "lid": "Oberseite",
+        "thickness": "Materialstärke",
+        "fingerWidth": "Zinkenbreite",
+        "jointClearance": "Fugenspiel"
+      },
+      "choices": {
+        "sizeMode": {
+          "0": "Außen",
+          "1": "Innen"
+        },
+        "lid": {
+          "0": "Offen",
+          "1": "Geschlossen"
+        }
+      }
+    },
     "clamp": {
       "name": "Klemme",
       "description": "Eine Niederhalteklemme an einer Kante des Rohlings, auf der Spannmittel-Ebene, damit Werkzeugwege ihr ausweichen.",
@@ -3072,7 +3099,8 @@ export const de: TranslationDictionary = {
         "tSlotLayout": "T-Nuten verlaufen",
         "tSlotSpacing": "Abstand der T-Nuten",
         "tSlotInset": "Kante bis Mitte der T-Nut",
-        "tSlotDepth": "Tiefe der T-Nut"
+        "tSlotDepth": "Tiefe der T-Nut",
+        "tSlotEnds": "Enden der T-Nuten"
       },
       "choices": {
         "holeFor": {
@@ -3095,6 +3123,10 @@ export const de: TranslationDictionary = {
           "3": "Eine entlang der Hinterkante",
           "4": "Eine entlang der linken Kante",
           "5": "Eine entlang der rechten Kante"
+        },
+        "tSlotEnds": {
+          "0": "An den Kanten enden",
+          "1": "Über die Platte hinaus"
         },
         "stagger": {
           "0": "Standard-Raster (rechtwinklig)",
@@ -3141,6 +3173,7 @@ export const de: TranslationDictionary = {
       "one": "{count} Loch entfällt, wo eine T-Nut verläuft.",
       "other": "{count} Löcher entfallen, wo eine T-Nut verläuft."
     },
+    "spoilboardSlotEnds": "Die T-Nuten laufen {past} über die Kanten hinaus, damit der Fräser für die Schiene gerade Enden hinterlässt. Halten Sie Klemmen davon frei.",
     "spoilboardWholeBoard": "Der Tisch ist die ganze Platte, daher wird sein Umriss nicht geschnitten.",
     "spoilboardMarginTooLarge": "Der Randabstand ist zu groß für die Rastermaße — das Lochfeld wurde weggelassen.",
     "trayWallTooLarge": "Die Wandstärke am Rand ist zu groß für die Schalengröße — Taschen wurden weggelassen.",

@@ -1062,7 +1062,10 @@ export const ja: TranslationDictionary = {
     "exprValue": "= {value}",
     "fromProject": "= {value}（プロジェクト設定）",
     "lostGeometry": "「{name}」の形状が失われました。割り当て直すか削除してください。",
-    "toolNotInLibrary": "ライブラリに合う工具がないため、これらのツールパスはジェネレーターのサイズのビットを使います: {list}。合う工具をライブラリに追加するか、ツールパスで選んでください。"
+    "toolNotInLibrary": "ライブラリに合う工具がないため、これらのツールパスはジェネレーターのサイズのビットを使います: {list}。合う工具をライブラリに追加するか、ツールパスで選んでください。",
+    "laserNoKerf": "カーフ幅が入っていないため、ビームの幅のぶんだけすべての継ぎ手がゆるくなります。テストの正方形を切り、描いた寸法よりどれだけ小さくなったかを測って、その値をここに入力してください。",
+    "laserNoKerfToolpath": "この部品を切るツールパスにカーフ幅が入っていないため、ビームの幅のぶんだけすべての継ぎ手がゆるくなります。そのツールパスでカーフ幅を設定してください。",
+    "laserNoPockets": "この部品には溝やポケットがあります。レーザーは途中の深さで止めて切れないため、それらのツールパスは作られません。溝のない箱は「{name}」です。"
   },
   "plugins": {
     "menuItem": "プラグイン…",
@@ -2829,6 +2832,30 @@ export const ja: TranslationDictionary = {
         }
       }
     },
+    "closed-box": {
+      "name": "ふた付きの箱",
+      "description": "ふたと底を含むすべての辺を指組みにした箱。溝がないので、ルーターでもレーザーでも切れます。",
+      "params": {
+        "length": "長さ (X)",
+        "width": "幅 (Y)",
+        "height": "高さ (Z)",
+        "sizeMode": "寸法の基準",
+        "lid": "上面",
+        "thickness": "材料の厚さ",
+        "fingerWidth": "指の幅",
+        "jointClearance": "継ぎ手の隙間"
+      },
+      "choices": {
+        "sizeMode": {
+          "0": "外寸",
+          "1": "内寸"
+        },
+        "lid": {
+          "0": "ふたなし",
+          "1": "ふたあり"
+        }
+      }
+    },
     "clamp": {
       "name": "クランプ",
       "description": "ブランクの縁に当てて押さえるクランプ。治具レイヤーに置くので、ツールパスはこれを避けます。",
@@ -2994,7 +3021,8 @@ export const ja: TranslationDictionary = {
         "tSlotLayout": "T 溝の向き",
         "tSlotSpacing": "T 溝の間隔",
         "tSlotInset": "縁から T 溝の中心まで",
-        "tSlotDepth": "T 溝の深さ"
+        "tSlotDepth": "T 溝の深さ",
+        "tSlotEnds": "T 溝の端"
       },
       "choices": {
         "holeFor": {
@@ -3017,6 +3045,10 @@ export const ja: TranslationDictionary = {
           "3": "奥の縁に 1 本",
           "4": "左の縁に 1 本",
           "5": "右の縁に 1 本"
+        },
+        "tSlotEnds": {
+          "0": "板の縁で止める",
+          "1": "板の外まで切り抜く"
         },
         "stagger": {
           "0": "標準の直交格子",
@@ -3062,6 +3094,7 @@ export const ja: TranslationDictionary = {
       "one": "T 溝が通る位置の穴 {count} 個を省きました。",
       "other": "T 溝が通る位置の穴 {count} 個を省きました。"
     },
+    "spoilboardSlotEnds": "T 溝は縁から {past} 外まで続くので、ビットがレール用にまっすぐな端を残せます。クランプは溝にかからない位置に置いてください。",
     "spoilboardWholeBoard": "テーブルは板全体の大きさなので、外形は切りません。",
     "spoilboardMarginTooLarge": "余白が格子の大きさに対して大きすぎます — 穴の配列は省略しました。",
     "trayWallTooLarge": "外周の壁の厚さが、トレイの大きさに対して大きすぎます — ポケットは省略しました。",

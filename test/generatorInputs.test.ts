@@ -76,7 +76,8 @@ describe("spoilboard: holes for hardware", () => {
 });
 
 describe("spoilboard: T-tracks", () => {
-  const table = { gridWidth: 300, gridHeight: 200, tSlotWidth: 19.05, tSlotDepth: 9.5 };
+  // Ends at the board's edges, so a slot's length is the table's; test/tSlotEnds.test.ts has the ones that run past.
+  const table = { gridWidth: 300, gridHeight: 200, tSlotWidth: 19.05, tSlotDepth: 9.5, tSlotEnds: 0 };
 
   test("none by default, and nothing asked about them", () => {
     const s = build("spoilboard-grid", {});
@@ -270,6 +271,7 @@ describe("the dialog asks a question once it applies", () => {
       "T-tracks run",
       "T-track spacing",
       "T-track depth",
+      "T-track ends",
     ]);
 
     set(d, "T-tracks run", "2");

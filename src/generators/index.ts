@@ -30,6 +30,7 @@ import { keepPartPlacements, layoutParts } from "./keepPlacement";
 import {
   featureBoxes,
   findSpot,
+  gapsFor,
   isClear,
   type InsertPlacement,
   isArranged,
@@ -51,6 +52,7 @@ import { panel } from "./panel";
 import { boxJoint } from "./boxJoint";
 import { gear } from "./gear";
 import { box } from "./box";
+import { closedBox } from "./closedBox";
 import { clamp } from "./clamp";
 import { kumiko } from "./kumiko";
 import { tray } from "./tray";
@@ -158,6 +160,7 @@ export const GENERATORS: Record<string, Generator> = {
   [boxJoint.id]: boxJoint,
   [gear.id]: gear,
   [box.id]: box,
+  [closedBox.id]: closedBox,
   [clamp.id]: clamp,
   [kumiko.id]: kumiko,
   [tray.id]: tray,
@@ -515,6 +518,8 @@ export function runGenerator(
      * Absent (the CLI, tests), they keep the cutters the generator names.
      */
     library?: readonly ToolDef[];
+    /** On a laser: how wide the beam cuts (mm), for the created cuts to make up for. */
+    kerfWidth?: number;
   } = {},
 ): GeneratorResult {
   const sketch = new Sketch({
@@ -537,7 +542,9 @@ export function runGenerator(
   // Suggested ops must be built AFTER the entities land on the doc — pocket
   // regions are seeded against live document geometry. One history step with
   // the geometry (materialTest precedent: commit entities + ops together).
-  const operations = opts.createOps ? buildSuggestedOps(doc, sketch, opts.library) : [];
+  const operations = opts.createOps
+    ? buildSuggestedOps(doc, sketch, opts.library, opts.kerfWidth)
+    : [];
   doc.operations.push(...operations);
 
   const group: GroupDef = {
@@ -715,6 +722,7 @@ export function regenerateFeature(
     // that was already in such a place before is where the user left it.
     if (kept.carried > 0) {
       const area = stockArea(doc);
+      const gaps = gapsFor(doc);
       const others = featureBoxes(doc, feature.groupId);
       const boxOf = (p: number[]) => boundsOf(p.map((i) => sketch.entities[i]))!;
       const loose = [
@@ -725,7 +733,7 @@ export function regenerateFeature(
         const taken = [...kept.parts.filter((p) => p !== part).map(boxOf), ...others];
         const b = boxOf(part);
         if (isClear(b, area, taken) || (was && !isClear(was, area, []))) continue;
-        const spot = findSpot(b.max.x - b.min.x, b.max.y - b.min.y, area, taken);
+        const spot = findSpot(b.max.x - b.min.x, b.max.y - b.min.y, area, taken, gaps);
         if (spot) for (const i of part) sketch.entities[i].translate({ x: spot.x - b.min.x, y: spot.y - b.min.y });
         else outgrown.push(part);
       }

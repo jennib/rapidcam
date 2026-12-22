@@ -64,6 +64,7 @@ const minX = (pts: Vec2[]) => Math.min(...pts.map((p) => p.x));
 const maxX = (pts: Vec2[]) => Math.max(...pts.map((p) => p.x));
 const minY = (pts: Vec2[]) => Math.min(...pts.map((p) => p.y));
 const maxY = (pts: Vec2[]) => Math.max(...pts.map((p) => p.y));
+const from = (spans: Span[], o: number): Span[] => spans.map(([a, b]) => [a - o, b - o]);
 const relY = (spans: Span[], y0: number): Span[] => spans.map(([a, b]) => [a - y0, b - y0]);
 
 /**
@@ -103,6 +104,30 @@ describe(`at a Joint clearance of ${C}, every slot is ${C} wider than what goes 
     const bottom = keyed(s, "bottom");
     expect(maxX(bottom) - minX(bottom)).toBeCloseTo(L - t - C, 9);
     expect(maxY(bottom) - minY(bottom)).toBeCloseTo(W - t - C, 9);
+  });
+
+  test("closed box: each finger, on all three kinds of edge", () => {
+    const t = 6;
+    const s = build("closed-box", { length: 100, width: 80, height: 60, thickness: t, fingerWidth: 12, jointClearance: C });
+    const front = keyed(s, "front-wall");
+    const side = keyed(s, "left-wall");
+    const floor = keyed(s, "bottom");
+    // Edges by the line they lie on: a tab's end stands a board out from its
+    // panel, a notch's floor a board in.
+    const pairs: [string, Span[], Span[]][] = [
+      ["side into front", relY(verticalRunsAt(side, minX(side)), minY(side)), relY(verticalRunsAt(front, minX(front) + t), minY(front))],
+      ["bottom into front", from(horizontalRunsAt(floor, minY(floor)), minX(floor)), from(horizontalRunsAt(front, minY(front) + t), minX(front))],
+      ["bottom into side", relY(verticalRunsAt(floor, minX(floor)), minY(floor)), from(horizontalRunsAt(side, minY(side) + t), minX(side))],
+    ];
+    for (const [who, tabs, notches] of pairs) {
+      expect(tabs.length, who).toBeGreaterThan(1);
+      expect(notches, who).toHaveLength(tabs.length);
+      tabs.forEach((tab, i) => {
+        expect(len(notches[i]) - len(tab), who).toBeCloseTo(C, 9);
+        // And centred: the same room at each face.
+        expect(tab[0] - notches[i][0], who).toBeCloseTo(C / 2, 9);
+      });
+    }
   });
 
   test("sliding box: each corner finger, and the bottom's groove", () => {
@@ -186,7 +211,7 @@ describe(`at a Joint clearance of ${C}, every slot is ${C} wider than what goes 
   test("every built-in generator with a Joint clearance is measured above", () => {
     // A new joint generator has to be added here, or its own idea of the
     // clearance goes unmeasured, which is how two meanings went unnoticed.
-    const measured = new Set(["finger-box", "sliding-box", "box-joint", "cabinet-shelf"]);
+    const measured = new Set(["finger-box", "closed-box", "sliding-box", "box-joint", "cabinet-shelf"]);
     const declaring = Object.values(GENERATORS)
       .filter((g) => {
         const s = new Sketch();

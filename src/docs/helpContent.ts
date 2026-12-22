@@ -261,15 +261,17 @@ export const HELP_TOPICS: HelpTopic[] = [
         heading: "Parts from the Insert Menu",
         body: "Insert draws a part from a few numbers: boxes, a cabinet, a spoilboard, clamps, gears. It lands on the stock, as drawn if there is room and otherwise with its pieces in rows. If they do not all fit, a notice says how many and offers Nest, which can turn pieces and use more sheets. Some fields appear only once they matter: choose a T-track width and the dialog asks where the track runs.",
         tips: [
-          "Inside or outside: both boxes ask which one their sizes are for, and the dialog states the other. Choose Inside when something has to fit in it.",
+          "Inside or outside: every box asks which one its sizes are for, and the dialog states the other. Choose Inside when something has to fit in it.",
           "Cabinet Shelf / Dado: set Shelf heights to At heights I set to place each shelf. A height is from the side's bottom edge to the middle of the shelf, and the dado is cut about that line. The dialog lists the clear height of each opening.",
           "Spoilboard / Fixture Grid: Holes are for picks a threaded insert or a tee nut and drills the hole it needs. Makers differ, so check the packet and choose Custom size if yours asks for another.",
+          "Closed Box has finger joints on every edge, lid and bottom included, and no grooves. It is the one to cut on a laser, which cannot stop part way through a board; the other boxes hold their bottom in a groove.",
+          "Spoilboard T-tracks run half their width past the board's edges, so a round bit leaves square ends for the track to seat. Keep clamps clear of the ends, or set T-track ends to Stop at its edges.",
           "A spoilboard starts at the size of the stock and follows it. At full size its outline is the board's own edge, so no toolpath cuts it.",
         ],
       },
       {
         heading: "Joint Clearance & the Fit Test Coupon",
-        body: "Joint clearance, in Project Settings, is how much wider a slot is than the part that goes into it: the total, not the room at each side. Every joint RapidCAM draws follows it unless you type it its own number: the fingers of the Finger-Joint Box, the Sliding-Lid Box and the Box Joint Panel, the grooves the two boxes' bottoms drop into, the dados of the Cabinet Shelf / Dado, and the Finger Joint tool. Change it and they all rebuild. On a laser the beam's kerf is the fit, so generators keep their own.",
+        body: "Joint clearance, in Project Settings, is how much wider a slot is than the part that goes into it: the total, not the room at each side. Every joint RapidCAM draws follows it unless you type it its own number: the fingers of the Finger-Joint Box, the Closed Box, the Sliding-Lid Box and the Box Joint Panel, the grooves the Finger-Joint and Sliding-Lid boxes' bottoms drop into, the dados of the Cabinet Shelf / Dado, and the Finger Joint tool. Change it and they all rebuild. It means the same on a laser once the cut has its Kerf width: the beam's own width is made up for, and only the clearance is left.",
         tips: [
           "No clearance is right for everyone: it depends on the board, the bit and the machine. Find yours with Insert ▸ Fit Test Coupon. It draws a plate with a row of slots, starting at the board's own thickness and each a step wider than the last, and a key from the same board. Cut it with the bit you cut joints with.",
           "Push the key's edge into each slot, starting at the clipped corner, which marks the tightest. The first slot it goes into by hand, without forcing, is your clearance: the dialog lists what each slot adds to the board. Type that number into Joint clearance.",
@@ -740,7 +742,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         tips: [
           "Vector Cut: Full-power pass to slice through acrylic, plywood, leather, cardboard, or veneer. Includes multi-pass cutting with Z-stepdown.",
           "Vector Marking / Score: Low-power, high-speed line tracing to etch sharp vector lines without cutting through.",
-          "Kerf Compensation: Automatically offsets the laser beam path by half the laser spot beam diameter (typically 0.08mm – 0.2mm) to ensure parts assemble with exact press-fit dimensions.",
+          "Kerf Compensation: Type the width your beam burns away into a cut toolpath's Kerf width, or into the dialog when you insert a part, and the path moves over by half of it so the part comes out the size you drew. Find it by cutting a test square with Kerf width at 0 and measuring how much smaller than drawn it is, often 0.1 to 0.2 mm. At 0 nothing is moved.",
           "Air Assist Control: Outputs M7/M8 commands to toggle high-pressure air assist for clean, soot-free cut edges.",
         ],
       },

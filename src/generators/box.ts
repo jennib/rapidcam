@@ -40,14 +40,20 @@ export interface CombSpec {
   protrude: boolean;
   /** Whether finger 0 (from the canonical start) is the active (tab/notch) one. */
   firstActive: boolean;
+  /**
+   * Exactly this many fingers, instead of as many as fit `fingerW`. For two edges
+   * whose spans are worked out differently: a hair apart, they can round to
+   * different counts, and then the fingers do not meet.
+   */
+  count?: number;
   /** Keep-out (mm) at the canonical start / end: the comb runs over [start, len-end].
    *  Ends abutting a perpendicular joint inset by t; a free rim (open top) insets 0. */
   insetStart: number;
   insetEnd: number;
   /** Gap (mm) left at each face where this edge meets a mate built with the
-   *  same figure: every interior run boundary moves faceGap/2 into the inactive
-   *  run, so at each face this edge's notch gains faceGap/2 and the mate's tab
-   *  loses faceGap/2. A finger has two faces, so its total room is 2 × faceGap:
+   *  same figure: every interior run boundary moves faceGap/2 so that a notch
+   *  widens and a tab narrows, so at each face this edge's notch gains faceGap/2
+   *  and the mate's tab loses faceGap/2. A finger has two faces, so its total room is 2 × faceGap:
    *  a generator passes HALF its Joint clearance (which is the total). 0
    *  reproduces the un-relieved comb exactly. */
   faceGap: number;
@@ -67,7 +73,7 @@ export function comb(len: number, spec: CombSpec): Pt[] {
   const s = spec.insetStart;
   const e = len - spec.insetEnd;
   const span = e - s;
-  const n = Math.max(2, Math.round(span / spec.fingerW));
+  const n = spec.count ?? Math.max(2, Math.round(span / spec.fingerW));
   const w = span / n;
   const sign = spec.protrude ? 1 : -1;
   const c = spec.faceGap;
@@ -77,14 +83,15 @@ export function comb(len: number, spec: CombSpec): Pt[] {
   // same expression the un-relieved code used, so c = 0 reproduces it exactly.
   // The comb-span ends (k = 0, n) stay pinned to s/e. An interior boundary sits
   // between exactly one active run and one inactive run (active alternates
-  // every run), and moves c/2 into the INACTIVE run's territory, widening the
-  // active notch by c/2 at that face, clamped so it can't
+  // every run). Where the active runs are notches it moves c/2 into the INACTIVE
+  // run, widening the notch by c/2 at that face; where they are tabs it moves
+  // c/2 into the tab, narrowing it. Clamped so it can't
   // cross the comb's own ends. Runs are read off these shared boundaries, so
   // they stay contiguous with no gap or overlap (holds for c < w).
   const boundary = (k: number): number => {
     const x = s + w * k;
     if (k <= 0 || k >= n) return x;
-    return isActive(k - 1) ? Math.min(e, x + c / 2) : Math.max(s, x - c / 2);
+    return isActive(k - 1) !== spec.protrude ? Math.min(e, x + c / 2) : Math.max(s, x - c / 2);
   };
 
   const pts: Pt[] = [

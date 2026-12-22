@@ -906,24 +906,23 @@ test("dialogWarnings: a generator with no thickness param (gear) never warns abo
   expect(dialogWarnings(specs, params, doc)).toHaveLength(0);
 });
 
-test("dialogWarnings: laser + clearance 0 recommends kerf compensation", () => {
+test("dialogWarnings: a laser joint cut with no kerf width warns, whatever the clearance", () => {
   const doc = new CADDocument({ width: 200, height: 200 });
   doc.machineKind = "laser";
-  const warnings = dialogWarnings([spec("jointClearance", 0)], { jointClearance: 0 }, doc);
-  expect(warnings.some((w) => /kerf compensation/.test(w))).toBe(true);
-});
-
-test("dialogWarnings: laser + clearance > 0 warns clearance stacks with kerf", () => {
-  const doc = new CADDocument({ width: 200, height: 200 });
-  doc.machineKind = "laser";
-  const warnings = dialogWarnings([spec("jointClearance", 0.2)], { jointClearance: 0.2 }, doc);
-  expect(warnings.some((w) => /clearance adds to it/.test(w))).toBe(true);
+  const say = (kerf: number | null, name = "jointClearance") =>
+    dialogWarnings([spec(name, 0.2)], { [name]: 0.2 }, doc, { kerf, pockets: false });
+  expect(say(0)).toHaveLength(1);
+  expect(say(0)[0]).toMatch(/kerf width/);
+  expect(say(0.15)).toEqual([]);
+  // Nothing cuts it yet, or it has no joints to come out loose.
+  expect(say(null)).toEqual([]);
+  expect(say(0, "width")).toEqual([]);
 });
 
 test("dialogWarnings: mill + clearance never triggers the laser kerf warning", () => {
   const doc = new CADDocument({ width: 200, height: 200 });
   doc.machineKind = "mill";
-  const warnings = dialogWarnings([spec("jointClearance", 0.2)], { jointClearance: 0.2 }, doc);
+  const warnings = dialogWarnings([spec("jointClearance", 0.2)], { jointClearance: 0.2 }, doc, { kerf: 0, pockets: true });
   expect(warnings).toHaveLength(0);
 });
 

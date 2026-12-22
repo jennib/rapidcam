@@ -34,6 +34,19 @@ export const PART_GAP = 13;
 /** Room to the stock's edge: one such cut, so it stays on the material. */
 export const EDGE_GAP = 8;
 
+/** The same two on a laser, whose cut is a fraction of a millimetre wide. */
+const LASER_GAP = 3;
+
+/** Room to leave beside a part and at the stock's edge. */
+export interface Gaps {
+  part: number;
+  edge: number;
+}
+
+export function gapsFor(doc: CADDocument): Gaps {
+  return doc.isLaser ? { part: LASER_GAP, edge: LASER_GAP } : { part: PART_GAP, edge: EDGE_GAP };
+}
+
 /** More parts than this are not a layout to rearrange by hand-sized rules. */
 const MAX_PARTS = 60;
 
@@ -135,21 +148,27 @@ export function featureBoxes(doc: CADDocument, skipGroup?: string): Bounds[] {
 
 /**
  * The lowest, then leftmost, place for a `w` × `h` box in `area` that keeps
- * {@link EDGE_GAP} from the edge and {@link PART_GAP} from every box in `taken`;
+ * `gaps.edge` from the edge and `gaps.part` from every box in `taken`;
  * null when there is none. A box pushed down and left stops against the edge or
  * another box, so those are the only positions worth trying.
  */
-export function findSpot(w: number, h: number, area: Bounds, taken: readonly Bounds[]): Pt | null {
-  const xs = [area.min.x + EDGE_GAP, ...taken.map((b) => b.max.x + PART_GAP)];
-  const ys = [area.min.y + EDGE_GAP, ...taken.map((b) => b.max.y + PART_GAP)];
+export function findSpot(
+  w: number,
+  h: number,
+  area: Bounds,
+  taken: readonly Bounds[],
+  gaps: Gaps = { part: PART_GAP, edge: EDGE_GAP },
+): Pt | null {
+  const xs = [area.min.x + gaps.edge, ...taken.map((b) => b.max.x + gaps.part)];
+  const ys = [area.min.y + gaps.edge, ...taken.map((b) => b.max.y + gaps.part)];
   let best: Pt | null = null;
   for (const y of ys) {
     if (best && y > best.y - EPS) continue;
     for (const x of xs) {
       if (best && Math.abs(y - best.y) < EPS && x >= best.x) continue;
       const b: Bounds = { min: { x, y }, max: { x: x + w, y: y + h } };
-      if (!inside(b, area, EDGE_GAP)) continue;
-      if (taken.some((t) => crowds(b, t, PART_GAP))) continue;
+      if (!inside(b, area, gaps.edge)) continue;
+      if (taken.some((t) => crowds(b, t, gaps.part))) continue;
       best = { x, y };
     }
   }
@@ -187,13 +206,20 @@ export function placeOnStock(
     fits: true,
   };
   const boxes = sketch.entities.map((e) => e.bounds());
-  const whole = unionOf(boxes);
+  // A pocket that runs out through a part's edge (a T-track slot) is drawn past
+  // it. That is where the cutter goes, not more part to find room for.
+  const pockets = new Set<Entity>();
+  for (const op of sketch.opSuggestions) {
+    if (op.kind === "pocket") for (const h of op.targets) pockets.add(h.entity);
+  }
+  const whole = unionOf(boxes.filter((_, i) => !pockets.has(sketch.entities[i]))) ?? unionOf(boxes);
   if (!whole) return asDrawn;
+  const gaps = gapsFor(doc);
 
   const area = stockArea(doc);
   const others = featureBoxes(doc, skipGroup);
   const placed = shift(whole, offset);
-  if (inside(placed, area, EDGE_GAP) && !others.some((o) => crowds(placed, o, 0))) return asDrawn;
+  if (inside(placed, area, gaps.edge) && !others.some((o) => crowds(placed, o, 0))) return asDrawn;
 
   const parts = separateParts(sketch);
   if (parts) {
@@ -204,7 +230,7 @@ export function placeOnStock(
       .map((p) => ({ members: p.members, box: unionOf(p.members.map((i) => boxes[i]))! }))
       .sort((a, b) => b.box.max.y - b.box.min.y - (a.box.max.y - a.box.min.y));
     const all = order.every(({ members, box }) => {
-      const spot = findSpot(box.max.x - box.min.x, box.max.y - box.min.y, area, taken);
+      const spot = findSpot(box.max.x - box.min.x, box.max.y - box.min.y, area, taken, gaps);
       if (!spot) return false;
       const d = { x: spot.x - box.min.x, y: spot.y - box.min.y };
       for (const i of members) moves[i] = d;

@@ -1095,7 +1095,10 @@ export const es: TranslationDictionary = {
     "exprValue": "= {value}",
     "fromProject": "= {value} (Ajustes del proyecto)",
     "lostGeometry": "\"{name}\" perdió su geometría — vuelve a asignarla o elimínala.",
-    "toolNotInLibrary": "Ninguna herramienta de tu biblioteca encaja, así que estas trayectorias usan una fresa del tamaño del generador: {list}. Añade a tu biblioteca una herramienta que encaje o elige una en la trayectoria."
+    "toolNotInLibrary": "Ninguna herramienta de tu biblioteca encaja, así que estas trayectorias usan una fresa del tamaño del generador: {list}. Añade a tu biblioteca una herramienta que encaje o elige una en la trayectoria.",
+    "laserNoKerf": "Sin anchura de corte, el propio ancho del haz afloja todas las uniones. Corta un cuadrado de prueba, mide cuánto más pequeño ha salido que lo dibujado y escribe ese valor aquí.",
+    "laserNoKerfToolpath": "La trayectoria que corta esta pieza no tiene anchura de corte, así que el propio ancho del haz afloja todas las uniones. Indica la anchura de corte en esa trayectoria.",
+    "laserNoPockets": "Esta pieza tiene ranuras o cajeados que un láser no puede cortar a media profundidad, así que no reciben trayectoria. {name} es una caja sin ranuras."
   },
   "plugins": {
     "menuItem": "Complementos…",
@@ -2908,6 +2911,30 @@ export const es: TranslationDictionary = {
         }
       }
     },
+    "closed-box": {
+      "name": "Caja cerrada",
+      "description": "Una caja con ensamble dentado en todos los bordes, incluidos la tapa y el fondo. Sin ranuras, así que puede cortarla tanto un láser como una fresadora.",
+      "params": {
+        "length": "Longitud (X)",
+        "width": "Anchura (Y)",
+        "height": "Altura (Z)",
+        "sizeMode": "Las medidas son del",
+        "lid": "Parte superior",
+        "thickness": "Espesor del material",
+        "fingerWidth": "Anchura de espigas",
+        "jointClearance": "Holgura de unión"
+      },
+      "choices": {
+        "sizeMode": {
+          "0": "Exterior",
+          "1": "Interior"
+        },
+        "lid": {
+          "0": "Abierta",
+          "1": "Cerrada"
+        }
+      }
+    },
     "clamp": {
       "name": "Brida de sujeción",
       "description": "Una brida de fijación situada contra un borde del material, en la capa de sujeción para que las trayectorias la esquiven.",
@@ -3073,7 +3100,8 @@ export const es: TranslationDictionary = {
         "tSlotLayout": "Las guías en T van",
         "tSlotSpacing": "Espaciado de ranuras en T",
         "tSlotInset": "Del borde al centro de la guía en T",
-        "tSlotDepth": "Profundidad de ranuras en T"
+        "tSlotDepth": "Profundidad de ranuras en T",
+        "tSlotEnds": "Extremos de las ranuras en T"
       },
       "choices": {
         "holeFor": {
@@ -3096,6 +3124,10 @@ export const es: TranslationDictionary = {
           "3": "Una junto al borde trasero",
           "4": "Una junto al borde izquierdo",
           "5": "Una junto al borde derecho"
+        },
+        "tSlotEnds": {
+          "0": "Terminan en los bordes",
+          "1": "Salen del tablero"
         },
         "stagger": {
           "0": "Rejilla ortogonal estándar",
@@ -3142,6 +3174,7 @@ export const es: TranslationDictionary = {
       "one": "Se omite {count} orificio por donde pasa una guía en T.",
       "other": "Se omiten {count} orificios por donde pasa una guía en T."
     },
+    "spoilboardSlotEnds": "Las ranuras en T sobrepasan los bordes en {past}, para que la fresa deje extremos rectos para el carril. Mantén las bridas alejadas de ellas.",
     "spoilboardWholeBoard": "La mesa ocupa todo el tablero, así que su contorno no se corta.",
     "spoilboardMarginTooLarge": "El margen es excesivo para las dimensiones de la rejilla — orificios omitidos.",
     "trayWallTooLarge": "El espesor de pared perimetral es excesivo para el tamaño de la bandeja — cavidades omitidas.",

@@ -1087,7 +1087,10 @@ export const fr: TranslationDictionary = {
     "exprValue": "= {value}",
     "fromProject": "= {value} (Paramètres du projet)",
     "lostGeometry": "« {name} » a perdu sa géométrie — réassignez-la ou supprimez-la.",
-    "toolNotInLibrary": "Aucun outil de votre bibliothèque ne convient, donc ces parcours utilisent une fraise à la taille du générateur : {list}. Ajoutez un outil qui convient à votre bibliothèque, ou choisissez-en un dans le parcours."
+    "toolNotInLibrary": "Aucun outil de votre bibliothèque ne convient, donc ces parcours utilisent une fraise à la taille du générateur : {list}. Ajoutez un outil qui convient à votre bibliothèque, ou choisissez-en un dans le parcours.",
+    "laserNoKerf": "Sans largeur de saignée, la largeur du faisceau donne du jeu à chaque assemblage. Découpez un carré d'essai, mesurez de combien il est plus petit que le dessin et saisissez cette valeur ici.",
+    "laserNoKerfToolpath": "Le parcours qui découpe cette pièce n'a pas de largeur de saignée : la largeur du faisceau donne donc du jeu à chaque assemblage. Réglez la largeur de saignée dans ce parcours.",
+    "laserNoPockets": "Cette pièce a des rainures ou des poches, qu'un laser ne peut pas découper à mi-profondeur ; elles ne reçoivent donc pas de parcours. {name} est une boîte sans rainures."
   },
   "plugins": {
     "menuItem": "Extensions…",
@@ -2900,6 +2903,30 @@ export const fr: TranslationDictionary = {
         }
       }
     },
+    "closed-box": {
+      "name": "Boîte fermée",
+      "description": "Une boîte à entures sur toutes les arêtes, couvercle et fond compris. Sans rainures : un laser peut la découper aussi bien qu'une fraiseuse.",
+      "params": {
+        "length": "Longueur (X)",
+        "width": "Largeur (Y)",
+        "height": "Hauteur (Z)",
+        "sizeMode": "Les cotes sont pour",
+        "lid": "Dessus",
+        "thickness": "Épaisseur du matériau",
+        "fingerWidth": "Largeur des doigts",
+        "jointClearance": "Jeu d'assemblage"
+      },
+      "choices": {
+        "sizeMode": {
+          "0": "L'extérieur",
+          "1": "L'intérieur"
+        },
+        "lid": {
+          "0": "Ouvert",
+          "1": "Fermé"
+        }
+      }
+    },
     "clamp": {
       "name": "Bride",
       "description": "Une bride de serrage placée contre un bord du brut, sur le calque de bridage pour que les trajectoires l'évitent.",
@@ -3065,7 +3092,8 @@ export const fr: TranslationDictionary = {
         "tSlotLayout": "Les rainures en T vont",
         "tSlotSpacing": "Espacement des rainures en T",
         "tSlotInset": "Du bord à l'axe de la rainure en T",
-        "tSlotDepth": "Profondeur des rainures en T"
+        "tSlotDepth": "Profondeur des rainures en T",
+        "tSlotEnds": "Extrémités des rainures en T"
       },
       "choices": {
         "holeFor": {
@@ -3088,6 +3116,10 @@ export const fr: TranslationDictionary = {
           "3": "Une le long du bord arrière",
           "4": "Une le long du bord gauche",
           "5": "Une le long du bord droit"
+        },
+        "tSlotEnds": {
+          "0": "S'arrêtent aux bords",
+          "1": "Dépassent du panneau"
         },
         "stagger": {
           "0": "Grille orthogonale standard",
@@ -3134,6 +3166,7 @@ export const fr: TranslationDictionary = {
       "one": "{count} trou est omis là où passe une rainure en T.",
       "other": "{count} trous sont omis là où passe une rainure en T."
     },
+    "spoilboardSlotEnds": "Les rainures en T dépassent les bords de {past}, pour que la fraise laisse des extrémités droites au rail. Gardez les brides à l'écart.",
     "spoilboardWholeBoard": "La table occupe tout le panneau : son contour n'est donc pas découpé.",
     "spoilboardMarginTooLarge": "La marge est trop grande pour les dimensions de la grille — réseau de trous omis.",
     "trayWallTooLarge": "La paroi extérieure est trop épaisse pour la taille du plateau — poches omises.",

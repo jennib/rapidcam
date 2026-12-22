@@ -66,6 +66,8 @@ const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   // Where the Insert (generator) dialogs were last dragged (ui/generatorDialog.ts).
   // New with the drag, no predecessor.
   "generatorDialogPosition",
+  // Laser: the kerf last typed into an Insert dialog. New surface, new key.
+  "laserKerf",
   // Re-nest parts on sheets: last sheet size and options. New surface, new
   // key, no predecessor.
   "nestSettings",

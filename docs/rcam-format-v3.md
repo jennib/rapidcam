@@ -969,9 +969,9 @@ regenerated in place.
   evaluate keeps its cached number. So a file never needs an expression to
   evaluate in order to load.
 - **A part inserted in the app is bound to the project:** its `thickness`
-  param gets `"stock"` and its `jointClearance` param `"fit"` (except on a
-  laser, where the kerf is the fit), so a new board thickness or a new
-  `fitAllowance` rebuilds it. `jointClearance` is always the total: how much
+  param gets `"stock"` and its `jointClearance` param `"fit"`, so a new board
+  thickness or a new `fitAllowance` rebuilds it. On a laser that is the fit once
+  the beam's own width is made up for by the cutting operation's `kerfWidth`. `jointClearance` is always the total: how much
   wider a slot is than the part that goes into it. A `spoilboard-grid`'s
   `gridWidth` and `gridHeight` get `"stockWidth"` and `"stockHeight"`; bound to
   both, it is centred on the stock again whenever it rebuilds.
@@ -981,9 +981,15 @@ regenerated in place.
   `holeFor` is `0`, and its other `tSlot…` params when `tSlotWidth` is above 0.
   One that does not apply is ignored. A `spoilboard-grid` with a `holeDiameter`
   and no `holeFor` drills that diameter.
+- **A `spoilboard-grid`'s `tSlotEnds`** is `1` when its T-track slots run half
+  their width past the table's edges, which leaves square ends for the track,
+  and `0` when they stop there. A file with slots and no `tSlotEnds` was drawn
+  before the choice and opens as `0`.
+- **`closed-box` is finger-jointed on every edge**, with no grooves: `lid` is `1`
+  for a lid and `0` for an open top.
 - **`sizeMode` says what a box's `length`, `width` and `height` measure:** `0`
   the outside, `1` the inside. Left out, it is `0` on `finger-box` and `1` on
-  `sliding-box`, which is what each always meant.
+  `sliding-box`, which is what each always meant, and `1` on `closed-box`.
 - **`clearance` is the old name of `jointClearance`,** and is upgraded as a
   file opens. On `finger-box`, `box-joint` and `sliding-box` it was the gap at
   each face of a finger, so it becomes twice the value (a formula `e` becomes

@@ -917,9 +917,8 @@ export class SettingsBar {
     // vertical frame's Y runs bottom to top, so its origin reads that way.
     const tufting = this.doc.isTufting;
     this.stockThicknessField.style.display = tufting ? "none" : "";
-    // Nothing on a laser follows it (a beam's kerf already loosens a joint;
-    // see projectBinding), and a tufting frame has no joints at all.
-    this.fitField.style.display = tufting || this.doc.isLaser ? "none" : "";
+    // A tufting frame has no joints at all.
+    this.fitField.style.display = tufting ? "none" : "";
     // A beam's numbers are its laser recipes, and a gun has no feeds to set.
     this.materialField.style.display = tufting || this.doc.isLaser ? "none" : "";
     this.originZField.style.display = tufting ? "none" : "";
