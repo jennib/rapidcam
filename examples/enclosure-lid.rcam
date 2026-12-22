@@ -234,6 +234,7 @@
   "patterns": [],
   "operations": [
     {
+      "toolId": "tool-em-6",
       "toolType": "end-mill",
       "toolNumber": 1,
       "diameter": 6,
@@ -264,6 +265,7 @@
       "pocketStrategy": "offset"
     },
     {
+      "toolId": "tool-em-6",
       "toolType": "end-mill",
       "toolNumber": 1,
       "diameter": 6,
@@ -289,5 +291,17 @@
       }
     }
   ],
-  "tools": []
+  "tools": [
+    {
+      "id": "tool-em-6",
+      "name": "6mm End Mill",
+      "toolType": "end-mill",
+      "flutes": 2,
+      "diameter": 6,
+      "feedrate": 900,
+      "plungeRate": 250,
+      "spindleSpeed": 18000,
+      "safeZ": 5
+    }
+  ]
 }

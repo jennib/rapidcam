@@ -20,7 +20,7 @@
  */
 
 import type { CADDocument } from "../model/document";
-import { type MaterialId, publishedCutFor } from "./materials";
+import { type MaterialId, needsFluteCount, publishedCutFor } from "./materials";
 import type { CAMOperation, ToolDef } from "./types";
 
 /** What choosing a material did, for the notice that says so. */
@@ -31,12 +31,18 @@ export interface MaterialApplied {
   formulaDepth: CAMOperation[];
   /** Tools a toolpath runs that have no published numbers: they keep their own. */
   uncovered: ToolDef[];
+  /**
+   * End mills a toolpath runs that WOULD have published numbers if their flute
+   * count were known (`needsFluteCount`). They keep their own too, but the
+   * notice names what is missing rather than blaming the table.
+   */
+  noFlutes: ToolDef[];
   /** Toolpaths not linked to a library tool: their numbers are their own. */
   unlinked: CAMOperation[];
 }
 
 export function applyMaterial(doc: CADDocument, material: MaterialId | undefined): MaterialApplied {
-  const out: MaterialApplied = { ops: [], formulaDepth: [], uncovered: [], unlinked: [] };
+  const out: MaterialApplied = { ops: [], formulaDepth: [], uncovered: [], noFlutes: [], unlinked: [] };
   doc.material = material;
   if (!material) return out;
 
@@ -57,7 +63,8 @@ export function applyMaterial(doc: CADDocument, material: MaterialId | undefined
     }
     const cut = publishedCutFor(tool, material);
     if (!cut) {
-      if (!out.uncovered.includes(tool)) out.uncovered.push(tool);
+      const list = needsFluteCount(tool, material) ? out.noFlutes : out.uncovered;
+      if (!list.includes(tool)) list.push(tool);
       continue;
     }
     // The op's own copies of the feeds are what `resolveOpTool` falls back to if

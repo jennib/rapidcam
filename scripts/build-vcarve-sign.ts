@@ -157,6 +157,7 @@ export const example: Example = {
         id: "tool-em-6",
         name: "6mm End Mill",
         toolType: "end-mill",
+        flutes: 2,
         diameter: 6,
         feedrate: 900,
         plungeRate: 250,

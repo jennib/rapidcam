@@ -439,6 +439,7 @@ export const es: TranslationDictionary = {
       "other": "Se conservaron {count} pasos verticales definidos por una fórmula."
     },
     "materialUncovered": "Nada publicado para {tools}: conservaron sus propios valores.",
+    "materialNoFlutes": "{tools}: sin número de filos, y los valores publicados dependen de él, así que conservaron sus propios valores. Indica los filos en la biblioteca de herramientas y vuelve a cargar la herramienta en su trayectoria con «Cargar de la biblioteca».",
     "materialUnlinked": {
       "one": "{count} trayectoria sin herramienta de la biblioteca conservó sus propios valores.",
       "other": "{count} trayectorias sin herramienta de la biblioteca conservaron sus propios valores."
@@ -1422,7 +1423,7 @@ export const es: TranslationDictionary = {
     "pastStartTip": "Establecer profundidad a un paso vertical tras la profundidad inicial ({depth})",
     "stepdown": "Paso vertical ({unit})",
     "materialCut": "{material}: valores publicados por Sienci Labs para una fresa plana de {size} con {flutes} (Regular Speed), un punto de partida para una CNC de aficionado media.",
-    "materialNoFlutes": "{material}: indica los filos de esta fresa en la biblioteca de herramientas para usar los valores publicados por Sienci Labs.",
+    "materialNoFlutes": "{material}: esta fresa no tiene número de filos, y los valores de Sienci Labs dependen de él. Indica sus filos en la biblioteca de herramientas y vuelve a cargarla aquí con «Cargar de la biblioteca».",
     "materialNoCut": "{material}: no hay nada publicado para esta herramienta, así que conserva sus propios valores.",
     "flutesCount": {
       "one": "{count} filo",

@@ -61,6 +61,9 @@ export function materialAppliedNotice(
     parts.push(tPlural("projectSettings.materialFormulaDepth", applied.formulaDepth.length));
   if (applied.uncovered.length > 0)
     parts.push(t("projectSettings.materialUncovered", { tools: applied.uncovered.map(toolName).join(", ") }));
+  // Its own sentence: these DO have published numbers, once their flute count is known.
+  if (applied.noFlutes.length > 0)
+    parts.push(t("projectSettings.materialNoFlutes", { tools: applied.noFlutes.map(toolName).join(", ") }));
   if (applied.unlinked.length > 0)
     parts.push(tPlural("projectSettings.materialUnlinked", applied.unlinked.length));
   return parts.join(" ");

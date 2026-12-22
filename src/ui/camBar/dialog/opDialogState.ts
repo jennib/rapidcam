@@ -339,8 +339,13 @@ function fromLibrary(
     plungeRate: tool.plungeRate,
     spindleSpeed: tool.spindleSpeed,
     safeZ: tool.safeZ,
-    stepdown: typeof tool.stepdown === "number" && tool.stepdown > 0 ? tool.stepdown : undefined,
+    stepdown: positive(tool.stepdown),
   };
+}
+
+/** A tool's depth per pass, or undefined when it has none worth starting from. */
+function positive(n: number | undefined): number | undefined {
+  return typeof n === "number" && n > 0 ? n : undefined;
 }
 
 /**
@@ -381,6 +386,11 @@ export function startingTool(
       plungeRate: op.plungeRate,
       spindleSpeed: op.spindleSpeed ?? DEFAULTS.spindleSpeed,
       safeZ: op.safeZ ?? DEFAULTS.safeZ,
+      // The tool's own depth per pass, as `fromLibrary` gives it: a material's
+      // published one is written into the job's copy. Without it a second
+      // toolpath on the same bit started at the built-in 1.5 under a note
+      // naming the published numbers (an MDF pocket: 7 passes where 3 do).
+      stepdown: positive(linked?.stepdown),
     };
   }
   if (!library) return undefined;

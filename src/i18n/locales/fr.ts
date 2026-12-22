@@ -431,6 +431,7 @@ export const fr: TranslationDictionary = {
       "other": "{count} profondeurs de passe fixées par une formule ont été conservées."
     },
     "materialUncovered": "Rien de publié pour {tools} : ils gardent leurs propres valeurs.",
+    "materialNoFlutes": "{tools} : nombre de dents inconnu, et les valeurs publiées en dépendent, donc ils gardent leurs propres valeurs. Indiquez les dents dans la bibliothèque d'outils, puis rechargez l'outil dans son parcours avec « Charger depuis la bibliothèque ».",
     "materialUnlinked": {
       "one": "{count} parcours sans outil de la bibliothèque a gardé ses propres valeurs.",
       "other": "{count} parcours sans outil de la bibliothèque ont gardé leurs propres valeurs."
@@ -1414,7 +1415,7 @@ export const fr: TranslationDictionary = {
     "pastStartTip": "Régler la profondeur à une passe sous la profondeur de départ ({depth})",
     "stepdown": "Profondeur de passe ({unit})",
     "materialCut": "{material} : valeurs publiées par Sienci Labs pour une fraise droite de {size} à {flutes} (Regular Speed), un point de départ pour une CNC de loisir moyenne.",
-    "materialNoFlutes": "{material} : indiquez le nombre de dents de cette fraise dans la bibliothèque d'outils pour utiliser les valeurs publiées par Sienci Labs.",
+    "materialNoFlutes": "{material} : cette fraise n'a pas de nombre de dents, et les valeurs de Sienci Labs en dépendent. Indiquez ses dents dans la bibliothèque d'outils, puis rechargez-la ici avec « Charger depuis la bibliothèque ».",
     "materialNoCut": "{material} : rien de publié pour cet outil, il garde donc ses propres valeurs.",
     "flutesCount": {
       "one": "{count} dent",

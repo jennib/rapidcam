@@ -9,6 +9,9 @@
  * toolpath, the posted program, pre-flight, the saved file, and the controls.
  */
 
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { applyMaterial } from "../src/cam/applyMaterial";
 import { generateGCode } from "../src/cam/gcode";
@@ -26,8 +29,8 @@ import type { CAMOperation, ToolDef } from "../src/cam/types";
 import { StorageKeys } from "../src/core/storageKeys";
 import { GENERATORS, runGenerator } from "../src/generators/index";
 import { createToolDefFromImport } from "../src/io/fusionToolsImport";
-import { applyFile, type RcamFile, serializeDoc } from "../src/io/fileio";
-import { CADDocument } from "../src/model/document";
+import { applyFile, parseRcam, type RcamFile, serializeDoc } from "../src/io/fileio";
+import { CADDocument, isLaser, isTufting } from "../src/model/document";
 import { RectEntity } from "../src/model/entities";
 import { startingTool } from "../src/ui/camBar/dialog/opDialogState";
 import { lintMessage } from "../src/ui/lintMessages";
@@ -218,7 +221,19 @@ describe("choosing a material for a job that has toolpaths", () => {
     delete jobTool(doc, EM_6).flutes;
     const applied = applyMaterial(doc, "hardwood");
     expect(jobTool(doc, EM_6).feedrate).toBe(1500);
-    expect(applied.uncovered.map((t) => t.id)).toEqual([EM_6]);
+    // Named for what is missing, not filed with the tools nothing is published for.
+    expect(applied.noFlutes.map((t) => t.id)).toEqual([EM_6]);
+    expect(applied.uncovered).toEqual([]);
+  });
+
+  test("control: a size nothing is published for is not told to set its flutes", () => {
+    const doc = fingerBox("mm");
+    // A 4 mm bit with no count would still take no row: setting one changes nothing.
+    const four = adoptTool(doc.tools, endMill(4), undefined);
+    doc.operations.push({ ...doc.operations[0], id: "four", name: "Four", toolId: four.id } as CAMOperation);
+    const applied = applyMaterial(doc, "hardwood");
+    expect(applied.uncovered).toEqual([four]);
+    expect(applied.noFlutes).toEqual([]);
   });
 
   test("Not set changes nothing", () => {
@@ -260,6 +275,29 @@ describe("tools that join a job with a material", () => {
     expect(start).toMatchObject({ toolId: EM_3, feedrate: 2160, spindleSpeed: 17000, stepdown: 4.1 });
     // And the job's copy it links to says the same, so the dialog and the post agree.
     expect(jobTool(doc, EM_3).feedrate).toBe(2160);
+  });
+
+  test("a new toolpath on the bit already in the job starts at that bit's depth per pass", () => {
+    const doc = fingerBox("mm");
+    applyMaterial(doc, "plastic");
+    // The bit in the spindle: the last end-mill toolpath's.
+    const last = [...doc.operations].reverse().find((o) => o.toolType === "end-mill")!;
+    const start = startingTool(doc, "end-mill", library)!;
+    expect(start.toolId).toBe(last.toolId);
+    // Plastic: 0.7 for the 1/4" row (the 6 mm), 1.0 for the 1/8" (the 3 mm).
+    const published = last.toolId === EM_6 ? 0.7 : 1;
+    expect(jobTool(doc, last.toolId!).stepdown).toBe(published);
+    expect(start.stepdown).toBe(published);
+  });
+
+  test("control: a job tool with no depth per pass of its own leaves the default", () => {
+    const doc = fingerBox("mm");
+    const start = startingTool(doc, "end-mill", library)!;
+    expect(jobTool(doc, start.toolId!).stepdown).toBeUndefined();
+    expect(start.stepdown).toBeUndefined();
+    // Nor does a zero one: no pass would ever reach depth.
+    jobTool(doc, start.toolId!).stepdown = 0;
+    expect(startingTool(doc, "end-mill", library)!.stepdown).toBeUndefined();
   });
 
   test("adopt, embed and the job's view of the library all carry the material", () => {
@@ -344,11 +382,92 @@ describe("the saved file", () => {
     expect(jobTool(back, EM_6).feedrate).toBe(2190);
   });
 
+  test("a file saved before flutes existed: copies of the built-in end mills get theirs on open", () => {
+    const file = JSON.parse(JSON.stringify(serializeDoc(fingerBox("mm"), "box")));
+    for (const t of file.tools) delete t.flutes;
+    const proto = file.tools.find((t: ToolDef) => t.id === EM_6);
+    file.tools.push(
+      // A built-in re-typed into another cutter, and one of the person's own:
+      // theirs, and an unknown count is never guessed.
+      { ...proto, id: EM_14, diameter: 4 },
+      { ...proto, id: "my-quarter", diameter: 6.35 },
+      // A count the file states stands.
+      { ...proto, id: EM_18, diameter: 3.175, flutes: 1 },
+    );
+    const back = new CADDocument({ width: 1, height: 1 });
+    applyFile(back, file);
+    expect(jobTool(back, EM_6).flutes).toBe(2);
+    expect(jobTool(back, EM_3).flutes).toBe(2);
+    expect(jobTool(back, EM_14).flutes).toBeUndefined();
+    expect(jobTool(back, "my-quarter").flutes).toBeUndefined();
+    expect(jobTool(back, EM_18).flutes).toBe(1);
+    // So choosing a material now reaches the box's toolpaths.
+    const applied = applyMaterial(back, "hardwood");
+    expect(applied.noFlutes.map((t) => t.id)).toEqual([]);
+    expect(jobTool(back, EM_6).feedrate).toBe(2190);
+  });
+
+  test("control: a built-in copy whose size is damaged is not given a count", () => {
+    const file = JSON.parse(JSON.stringify(serializeDoc(fingerBox("mm"), "box")));
+    for (const t of file.tools) delete t.flutes;
+    file.tools.find((t: ToolDef) => t.id === EM_3).diameter = "abc";
+    const back = new CADDocument({ width: 1, height: 1 });
+    applyFile(back, file);
+    expect(jobTool(back, EM_3).flutes).toBeUndefined();
+    expect(jobTool(back, EM_6).flutes).toBe(2);
+  });
+
   test("New Project clears it", () => {
     const doc = fingerBox("mm");
     applyMaterial(doc, "hardwood");
     doc.clear();
     expect(doc.material).toBeUndefined();
+  });
+});
+
+describe("the examples take a material", () => {
+  const examplesDir = join(dirname(fileURLToPath(import.meta.url)), "..", "examples");
+  const files = readdirSync(examplesDir).filter((f) => f.endsWith(".rcam"));
+  const open = (f: string) => {
+    const doc = new CADDocument({ width: 1, height: 1 });
+    applyFile(doc, parseRcam(readFileSync(join(examplesDir, f), "utf-8")));
+    return doc;
+  };
+
+  test("every end-mill toolpath of every CNC example is on a tool with a flute count", () => {
+    expect(files.length).toBeGreaterThan(20);
+    const missing: string[] = [];
+    let checked = 0;
+    for (const f of files) {
+      const doc = open(f);
+      if (isLaser(doc.machineKind) || isTufting(doc.machineKind)) continue;
+      for (const op of doc.operations) {
+        if (op.toolType !== "end-mill") continue;
+        checked++;
+        const tool = op.toolId ? doc.tools.find((t) => t.id === op.toolId) : undefined;
+        if (!tool) missing.push(`${f}: "${op.name}" is on no tool`);
+        else if (tool.flutes === undefined) missing.push(`${f}: "${tool.name}" has no flute count`);
+      }
+    }
+    expect(missing).toEqual([]);
+    expect(checked).toBeGreaterThan(10);
+  });
+
+  test("the drawer example: choosing a material sets its toolpath", () => {
+    const doc = open("finger-joint-drawer.rcam");
+    const applied = applyMaterial(doc, "softwood");
+    expect(applied.ops).toHaveLength(1);
+    expect(applied.noFlutes).toEqual([]);
+    expect(applied.unlinked).toEqual([]);
+    expect(jobTool(doc, "tool-em-quarter")).toMatchObject({ feedrate: 2190, spindleSpeed: 12000, stepdown: 4.1 });
+    expect(generateGCode(doc.operations, doc)).toMatch(/S12000\b/);
+  });
+
+  test("control: an example still opens with the numbers it was written with", () => {
+    const doc = open("enclosure-lid.rcam");
+    expect(doc.material).toBeUndefined();
+    const feed = (op: CAMOperation) => (op.toolId ? jobTool(doc, op.toolId).feedrate : op.feedrate);
+    expect(doc.operations.map(feed)).toEqual([900, 900]);
   });
 });
 
@@ -427,6 +546,19 @@ describe("the controls", () => {
     expect(pushes()).toBe(1);
   });
 
+  test("a tool with no flute count: the notice says so and how to fix it", () => {
+    const doc = fingerBox("mm");
+    delete jobTool(doc, EM_6).flutes;
+    const { sel } = settings(doc);
+    pick(sel, "hardwood");
+    const toast = document.querySelector(".toast")?.textContent ?? "";
+    expect(toast).toContain("T9 6mm End Mill");
+    expect(toast).toContain("no flute count");
+    expect(toast).toContain("Load from Library");
+    // Not blamed on the table: 6 mm runs the 1/4" row once its count is known.
+    expect(toast).not.toContain("Nothing published");
+  });
+
   test("hidden on a laser", () => {
     const doc = new CADDocument({ width: 300, height: 200 });
     doc.machineKind = "laser";
@@ -492,6 +624,38 @@ describe("the controls", () => {
     expect(jobTool(doc, EM_14).spindleSpeed).toBe(10000);
     expect(note.style.display).not.toBe("none");
     expect(note.textContent).toContain('1/4" end mill');
+  });
+
+  test("a job tool with no flute count: the toolpath note says how to fix it", () => {
+    const doc = fingerBox("mm");
+    doc.material = "hardwood";
+    for (const t of doc.tools) delete t.flutes;
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    mountCamBar(host, doc);
+    const add = [...host.querySelectorAll("button.cam-add-btn")].find((b) => b.textContent?.includes("Add Toolpath"));
+    (add as HTMLButtonElement).click();
+    const note = document.querySelector('.tp-dialog [data-testid="toolpath-material-note"]') as HTMLElement;
+    expect(note.style.display).not.toBe("none");
+    expect(note.textContent).toContain("no flute count");
+    expect(note.textContent).toContain("Load from Library");
+  });
+
+  test("a second toolpath on the job's bit shows that bit's depth per pass", () => {
+    const doc = fingerBox("mm");
+    applyMaterial(doc, "plastic");
+    const last = [...doc.operations].reverse().find((o) => o.toolType === "end-mill")!;
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    mountCamBar(host, doc);
+    const add = [...host.querySelectorAll("button.cam-add-btn")].find((b) => b.textContent?.includes("Add Toolpath"));
+    (add as HTMLButtonElement).click();
+    const dialog = document.querySelector(".tp-dialog") as HTMLElement;
+    const field = [...dialog.querySelectorAll(".tp-field")].find((f) =>
+      f.querySelector("label")?.textContent?.startsWith("Stepdown"),
+    );
+    const value = Number((field!.querySelector("input") as HTMLInputElement).value);
+    expect(value).toBeCloseTo(last.toolId === EM_6 ? 0.7 : 1, 6);
   });
 
   test("control: no material, no note", () => {

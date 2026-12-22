@@ -226,7 +226,12 @@ the `stepdown` (unless a `paramExprs.stepdown` drives it). Those numbers are wha
 the file records and what is posted, so a reader that ignores `material` cuts
 exactly what the app would. A row exists for a flat `end-mill` whose `flutes` is
 1 or 2 and whose `diameter` is within 6% of 1/8" or 1/4" (so 3 mm and 6 mm are
-covered); every other tool keeps its own numbers. Pre-flight warns when an
+covered); every other tool keeps its own numbers. A tool with no `flutes` gets no
+row, with one exception: on opening a file, the app gives a tool whose `id` is one
+of its built-in end mills (`builtin-em-3175`, `builtin-em-635`, `builtin-em-3`,
+`builtin-em-6`) and whose `toolType` and `diameter` still match it the built-in's
+count (2). A `flutes` that is present but not a number is dropped, never
+replaced. Pre-flight warns when an
 operation's pass is deeper than the published `stepdown` for its tool.
 
 `machineKind` is two independent choices in one field — the **head** and the

@@ -424,6 +424,7 @@ export const ja: TranslationDictionary = {
       "other": "数式で決まる {count} 個のステップダウンはそのままです。"
     },
     "materialUncovered": "{tools} には公開値がないため、それぞれの値のままです。",
+    "materialNoFlutes": "{tools} は刃数が未設定で、公開値は刃数によって異なるため、それぞれの値のままです。工具ライブラリで刃数を設定し、そのツールパスで「ライブラリから読み込む」から読み込み直してください。",
     "materialUnlinked": {
       "other": "工具ライブラリの工具を使っていない {count} 個のツールパスは、それぞれの値のままです。"
     },
@@ -1387,7 +1388,7 @@ export const ja: TranslationDictionary = {
     "pastStartTip": "深さを、開始の深さ ({depth}) より 1 段（ステップダウン）先に設定",
     "stepdown": "ステップダウン ({unit})",
     "materialCut": "{material}：{size} のエンドミル（{flutes}）について Sienci Labs が公開している値（Regular Speed）。一般的なホビー CNC 向けの出発点です。",
-    "materialNoFlutes": "{material}：Sienci Labs の公開値を使うには、工具ライブラリでこのエンドミルの刃数を設定してください。",
+    "materialNoFlutes": "{material}：このエンドミルは刃数が未設定で、Sienci Labs の公開値は刃数によって異なります。工具ライブラリで刃数を設定し、ここで「ライブラリから読み込む」から読み込み直してください。",
     "materialNoCut": "{material}：この工具には公開値がないため、自分の値のままです。",
     "flutesCount": {
       "other": "{count} 枚刃"

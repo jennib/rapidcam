@@ -437,6 +437,7 @@ export const de: TranslationDictionary = {
       "other": "{count} Tiefenzustellungen aus einer Formel wurden beibehalten."
     },
     "materialUncovered": "Keine veröffentlichten Werte für {tools}: Sie behalten ihre eigenen Werte.",
+    "materialNoFlutes": "{tools}: keine Schneidenzahl, und die veröffentlichten Werte hängen davon ab, daher behalten sie ihre eigenen Werte. Tragen Sie in der Werkzeugbibliothek die Schneiden ein und laden Sie das Werkzeug im Werkzeugweg mit „Aus Bibliothek laden“ erneut.",
     "materialUnlinked": {
       "one": "{count} Werkzeugweg ohne Werkzeug aus der Werkzeugbibliothek behielt seine eigenen Werte.",
       "other": "{count} Werkzeugwege ohne Werkzeug aus der Werkzeugbibliothek behielten ihre eigenen Werte."
@@ -1420,7 +1421,7 @@ export const de: TranslationDictionary = {
     "pastStartTip": "Tiefe auf eine Zustellung unter der Starttiefe setzen ({depth})",
     "stepdown": "Tiefenzustellung ({unit})",
     "materialCut": "{material}: von Sienci Labs veröffentlichte Werte für einen {size}-Schaftfräser mit {flutes} (Regular Speed), ein Ausgangspunkt für eine durchschnittliche Hobby-CNC.",
-    "materialNoFlutes": "{material}: Tragen Sie in der Werkzeugbibliothek die Schneiden dieses Schaftfräsers ein, um die Werte von Sienci Labs zu verwenden.",
+    "materialNoFlutes": "{material}: Für diesen Schaftfräser ist keine Schneidenzahl angegeben, und die Werte von Sienci Labs hängen davon ab. Tragen Sie in der Werkzeugbibliothek die Schneiden ein und laden Sie ihn hier mit „Aus Bibliothek laden“ erneut.",
     "materialNoCut": "{material}: Für dieses Werkzeug ist nichts veröffentlicht, es behält seine eigenen Werte.",
     "flutesCount": {
       "one": "{count} Schneide",

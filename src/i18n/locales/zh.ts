@@ -422,6 +422,7 @@ export const zh: TranslationDictionary = {
       "other": "由公式决定的 {count} 个每次下刀深度保持不变。"
     },
     "materialUncovered": "{tools} 没有公布的数值：保留各自的数值。",
+    "materialNoFlutes": "{tools} 未设置刃数，而公布的数值取决于刃数，因此保留各自的数值。请在刀具库中设置刃数，然后在其刀路中用“从刀具库加载”重新加载。",
     "materialUnlinked": {
       "other": "{count} 条不使用刀具库刀具的刀路保留了自己的数值。"
     },
@@ -1385,7 +1386,7 @@ export const zh: TranslationDictionary = {
     "pastStartTip": "将深度设为起始深度（{depth}）再加一次下刀深度",
     "stepdown": "每次下刀深度 ({unit})",
     "materialCut": "{material}：Sienci Labs 为 {size} 平底铣刀（{flutes}）公布的数值（Regular Speed），是普通业余 CNC 的起点。",
-    "materialNoFlutes": "{material}：在刀具库中设置这把铣刀的刃数，即可使用 Sienci Labs 公布的数值。",
+    "materialNoFlutes": "{material}：这把铣刀未设置刃数，而 Sienci Labs 的数值取决于刃数。请在刀具库中设置刃数，然后在此处用“从刀具库加载”重新加载。",
     "materialNoCut": "{material}：这把刀具没有公布的数值，因此保留自己的数值。",
     "flutesCount": {
       "other": "{count} 刃"
