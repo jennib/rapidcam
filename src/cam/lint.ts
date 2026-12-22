@@ -22,6 +22,7 @@
  */
 
 import type { CADDocument } from "../model/document";
+import { runsThrough } from "../core/polygon";
 import { toAsciiGcode } from "./postprocessors/base";
 import { headOf, resolveOrigin, stockBox, stockFootprint, isLaser } from "../model/document";
 import { type Bounds, CircleEntity, type Entity, RasterImageEntity } from "../model/entities";
@@ -1993,6 +1994,25 @@ function boxesOverlap(a: Box, b: Box): boolean {
   return a.minX <= b.maxX && b.minX <= a.maxX && a.minY <= b.maxY && b.minY <= a.maxY;
 }
 
+/**
+ * Whether loop `v` is a slot of the part `outline` draws, run out past both its
+ * ends so they come out square (a T-track's): only ever pocketed, and past the
+ * part by no more than half its own width. The same measure as {@link slotOverrun},
+ * from the part's edges instead of the stock's.
+ */
+function isRunOffSlot(doc: CADDocument, outline: Vec2[][], v: { ids: string[]; verts: Vec2[] }): boolean {
+  const extent = (b: Box) => ({ min: { x: b.minX, y: b.minY }, max: { x: b.maxX, y: b.maxY } });
+  const part = extent(boxOf(outline));
+  const slot = extent(boxOf([v.verts]));
+  if (!runsThrough(part, slot)) return false;
+  const along = slot.min.x < part.min.x ? "x" : "y";
+  const across = along === "x" ? "y" : "x";
+  const over = Math.max(part.min[along] - slot.min[along], slot.max[along] - part.max[along]);
+  if (over > (slot.max[across] - slot.min[across]) / 2 + EPS) return false;
+  const cutBy = doc.operations.filter((op) => op.entityIds.some((id) => v.ids.includes(id)));
+  return cutBy.length > 0 && cutBy.every((op) => op.type === "pocket");
+}
+
 function checkProfileCollision(doc: CADDocument): LintFinding[] {
   return profileCollisionFindings(doc, doc.operations);
 }
@@ -2175,6 +2195,8 @@ function profileCollisionFindings(doc: CADDocument, ops: readonly CAMOperation[]
         // On the line the band straddles the outline, so the plate around it is
         // excused for the same reason as an inside cut's.
         if (op.side !== "outside" && enclosedBy(set.paths, v.verts)) continue;
+        // The part's own slot, run out past its edges: what the cut meets there is waste.
+        if (op.side === "outside" && isRunOffSlot(doc, set.paths, v)) continue;
         const hit = intersectPolygonSets(swept, [v.verts]);
         const area = hit.reduce((a, p) => a + polyArea(p), 0);
         if (area <= SWEEP_TOUCH_AREA) continue;

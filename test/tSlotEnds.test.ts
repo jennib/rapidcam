@@ -107,6 +107,47 @@ describe("pre-flight and the overrun", () => {
     }
   });
 
+  // The outline is cut out here, and crosses the slot's ends: it was taken for
+  // a neighbour the cut would machine away.
+  test("nor has a table smaller than its board, whose outline is cut", () => {
+    for (const tSlotLayout of [0, 1, 2, 3, 4, 5]) {
+      const doc = board();
+      table(doc, { gridWidth: 200, gridHeight: 120, tSlotLayout, tSlotSpacing: 60 });
+      expect(doc.operations.map((o) => o.type), "control: the outline is cut").toContain("profile");
+      expect(slotOp(doc).entityIds.length, "control: it has slots").toBeGreaterThan(0);
+      const found = lintGCode(generateGCode(doc.operations, doc), buildLintContext(doc));
+      expect(found.map((f) => f.message), `layout ${tSlotLayout}`).toEqual([]);
+    }
+  });
+
+  test("a shape across the outline that is not such a slot is still an error", () => {
+    const collides = (change: (doc: CADDocument, slot: RectEntity) => void) => {
+      const doc = board();
+      table(doc, { gridWidth: 200, gridHeight: 120 });
+      const slot = doc.entities.find((e) => slotOp(doc).entityIds.includes(e.id)) as RectEntity;
+      change(doc, slot);
+      return lintGCode("", buildLintContext(doc)).some((f) => f.code === "profile-collision");
+    };
+    expect(collides(() => {})).toBe(false);
+    // Nothing pockets it, so nothing says it is waste past the edge.
+    expect(collides((doc) => (doc.operations = doc.operations.filter((o) => o.type === "profile")))).toBe(true);
+    // Something else is cut from it as well.
+    expect(
+      collides((doc) => doc.operations.push({ ...slotOp(doc), id: "cut", name: "cut", type: "engrave" })),
+    ).toBe(true);
+    // Past one edge only, and past both by more than a square end needs.
+    expect(collides((_, slot) => slot.translate({ x: 15, y: 0 }))).toBe(true);
+    expect(
+      collides((doc, slot) => {
+        const b = slot.bounds();
+        const long = new RectEntity({ x: b.min.x - 20, y: b.min.y }, { x: b.max.x + 20, y: b.max.y });
+        doc.add(long);
+        slotOp(doc).entityIds = [long.id];
+        doc.remove(slot.id);
+      }),
+    ).toBe(true);
+  });
+
   /** The same pocket operation on a rectangle of our own. */
   function pocketOn(x: number, y: number, w: number, h: number): CADDocument {
     const doc = board();
