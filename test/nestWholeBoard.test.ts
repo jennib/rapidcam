@@ -19,7 +19,7 @@ import {
 } from "../src/generators/index";
 import { applyFile, serializeDoc } from "../src/io/fileio";
 import { CADDocument } from "../src/model/document";
-import { RectEntity } from "../src/model/entities";
+import { LineEntity, RectEntity } from "../src/model/entities";
 
 const RUNS_PAST = 1;
 const STOPS_AT_EDGES = 0;
@@ -182,6 +182,28 @@ describe("a table sized by the stock keeps its size when it is nested", () => {
     expect(boxOf(doc, outline)).toEqual(at);
   });
 
+  // Each keyword on its own: a table that reads one the list forgot would change
+  // size, or lose its place, the next time it is rebuilt.
+  for (const [param, expr] of [
+    ["gridWidth", "stockWidth"],
+    ["gridHeight", "stockHeight"],
+    ["gridWidth", "sheetWidth / 2"],
+    ["gridHeight", "sheetHeight / 2"],
+    ["gridWidth", "originX + 50"],
+    ["gridHeight", "originY + 15"],
+  ]) {
+    test(`${param} read from ${expr}`, () => {
+      const { doc, feature, outline } = nested({ [param]: expr }, 700, 600, (d) => {
+        d.canvas = { ...d.canvas, width: 400, height: 300 };
+        d.origin = { ...d.origin, x: "center", y: "center" };
+      });
+      expect([feature.params.gridWidth, feature.params.gridHeight], "control").toEqual([200, 150]);
+      const at = boxOf(doc, outline);
+      expect(regenerateStaleFeatures(doc)).toBe(false);
+      expect(boxOf(doc, outline)).toEqual(at);
+    });
+  }
+
   test("whatever the formula is called, or if a variable stands between", () => {
     const { doc, feature, outline } = nested(
       { gridWidth: "stock_w", gridHeight: "deep", spacingX: "pitch" },
@@ -218,5 +240,70 @@ describe("a table sized by the stock keeps its size when it is nested", () => {
     const report = applyNest(doc, scanParts(doc), [], layoutFor({ x: 0, y: 0 }, 600, 600, 50));
     expect(report.keptSize).toBe(0);
     expect(feature.paramExprs).toEqual({ thickness: "stock", jointClearance: "fit" });
+  });
+});
+
+/**
+ * A clamp is drawn over the edge of the board, on a workholding layer. It holds
+ * the parts down and is not one of them.
+ */
+describe("a clamp is in no part", () => {
+  function clamped(width: number, height: number, params: Record<string, number> = {}) {
+    const doc = board(300, 200);
+    const ids = runGenerator(
+      doc,
+      GENERATORS["spoilboard-grid"],
+      { gridWidth: width, gridHeight: height, tSlotWidth: 19.05, tSlotDepth: 9.5, tSlotLayout: 2 },
+      { createOps: true, paramExprs: { gridWidth: `stockWidth * ${width / 300}`, gridHeight: `stockHeight * ${height / 200}` } },
+    );
+    const clamp = runGenerator(doc, GENERATORS.clamp, params, { paramExprs: { along: "stockHeight / 4" } });
+    return { doc, table: ids.feature, tableIds: ids.group.entityIds, clamp: clamp.feature, clampId: clamp.group.entityIds[0] };
+  }
+
+  for (const [name, width, height, params] of [
+    ["over the edge of a whole-board table", 300, 200, {}],
+    ["over the edge of a smaller table", 270, 180, { overhang: 25, reach: 40 }],
+    ["wholly on the table", 300, 200, { overhang: 40, reach: 40 }],
+    // Big enough to hold a hole of the table, were it an outline.
+    ["round some of the table's holes", 300, 200, { overhang: 70, reach: 90, width: 90 }],
+  ] as [string, number, number, Record<string, number>][]) {
+    test(name, () => {
+      const { doc, table, tableIds, clamp, clampId } = clamped(width, height, params);
+      const [c, t] = [clampId, tableIds[0]].map((id) => doc.entities.find((e) => e.id === id)!.bounds());
+      expect(c.max.x, "control: they overlap").toBeGreaterThan(t.min.x);
+
+      const scan = scanParts(doc);
+      expect(scan.parts).toHaveLength(1);
+      expect([...scan.parts[0].entityIds].sort()).toEqual([...tableIds].sort());
+      expect(scan.loose).toEqual([clampId]);
+      expect(scan.workholding).toEqual([clampId]);
+
+      const layout = layoutFor({ x: 50, y: 60 }, 500, 400, 50);
+      const { placements } = nestParts(nestItemsOf(scan, doc), {
+        sheetW: 500,
+        sheetH: 400,
+        spacing: 7,
+        margin: 10,
+        rotations: [0],
+      });
+      const report = applyNest(doc, scan, placements, layout);
+      expect(doc.entities.find((e) => e.id === clampId)!.bounds()).toEqual(c);
+      expect(clamp.paramExprs).toEqual({ along: "stockHeight / 4" });
+      expect(table.paramExprs).toBeUndefined();
+      expect(report.keptSize).toBe(1);
+    });
+  }
+
+  test("nor is one drawn by hand round the parts, or with open lines", () => {
+    const doc = board(300, 200);
+    const layer = { ...doc.layers[0], id: "hold", name: "Fixtures", fixture: true };
+    doc.layers.push(layer);
+    const part = doc.add(new RectEntity({ x: 100, y: 100 }, { x: 200, y: 180 }));
+    const ring = doc.add(new RectEntity({ x: 80, y: 80 }, { x: 220, y: 200 }));
+    const line = doc.add(new LineEntity({ x: 110, y: 110 }, { x: 150, y: 150 }));
+    for (const e of [ring, line]) e.layerId = layer.id;
+    const scan = scanParts(doc);
+    expect(scan.parts.map((p) => p.entityIds)).toEqual([[part.id]]);
+    expect(scan.workholding).toEqual([ring.id, line.id]);
   });
 });

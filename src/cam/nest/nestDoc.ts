@@ -16,6 +16,10 @@
  * slot that runs out through both ends of a board (a T-track's) is that board's,
  * though its own corners are outside.
  *
+ * A clamp (anything on a `fixture` layer) is no part and in no part, wherever it
+ * lies: it holds the stock down, and the parts leave without it. Only a block it
+ * was made a member of takes it along, because a block is never split.
+ *
  * ## Why toolpaths survive the move
  *
  * Operations name geometry by entity id, and region references by the id-sets
@@ -74,6 +78,8 @@ export interface PartScan {
   parts: DocPart[];
   /** Geometry inside no part. It stays where it is. */
   loose: EntityId[];
+  /** Those of `loose` that are clamps, which nobody expects to be nested. */
+  workholding: EntityId[];
   /** Entities of an outline recognised as the OLD sheet, left in place. */
   sheetOutline: EntityId[];
 }
@@ -201,7 +207,10 @@ function isSheetOutline(
  */
 export function scanParts(doc: CADDocument, only?: ReadonlySet<EntityId>): PartScan {
   const ents = doc.entities.filter((e) => e.id !== ORIGIN_ENTITY_ID);
-  const outlineEnts = ents.filter((e) => isMachinable(doc, e) && (!only || only.has(e.id)));
+  const clamps = new Set(ents.filter((e) => doc.layerFor(e)?.fixture).map((e) => e.id));
+  const outlineEnts = ents.filter(
+    (e) => isMachinable(doc, e) && !clamps.has(e.id) && (!only || only.has(e.id)),
+  );
   const loops: LoopInfo[] = collectClosedLoops(outlineEnts)
     .map((loop) => ({ loop, area: signedArea(loop.verts), box: boxOf(loop.verts), parent: -1 }))
     .filter((l) => Math.abs(l.area) > 1e-6)
@@ -264,7 +273,7 @@ export function scanParts(doc: CADDocument, only?: ReadonlySet<EntityId>): PartS
     return best;
   };
   for (const e of ents) {
-    if (unitOfEnt.has(e.id) || sheetOutline.has(e.id)) continue;
+    if (unitOfEnt.has(e.id) || sheetOutline.has(e.id) || clamps.has(e.id)) continue;
     const b = e.bounds();
     let unit = containing({ x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2 });
     if (unit === null) {
@@ -347,9 +356,11 @@ export function scanParts(doc: CADDocument, only?: ReadonlySet<EntityId>): PartS
     });
   }
   const placed = new Set(parts.flatMap((p) => p.entityIds));
+  const loose = ents.filter((e) => !placed.has(e.id) && !sheetOutline.has(e.id)).map((e) => e.id);
   return {
     parts,
-    loose: ents.filter((e) => !placed.has(e.id) && !sheetOutline.has(e.id)).map((e) => e.id),
+    loose,
+    workholding: loose.filter((id) => clamps.has(id)),
     sheetOutline: [...sheetOutline],
   };
 }
