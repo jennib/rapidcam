@@ -21,6 +21,7 @@ import { layoutFor, setNestSheets } from "../cam/nest/nestSheets";
 import { getBed } from "../core/prefs";
 import { StorageKeys } from "../core/storageKeys";
 import { formatLength, parseLength } from "../core/units";
+import { regenerateStockPlacedFeatures } from "../generators/index";
 import { t, tPlural } from "../i18n";
 import { type CADDocument, stockBox } from "../model/document";
 import { busyOff, busyOn, nextPaint } from "./busy";
@@ -302,6 +303,8 @@ export function openRenestDialog(deps: RenestDeps): void {
       const layout = layoutFor({ x: stock.x, y: stock.y }, sheetW, sheetH, SHEET_GAP);
       const report = applyNest(doc, scan, res.placements, layout);
       setNestSheets(doc, layout, res.sheets);
+      // A clamp grips the stock's edge, and that has just moved.
+      regenerateStockPlacedFeatures(doc);
       deps.solve();
       if (!partsMovedRigidly(doc, report.expected)) {
         deps.undo();
@@ -322,7 +325,9 @@ export function openRenestDialog(deps: RenestDeps): void {
       if (removed > 0) notes.push(tPlural("nest.removedLinks", removed));
       if (report.removedPatterns > 0)
         notes.push(tPlural("nest.removedPatterns", report.removedPatterns));
-      if (scan.loose.length > 0) notes.push(tPlural("nest.looseStay", scan.loose.length));
+      if (report.keptSize > 0) notes.push(tPlural("nest.keptSize", report.keptSize));
+      const left = scan.loose.length - scan.workholding.length;
+      if (left > 0) notes.push(tPlural("nest.looseStay", left));
       toast(notes.join(" "), 9000);
       finish();
     } finally {

@@ -167,6 +167,32 @@ function referencedVars(expr: string, names: Set<string>): string[] {
 }
 
 /**
+ * Whether `expr` reads any of the `keywords`, itself or through the variables it
+ * names. A user variable that takes a keyword's name hides the keyword, as it
+ * does in {@link varMap}.
+ */
+export function readsKeyword(
+  expr: string,
+  variables: readonly Variable[],
+  keywords: ReadonlySet<string>,
+): boolean {
+  const byName = new Map(variables.map((v) => [v.name, v.expr]));
+  const names = new Set([...byName.keys(), ...keywords]);
+  const seen = new Set<string>();
+  const queue = [expr];
+  while (queue.length) {
+    for (const name of referencedVars(queue.pop()!, names)) {
+      if (seen.has(name)) continue;
+      seen.add(name);
+      const via = byName.get(name);
+      if (via === undefined) return true;
+      queue.push(via);
+    }
+  }
+  return false;
+}
+
+/**
  * Evaluate every variable's cached `value`, resolving variable-to-variable
  * references in dependency (topological) order. A plain length ("50mm", "1/2in",
  * or a bare number in the display unit) is parsed unit-aware; an expression that

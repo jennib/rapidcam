@@ -2725,6 +2725,10 @@ export const es: TranslationDictionary = {
       "one": "{count} patrón no pudo moverse con sus piezas, así que sus copias son ahora formas sueltas. No se borró nada.",
       "other": "{count} patrones no pudieron moverse con sus piezas, así que sus copias son ahora formas sueltas. No se borró nada."
     },
+    "keptSize": {
+      "one": "{count} pieza de Insertar tomaba su tamaño del material bruto. Ahora conserva el tamaño que tenía.",
+      "other": "{count} piezas de Insertar tomaban su tamaño del material bruto. Ahora conservan el tamaño que tenían."
+    },
     "looseStay": {
       "one": "{count} elemento fuera de toda pieza se queda donde está.",
       "other": "{count} elementos fuera de toda pieza se quedan donde están."
