@@ -28,6 +28,7 @@ import {
   runGenerator,
   stockDatum,
 } from "../generators/index";
+import { closedBox } from "../generators/closedBox";
 import { layoutParts } from "../generators/keepPlacement";
 import { sketchPreviews } from "../generators/preview";
 import {
@@ -47,6 +48,7 @@ import { makeDialogDraggable, restoreDialogPosition } from "./dialogDrag";
 import { registerModal } from "./modal";
 import { uiScaleFactor } from "./overlayPlacement";
 import { toast } from "./toast";
+import { CAM_TERMS } from "../cam/camTerms";
 import { loadLibrary } from "../cam/toolLibrary";
 import { getToolTypeLabel } from "./modelLabels";
 
@@ -82,6 +84,7 @@ export function dialogWarnings(
   specs: readonly ParamSpec[],
   params: Record<string, number>,
   doc: CADDocument,
+  laser: LaserCut = { kerf: null, pockets: false },
 ): string[] {
   const warnings: string[] = [];
 
@@ -95,21 +98,49 @@ export function dialogWarnings(
     }
   }
 
-  const fitSpec = specs.find((s) => isJointClearanceParam(s.name));
-  if (doc.isLaser && fitSpec) {
-    const clearance = params[fitSpec.name];
-    if (!clearance || clearance <= 0) {
-      warnings.push(
-        "On a laser, the beam removes ~kerf width from every edge, loosening joints — enable kerf compensation in the post settings for a snug fit.",
-      );
-    } else {
-      warnings.push(
-        "Laser kerf already loosens joints by roughly the kerf width; clearance adds to it. Prefer clearance 0 with kerf compensation enabled, or reduce clearance by the kerf.",
-      );
-    }
+  if (doc.isLaser) {
+    if (laser.pockets) warnings.push(t("generator.laserNoPockets", { name: generatorName(closedBox) }));
+    const joint = specs.some((s) => isJointClearanceParam(s.name));
+    if (joint && laser.kerf === 0)
+      warnings.push(t(laser.inToolpath ? "generator.laserNoKerfToolpath" : "generator.laserNoKerf"));
   }
 
   return warnings;
+}
+
+/** What {@link dialogWarnings} needs to know about how a laser will cut the part. */
+export interface LaserCut {
+  /**
+   * The kerf the part's cuts make up for, 0 for none. Null when there is nothing
+   * to say about it: no toolpath cuts the part yet.
+   */
+  kerf: number | null;
+  /** That kerf is an existing toolpath's, set there and not in this dialog. */
+  inToolpath?: boolean;
+  /** The generator wants a pocket, which a beam cannot stop part way down to cut. */
+  pockets: boolean;
+}
+
+/**
+ * The kerf to offer for a part inserted on a laser: what this job's cuts already
+ * use, else what was typed last time, else 0 (not known, and said so).
+ */
+export function startingKerf(doc: CADDocument): number {
+  const used = [...doc.operations].reverse().find((op) => op.type === "profile" && (op.kerfWidth ?? 0) > 0);
+  if (used?.kerfWidth) return used.kerfWidth;
+  try {
+    const last = Number(localStorage.getItem(StorageKeys.laserKerf));
+    return Number.isFinite(last) && last > 0 ? last : 0;
+  } catch {
+    return 0; // storage blocked: ask
+  }
+}
+
+/** The kerf an existing feature is cut with: its loosest cut's, or null when nothing cuts it. */
+function featureKerf(doc: CADDocument, feature: FeatureInstance): number | null {
+  const ids = new Set(doc.groups.find((g) => g.id === feature.groupId)?.entityIds ?? []);
+  const cuts = doc.operations.filter((op) => op.type === "profile" && op.entityIds.some((id) => ids.has(id)));
+  return cuts.length ? Math.min(...cuts.map((op) => op.kerfWidth ?? 0)) : null;
 }
 
 /**
@@ -124,9 +155,9 @@ export function dialogWarnings(
  * bound parameter regenerates with the stock, like every other `paramExprs`
  * entry does when a variable changes.
  *
- * Not the clearance on a laser: the beam's kerf already loosens a joint, and
- * the advice there is clearance 0 with kerf compensation (see dialogWarnings),
- * so the generator's own default stands.
+ * The clearance means the same on a laser. The beam's own width is not part of
+ * it: the cut is moved over by half the kerf, so a part comes out the size it is
+ * drawn and only the clearance is left between a finger and its slot.
  */
 export function projectBinding(
   spec: ParamSpec,
@@ -139,7 +170,7 @@ export function projectBinding(
     const mm = builtinContext(doc)[spec.follows];
     return mm === null ? null : { expr: spec.follows, mm };
   }
-  if (isJointClearanceParam(spec.name) && !doc.isLaser) return { expr: "fit", mm: doc.fitAllowance };
+  if (isJointClearanceParam(spec.name)) return { expr: "fit", mm: doc.fitAllowance };
   return null;
 }
 
@@ -448,6 +479,50 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
     body.appendChild(row);
   }
 
+  // On a laser the created cuts also need the beam's width, or every joint comes
+  // out loose by it. Only with toolpaths to put it on: an existing part's kerf is
+  // its toolpath's, and is set there.
+  let kerfInput: HTMLInputElement | null = null;
+  let kerfSeed = { text: "", mm: 0 };
+  if (opsCheck && doc.isLaser && probe.opSuggestions.some((o) => o.kind.startsWith("profile"))) {
+    const mm = startingKerf(doc);
+    kerfSeed = { mm, text: formatLength(mm, doc.displayUnit) };
+    const row = document.createElement("div");
+    row.className = "tp-field gen-kerf";
+    const label = document.createElement("label");
+    label.textContent = t("toolpath.kerf", { unit: doc.displayUnit });
+    label.title = CAM_TERMS.kerf;
+    kerfInput = document.createElement("input");
+    kerfInput.type = "text";
+    kerfInput.className = "dim";
+    kerfInput.style.width = "90px";
+    kerfInput.value = kerfSeed.text;
+    kerfInput.title = CAM_TERMS.kerf;
+    row.append(label, kerfInput);
+    body.appendChild(row);
+    kerfInput.addEventListener("input", () => {
+      window.clearTimeout(reprobeTimer);
+      reprobeTimer = window.setTimeout(reprobe, 150);
+    });
+    opsCheck.addEventListener("change", () => {
+      row.style.display = opsCheck?.checked ? "" : "none";
+      reprobe();
+    });
+  }
+  /** The kerf typed, in mm; null when the field does not hold one. */
+  const readKerf = (): number | null => {
+    if (!kerfInput) return 0;
+    const text = kerfInput.value.trim();
+    if (text === kerfSeed.text) return kerfSeed.mm; // not its own rounded display text
+    const mm = parseLength(text, doc.displayUnit);
+    return mm !== null && mm >= 0 ? mm : null;
+  };
+  const laserCut = (p: Sketch): LaserCut => ({
+    pockets: p.opSuggestions.some((o) => o.kind === "pocket"),
+    inToolpath: editing !== null,
+    kerf: editing ? featureKerf(doc, editing) : kerfInput && opsCheck?.checked ? readKerf() : null,
+  });
+
   /**
    * Best-effort params from the current field texts (invalid → declared default).
    * An untouched default is left out, so the generator answers for it.
@@ -527,7 +602,7 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
       return;
     }
     renderNotes(p.noteMessages);
-    renderWarnings(dialogWarnings(specs, effectiveParams(p), doc));
+    renderWarnings(dialogWarnings(specs, effectiveParams(p), doc, laserCut(p)));
     if (opts.onPreview) {
       if (editing) {
         const offset = gen.placement === "stock" ? { x: 0, y: 0 } : (editing.offset ?? { x: 0, y: 0 });
@@ -606,6 +681,19 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
     const read = readAll();
     if (!read) return false; // stays open, nothing committed
     const { params, paramExprs } = read;
+    const kerfWidth = kerfInput && opsCheck?.checked ? readKerf() : 0;
+    if (kerfWidth === null) {
+      flashInvalid(kerfInput!);
+      kerfInput!.focus();
+      return false;
+    }
+    if (kerfWidth > 0) {
+      try {
+        localStorage.setItem(StorageKeys.laserKerf, String(kerfWidth));
+      } catch {
+        /* storage blocked: asked again next time */
+      }
+    }
 
     pushHistory();
     if (editing) {
@@ -633,6 +721,7 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
           createOps,
           // The toolpaths cut with your tools (cam/toolPick.ts).
           library: createOps ? loadLibrary() : undefined,
+          kerfWidth,
         }),
       );
       // A toolpath nothing in the library fits keeps the generator's own cutter.

@@ -12,7 +12,9 @@
  * (a DXF of a 4×8 layout) carries no other grouping. Two outlines that share an
  * entity are one part — a line of text is one TextEntity with a loop per
  * letter, and splitting "HELLO" into five parts across two sheets would be
- * absurd. A block is never split either: its whole subtree joins the part.
+ * absurd. A block is never split either: its whole subtree joins the part. A
+ * slot that runs out through both ends of a board (a T-track's) is that board's,
+ * though its own corners are outside.
  *
  * ## Why toolpaths survive the move
  *
@@ -34,7 +36,7 @@
 
 import type { Vec2 } from "../../core/vec2";
 import { applyRotate, rotateBlock, translateBlock } from "../../core/transform";
-import { pointInPolygon } from "../../core/polygon";
+import { pointInPolygon, runsThrough } from "../../core/polygon";
 import { constraintEntityIds } from "../../model/constraints";
 import type { CADDocument, GroupDef } from "../../model/document";
 import { patternStepKeys, patternTurns, turnPattern } from "../../model/patternEngine";
@@ -100,6 +102,8 @@ function boxOf(pts: Vec2[]) {
   }
   return { x0, y0, x1, y1 };
 }
+
+const corners = (b: LoopInfo["box"]) => ({ min: { x: b.x0, y: b.y0 }, max: { x: b.x1, y: b.y1 } });
 
 const near = (a: number, b: number, tol: number) => Math.abs(a - b) <= tol;
 
@@ -191,8 +195,10 @@ export function scanParts(doc: CADDocument, only?: ReadonlySet<EntityId>): PartS
   // so the last match while walking up is the smallest.
   for (let i = 0; i < loops.length; i++) {
     const probe = loops[i].loop.verts[0];
+    const own = corners(loops[i].box);
     for (let j = 0; j < i; j++) {
       const b = loops[j].box;
+      if (runsThrough(corners(b), own)) loops[i].parent = j;
       if (probe.x < b.x0 || probe.x > b.x1 || probe.y < b.y0 || probe.y > b.y1) continue;
       if (pointInPolygon(probe, loops[j].loop.verts)) loops[i].parent = j;
     }

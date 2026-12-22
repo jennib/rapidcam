@@ -70,7 +70,7 @@ describe("a fresh insert binds to the project", () => {
   });
 
   test("each joint generator with a thickness or a clearance binds them", () => {
-    for (const id of ["finger-box", "box-joint", "sliding-box", "cabinet-shelf"]) {
+    for (const id of ["finger-box", "closed-box", "box-joint", "sliding-box", "cabinet-shelf"]) {
       const doc = plyDoc();
       doc.stockThickness = 6;
       insert(doc, id);
@@ -100,12 +100,12 @@ describe("a fresh insert binds to the project", () => {
     expect((length.querySelector(".gen-range-hint") as HTMLElement).style.display).toBe("");
   });
 
-  test("on a laser the clearance keeps the generator's own default", () => {
+  test("on a laser too: the kerf is the toolpath's, the clearance is the fit", () => {
     const doc = plyDoc("laser");
     insert(doc, "finger-box");
     const f = doc.features[0];
-    expect(f.paramExprs).toEqual({ thickness: "stock" });
-    expect(f.params.jointClearance).toBe(0);
+    expect(f.paramExprs).toEqual({ thickness: "stock", jointClearance: "fit" });
+    expect(f.params.jointClearance).toBe(0.2);
   });
 
   test("editing a feature keeps what it stored, and binds nothing new", () => {

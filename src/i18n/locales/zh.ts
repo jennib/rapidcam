@@ -1060,7 +1060,10 @@ export const zh: TranslationDictionary = {
     "exprValue": "= {value}",
     "fromProject": "= {value}（项目设置）",
     "lostGeometry": "“{name}”丢失了几何图形 — 请重新指定或删除它。",
-    "toolNotInLibrary": "您的刀具库中没有合适的刀具，因此这些刀路使用生成器尺寸的刀具：{list}。请把合适的刀具加入刀具库，或在刀路中选择一把。"
+    "toolNotInLibrary": "您的刀具库中没有合适的刀具，因此这些刀路使用生成器尺寸的刀具：{list}。请把合适的刀具加入刀具库，或在刀路中选择一把。",
+    "laserNoKerf": "没有切缝宽度，光束本身的宽度会让每个接合都变松。请切一个测试方块，量出它比图纸小多少，并把该值填在这里。",
+    "laserNoKerfToolpath": "切割此零件的刀路没有切缝宽度，光束本身的宽度会让每个接合都变松。请在该刀路中设置切缝宽度。",
+    "laserNoPockets": "此零件带有槽或型腔，激光无法只切到一半深度，因此不会为它们创建刀路。“{name}”是没有槽的盒子。"
   },
   "plugins": {
     "menuItem": "插件…",
@@ -2827,6 +2830,30 @@ export const zh: TranslationDictionary = {
         }
       }
     },
+    "closed-box": {
+      "name": "带盖盒子",
+      "description": "每条边都用指接的盒子，包括盖板和底板。没有槽，因此激光和雕刻机都能切割。",
+      "params": {
+        "length": "长度 (X)",
+        "width": "宽度 (Y)",
+        "height": "高度 (Z)",
+        "sizeMode": "尺寸指的是",
+        "lid": "顶部",
+        "thickness": "材料厚度",
+        "fingerWidth": "指接齿宽度",
+        "jointClearance": "接缝间隙"
+      },
+      "choices": {
+        "sizeMode": {
+          "0": "外部",
+          "1": "内部"
+        },
+        "lid": {
+          "0": "敞开",
+          "1": "封闭"
+        }
+      }
+    },
     "clamp": {
       "name": "压板",
       "description": "靠在毛坯一边的压板，位于装夹图层上，刀路会自动避开它。",
@@ -2992,7 +3019,8 @@ export const zh: TranslationDictionary = {
         "tSlotLayout": "T 型槽走向",
         "tSlotSpacing": "T 型槽间距",
         "tSlotInset": "边缘到 T 型槽中心",
-        "tSlotDepth": "T 型槽深度"
+        "tSlotDepth": "T 型槽深度",
+        "tSlotEnds": "T 型槽两端"
       },
       "choices": {
         "holeFor": {
@@ -3015,6 +3043,10 @@ export const zh: TranslationDictionary = {
           "3": "沿后边一条",
           "4": "沿左边一条",
           "5": "沿右边一条"
+        },
+        "tSlotEnds": {
+          "0": "止于板边",
+          "1": "切出板外"
         },
         "stagger": {
           "0": "标准正交网格",
@@ -3060,6 +3092,7 @@ export const zh: TranslationDictionary = {
       "one": "已省略 T 型槽经过处的 {count} 个孔。",
       "other": "已省略 T 型槽经过处的 {count} 个孔。"
     },
+    "spoilboardSlotEnds": "T 型槽超出板边 {past}，这样刀具能为滑轨留下方正的端口。请让压板避开这些位置。",
     "spoilboardWholeBoard": "台面就是整块板，因此不切割其外轮廓。",
     "spoilboardMarginTooLarge": "边距对网格尺寸来说太大 — 已省略孔阵列。",
     "trayWallTooLarge": "外围壁厚对托盘尺寸来说太大 — 已省略格位。",

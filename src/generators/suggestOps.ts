@@ -38,7 +38,7 @@ import {
   pickLibraryTool,
   toolNumberInJob,
 } from "../cam/toolPick";
-import { refsFromSeeds, seedsFromEntityIds } from "../cam/regions";
+import { loopsAreWholeRegions, refsFromSeeds, seedsFromEntityIds } from "../cam/regions";
 import { tabWidthFor } from "../cam/tabs";
 import { uniqueId } from "../model/ids";
 import type { OpSuggestion, Sketch } from "./sketch";
@@ -139,6 +139,11 @@ export interface BuildOpOptions {
   library?: readonly ToolDef[];
   /** A test only the caller can make, e.g. whether a cutter that wide gets into a hole at all. */
   fits?: (diameter: number) => boolean;
+  /**
+   * On a laser: how wide the beam cuts, in mm. A cut follows its outline half of
+   * this to the waste side, so the part comes out the size it was drawn.
+   */
+  kerfWidth?: number;
   /** Cut with this type of tool rather than the one `spec.kind` implies: lettering is V-carved. */
   toolType?: ToolType;
 }
@@ -197,6 +202,7 @@ export function buildOp(
       spindleSpeed: 0,
       laserPower: DEFAULTS.laserPower,
       laserPasses: DEFAULTS.laserPasses,
+      ...(opts.kerfWidth && spec.kind !== "engrave" ? { kerfWidth: opts.kerfWidth } : {}),
     };
   }
 
@@ -234,8 +240,10 @@ export function buildOp(
       // Seed a parametric region inside each target loop (matches how the
       // cam bar stores pockets); entityIds are kept alongside as the legacy
       // fallback and for highlighting.
+      // Not when a target runs out through another outline (a T-track slot past
+      // the board's edge): a region would stop at that edge.
       const ids = new Set(op.entityIds);
-      op.regions = refsFromSeeds(doc, seedsFromEntityIds(doc, ids, new Set()));
+      if (loopsAreWholeRegions(doc, ids)) op.regions = refsFromSeeds(doc, seedsFromEntityIds(doc, ids, new Set()));
       break;
     }
     case "engrave":
@@ -287,6 +295,7 @@ export function buildSuggestedOps(
   doc: CADDocument,
   sketch: Sketch,
   library?: readonly ToolDef[],
+  kerfWidth?: number,
 ): CAMOperation[] {
   const ops: CAMOperation[] = [];
   for (const spec of sketch.opSuggestions) {
@@ -294,7 +303,7 @@ export function buildSuggestedOps(
       doc,
       spec,
       spec.targets.map((t) => t.id),
-      { library },
+      { library, kerfWidth },
     );
     if (op) ops.push(op);
   }

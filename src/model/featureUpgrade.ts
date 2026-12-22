@@ -22,6 +22,11 @@
  *   still drops in. Geometry already in the file is untouched until the feature
  *   is rebuilt.
  * - cabinet-shelf: it always meant the total, so its parameter is only renamed.
+ *
+ * A spoilboard's T-track slots used to stop at the board's edges and now run
+ * past them unless told not to. A cut that leaves the board is not something to
+ * add to a saved job, where a clamp may stand, so a table saved with slots and
+ * no `tSlotEnds` is given the answer it was drawn with.
  */
 import type { FeatureInstance } from "./document";
 
@@ -34,8 +39,12 @@ const PER_FACE = new Set(["finger-box", "box-joint", "sliding-box"]);
 /** Generators whose `clearance` was already the total. */
 const TOTAL = new Set(["cabinet-shelf"]);
 
-/** `f` with a legacy `clearance` rewritten as `jointClearance`; `f` itself when there is none. */
+/** `f` with its older parameters brought up to date (above); `f` itself when there are none. */
 export function upgradeFeatureParams(f: FeatureInstance): FeatureInstance {
+  if (f.generatorId === "spoilboard-grid") {
+    const hasSlots = f.params.tSlotWidth > 0 || f.paramExprs?.tSlotWidth !== undefined;
+    return hasSlots && !("tSlotEnds" in f.params) ? { ...f, params: { ...f.params, tSlotEnds: 0 } } : f;
+  }
   const perFace = PER_FACE.has(f.generatorId);
   if (!perFace && !TOTAL.has(f.generatorId)) return f;
   const hasValue = LEGACY in f.params;

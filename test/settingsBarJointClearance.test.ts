@@ -72,13 +72,11 @@ test("a negative or unreadable entry changes nothing and puts the value back", (
   expect(input(host).value).toBe("0.10");
 });
 
-test("hidden where nothing follows it: a laser, a tufting frame", () => {
-  for (const kind of ["laser", "tufting"] as const) {
+// A laser's box joints follow it too: the kerf is made up for by the toolpath.
+test("shown on a router and a laser, hidden on a tufting frame, which has no joints", () => {
+  for (const [kind, display] of [["mill", ""], ["laser", ""], ["tufting", "none"]] as const) {
     const doc = new CADDocument({ width: 300, height: 200 });
     doc.machineKind = kind;
-    const { host } = render(doc);
-    expect(group(host, "Joint clearance").style.display, kind).toBe("none");
+    expect(group(render(doc).host, "Joint clearance").style.display, kind).toBe(display);
   }
-  const mill = new CADDocument({ width: 300, height: 200 });
-  expect(group(render(mill).host, "Joint clearance").style.display).toBe("");
 });

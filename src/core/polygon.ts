@@ -77,3 +77,20 @@ export function rectInsidePolygon(b: Box, poly: Vec2[]): boolean {
   }
   return true;
 }
+
+interface Extent {
+  readonly min: Vec2;
+  readonly max: Vec2;
+}
+
+/**
+ * Whether box `b` is a slot cut out through the piece `a` outlines (a T-track's):
+ * inside it one way, past both its ends the other, and the smaller of the two.
+ * Such a slot belongs to that piece though its corners lie outside it.
+ */
+export function runsThrough(a: Extent, b: Extent): boolean {
+  const within = (k: "x" | "y") => a.min[k] <= b.min[k] + 1e-6 && a.max[k] >= b.max[k] - 1e-6;
+  const crosses = (k: "x" | "y") => b.min[k] < a.min[k] && b.max[k] > a.max[k];
+  const size = (r: Extent) => (r.max.x - r.min.x) * (r.max.y - r.min.y);
+  return ((within("x") && crosses("y")) || (within("y") && crosses("x"))) && size(b) < size(a);
+}

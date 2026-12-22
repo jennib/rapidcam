@@ -139,6 +139,9 @@ export const StorageKeys = {
   /** Last dragged position of the Insert (generator) parameter dialogs, shared by
    *  all of them: one floating panel, wherever the person keeps it. */
   generatorDialogPosition: "rcam:generator-dialog-position",
+  /** Laser: the kerf width (mm) last typed into an Insert dialog, offered the next
+   *  time. It is a property of the machine and the sheet, so it outlives the design. */
+  laserKerf: "rcam:laser-kerf",
   /** Which toolpath-dialog sections have their advanced rows expanded, as a JSON
    *  array of section keys. Sticky because it describes how much CAM the PERSON
    *  wants to see, the same kind of preference as `uiScale` — someone who opens

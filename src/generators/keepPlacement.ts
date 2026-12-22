@@ -33,6 +33,7 @@
  * generator's layout as before. That is the old behaviour, not a new failure.
  */
 
+import { runsThrough } from "../core/polygon";
 import { applyRotate } from "../core/transform";
 import type { Vec2 } from "../core/vec2";
 import type { Bounds, Entity } from "../model/entities";
@@ -75,10 +76,13 @@ const contains = (a: Bounds, b: Bounds): boolean =>
   a.max.x >= b.max.x - 1e-6 &&
   a.max.y >= b.max.y - 1e-6;
 
+/** Whether `b` belongs to the part `a` outlines: drawn inside it, or a slot that runs out through its edges. */
+const holds = (a: Bounds, b: Bounds): boolean => contains(a, b) || runsThrough(a, b);
+
 /**
- * Split a generator's output into parts: an entity whose bounds sit inside no
- * other entity's is a part's outline, and every entity belongs to the first
- * outline whose bounds hold it. A generator lays its parts out apart from each
+ * Split a generator's output into parts: an entity that no other entity holds
+ * is a part's outline, and every entity belongs to the first outline that
+ * holds it. A generator lays its parts out apart from each
  * other, so bounds are enough to tell them apart.
  */
 export function layoutParts(entities: readonly Entity[]): LayoutPart[] {
@@ -86,13 +90,13 @@ export function layoutParts(entities: readonly Entity[]): LayoutPart[] {
   const outlines: number[] = [];
   boxes.forEach((b, i) => {
     const inside = boxes.some(
-      (o, j) => j !== i && contains(o, b) && (!contains(b, o) || j < i),
+      (o, j) => j !== i && holds(o, b) && (!holds(b, o) || j < i),
     );
     if (!inside) outlines.push(i);
   });
   const parts = outlines.map((outline) => ({ outline, members: [] as number[] }));
   boxes.forEach((b, i) => {
-    const part = parts.find((p) => contains(boxes[p.outline], b));
+    const part = parts.find((p) => holds(boxes[p.outline], b));
     part?.members.push(i);
   });
   return parts;

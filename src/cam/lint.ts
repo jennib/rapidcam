@@ -22,7 +22,8 @@
  */
 
 import type { CADDocument } from "../model/document";
-import { headOf, resolveOrigin, stockFootprint, isLaser } from "../model/document";
+import { toAsciiGcode } from "./postprocessors/base";
+import { headOf, resolveOrigin, stockBox, stockFootprint, isLaser } from "../model/document";
 import { type Bounds, CircleEntity, type Entity, RasterImageEntity } from "../model/entities";
 import {
   type CAMOperation,
@@ -266,6 +267,9 @@ function checkRapidThroughStock(moves: Move[], ctx: LintContext): LintFinding | 
  * A part that genuinely hangs off the board still trips the check: its cut runs
  * the overhang PLUS the radius past the edge.
  *
+ * A slot drawn right across the board and out past both edges (a T-track's, so
+ * its ends come out square) is cut that far on purpose: see {@link slotOverrun}.
+ *
  * Mill only. A laser's beam has no radius to speak of and its bounds are
  * checked on every move; tufting has its own program linter.
  */
@@ -279,10 +283,43 @@ export function edgeAllowances(doc: CADDocument): Map<string, number> {
     const allowance =
       Math.max(0, op.diameter || 0) / 2 + Math.max(lead(op.leadIn), lead(op.leadOut));
     // Two toolpaths can share a name; the program only says which name a move is
-    // under, so take the larger allowance rather than guess.
-    out.set(op.name, Math.max(out.get(op.name) ?? 0, allowance));
+    // under, so take the larger allowance rather than guess. Under the name as
+    // the program spells it: "Box panels — Profile" is written with a hyphen.
+    const name = toAsciiGcode(op.name);
+    const past = op.type === "pocket" ? slotOverrun(doc, op) - Math.max(0, op.diameter || 0) / 2 : 0;
+    out.set(name, Math.max(out.get(name) ?? 0, allowance, past));
   }
   return out;
+}
+
+/**
+ * How far past the stock (mm) a pocket's slots run, when they do so on purpose:
+ * out through BOTH opposite edges, by no more than half their width at either.
+ * That much is what a round bit needs to leave square ends. 0 for anything else
+ * that leaves the stock, a pocket hanging off one side above all, so it is still
+ * reported; one such shape among the slots and none of them is excused.
+ */
+function slotOverrun(doc: CADDocument, op: CAMOperation): number {
+  if (doc.isRotary) return 0;
+  const s = stockBox(doc);
+  const ids = new Set(op.entityIds);
+  let most = 0;
+  for (const e of doc.entities) {
+    if (!ids.has(e.id)) continue;
+    const b = e.bounds();
+    const west = s.x - b.min.x;
+    const east = b.max.x - (s.x + s.width);
+    const south = s.y - b.min.y;
+    const north = b.max.y - (s.y + s.height);
+    const over = Math.max(west, east, south, north);
+    if (over <= EPS) continue;
+    const alongX = west > EPS && east > EPS && south <= EPS && north <= EPS;
+    const alongY = south > EPS && north > EPS && west <= EPS && east <= EPS;
+    const width = alongX ? b.max.y - b.min.y : b.max.x - b.min.x;
+    if (!(alongX || alongY) || over > width / 2 + EPS) return 0;
+    most = Math.max(most, over);
+  }
+  return most;
 }
 
 /**

@@ -1081,7 +1081,10 @@ export const en = {
     "exprValue": "= {value}",
     "fromProject": "= {value} (Project Settings)",
     "lostGeometry": "\"{name}\" lost its geometry — reassign or delete it.",
-    "toolNotInLibrary": "No tool in your library fits, so these toolpaths use a bit of the generator's size: {list}. Add a tool that fits to your library, or pick one in the toolpath."
+    "toolNotInLibrary": "No tool in your library fits, so these toolpaths use a bit of the generator's size: {list}. Add a tool that fits to your library, or pick one in the toolpath.",
+    "laserNoKerf": "No kerf width, so the beam's own width loosens every joint. Cut a test square, measure how much smaller than drawn it came out, and type that here.",
+    "laserNoKerfToolpath": "The toolpath that cuts this has no kerf width, so the beam's own width loosens every joint. Set Kerf width in that toolpath.",
+    "laserNoPockets": "This part has grooves or pockets, which a laser cannot cut part way through, so they get no toolpath. {name} is a box with none."
   },
   "plugins": {
     "menuItem": "Plugins…",
@@ -2894,6 +2897,30 @@ export const en = {
         }
       }
     },
+    "closed-box": {
+      "name": "Closed Box",
+      "description": "A box with finger joints on every edge, lid and bottom included. No grooves, so a laser can cut it as well as a router.",
+      "params": {
+        "length": "Length (X)",
+        "width": "Width (Y)",
+        "height": "Height (Z)",
+        "sizeMode": "Sizes are for the",
+        "lid": "Top",
+        "thickness": "Material thickness",
+        "fingerWidth": "Finger width",
+        "jointClearance": "Joint clearance"
+      },
+      "choices": {
+        "sizeMode": {
+          "0": "Outside",
+          "1": "Inside"
+        },
+        "lid": {
+          "0": "Open",
+          "1": "Closed"
+        }
+      }
+    },
     "clamp": {
       "name": "Clamp",
       "description": "A hold-down clamp placed against an edge of the blank, on the workholding layer so toolpaths keep clear of it.",
@@ -3059,7 +3086,8 @@ export const en = {
         "tSlotLayout": "T-tracks run",
         "tSlotSpacing": "T-track spacing",
         "tSlotInset": "Edge to T-track centre",
-        "tSlotDepth": "T-track depth"
+        "tSlotDepth": "T-track depth",
+        "tSlotEnds": "T-track ends"
       },
       "choices": {
         "holeFor": {
@@ -3082,6 +3110,10 @@ export const en = {
           "3": "One along the back edge",
           "4": "One along the left edge",
           "5": "One along the right edge"
+        },
+        "tSlotEnds": {
+          "0": "Stop at its edges",
+          "1": "Run off the board"
         },
         "stagger": {
           "0": "Standard orthogonal grid",
@@ -3128,6 +3160,7 @@ export const en = {
       "one": "{count} hole is left out where a T-track runs.",
       "other": "{count} holes are left out where a T-track runs."
     },
+    "spoilboardSlotEnds": "The T-track slots run {past} past the edges, so the bit leaves square ends for the track. Keep clamps clear of them.",
     "spoilboardWholeBoard": "The table is the whole board, so its outline is not cut.",
     "spoilboardMarginTooLarge": "Margin is too large for the grid dimensions — hole array omitted.",
     "trayWallTooLarge": "Perimeter wall thickness is too large for the tray size — pockets omitted.",

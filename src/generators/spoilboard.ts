@@ -18,6 +18,9 @@ import type { Handle } from "./sketch";
 /** Where the T-tracks run. Persisted: append, never renumber. */
 const TRACK = { acrossY: 0, acrossX: 1, front: 2, back: 3, left: 4, right: 5 } as const;
 
+/** What a T-track slot does at the table's edges. Persisted, as above. */
+const ENDS = { closed: 0, open: 1 } as const;
+
 export const spoilboard: Generator = {
   id: "spoilboard-grid",
   name: "Spoilboard / Fixture Grid",
@@ -117,6 +120,20 @@ export const spoilboard: Generator = {
       ? s.param("tSlotDepth", 10, { unit: "len", min: 0, label: "T-track depth" })
       : 0;
 
+    const openEnds =
+      hasTrack &&
+      s.param("tSlotEnds", ENDS.open, {
+        choices: [
+          { value: ENDS.open, label: "Run off the board" },
+          { value: ENDS.closed, label: "Stop at its edges" },
+        ],
+        label: "T-track ends",
+      }) === ENDS.open;
+    // A round bit that stops at the board's edge leaves the slot's corners round,
+    // and a square-ended track will not go in. Half the slot's width past the
+    // edge clears them for any bit that fits the slot.
+    const pastEdge = openEnds ? tSlotWidth / 2 : 0;
+
     const halfW = gridWidth / 2;
     const halfH = gridHeight / 2;
 
@@ -199,7 +216,7 @@ export const spoilboard: Generator = {
       });
     }
 
-    // T-track slots, each the whole length or width of the table.
+    // T-track slots, each the whole length or width of the table, or past it.
     const tSlots: Handle[] = [];
     if (hasTrack && tSlotDepth > 0) {
       s.layer("T-Slots", "#f59e0b");
@@ -208,11 +225,17 @@ export const spoilboard: Generator = {
         s.key(`tslot-${i}`);
         tSlots.push(
           alongX
-            ? s.rect({ x: -halfW, y: lo }, { w: gridWidth, h: tSlotWidth })
-            : s.rect({ x: lo, y: -halfH }, { w: tSlotWidth, h: gridHeight }),
+            ? s.rect({ x: -halfW - pastEdge, y: lo }, { w: gridWidth + 2 * pastEdge, h: tSlotWidth })
+            : s.rect({ x: lo, y: -halfH - pastEdge }, { w: tSlotWidth, h: gridHeight + 2 * pastEdge }),
         );
       });
       s.layer();
+      if (openEnds && tSlots.length > 0) {
+        s.note(
+          `The T-track slots run ${s.len(pastEdge)} past the edges, so the bit leaves square ends for the track. Keep clamps clear of them.`,
+          { key: "spoilboardSlotEnds", params: { past: s.len(pastEdge) } },
+        );
+      }
     }
 
     if (counterbores.length > 0) {

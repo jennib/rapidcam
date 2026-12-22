@@ -214,6 +214,31 @@ export function seedsFromEntityIds(
 }
 
 /**
+ * Whether every loop drawn by `ids` can be stored as a {@link RegionRef} and still
+ * mean all of itself. A ref names the loops AROUND a face and is rebuilt as their
+ * intersection, so a slot that runs out through a board's edge would come back
+ * cut off at that edge. Such a pocket has to go by its entities instead.
+ */
+export function loopsAreWholeRegions(doc: CADDocument, ids: ReadonlySet<string>): boolean {
+  const loops = collectClosedLoops(doc.entities);
+  const extent = (v: readonly Vec2[]) => {
+    const xs = v.map((p) => p.x);
+    const ys = v.map((p) => p.y);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  };
+  return loops
+    .filter((L) => L.ids.every((id) => ids.has(id)))
+    .every((L) => {
+      const p = interiorPoint(L.verts);
+      const face = p && regionAtPoint(p, loops);
+      if (!face) return false;
+      const whole = extent(L.verts);
+      // Clipping rounds to hundredths of a millimetre.
+      return extent(face.outer).every((v, i) => Math.abs(v - whole[i]) < 0.05);
+    });
+}
+
+/**
  * Convert transient edit-time seed points (valid against the current, static
  * geometry) into parametric region refs for storage.
  */
