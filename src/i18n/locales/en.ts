@@ -2670,6 +2670,12 @@ export const en = {
       "other": "{count} parts grew with your change and now crowd a neighbour or run past the stock."
     },
     "outgrownHint": "Nest the parts again to make room for them.",
+    "offStock": {
+      "one": "{count} part does not fit on the stock.",
+      "other": "{count} parts do not fit on the stock."
+    },
+    "offStockHint": "Nest can turn parts and use more than one sheet. Or make the stock bigger.",
+    "nestParts": "Nest parts…",
     "badInput": "Enter a sheet size, a gap and a margin.",
     "noneFit": "No part fits that sheet. Check the size and the margin.",
     "verifyFailed": "The nest failed its spacing check, so nothing was moved. Please report this file.",
@@ -2876,9 +2882,16 @@ export const en = {
         "length": "Length (X)",
         "width": "Width (Y)",
         "height": "Height (Z)",
+        "sizeMode": "Sizes are for the",
         "thickness": "Material thickness",
         "fingerWidth": "Finger width",
         "jointClearance": "Joint clearance"
+      },
+      "choices": {
+        "sizeMode": {
+          "0": "Outside",
+          "1": "Inside"
+        }
       }
     },
     "clamp": {
@@ -2964,9 +2977,10 @@ export const en = {
       "name": "Sliding-Lid Box",
       "description": "A 6-panel gift box with finger-jointed corners, bottom groove, and a sliding lid with thumb pull.",
       "params": {
-        "length": "Internal length",
-        "width": "Internal width",
-        "height": "Internal height",
+        "length": "Length",
+        "width": "Width",
+        "height": "Height",
+        "sizeMode": "Sizes are for the",
         "thickness": "Material thickness",
         "fingerW": "Finger comb width",
         "jointClearance": "Joint clearance",
@@ -2974,6 +2988,10 @@ export const en = {
         "thumbPull": "Thumb pull style"
       },
       "choices": {
+        "sizeMode": {
+          "0": "Outside",
+          "1": "Inside"
+        },
         "thumbPull": {
           "0": "None",
           "1": "Finger hole",
@@ -2990,6 +3008,8 @@ export const en = {
         "thickness": "Material thickness",
         "jointClearance": "Joint clearance",
         "shelfCount": "Interior shelves",
+        "shelfPlacement": "Shelf heights",
+        "shelfAt": "Shelf {n}: bottom edge to its centre",
         "shelfWidth": "Shelf width span",
         "dadoDepth": "Dado pocket depth",
         "blindDado": "Dado style",
@@ -2997,6 +3017,10 @@ export const en = {
         "topBottomRabbet": "Top/bottom joint"
       },
       "choices": {
+        "shelfPlacement": {
+          "0": "Evenly spaced",
+          "1": "At heights I set"
+        },
         "blindDado": {
           "0": "Through dado (full depth)",
           "1": "Blind dado (front inset stop)"
@@ -3026,15 +3050,39 @@ export const en = {
         "spacingX": "Hole spacing X",
         "spacingY": "Hole spacing Y",
         "margin": "Border margin",
+        "holeFor": "Holes are for",
         "holeDiameter": "Through hole Ø",
         "counterboreDiameter": "Counterbore Ø (0 = none)",
         "counterboreDepth": "Counterbore depth",
         "stagger": "Hole arrangement",
         "tSlotWidth": "T-track slot width (0 = none)",
+        "tSlotLayout": "T-tracks run",
         "tSlotSpacing": "T-track spacing",
+        "tSlotInset": "Edge to T-track centre",
         "tSlotDepth": "T-track depth"
       },
       "choices": {
+        "holeFor": {
+          "0": "Custom size",
+          "1": "M4 screw-in insert, 5.95 mm hole",
+          "2": "M6 screw-in insert, 9.13 mm hole",
+          "3": "M8 screw-in insert, 11.11 mm hole",
+          "4": "#10 screw-in insert, 9/32 in hole",
+          "5": "1/4-20 screw-in insert, 23/64 in hole",
+          "6": "5/16-18 screw-in insert, 7/16 in hole",
+          "7": "M6 tee nut, 7.9 mm hole",
+          "8": "M8 tee nut, 10.2 mm hole",
+          "9": "1/4-20 tee nut, 5/16 in hole",
+          "10": "5/16-18 tee nut, 3/8 in hole"
+        },
+        "tSlotLayout": {
+          "0": "Front to back, repeated",
+          "1": "Side to side, repeated",
+          "2": "One along the front edge",
+          "3": "One along the back edge",
+          "4": "One along the left edge",
+          "5": "One along the right edge"
+        },
         "stagger": {
           "0": "Standard orthogonal grid",
           "1": "Staggered / Isometric grid"
@@ -3071,6 +3119,16 @@ export const en = {
     "hingeMarginTooLarge": "Border margin is too large for the hinge dimensions — hinge cuts omitted.",
     "panelPocket": "Inner panel is a pocket; the outer edge is a through profile cut.",
     "panelInsetTooLarge": "Panel inset is too large for the panel size — inner panel omitted.",
+    "boxSizes": "Inside: {inside}. Outside: {outside}.",
+    "boxNoRoom": "The boards are too thick for a box this small: there is no room inside.",
+    "shelfOpenings": "Clear heights, bottom to top: {list}.",
+    "shelfOverlap": "Two shelves are in the same place, or one runs into the top or bottom.",
+    "hardwareHole": "Holes are {hole}. Makers differ: check the packet, and choose Custom size if yours asks for another.",
+    "spoilboardHolesInTrack": {
+      "one": "{count} hole is left out where a T-track runs.",
+      "other": "{count} holes are left out where a T-track runs."
+    },
+    "spoilboardWholeBoard": "The table is the whole board, so its outline is not cut.",
     "spoilboardMarginTooLarge": "Margin is too large for the grid dimensions — hole array omitted.",
     "trayWallTooLarge": "Perimeter wall thickness is too large for the tray size — pockets omitted.",
     "trayDivider": "Divider thickness is too wide for {n} pockets."

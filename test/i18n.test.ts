@@ -1421,12 +1421,12 @@ describe("G-code block picker", () => {
 
 describe("generator text", () => {
   it("the English dictionary matches every generator's own name, description, labels and choices", async () => {
-    const { GENERATORS, stockDatum } = await import("../src/generators/index");
-    const { Sketch } = await import("../src/generators/sketch");
+    const { allParams, GENERATORS } = await import("../src/generators/index");
     const dict = en.generators as Record<string, Record<string, unknown>>;
     const doc = new CADDocument({ width: 600, height: 400 }, "mm");
     const gens = Object.values(GENERATORS);
     expect(gens.length, "control").toBeGreaterThan(5);
+    const fields = new Set<string>();
     for (const g of gens) {
       const d = dict[g.id] as {
         name: string;
@@ -1437,15 +1437,18 @@ describe("generator text", () => {
       expect(d, g.id).toBeTruthy();
       expect(d.name, `${g.id}.name`).toBe(g.name);
       expect(d.description, `${g.id}.description`).toBe(g.description);
-      const s = new Sketch({ params: {}, flatten: () => [], stock: stockDatum(doc), displayUnit: "mm" });
-      g.build(s);
-      for (const p of s.params) {
-        expect(d.params[p.name], `${g.id}.params.${p.name}`).toBe(p.label ?? p.name);
+      // Every field it can ask for, not only those of its default build.
+      for (const p of allParams(doc, g)) {
+        const words = d.params[p.labelKey ?? p.name]?.replace(/\{(\w+)\}/g, (_, k) => String(p.labelParams?.[k]));
+        expect(words, `${g.id}.params.${p.name}`).toBe(p.label ?? p.name);
+        fields.add(p.name);
         for (const c of p.choices ?? []) {
           expect(d.choices?.[p.name]?.[String(c.value)], `${g.id}.choices.${p.name}.${c.value}`).toBe(c.label);
         }
       }
     }
+    // Control: fields that only appear once another is answered were among them.
+    for (const f of ["shelfAt1", "tSlotInset", "holeDiameter"]) expect(fields, f).toContain(f);
   });
 });
 
@@ -1474,6 +1477,12 @@ describe("generator notes", () => {
       ["finger-box", { jointClearance: 0.2 }],
       ["clamp", {}],
       ["box-joint", { fingers: 5, jointClearance: 0.1 }],
+      ["finger-box", { length: 60, width: 60, thickness: 40 }],
+      ["sliding-box", {}],
+      ["cabinet-shelf", {}],
+      ["cabinet-shelf", { shelfPlacement: 1, shelfAt1: 200, shelfAt2: 201 }],
+      ["spoilboard-grid", { tSlotWidth: 19 }],
+      ["spoilboard-grid", { tSlotWidth: 19, tSlotLayout: 2, gridWidth: 600, gridHeight: 400 }],
     ];
     let seen = 0;
     for (const [id, params] of cases) {

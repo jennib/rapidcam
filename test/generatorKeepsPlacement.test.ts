@@ -33,12 +33,12 @@ import { buildLintContext, lintGCode } from "../src/cam/lint";
 const layout: SheetLayout = { origin: { x: 0, y: 0 }, sheetW: 1219, sheetH: 610, gap: 50 };
 const BOX = { length: 300, width: 200, height: 120, thickness: 17.6, fingerWidth: 25, jointClearance: 0.2 };
 
-function boxDoc() {
+function boxDoc(params = BOX, paramExprs: Record<string, string> = { thickness: "stock" }) {
   const doc = new CADDocument({ width: 1300, height: 1300 });
   doc.stockThickness = 17.6;
   doc.stockRect = { x: 0, y: 0, width: 1219, height: 610 };
-  const { feature } = runGenerator(doc, GENERATORS["finger-box"], BOX, {
-    paramExprs: { thickness: "stock" },
+  const { feature } = runGenerator(doc, GENERATORS["finger-box"], params, {
+    paramExprs,
     createOps: true,
   });
   return { doc, feature };
@@ -184,14 +184,18 @@ describe("a nested generator part rebuilds where the nest put it", () => {
     expect(collisions().length).toBeGreaterThan(0);
   });
 
-  test("the control: without the nest, a rebuild is the fresh layout itself", () => {
+  test("the control: without the nest, a rebuild is what a fresh insert would be", () => {
     const { doc, feature } = boxDoc();
     regenerateFeature(doc, feature.id, { thickness: 12.1 });
-    const fresh = freshLayout({ ...BOX, thickness: 12.1 }, feature.offset ?? { x: 0, y: 0 });
+    const other = boxDoc({ ...BOX, thickness: 12.1 }, {});
+    let compared = 0;
     for (const [key, id] of Object.entries(feature.keyIds ?? {})) {
       const got = doc.entities.find((e) => e.id === id)!;
-      expect(pts(got)).toEqual(pts(fresh.get(key)!));
+      const want = other.doc.entities.find((e) => e.id === other.feature.keyIds![key])!;
+      expect(pts(got), key).toEqual(pts(want));
+      compared++;
     }
+    expect(compared).toBe(9);
   });
 });
 

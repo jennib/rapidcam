@@ -32,6 +32,7 @@ import {
   placed,
   type V3,
   v3,
+  worldBounds,
   X,
   Y,
   Z,
@@ -58,10 +59,13 @@ describe("finger-joint box", () => {
   function assemble(params: Record<string, number>) {
     const s = new Sketch({ params });
     box.build(s);
-    const L = param(s, "length");
-    const W = param(s, "width");
-    const Ht = param(s, "height");
     const t = param(s, "thickness");
+    // Asked for the inside: a board each side, and two under it (the bottom
+    // stands one board up from the walls' lower edge).
+    const more = param(s, "sizeMode") === 1 ? 2 * t : 0;
+    const L = param(s, "length") + more;
+    const W = param(s, "width") + more;
+    const Ht = param(s, "height") + more;
 
     // A wall's own coordinates: its outline's nominal corner is its bottom-left,
     // which is the outline's min corner because every corner comb RECEDES.
@@ -105,6 +109,7 @@ describe("finger-joint box", () => {
     {},
     { length: 160, width: 90, height: 55, thickness: 9, fingerWidth: 10 },
     { thickness: 6, jointClearance: 0.4 },
+    { sizeMode: 1, length: 100, width: 60, height: 30, thickness: 6, fingerWidth: 12 },
   ]) {
     test(`no two parts claim the same wood (${JSON.stringify(params)})`, () => {
       const cs = clashes(assemble(params).parts, H);
@@ -141,6 +146,41 @@ describe("finger-joint box", () => {
     reaches(parts, v3(0.75 * t, W / 2, z), "bottom (left groove)");
     reaches(parts, v3(L - 0.75 * t, W / 2, z), "bottom (right groove)");
   });
+
+  test("asked for the inside, the space inside is that size", () => {
+    const t = 6;
+    const { parts } = assemble({ sizeMode: 1, length: 100, width: 60, height: 30, thickness: t, fingerWidth: 12 });
+    expectClearSpace(parts, v3(t, t, 2 * t), v3(t + 100, t + 60, 2 * t + 30), true);
+  });
+});
+
+/** Nothing in the box between `lo` and `hi`, and wood just past each face named. */
+function expectClearSpace(parts: readonly PlacedPart[], lo: V3, hi: V3, openTop = false): void {
+  const f = fill(parts, { min: lo, max: hi }, 1);
+  expect(f.single + f.multi, "something inside the box").toBe(0);
+  const m = v3((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2);
+  reaches(parts, v3(lo.x - 0.25, m.y, m.z), "left wall's inside face");
+  reaches(parts, v3(hi.x + 0.25, m.y, m.z), "right wall's inside face");
+  reaches(parts, v3(m.x, lo.y - 0.25, m.z), "front wall's inside face");
+  reaches(parts, v3(m.x, hi.y + 0.25, m.z), "back wall's inside face");
+  reaches(parts, v3(m.x, m.y, lo.z - 0.25), "bottom's top face");
+  // An open box is as deep as its walls are tall: wood right up to the rim.
+  if (openTop) reaches(parts, v3(lo.x - 0.25, m.y, hi.z - 0.25), "wall at the rim");
+}
+
+test("the finger box is the size asked for, inside or outside", () => {
+  const size = { length: 100, width: 60, height: 30, thickness: 6, fingerWidth: 12 };
+  const inner = new Sketch({ params: { ...size, sizeMode: 1 } });
+  box.build(inner);
+  const outer = new Sketch({ params: { ...size, length: 112, width: 72, height: 42 } });
+  box.build(outer);
+  // The same box, asked for both ways, is the same parts.
+  for (const k of ["front-wall", "left-wall", "bottom", "groove-front"])
+    expect(keyedOutline(inner, k), k).toEqual(keyedOutline(outer, k));
+  expect(inner.noteMessages.find((n) => n.key === "boxSizes")?.params).toEqual({
+    inside: "100.00 mm × 60.00 mm × 30.00 mm",
+    outside: "112.00 mm × 72.00 mm × 42.00 mm",
+  });
 });
 
 describe("sliding-lid box", () => {
@@ -154,10 +194,13 @@ describe("sliding-lid box", () => {
     const s = new Sketch({ params });
     slidingBox.build(s);
     const t = param(s, "thickness");
-    const length = param(s, "length");
-    const width = param(s, "width");
-    const height = param(s, "height");
     const lc = param(s, "lidClearance");
+    // Asked for the outside: take off a board each side, and in height the two
+    // under the bottom's top face, the lid's board and the play in its track.
+    const outside = param(s, "sizeMode") === 0;
+    const length = param(s, "length") - (outside ? 2 * t : 0);
+    const width = param(s, "width") - (outside ? 2 * t : 0);
+    const height = param(s, "height") - (outside ? 3 * t + lc : 0);
     const outerL = length + 2 * t;
     const outerW = width + 2 * t;
 
@@ -221,6 +264,7 @@ describe("sliding-lid box", () => {
     { length: 200, width: 60, height: 40, thickness: 6, fingerW: 10 },
     { thumbPull: 2, jointClearance: 0, lidClearance: 0 },
     { thumbPull: 0, length: 90, width: 90, height: 30, thickness: 3, fingerW: 5 },
+    { sizeMode: 0, length: 160, width: 90, height: 70, thickness: 6, fingerW: 10 },
   ]) {
     test(`no two parts claim the same wood (${JSON.stringify(params)})`, () => {
       const cs = clashes(assemble(params).parts, H);
@@ -253,6 +297,18 @@ describe("sliding-lid box", () => {
     reaches(parts, v3(outerL / 2, outerW - 0.75 * t, zl), "lid (back track)");
     reaches(parts, v3(0.75 * t, outerW / 2, zl), "lid (left track)");
     reaches(parts, v3(outerL - 0.75 * t, outerW / 2, zl), "lid (right track)");
+  });
+
+  test("asked for the outside, the closed box is that size", () => {
+    const { parts } = assemble({ sizeMode: 0, length: 160, width: 90, height: 70, thickness: 6, fingerW: 10 });
+    const boxes = parts.map(worldBounds);
+    const lo = (k: "x" | "y" | "z") => Math.min(...boxes.map((b) => b.min[k]));
+    const hi = (k: "x" | "y" | "z") => Math.max(...boxes.map((b) => b.max[k]));
+    expect(boxes.length).toBe(6);
+    for (const [k, size] of [["x", 160], ["y", 90], ["z", 70]] as const) {
+      expect(lo(k), k).toBeCloseTo(0, 6);
+      expect(hi(k), k).toBeCloseTo(size, 6);
+    }
   });
 
   test("the lid slides all the way out over the front wall without catching", () => {
@@ -316,7 +372,12 @@ describe("cabinet shelf / dado", () => {
     };
     const parts: PlacedPart[] = [
       placed(sidePart("side-left", "left"), { origin: v3(0, 0, 0), u: Y, v: Z, w: neg(X) }),
-      placed(sidePart("side-right", "right"), { origin: v3(span, 0, height), u: Y, v: neg(Z), w: X }),
+      // Heights the user set are not the same from both ends, so that right side
+      // is drawn as a mirror image: it stands on its own bottom edge, front (flat
+      // x = depth) to the front.
+      param(s, "shelfPlacement") === 1
+        ? placed(sidePart("side-right", "right"), { origin: v3(span, depth, 0), u: neg(Y), v: Z, w: X })
+        : placed(sidePart("side-right", "right"), { origin: v3(span, 0, height), u: Y, v: neg(Z), w: X }),
     ];
     // Each shelf sits in the dado of the same index, its notched edge (flat
     // y = depth) at the cabinet front, its ends dd into each side.
@@ -342,6 +403,8 @@ describe("cabinet shelf / dado", () => {
     { blindDado: 0 },
     { topBottomRabbet: 0 },
     { blindDado: 0, topBottomRabbet: 0, shelfCount: 4 },
+    { shelfPlacement: 1, shelfAt1: 150, shelfAt2: 420 },
+    { shelfPlacement: 1, shelfAt1: 150, shelfAt2: 420, blindDado: 0, jointClearance: 0.3 },
   ]) {
     test(`no two parts claim the same wood (${JSON.stringify(params)})`, () => {
       const cs = clashes(assemble(params).parts, 1);
@@ -349,8 +412,10 @@ describe("cabinet shelf / dado", () => {
     });
   }
 
-  test("every shelf end sits in its dado on both sides", () => {
-    const { parts, dd, span, depth } = assemble({});
+  // The second set is lopsided on purpose: a right side turned end over end
+  // would hold its shelves at 600 − 150 and 600 − 420.
+  test.each([{}, { shelfPlacement: 1, shelfAt1: 150, shelfAt2: 420 }])("every shelf end sits in its dado on both sides (%o)", (params) => {
+    const { parts, dd, span, depth } = assemble(params as Record<string, number>);
     const shelves = parts.filter((p) => p.name.startsWith("shelf-") || p.name.startsWith("panel-"));
     expect(shelves.length).toBeGreaterThan(0);
     for (const sh of shelves) {

@@ -149,6 +149,9 @@ export interface LiveParamSpec {
   step?: number;
   unit?: "len";
   choices?: { value: number; label: string }[];
+  labelKey?: string;
+  labelParams?: Record<string, string | number>;
+  follows?: "stockWidth" | "stockHeight";
 }
 
 export interface LiveGeneratorSummary {
@@ -365,7 +368,7 @@ function buildServer(getWindow: () => BrowserWindow | null): McpServer {
     "list_generators",
     {
       description:
-        "List RapidCAM's built-in parametric generators (box, gear, tray, box-joint panel, etc.) with their parameter schemas (name, default, min/max, unit, choices). Read this before run_generator to know valid generatorId/param names. Read-only.",
+        "List RapidCAM's built-in parametric generators (box, gear, tray, box-joint panel, etc.) with their parameter schemas (name, default, min/max, unit, choices). A param that only applies with some other choice made is listed too; run_generator reports it as unknown when that choice is not. Read this before run_generator to know valid generatorId/param names. Read-only.",
     },
     async () => {
       try {

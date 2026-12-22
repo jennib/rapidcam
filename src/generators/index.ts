@@ -26,10 +26,21 @@ import { uniqueId } from "../model/ids";
 import { evalExpr } from "../core/expr";
 import { varMap } from "../model/variables";
 import { buildSuggestedOps } from "./suggestOps";
-import { keepPartPlacements } from "./keepPlacement";
+import { keepPartPlacements, layoutParts } from "./keepPlacement";
+import {
+  featureBoxes,
+  findSpot,
+  isClear,
+  type InsertPlacement,
+  isArranged,
+  placeOnStock,
+  stillWherePut,
+  stockArea,
+} from "./placeOnStock";
 import {
   type Handle,
   type LayerHint,
+  type ParamSpec,
   type Pt,
   Sketch,
   type SketchInputs,
@@ -216,6 +227,8 @@ export interface GeneratorResult {
   group: GroupDef;
   handles: Handle[];
   sketch: Sketch;
+  /** False when an insert's parts do not all fit on the stock. */
+  fits: boolean;
   /** Suggested CAM ops created for this run (insert with `createOps` only —
    *  regeneration never creates ops; existing ones survive via stable ids). */
   operations: CAMOperation[];
@@ -223,7 +236,7 @@ export interface GeneratorResult {
 
 /** Effective parameter set (every declared param → its resolved value). Stored
  *  on the feature so a re-run reproduces the geometry and exposes all knobs. */
-function effectiveParams(sketch: Sketch): Record<string, number> {
+export function effectiveParams(sketch: Sketch): Record<string, number> {
   return Object.fromEntries(sketch.params.map((p) => [p.name, p.value]));
 }
 
@@ -244,15 +257,14 @@ function boundsOf(entities: readonly Entity[]): Bounds | null {
   return { min: { x: minX, y: minY }, max: { x: maxX, y: maxY } };
 }
 
-/** Offset that centres `entities`' combined bounding box on the work-area centre.
- *  Exported for the dialog's insert-mode ghost preview, which must show the part
- *  where a commit would actually place it. */
+/** Offset that centres `entities`' combined bounding box on the stock. */
 export function centreOffset(doc: CADDocument, entities: Entity[]): Pt {
   const b = boundsOf(entities);
   if (!b) return { x: 0, y: 0 };
+  const s = stockBox(doc);
   return {
-    x: doc.canvas.width / 2 - (b.min.x + b.max.x) / 2,
-    y: doc.canvas.height / 2 - (b.min.y + b.max.y) / 2,
+    x: s.x + s.width / 2 - (b.min.x + b.max.x) / 2,
+    y: s.y + s.height / 2 - (b.min.y + b.max.y) / 2,
   };
 }
 
@@ -264,29 +276,18 @@ function rectsOverlap(a: Bounds, b: Bounds): boolean {
 /**
  * Nudge `start` (centreOffset's proposed translation) so the incoming
  * geometry — `bounds`, its untranslated bbox — doesn't land on top of an
- * existing feature. Repeated inserts used to stack dead-centre on the work
- * area. Each step JUMPS PAST the first colliding feature's bbox (a fixed
+ * existing feature. Repeated inserts used to stack dead-centre on the stock. Each step JUMPS PAST the first colliding feature's bbox (a fixed
  * small step exhausts against any part wider than step×tries — a big first
  * insert would make every later part pile at the same offset). If a jump
- * would push the candidate outside the work area, or the blocker count runs
+ * would push the candidate off the stock, or the blocker count runs
  * out, return `start` — stacking at centre is better than wandering off the
  * stock, and there the user can see the pile-up.
  *
  * Pure: only reads doc state, never mutates. Exported for tests.
  */
-export function nudgeOffset(doc: CADDocument, bounds: Bounds, start: Pt): Pt {
-  const byId = new Map(doc.entities.map((e) => [e.id, e] as const));
-  // Combined bbox of each feature's group — only groups a feature actually
-  // references, and only their still-live entities (a group a regen emptied
-  // out contributes nothing).
-  const existing: Bounds[] = [];
-  for (const f of doc.features) {
-    const group = doc.groups.find((g) => g.id === f.groupId);
-    if (!group) continue;
-    const liveEntities = group.entityIds.map((id) => byId.get(id)).filter((e): e is Entity => !!e);
-    const b = boundsOf(liveEntities);
-    if (b) existing.push(b);
-  }
+export function nudgeOffset(doc: CADDocument, bounds: Bounds, start: Pt, skipGroup?: string): Pt {
+  const existing = featureBoxes(doc, skipGroup);
+  const area = stockArea(doc);
 
   const MARGIN = 10;
   const MAX_JUMPS = 8;
@@ -299,20 +300,69 @@ export function nudgeOffset(doc: CADDocument, bounds: Bounds, start: Pt): Pt {
     const blocker = existing.find((o) => rectsOverlap(candidate, o));
     if (!blocker) return offset;
     // Jump to just past the blocker's right edge; wrap into a "next row"
-    // below the blocker when that would leave the work area horizontally.
+    // below the blocker when that would leave the stock horizontally.
     const dx = blocker.max.x - candidate.min.x + MARGIN;
-    if (candidate.max.x + dx <= doc.canvas.width) {
+    if (candidate.max.x + dx <= area.max.x) {
       offset = { x: offset.x + dx, y: offset.y };
       continue;
     }
     const dy = blocker.max.y - candidate.min.y + MARGIN;
-    if (candidate.max.y + dy <= doc.canvas.height) {
+    if (candidate.max.y + dy <= area.max.y) {
       offset = { x: start.x, y: offset.y + dy };
       continue;
     }
     return start; // no room anywhere sensible — stack at centre, visibly
   }
   return start;
+}
+
+/**
+ * Where an insert of `gen`'s built `sketch` lands. The dialog's ghost and the
+ * commit both ask here, so the ghost shows what Insert will do.
+ *
+ * A stock-placed generator has already put itself where it belongs by reading
+ * the blank, so it is not moved: centring a clamp would take it off the edge it
+ * grips, and nudging it "clear of existing features" would shove it off
+ * deliberately — overlapping the part is what workholding DOES.
+ */
+export function insertPlacement(
+  doc: CADDocument,
+  gen: Generator,
+  sketch: Sketch,
+  /** The group being rebuilt, when this asks where its parts would go afresh. */
+  skipGroup?: string,
+): InsertPlacement {
+  const still = { x: 0, y: 0 };
+  const b = boundsOf(sketch.entities);
+  if (stockPlaced(gen) || !b) {
+    return { offset: still, moves: sketch.entities.map(() => still), fits: true };
+  }
+  const start = nudgeOffset(doc, b, centreOffset(doc, sketch.entities), skipGroup);
+  return placeOnStock(doc, sketch, start, skipGroup);
+}
+
+/**
+ * Every parameter `gen` can ask for on `doc`, including the ones it only asks
+ * once some other choice is made (a T-track's spacing, once there is a track).
+ * The dialog shows those as they come up; a caller that sets parameters by name
+ * has to be told of them up front. Found by trying each choice, and a length for
+ * each "0 = none", two questions deep.
+ */
+export function allParams(doc: CADDocument, gen: Generator): ParamSpec[] {
+  const found = new Map<string, ParamSpec>();
+  const ask = (params: Record<string, number>, depth: number): void => {
+    const s = new Sketch({ params, stock: stockDatum(doc), displayUnit: doc.displayUnit });
+    gen.build(s);
+    const fresh = s.params.filter((p) => !found.has(p.name));
+    for (const p of fresh) found.set(p.name, p);
+    if (depth === 0) return;
+    for (const p of fresh) {
+      const tries = p.choices ? p.choices.map((c) => c.value) : p.unit === "len" && p.def === 0 ? [20] : [];
+      for (const v of tries) if (v !== p.value) ask({ ...params, [p.name]: v }, depth - 1);
+    }
+  };
+  ask({}, 2);
+  return [...found.values()];
 }
 
 /**
@@ -357,15 +407,15 @@ export function stockDatum(doc: CADDocument): StockDatum {
 
 /**
  * Prepare a sketch's entities for the document without adding them: apply each
- * entity's layer hint (creating the layer on demand) and translate by `offset`.
+ * entity's layer hint (creating the layer on demand) and translate by its move.
  * Shared by run + regen — regen installs survivors via `replaceInstanceEntity`
  * rather than `doc.add`, so adding is the caller's job.
  */
-function prepareEntities(doc: CADDocument, sketch: Sketch, offset: Pt): void {
+function prepareEntities(doc: CADDocument, sketch: Sketch, moves: readonly Pt[]): void {
   sketch.entities.forEach((e, i) => {
     const hint = sketch.entityLayers[i];
     if (hint) e.layerId = ensureLayer(doc, hint);
-    e.translate(offset);
+    e.translate(moves[i]);
   });
 }
 
@@ -475,23 +525,12 @@ export function runGenerator(
   });
   const handles = gen.build(sketch);
 
-  // Generators draw around the origin; place the part in the middle of the work
-  // area so it lands where the user is looking, not jammed at the WCS corner.
-  // Repeated inserts used to stack dead-centre on top of each other — nudge
-  // off any existing feature's footprint so they land visibly apart instead.
-  //
-  // A stock-placed generator has already put itself where it belongs by reading
-  // the blank, so it gets no offset at all: centring a clamp would move it off
-  // the edge it grips, and nudging it "clear of existing features" would shove
-  // it off deliberately — overlapping the part is what workholding DOES.
-  const offset = stockPlaced(gen)
-    ? { x: 0, y: 0 }
-    : nudgeOffset(
-        doc,
-        boundsOf(sketch.entities) ?? { min: { x: 0, y: 0 }, max: { x: 0, y: 0 } },
-        centreOffset(doc, sketch.entities),
-      );
-  prepareEntities(doc, sketch, offset);
+  // Generators draw around the origin; put the parts on the stock, clear of what
+  // is already there. Parts placed one by one are parts the user moved, as far
+  // as a rebuild is concerned: `offset` is the layout's, and keepPartPlacements
+  // reads each part's own move off the document.
+  const { offset, moves, fits } = insertPlacement(doc, gen, sketch);
+  prepareEntities(doc, sketch, moves);
   for (const e of sketch.entities) doc.add(e);
   upsertVariables(doc, sketch);
 
@@ -523,7 +562,7 @@ export function runGenerator(
   doc.features.push(feature);
   doc.emitChange();
 
-  return { feature, group, handles, sketch, operations };
+  return { feature, group, handles, sketch, operations, fits };
 }
 
 /**
@@ -557,6 +596,15 @@ function followSuggestedOps(
       op.depth = s.depth;
     }
   }
+}
+
+/**
+ * Whether every size this feature takes from the blank is still bound to it: a
+ * fixture table that is the whole board, not one the user typed a size for.
+ */
+function sizedByStock(sketch: Sketch, exprs: Readonly<Record<string, string>> = {}): boolean {
+  const following = sketch.params.filter((p) => p.follows);
+  return following.length > 0 && following.every((p) => exprs[p.name]?.trim() === p.follows);
 }
 
 /**
@@ -612,17 +660,19 @@ export function regenerateFeature(
   // stock-placed feature re-derives its position from the CURRENT blank on every
   // rebuild, which is exactly how a clamp follows a resized stock.
   const offset = stockPlaced(gen) ? { x: 0, y: 0 } : (feature.offset ?? { x: 0, y: 0 });
-  prepareEntities(doc, sketch, offset);
+  // A table that is as big as the blank has one place it can be. The blank grows
+  // from its corner and the table from its middle, so holding the old offset
+  // would leave it hanging off one side.
+  const seat = sizedByStock(sketch, opts.paramExprs ?? feature.paramExprs)
+    ? centreOffset(doc, sketch.entities)
+    : offset;
 
   const byId = new Map(doc.entities.map((e) => [e.id, e] as const));
-
-  /** Parts kept in place that came out bigger, as indices into sketch.entities. */
-  let outgrown: number[][] = [];
-  // Each part goes back where it was put — nested, turned, dragged on its own —
-  // not into the generator's layout (see keepPlacement.ts). Not for a
-  // stock-placed feature: where it sits is derived from the blank, by design.
+  /** The document's entity for each one the generator drew last time, by index. */
+  let now: (Entity | undefined)[] = [];
+  /** Parts still exactly where the insert arranged them are arranged again. */
+  let again: InsertPlacement | null = null;
   if (before && !stockPlaced(gen)) {
-    for (const e of before.entities) e.translate(offset);
     const last = matchEntities(
       group.entityIds,
       byId,
@@ -631,13 +681,55 @@ export function regenerateFeature(
       feature.keyIds ?? {},
     );
     const docOf = new Map(last.pairs.map((p) => [p.fresh, byId.get(p.oldId)] as const));
-    outgrown = keepPartPlacements(
+    now = before.entities.map((e) => docOf.get(e));
+    // Nobody chose those places, so they are not kept: a thinner board makes the
+    // bottom bigger, and it would grow into its neighbour. A part that was moved or nested IS kept, below.
+    const put = insertPlacement(doc, gen, before, group.id);
+    if (isArranged(put) && stillWherePut(put, before.entities, now)) {
+      again = insertPlacement(doc, gen, sketch, group.id);
+    }
+  }
+  prepareEntities(doc, sketch, again?.moves ?? sketch.entities.map(() => seat));
+
+  /** Parts kept in place that came out bigger, as indices into sketch.entities. */
+  let outgrown: number[][] = [];
+  // Each part goes back where it was put — nested, turned, dragged on its own —
+  // not into the generator's layout (see keepPlacement.ts). Not for a
+  // stock-placed feature: where it sits is derived from the blank, by design.
+  if (again) {
+    if (!again.fits) outgrown = layoutParts(sketch.entities).map((p) => p.members);
+  } else if (before && !stockPlaced(gen)) {
+    for (const e of before.entities) e.translate(offset);
+    const kept = keepPartPlacements(
       before.entities,
-      before.entities.map((e) => docOf.get(e)),
+      now,
       sketch.entities,
       before.entityKeys,
       sketch.entityKeys,
-    ).outgrown;
+    );
+    outgrown = kept.outgrown;
+    // Once some parts have been moved, the generator's layout is no place for the
+    // others: it does not know where the moved ones went. A part that is new (one
+    // more shelf), or that the layout pushed along to make room for it, can come
+    // out on top of one of them or off the stock. Those get a free place. A part
+    // that was already in such a place before is where the user left it.
+    if (kept.carried > 0) {
+      const area = stockArea(doc);
+      const others = featureBoxes(doc, feature.groupId);
+      const boxOf = (p: number[]) => boundsOf(p.map((i) => sketch.entities[i]))!;
+      const loose = [
+        ...kept.reflowed.map((r) => ({ part: r.part, was: r.was as Bounds | null })),
+        ...kept.added.map((part) => ({ part, was: null })),
+      ];
+      for (const { part, was } of loose) {
+        const taken = [...kept.parts.filter((p) => p !== part).map(boxOf), ...others];
+        const b = boxOf(part);
+        if (isClear(b, area, taken) || (was && !isClear(was, area, []))) continue;
+        const spot = findSpot(b.max.x - b.min.x, b.max.y - b.min.y, area, taken);
+        if (spot) for (const i of part) sketch.entities[i].translate({ x: spot.x - b.min.x, y: spot.y - b.min.y });
+        else outgrown.push(part);
+      }
+    }
   }
   const { pairs, added, removedIds } = matchEntities(
     group.entityIds,
@@ -663,6 +755,8 @@ export function regenerateFeature(
   upsertVariables(doc, sketch);
   if (before) followSuggestedOps(doc, group.entityIds, before, sketch);
   feature.params = effectiveParams(sketch);
+  if (again) feature.offset = again.offset;
+  else if (seat !== offset) feature.offset = seat;
   // Ids are final here (survivors got theirs back via replaceInstanceEntity),
   // so the key map can be rebuilt for the next regeneration.
   const keyIds = collectKeyIds(sketch);
@@ -676,7 +770,7 @@ export function regenerateFeature(
   }
   doc.emitChange();
 
-  return { feature, group, handles, sketch, operations: [] };
+  return { feature, group, handles, sketch, operations: [], fits: true };
 }
 
 // ---------------------------------------------------------------------------
@@ -734,11 +828,10 @@ export function isFeatureStale(doc: CADDocument, f: FeatureInstance): boolean {
     prepareInBackground(gen, probe.inputs);
     return false;
   }
-  const fresh = effectiveParams(probe);
-  for (const k of Object.keys(fresh)) {
-    if (fresh[k] !== f.params[k]) return true;
-  }
-  return false;
+  // A parameter the file has no value for is one the generator has gained since,
+  // and was built at its default. That is not a change: without this, every
+  // parameter added to a generator rebuilt every older file as it opened.
+  return probe.params.some((p) => p.value !== (f.params[p.name] ?? p.def));
 }
 
 /**

@@ -2683,6 +2683,12 @@ export const de: TranslationDictionary = {
       "other": "{count} Teile sind durch Ihre Änderung gewachsen und rücken jetzt zu nah an Nachbarteile oder über den Rohling hinaus."
     },
     "outgrownHint": "Verschachteln Sie die Teile neu, damit sie wieder Platz haben.",
+    "offStock": {
+      "one": "{count} Teil passt nicht auf das Rohmaterial.",
+      "other": "{count} Teile passen nicht auf das Rohmaterial."
+    },
+    "offStockHint": "Beim Verschachteln können Teile gedreht und mehrere Platten verwendet werden. Oder vergrößern Sie das Rohmaterial.",
+    "nestParts": "Teile verschachteln…",
     "badInput": "Plattengröße, Abstand und Rand eingeben.",
     "noneFit": "Kein Teil passt auf diese Platte. Größe und Rand prüfen.",
     "verifyFailed": "Die Verschachtelung hat die Abstandsprüfung nicht bestanden, daher wurde nichts verschoben. Bitte melden Sie diese Datei.",
@@ -2889,9 +2895,16 @@ export const de: TranslationDictionary = {
         "length": "Länge (X)",
         "width": "Breite (Y)",
         "height": "Höhe (Z)",
+        "sizeMode": "Maße gelten",
         "thickness": "Materialstärke",
         "fingerWidth": "Zinkenbreite",
         "jointClearance": "Fugenspiel"
+      },
+      "choices": {
+        "sizeMode": {
+          "0": "Außen",
+          "1": "Innen"
+        }
       }
     },
     "clamp": {
@@ -2977,9 +2990,10 @@ export const de: TranslationDictionary = {
       "name": "Kasten mit Schiebedeckel",
       "description": "Eine Geschenkbox aus 6 Platten mit Zinkenecken, Bodennut und einem Schiebedeckel mit Fingergriff.",
       "params": {
-        "length": "Innenlänge",
-        "width": "Innenbreite",
-        "height": "Innenhöhe",
+        "length": "Länge",
+        "width": "Breite",
+        "height": "Höhe",
+        "sizeMode": "Maße gelten",
         "thickness": "Materialstärke",
         "fingerW": "Zinkenkammbreite",
         "jointClearance": "Fugenspiel",
@@ -2987,6 +3001,10 @@ export const de: TranslationDictionary = {
         "thumbPull": "Form des Fingergriffs"
       },
       "choices": {
+        "sizeMode": {
+          "0": "Außen",
+          "1": "Innen"
+        },
         "thumbPull": {
           "0": "Keiner",
           "1": "Griffloch",
@@ -3003,6 +3021,8 @@ export const de: TranslationDictionary = {
         "thickness": "Materialstärke",
         "jointClearance": "Fugenspiel",
         "shelfCount": "Innenböden",
+        "shelfPlacement": "Höhe der Böden",
+        "shelfAt": "Boden {n}: Unterkante bis Mitte",
         "shelfWidth": "Breite der Böden",
         "dadoDepth": "Tiefe der Nut",
         "blindDado": "Nutart",
@@ -3010,6 +3030,10 @@ export const de: TranslationDictionary = {
         "topBottomRabbet": "Verbindung oben/unten"
       },
       "choices": {
+        "shelfPlacement": {
+          "0": "Gleichmäßig verteilt",
+          "1": "In Höhen, die ich festlege"
+        },
         "blindDado": {
           "0": "Durchgehende Nut (volle Tiefe)",
           "1": "Sacknut (vorderer Anschlag)"
@@ -3039,15 +3063,39 @@ export const de: TranslationDictionary = {
         "spacingX": "Lochabstand X",
         "spacingY": "Lochabstand Y",
         "margin": "Randabstand",
+        "holeFor": "Löcher sind für",
         "holeDiameter": "Durchgangsloch Ø",
         "counterboreDiameter": "Senkung Ø (0 = keine)",
         "counterboreDepth": "Senktiefe",
         "stagger": "Lochanordnung",
         "tSlotWidth": "Breite der T-Nut (0 = keine)",
+        "tSlotLayout": "T-Nuten verlaufen",
         "tSlotSpacing": "Abstand der T-Nuten",
+        "tSlotInset": "Kante bis Mitte der T-Nut",
         "tSlotDepth": "Tiefe der T-Nut"
       },
       "choices": {
+        "holeFor": {
+          "0": "Eigenes Maß",
+          "1": "M4-Einschraubmuffe, Loch 5.95 mm",
+          "2": "M6-Einschraubmuffe, Loch 9.13 mm",
+          "3": "M8-Einschraubmuffe, Loch 11.11 mm",
+          "4": "#10-Einschraubmuffe, Loch 9/32 in",
+          "5": "1/4-20-Einschraubmuffe, Loch 23/64 in",
+          "6": "5/16-18-Einschraubmuffe, Loch 7/16 in",
+          "7": "M6-Einschlagmutter, Loch 7.9 mm",
+          "8": "M8-Einschlagmutter, Loch 10.2 mm",
+          "9": "1/4-20-Einschlagmutter, Loch 5/16 in",
+          "10": "5/16-18-Einschlagmutter, Loch 3/8 in"
+        },
+        "tSlotLayout": {
+          "0": "Von vorne nach hinten, wiederholt",
+          "1": "Von Seite zu Seite, wiederholt",
+          "2": "Eine entlang der Vorderkante",
+          "3": "Eine entlang der Hinterkante",
+          "4": "Eine entlang der linken Kante",
+          "5": "Eine entlang der rechten Kante"
+        },
         "stagger": {
           "0": "Standard-Raster (rechtwinklig)",
           "1": "Versetzt / isometrisches Raster"
@@ -3084,6 +3132,16 @@ export const de: TranslationDictionary = {
     "hingeMarginTooLarge": "Der Randabstand ist zu groß für die Scharniermaße — Scharnierschnitte wurden weggelassen.",
     "panelPocket": "Das Innenfeld ist eine Tasche; der äußere Rand ist ein durchgehender Konturschnitt.",
     "panelInsetTooLarge": "Der Feldeinzug ist zu groß für die Paneelgröße — das Innenfeld wurde weggelassen.",
+    "boxSizes": "Innen: {inside}. Außen: {outside}.",
+    "boxNoRoom": "Die Platten sind für einen so kleinen Kasten zu dick: Innen bleibt kein Platz.",
+    "shelfOpenings": "Lichte Höhen von unten nach oben: {list}.",
+    "shelfOverlap": "Zwei Böden liegen an derselben Stelle, oder einer stößt oben oder unten an.",
+    "hardwareHole": "Die Löcher haben {hole}. Das ist je nach Hersteller verschieden: Prüfen Sie die Packung und wählen Sie Eigenes Maß, wenn Ihre ein anderes verlangt.",
+    "spoilboardHolesInTrack": {
+      "one": "{count} Loch entfällt, wo eine T-Nut verläuft.",
+      "other": "{count} Löcher entfallen, wo eine T-Nut verläuft."
+    },
+    "spoilboardWholeBoard": "Der Tisch ist die ganze Platte, daher wird sein Umriss nicht geschnitten.",
     "spoilboardMarginTooLarge": "Der Randabstand ist zu groß für die Rastermaße — das Lochfeld wurde weggelassen.",
     "trayWallTooLarge": "Die Wandstärke am Rand ist zu groß für die Schalengröße — Taschen wurden weggelassen.",
     "trayDivider": "Die Teilerstärke ist zu breit für {n} Taschen."

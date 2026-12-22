@@ -258,6 +258,16 @@ export const HELP_TOPICS: HelpTopic[] = [
         },
       },
       {
+        heading: "Parts from the Insert Menu",
+        body: "Insert draws a part from a few numbers: boxes, a cabinet, a spoilboard, clamps, gears. It lands on the stock, as drawn if there is room and otherwise with its pieces in rows. If they do not all fit, a notice says how many and offers Nest, which can turn pieces and use more sheets. Some fields appear only once they matter: choose a T-track width and the dialog asks where the track runs.",
+        tips: [
+          "Inside or outside: both boxes ask which one their sizes are for, and the dialog states the other. Choose Inside when something has to fit in it.",
+          "Cabinet Shelf / Dado: set Shelf heights to At heights I set to place each shelf. A height is from the side's bottom edge to the middle of the shelf, and the dado is cut about that line. The dialog lists the clear height of each opening.",
+          "Spoilboard / Fixture Grid: Holes are for picks a threaded insert or a tee nut and drills the hole it needs. Makers differ, so check the packet and choose Custom size if yours asks for another.",
+          "A spoilboard starts at the size of the stock and follows it. At full size its outline is the board's own edge, so no toolpath cuts it.",
+        ],
+      },
+      {
         heading: "Joint Clearance & the Fit Test Coupon",
         body: "Joint clearance, in Project Settings, is how much wider a slot is than the part that goes into it: the total, not the room at each side. Every joint RapidCAM draws follows it unless you type it its own number: the fingers of the Finger-Joint Box, the Sliding-Lid Box and the Box Joint Panel, the grooves the two boxes' bottoms drop into, the dados of the Cabinet Shelf / Dado, and the Finger Joint tool. Change it and they all rebuild. On a laser the beam's kerf is the fit, so generators keep their own.",
         tips: [
@@ -487,6 +497,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Tab Width MUST exceed the cutter diameter. Width is the span the tool rides over, and it machines half its own diameter off each end — so a 10mm tab cut with a 6mm end mill leaves 4mm standing, and a 6mm tab leaves nothing at all. The dialog shows what your width actually leaves, and pre-flight refuses a tab the tool would erase.",
           "Tab Height: measured up from the STOCK BOTTOM, not the cut floor, so a through-cut's tabs stay in real material instead of sinking into the spoilboard.",
           'Placement: evenly spaced around each contour, either N per contour ("by count") or one roughly every N mm of perimeter ("by spacing", so a bigger part gets more tabs).',
+          "Tabs keep off finger joints, whether the fingers come from the Finger Joint tool, a box from the Insert menu or a drawing you opened: a tab there would have to be sanded off a face that has to fit. They go on the edges with no fingers, and there are fewer of them if those edges are too short for all. A part with fingers on every side gets its tabs on the finger ends.",
           '"Cut tabs off on a last lap": after the passes that leave the tabs, the tool goes round once more at full depth without lifting and cuts each tab away, never deeper than the stepdown at a time. With a finishing pass on, the finishing lap does it. The part comes loose on that lap, so screw it down, tape it or use a vacuum table first.',
         ],
         callout: {

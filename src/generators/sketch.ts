@@ -87,6 +87,20 @@ export interface ParamSpec {
    * and a spinner reading `2` is not one of them.
    */
   choices?: { value: number; label: string }[];
+  /**
+   * The message id and values for a label that carries a number ("Shelf 3
+   * height"), so ten of them need one translation. Absent: the label is looked
+   * up by the parameter's name.
+   */
+  labelKey?: string;
+  labelParams?: Record<string, string | number>;
+  /**
+   * The built-in keyword a fresh insert binds this length to, e.g. a fixture
+   * table's width to `stockWidth`, so the part is as big as the blank and stays
+   * so. A feature with every such parameter still bound also stays ON the blank
+   * (see `regenerateFeature`).
+   */
+  follows?: "stockWidth" | "stockHeight";
 }
 
 /**
@@ -404,6 +418,9 @@ export class Sketch {
       step?: number;
       unit?: "len";
       choices?: { value: number; label: string }[];
+      labelKey?: string;
+      labelParams?: Record<string, string | number>;
+      follows?: "stockWidth" | "stockHeight";
     } = {},
   ): number {
     let value = this.overrides.has(name) ? this.overrides.get(name)! : def;
@@ -425,6 +442,8 @@ export class Sketch {
       step: opts.step,
       ...(opts.unit ? { unit: opts.unit } : {}),
       ...(opts.choices ? { choices: opts.choices } : {}),
+      ...(opts.labelKey ? { labelKey: opts.labelKey, labelParams: opts.labelParams } : {}),
+      ...(opts.follows ? { follows: opts.follows } : {}),
     });
     return value;
   }

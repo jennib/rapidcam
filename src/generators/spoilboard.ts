@@ -11,8 +11,12 @@
  * Centred on the origin; the runner places it in the work area.
  */
 
+import { CUSTOM_HOLE, DEFAULT_HARDWARE, HARDWARE, hardwareHole } from "./hardware";
 import type { Generator } from "./index";
 import type { Handle } from "./sketch";
+
+/** Where the T-tracks run. Persisted: append, never renumber. */
+const TRACK = { acrossY: 0, acrossX: 1, front: 2, back: 3, left: 4, right: 5 } as const;
 
 export const spoilboard: Generator = {
   id: "spoilboard-grid",
@@ -20,21 +24,42 @@ export const spoilboard: Generator = {
   description:
     "A machine wasteboard grid with threaded insert through-holes, counterbores, and T-track channels.",
   build(s) {
-    const gridWidth = s.param("gridWidth", 400, { unit: "len", min: 50, label: "Table width (X)" });
+    const gridWidth = s.param("gridWidth", 400, {
+      unit: "len",
+      min: 50,
+      label: "Table width (X)",
+      follows: "stockWidth",
+    });
     const gridHeight = s.param("gridHeight", 300, {
       unit: "len",
       min: 50,
       label: "Table height (Y)",
+      follows: "stockHeight",
     });
     const spacingX = s.param("spacingX", 50, { unit: "len", min: 10, label: "Hole spacing X" });
     const spacingY = s.param("spacingY", 50, { unit: "len", min: 10, label: "Hole spacing Y" });
     const margin = s.param("margin", 25, { unit: "len", min: 5, label: "Border margin" });
-    const holeDiameter = s.param("holeDiameter", 6.5, {
-      unit: "len",
-      min: 1,
-      label: "Through hole Ø",
+    // A run given a diameter and no hardware means that diameter: a file from
+    // before the question was asked, or an agent that knows its hole.
+    const given = s.inputs.params;
+    const ownSize = "holeDiameter" in given && !("holeFor" in given);
+    const holeFor = s.param("holeFor", ownSize ? CUSTOM_HOLE : DEFAULT_HARDWARE, {
+      choices: [
+        { value: CUSTOM_HOLE, label: "Custom size" },
+        ...HARDWARE.map(({ value, label }) => ({ value, label })),
+      ],
+      label: "Holes are for",
     });
-    const counterboreDiameter = s.param("counterboreDiameter", 12, {
+    const holeDiameter =
+      hardwareHole(holeFor) ??
+      s.param("holeDiameter", 6.5, { unit: "len", min: 1, label: "Through hole Ø" });
+    if (holeFor !== CUSTOM_HOLE) {
+      s.note(
+        `Holes are ${s.len(holeDiameter)}. Makers differ: check the packet, and choose Custom size if yours asks for another.`,
+        { key: "hardwareHole", params: { hole: s.len(holeDiameter) } },
+      );
+    }
+    const counterboreDiameter = s.param("counterboreDiameter", 0, {
       unit: "len",
       min: 0,
       label: "Counterbore Ø (0 = none)",
@@ -56,12 +81,41 @@ export const spoilboard: Generator = {
       min: 0,
       label: "T-track slot width (0 = none)",
     });
-    const tSlotSpacing = s.param("tSlotSpacing", 100, {
-      unit: "len",
-      min: 20,
-      label: "T-track spacing",
-    });
-    const tSlotDepth = s.param("tSlotDepth", 10, { unit: "len", min: 0, label: "T-track depth" });
+    // Asked only once there is a track to ask about.
+    const hasTrack = tSlotWidth > 0;
+    const layout = hasTrack
+      ? s.param("tSlotLayout", TRACK.acrossY, {
+          choices: [
+            { value: TRACK.acrossY, label: "Front to back, repeated" },
+            { value: TRACK.acrossX, label: "Side to side, repeated" },
+            { value: TRACK.front, label: "One along the front edge" },
+            { value: TRACK.back, label: "One along the back edge" },
+            { value: TRACK.left, label: "One along the left edge" },
+            { value: TRACK.right, label: "One along the right edge" },
+          ],
+          label: "T-tracks run",
+        })
+      : TRACK.acrossY;
+    const repeated = layout === TRACK.acrossY || layout === TRACK.acrossX;
+    const alongX = layout === TRACK.acrossX || layout === TRACK.front || layout === TRACK.back;
+    /** The table's size across the tracks. */
+    const across = alongX ? gridHeight : gridWidth;
+    const tSlotSpacing =
+      hasTrack && repeated
+        ? s.param("tSlotSpacing", 100, { unit: "len", min: 20, label: "T-track spacing" })
+        : 100;
+    const tSlotInset =
+      hasTrack && !repeated
+        ? s.param("tSlotInset", 30, {
+            unit: "len",
+            min: tSlotWidth / 2,
+            max: Math.max(tSlotWidth / 2, across - tSlotWidth / 2),
+            label: "Edge to T-track centre",
+          })
+        : 0;
+    const tSlotDepth = hasTrack
+      ? s.param("tSlotDepth", 10, { unit: "len", min: 0, label: "T-track depth" })
+      : 0;
 
     const halfW = gridWidth / 2;
     const halfH = gridHeight / 2;
@@ -78,6 +132,23 @@ export const spoilboard: Generator = {
     const holeRadius = holeDiameter / 2;
     const cbRadius = counterboreDiameter / 2;
     const hasCb = counterboreDiameter > holeDiameter && counterboreDepth > 0;
+
+    /** Each track's centre line, across the table from its middle. */
+    const lines: number[] = [];
+    if (hasTrack && tSlotDepth > 0) {
+      if (repeated) {
+        const numSlots = Math.floor(across / tSlotSpacing);
+        for (let i = 0; i < numSlots; i++) lines.push((i - (numSlots - 1) / 2) * tSlotSpacing);
+      } else {
+        const fromLow = layout === TRACK.front || layout === TRACK.left;
+        lines.push(fromLow ? tSlotInset - across / 2 : across / 2 - tSlotInset);
+      }
+    }
+    // An insert under a track, or half in one, holds nothing.
+    const reach = tSlotWidth / 2 + (hasCb ? cbRadius : holeRadius);
+    const inTrack = (x: number, y: number) =>
+      lines.some((c) => Math.abs((alongX ? y : x) - c) < reach - 1e-9);
+    let leftOut = 0;
 
     const holes: Handle[] = [];
     const counterbores: Handle[] = [];
@@ -96,18 +167,31 @@ export const spoilboard: Generator = {
         for (let c = 0; c < cols; c++) {
           const x = startX + c * spacingX + rowOffset;
           if (x >= -halfW + margin && x <= halfW - margin) {
-            s.key(`hole-${idx}`);
+            // A hole left out keeps its number, so moving the track does not
+            // rename the others.
+            const n = idx++;
+            if (inTrack(x, y)) {
+              leftOut++;
+              continue;
+            }
+            s.key(`hole-${n}`);
             holes.push(s.circle({ x, y }, holeRadius));
 
             if (hasCb) {
               s.layer("Counterbores", "#3b82f6");
-              s.key(`cb-${idx}`);
+              s.key(`cb-${n}`);
               counterbores.push(s.circle({ x, y }, cbRadius));
               s.layer();
             }
-            idx++;
           }
         }
+      }
+      if (leftOut > 0) {
+        const what = leftOut === 1 ? "1 hole is" : `${leftOut} holes are`;
+        s.note(`${what} left out where a T-track runs.`, {
+          key: "spoilboardHolesInTrack",
+          count: leftOut,
+        });
       }
     } else {
       s.note("Margin is too large for the grid dimensions — hole array omitted.", {
@@ -115,18 +199,19 @@ export const spoilboard: Generator = {
       });
     }
 
-    // Optional T-track slots running vertically
+    // T-track slots, each the whole length or width of the table.
     const tSlots: Handle[] = [];
-    if (tSlotWidth > 0 && tSlotSpacing > 0 && tSlotDepth > 0) {
+    if (hasTrack && tSlotDepth > 0) {
       s.layer("T-Slots", "#f59e0b");
-      const numSlots = Math.floor(gridWidth / tSlotSpacing);
-      const startSlotX = -((numSlots - 1) * tSlotSpacing) / 2;
-
-      for (let i = 0; i < numSlots; i++) {
-        const sx = startSlotX + i * tSlotSpacing - tSlotWidth / 2;
+      lines.forEach((c, i) => {
+        const lo = c - tSlotWidth / 2;
         s.key(`tslot-${i}`);
-        tSlots.push(s.rect({ x: sx, y: -halfH }, { w: tSlotWidth, h: gridHeight }));
-      }
+        tSlots.push(
+          alongX
+            ? s.rect({ x: -halfW, y: lo }, { w: gridWidth, h: tSlotWidth })
+            : s.rect({ x: lo, y: -halfH }, { w: tSlotWidth, h: gridHeight }),
+        );
+      });
       s.layer();
     }
 
@@ -160,12 +245,24 @@ export const spoilboard: Generator = {
       });
     }
 
-    s.suggestOp({
-      name: "Spoilboard — Outer perimeter",
-      kind: "profile-outside",
-      targets: [outer],
-      depth: "through",
-    });
+    // A table the size of the blank is already cut out. Its outline would run the
+    // bit down the outside of the board, off the stock.
+    const wholeBoard =
+      s.stock.width > 0 &&
+      gridWidth >= s.stock.width - 1e-6 &&
+      gridHeight >= s.stock.height - 1e-6;
+    if (wholeBoard) {
+      s.note("The table is the whole board, so its outline is not cut.", {
+        key: "spoilboardWholeBoard",
+      });
+    } else {
+      s.suggestOp({
+        name: "Spoilboard — Outer perimeter",
+        kind: "profile-outside",
+        targets: [outer],
+        depth: "through",
+      });
+    }
 
     return [outer, ...holes, ...counterbores, ...tSlots];
   },

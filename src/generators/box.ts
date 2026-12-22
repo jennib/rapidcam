@@ -5,7 +5,9 @@
  *
  * Construction (this is the first *coordinated multi-panel* generator — mating
  * features are pre-phased so the parts assemble):
- *  - Outer size length (X) × width (Y) × height (Z); material thickness t.
+ *  - Length (X) × width (Y) × height (Z), measured outside the box or, with the
+ *    size switch, inside it (boxSizes.ts); material thickness t. Inside height is
+ *    from the bottom panel's top face, 2t up, to the rim.
  *  - The four vertical corners are box (finger) joints running the FULL height.
  *    Front/back and side walls comb their vertical edges with COMPLEMENTARY phase
  *    (where one is solid the other is notched), so tabs meet slots. Because these
@@ -24,6 +26,7 @@
  * layout in the work area. See generators/index.ts.
  */
 
+import { INSIDE, noteBoxSizes, OUTSIDE, sizeModeParam } from "./boxSizes";
 import type { Generator } from "./index";
 import type { Handle, Pt } from "./sketch";
 
@@ -250,14 +253,28 @@ export const box: Generator = {
   description:
     "An open-top finger-jointed box, laid out flat — four walls, the bottom panel, and the grooves it drops into.",
   build(s) {
-    const length = s.param("length", 100, { unit: "len", min: 10, label: "Length (X)" });
-    const width = s.param("width", 60, { unit: "len", min: 10, label: "Width (Y)" });
-    const height = s.param("height", 40, { unit: "len", min: 10, label: "Height (Z)" });
+    const typed = {
+      length: s.param("length", 100, { unit: "len", min: 10, label: "Length (X)" }),
+      width: s.param("width", 60, { unit: "len", min: 10, label: "Width (Y)" }),
+      height: s.param("height", 40, { unit: "len", min: 10, label: "Height (Z)" }),
+    };
+    const sizeMode = sizeModeParam(s, OUTSIDE);
     const t = s.param("thickness", 6, { unit: "len", min: 0.5, label: "Material thickness" });
     const f = s.param("fingerWidth", 12, { unit: "len", min: 2, label: "Finger width" });
     // The total room a part gets in its slot (model/featureUpgrade.ts): a finger
     // has it split across its two faces, the bottom across its two grooves.
     const clearance = s.param("jointClearance", 0, { unit: "len", min: 0, label: "Joint clearance" });
+    // Everything below is drawn from the OUTSIDE size. The boards take t at each
+    // wall, and t under the bottom plus the bottom's own t.
+    const grow = sizeMode === INSIDE ? 2 * t : 0;
+    const length = typed.length + grow;
+    const width = typed.width + grow;
+    const height = typed.height + grow;
+    noteBoxSizes(
+      s,
+      { length: length - 2 * t, width: width - 2 * t, height: height - 2 * t },
+      { length, width, height },
+    );
     s.note("Grooves are pockets ≈ thickness/2 deep; the bottom panel drops into them.", {
       key: "boxGrooves",
     });

@@ -777,21 +777,14 @@ export class ProjectManager {
    * `list_generators` tool.
    */
   async listGenerators(): Promise<LiveGeneratorSummary[]> {
-    const [{ GENERATORS, stockDatum }, { Sketch }] = await Promise.all([
-      import("../generators/index"),
-      import("../generators/sketch"),
-    ]);
-    return Object.values(GENERATORS).map((gen) => {
-      const probe = new Sketch({ stock: stockDatum(this.doc), displayUnit: this.doc.displayUnit });
-      gen.build(probe);
-      return {
-        id: gen.id,
-        name: gen.name,
-        description: gen.description,
-        placement: gen.placement ?? "centre",
-        params: probe.params,
-      };
-    });
+    const { allParams, GENERATORS } = await import("../generators/index");
+    return Object.values(GENERATORS).map((gen) => ({
+      id: gen.id,
+      name: gen.name,
+      description: gen.description,
+      placement: gen.placement ?? "centre",
+      params: allParams(this.doc, gen),
+    }));
   }
 
   /**

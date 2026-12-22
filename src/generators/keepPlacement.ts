@@ -156,6 +156,16 @@ export interface KeptPlacements {
    * into whatever was nested there.
    */
   outgrown: number[][];
+  /** Parts with no counterpart in the last layout, each as indices into `fresh`. */
+  added: number[][];
+  /**
+   * Parts nobody had moved, which are where the rebuilt layout draws them, and
+   * the box each was in before. The generator reflows round the parts it drew,
+   * not round where the moved ones are now.
+   */
+  reflowed: { part: number[]; was: Bounds }[];
+  /** Every part of the rebuilt layout, likewise. The others' are the same arrays. */
+  parts: number[][];
 }
 
 /** How far past its old box a part must reach to count as grown (mm). */
@@ -213,10 +223,14 @@ export function keepPartPlacements(
 
   let carried = 0;
   const outgrown: number[][] = [];
+  const added: number[][] = [];
+  const reflowed: KeptPlacements["reflowed"] = [];
   freshParts.forEach((part, k) => {
     const key = freshKeys[part.outline];
     const from = key !== undefined && byKey.has(key) ? byKey.get(key) : sameCount ? k : undefined;
+    if (from === undefined) added.push(part.members);
     const placed = from === undefined ? null : moves[from];
+    if (placed && isStill(placed.move)) reflowed.push({ part: part.members, was: placed.box });
     if (!placed || isStill(placed.move)) return;
     const { move, box } = placed;
     const corner = box.min;
@@ -240,5 +254,5 @@ export function keepPartPlacements(
       outgrown.push([...part.members]);
     }
   });
-  return { carried, outgrown };
+  return { carried, outgrown, added, reflowed, parts: freshParts.map((p) => p.members) };
 }

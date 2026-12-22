@@ -20,13 +20,15 @@ import { evalExpr } from "../core/expr";
 import { measure } from "../core/longTasks";
 import { formatLength, formatLengthWithUnit, parseLength, type Unit } from "../core/units";
 import {
-  centreOffset,
   type Generator,
+  insertPlacement,
   prepareGenerator,
+  effectiveParams,
   regenerateFeature,
   runGenerator,
   stockDatum,
 } from "../generators/index";
+import { layoutParts } from "../generators/keepPlacement";
 import { sketchPreviews } from "../generators/preview";
 import {
   type NoteMessage,
@@ -113,7 +115,8 @@ export function dialogWarnings(
 /**
  * The formula a fresh insert seeds a parameter with, when the PROJECT already
  * knows the answer: a generator's "thickness" is the stock (`stock`), its
- * joint clearance the project's joint fit allowance (`fit`).
+ * joint clearance the project's joint fit allowance (`fit`), a fixture table's
+ * size the stock's (`ParamSpec.follows`).
  *
  * A formula, not a copy of today's number. A copy is what made a Finger-Joint
  * Box keep 17.6 mm fingers after the stock was changed to 12.1 mm ply: the
@@ -131,12 +134,17 @@ export function projectBinding(
 ): { expr: string; mm: number } | null {
   if (spec.unit !== "len" || spec.choices) return null;
   if (spec.name === "thickness") return { expr: "stock", mm: doc.stockThickness };
+  if (spec.follows) {
+    // Not on a cylinder, which has neither keyword.
+    const mm = builtinContext(doc)[spec.follows];
+    return mm === null ? null : { expr: spec.follows, mm };
+  }
   if (isJointClearanceParam(spec.name) && !doc.isLaser) return { expr: "fit", mm: doc.fitAllowance };
   return null;
 }
 
 /** Keywords that ARE a project setting, so the hint can say where to change them. */
-const PROJECT_KEYWORDS = new Set(["stock", "fit"]);
+const PROJECT_KEYWORDS = new Set(["stock", "fit", "stockWidth", "stockHeight"]);
 
 /** What a formula field comes to, e.g. "= 17.60 (Project Settings)"; null for a plain number. */
 function exprValueHint(
@@ -209,6 +217,8 @@ interface Seed {
   text: string;
   mm: number;
   expr?: string;
+  /** The generator's own starting value: re-asked, not kept, while untouched. */
+  isDefault?: boolean;
 }
 
 export interface GeneratorDialogOptions {
@@ -217,8 +227,11 @@ export interface GeneratorDialogOptions {
   gen: Generator;
   /** Edit this existing feature instead of inserting a new one. */
   editFeatureId?: string;
-  /** Runs after a fresh insert commits (fits the view) — not on edit. */
-  onInserted?: () => void;
+  /**
+   * Runs after a fresh insert commits (fits the view) — not on edit. `offStock`
+   * is the parts, as entity ids, when they would not all go on the stock.
+   */
+  onInserted?: (offStock: string[][]) => void;
   /**
    * Re-solve after a commit. Required, and separate from `onInserted` because
    * BOTH paths need it — insert and edit alike.
@@ -301,7 +314,7 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
     displayUnit: doc.displayUnit,
   });
   gen.build(probe);
-  const specs: ParamSpec[] = probe.params;
+  let specs: ParamSpec[] = probe.params;
 
   // close() is the single funnel for Cancel, Apply, and Escape — the preview
   // must clear no matter how the dialog goes away, INCLUDING a debounced
@@ -322,19 +335,77 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
   const inputs = new Map<string, ParamInput>();
   const seeds = new Map<string, Seed>();
   const valueHints = new Map<string, { value: HTMLElement; range?: HTMLElement }>();
-  for (const spec of specs) {
+  const rows = new Map<string, HTMLElement>();
+  const fieldsEl = document.createElement("div");
+  fieldsEl.className = "gen-fields";
+  fieldsEl.style.display = "contents"; // the body lays the fields out itself
+  body.appendChild(fieldsEl);
+
+  const makeRow = (spec: ParamSpec): HTMLElement => {
     // Editing always seeds from the stored feature (unchanged). A fresh insert
     // seeds the material thickness and the joint clearance from the PROJECT,
     // as formulas rather than copies (see projectBinding).
     const bound = editing ? null : projectBinding(spec, doc);
-    const expr = editing ? editing.paramExprs?.[spec.name] : bound?.expr;
+    const stored = editing !== null && spec.name in editing.params;
+    const expr = stored ? editing.paramExprs?.[spec.name] : bound?.expr;
     const mm = bound ? bound.mm : spec.value;
     const text = seedText(spec, mm, expr, doc.displayUnit);
-    seeds.set(spec.name, { text, mm, expr });
-    const field = addField(body, spec, text, doc.displayUnit, gen.id);
+    // Nobody has chosen this value, the user or the project: it is only what the
+    // generator starts at, and may start elsewhere once another field changes.
+    const isDefault = !stored && expr === undefined;
+    seeds.set(spec.name, { text, mm, expr, isDefault });
+    const field = addField(spec, text, doc.displayUnit, gen.id);
     inputs.set(spec.name, field.input);
     if (field.valueHint) valueHints.set(spec.name, { value: field.valueHint, range: field.rangeHint });
-  }
+    field.input.addEventListener("input", () => {
+      window.clearTimeout(reprobeTimer);
+      reprobeTimer = window.setTimeout(reprobe, 150);
+    });
+    return field.row;
+  };
+
+  /**
+   * Show the fields the generator asks for now. Some questions only apply once
+   * another is answered (a T-track's place, once there is a track), and the
+   * generator declares those only then. A field that goes away keeps what was
+   * typed in it, for when it comes back. The rows that stay are not touched, so
+   * the one being typed in keeps its focus and its caret.
+   */
+  const syncFields = (now: ParamSpec[]): void => {
+    specs = now;
+    const names = new Set(now.map((s) => s.name));
+    for (const [name, row] of rows) if (!names.has(name)) row.remove();
+    let next: ChildNode | null = fieldsEl.firstChild;
+    for (const spec of now) {
+      let row = rows.get(spec.name);
+      if (!row) {
+        row = makeRow(spec);
+        rows.set(spec.name, row);
+      } else {
+        followDefault(spec);
+      }
+      if (row === next) next = next.nextSibling;
+      else fieldsEl.insertBefore(row, next);
+    }
+  };
+
+  /** An untouched default shows what the generator would start at NOW, as does its range. */
+  const followDefault = (spec: ParamSpec): void => {
+    const input = inputs.get(spec.name)!;
+    const seed = seeds.get(spec.name)!;
+    if (isUntouchedDefault(spec.name)) {
+      const text = seedText(spec, spec.value, undefined, doc.displayUnit);
+      seeds.set(spec.name, { ...seed, text, mm: spec.value });
+      if (input.value !== text) input.value = text;
+    }
+    const range = valueHints.get(spec.name)?.range;
+    if (range) range.textContent = rangeHint(spec, doc.displayUnit);
+  };
+
+  const isUntouchedDefault = (name: string): boolean => {
+    const seed = seeds.get(name);
+    return seed?.isDefault === true && inputs.get(name)?.value.trim() === seed.text;
+  };
 
   // Advisory generator notes (e.g. the gear's undercut warning). Notes depend
   // on the parameter VALUES, so they re-render from a fresh probe on edit.
@@ -377,11 +448,15 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
     body.appendChild(row);
   }
 
-  /** Best-effort params from the current field texts (invalid → declared default). */
+  /**
+   * Best-effort params from the current field texts (invalid → declared default).
+   * An untouched default is left out, so the generator answers for it.
+   */
   const currentParams = (): Record<string, number> => {
     const vm = varMap(doc.variables, builtinContext(doc));
     const out: Record<string, number> = {};
     for (const spec of specs) {
+      if (isUntouchedDefault(spec.name)) continue;
       const text = inputs.get(spec.name)!.value.trim();
       const read = readParam(spec, text, vm, doc.displayUnit, seeds.get(spec.name));
       out[spec.name] = read ? read.mm : spec.def;
@@ -400,11 +475,11 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
     return out;
   };
 
-  // Debounced re-probe while typing: refreshes the notes and the live canvas
-  // ghost against the values as currently entered. The ghost sits where a
+  // Debounced re-probe while typing: refreshes the fields, the notes and the live
+  // canvas ghost against the values as currently entered. The ghost sits where a
   // commit would place the part: nowhere at all for a stock-placed generator
-  // (it drew itself on the blank already), the stored offset when editing, the
-  // work-area centring for a fresh insert. Getting this wrong is worse than no
+  // (it drew itself on the blank already), the stored offset when editing,
+  // `insertPlacement` for a fresh insert. Getting this wrong is worse than no
   // preview — a clamp ghost drawn at the work-area centre would show it holding
   // the middle of the part. (reprobeTimer is declared beside the close funnel
   // above, which cancels it.)
@@ -442,24 +517,29 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
       opts.onPreview?.(null);
       return;
     }
+    const asked = new Set(specs.map((s) => s.name));
+    syncFields(p.params);
+    // A field that has just appeared may be one the project answers (`stock`,
+    // `fit`) rather than the generator, so what was built is not what it says.
+    // Ask once more; a second round adds nothing new, so this ends.
+    if (specs.some((s) => !asked.has(s.name) && seeds.get(s.name)?.expr !== undefined)) {
+      reprobe();
+      return;
+    }
     renderNotes(p.noteMessages);
-    renderWarnings(dialogWarnings(specs, params, doc));
+    renderWarnings(dialogWarnings(specs, effectiveParams(p), doc));
     if (opts.onPreview) {
-      const offset =
-        gen.placement === "stock"
-          ? { x: 0, y: 0 }
-          : editing
-            ? (editing.offset ?? { x: 0, y: 0 })
-            : centreOffset(doc, p.entities);
-      opts.onPreview(sketchPreviews(p, offset));
+      if (editing) {
+        const offset = gen.placement === "stock" ? { x: 0, y: 0 } : (editing.offset ?? { x: 0, y: 0 });
+        opts.onPreview(sketchPreviews(p, offset));
+      } else {
+        const { moves } = insertPlacement(doc, gen, p);
+        for (let i = 0; i < moves.length; i++) p.entities[i].translate(moves[i]);
+        opts.onPreview(sketchPreviews(p, { x: 0, y: 0 }));
+      }
     }
   };
-  for (const inp of inputs.values()) {
-    inp.addEventListener("input", () => {
-      window.clearTimeout(reprobeTimer);
-      reprobeTimer = window.setTimeout(reprobe, 150);
-    });
-  }
+  syncFields(specs);
   // Initial render on open: notes/warnings must reflect the SEEDED field
   // values (e.g. thickness seeded from stock above), not the probe's raw
   // defaults, so this always runs; the ghost preview itself is still gated
@@ -496,10 +576,18 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
 
   /** Every field read for a commit, or null after flagging the first bad one. */
   function readAll(): { params: Record<string, number>; paramExprs: Record<string, string> } | null {
+    // A change typed less than a moment ago may still be waiting to add or
+    // remove fields. (A plugin's run is asynchronous; it commits what it shows.)
+    if (!gen.prepare && reprobeTimer !== undefined) {
+      window.clearTimeout(reprobeTimer);
+      reprobeTimer = undefined;
+      reprobe();
+    }
     const vm = varMap(doc.variables, builtinContext(doc));
     const params: Record<string, number> = {};
     const paramExprs: Record<string, string> = {};
     for (const spec of specs) {
+      if (isUntouchedDefault(spec.name)) continue;
       const inp = inputs.get(spec.name)!;
       const read = readParam(spec, inp.value.trim(), vm, doc.displayUnit, seeds.get(spec.name));
       if (read === null) {
@@ -556,7 +644,12 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
           .join("; ");
         toast(t("generator.toolNotInLibrary", { list }), 9000);
       }
-      onInserted?.();
+      const byId = new Map(doc.entities.map((e) => [e.id, e] as const));
+      const ids = inserted.group.entityIds;
+      const offStock = inserted.fits
+        ? []
+        : layoutParts(ids.map((id) => byId.get(id)!)).map((p) => p.members.map((i) => ids[i]));
+      onInserted?.(offStock);
     }
     // AFTER both paths, before returning. The feature has changed the variable
     // count, and everything that gates on `dof` — dragging most of all — reads
@@ -666,13 +759,16 @@ function rangeHint(spec: ParamSpec, unit: Unit): string | null {
   return null;
 }
 
+/** Length in Latin letters: a Chinese or Japanese character is two wide. */
+const textWidth = (s: string): number =>
+  [...s].reduce((n, ch) => n + (ch.codePointAt(0)! >= 0x2e80 ? 2 : 1), 0);
+
 function addField(
-  body: HTMLElement,
   spec: ParamSpec,
   seed: string,
   unit: Unit,
   genId: string,
-): { input: ParamInput; valueHint?: HTMLElement; rangeHint?: HTMLElement } {
+): { row: HTMLElement; input: ParamInput; valueHint?: HTMLElement; rangeHint?: HTMLElement } {
   const g = document.createElement("div");
   g.className = "tp-field";
   const l = document.createElement("label");
@@ -698,9 +794,11 @@ function addField(
     // option) would leave the select on its first entry while the stored value
     // said otherwise; fall back to the declared value so field and feature agree.
     sel.value = spec.choices.some((c) => String(c.value) === seed) ? seed : String(spec.value);
+    // Cut short, "One along the front edge" and "One along the back edge" read the
+    // same. Beside the label there is room for about 16 characters.
+    if ([...sel.options].some((o) => textWidth(o.text) > 16)) g.classList.add("tp-stacked");
     g.appendChild(sel);
-    body.appendChild(g);
-    return { input: sel };
+    return { row: g, input: sel };
   }
 
   const inp = document.createElement("input");
@@ -723,8 +821,7 @@ function addField(
     range.style.cssText = "opacity:.6;font-size:11px;margin-left:6px";
     g.appendChild(range);
   }
-  body.appendChild(g);
-  return { input: inp, valueHint, rangeHint: range };
+  return { row: g, input: inp, valueHint, rangeHint: range };
 }
 
 function addFooter(

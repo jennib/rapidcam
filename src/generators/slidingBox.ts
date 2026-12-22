@@ -10,9 +10,10 @@
  *
  * Construction — the finger box's (box.ts), whose corners are proven to close,
  * with a lid added:
- *  - Outer size (internal + 2t) × (internal + 2t); every corner comb RECEDES,
+ *  - Outer size (inside + 2t) × (inside + 2t); every corner comb RECEDES,
  *    front/back and sides in complementary phase, so the walls meet inside that
- *    outer size and the internal length and width are what the user typed.
+ *    outer size. The sizes typed are the inside ones unless the size switch says
+ *    outside (boxSizes.ts).
  *  - The bottom drops into a t/2 groove t above the base, corners notched to
  *    clear the corner fingers.
  *  - The lid rides in a track `t + lidClearance` wide in the back and both side
@@ -21,7 +22,7 @@
  *    walls' FRONT ends to let it. The front corner joints therefore only run up
  *    to the front wall's top, and both sides of each such joint are combed over
  *    that same height, so their fingers match.
- *  - The internal height is the clear space from the bottom's top face to the
+ *  - The inside height is the clear space from the bottom's top face to the
  *    lid's underside.
  *
  * A side wall's front end is its flat left edge on the left wall and its flat
@@ -36,6 +37,7 @@
  */
 
 import { type CombSpec, notchedRect, panel, rect } from "./box";
+import { INSIDE, noteBoxSizes, sizeModeParam } from "./boxSizes";
 import type { Generator } from "./index";
 import type { Handle, Pt } from "./sketch";
 
@@ -45,9 +47,12 @@ export const slidingBox: Generator = {
   description:
     "A 6-panel gift box with finger-jointed corners, bottom groove, and a sliding lid with thumb pull.",
   build(s) {
-    const length = s.param("length", 120, { unit: "len", min: 30, label: "Internal length" });
-    const width = s.param("width", 80, { unit: "len", min: 30, label: "Internal width" });
-    const height = s.param("height", 50, { unit: "len", min: 20, label: "Internal height" });
+    const typed = {
+      length: s.param("length", 120, { unit: "len", min: 30, label: "Length" }),
+      width: s.param("width", 80, { unit: "len", min: 30, label: "Width" }),
+      height: s.param("height", 50, { unit: "len", min: 20, label: "Height" }),
+    };
+    const sizeMode = sizeModeParam(s, INSIDE);
     const t = s.param("thickness", 4, { unit: "len", min: 1.5, label: "Material thickness" });
     const f = s.param("fingerW", 8, { unit: "len", min: 2, label: "Finger comb width" });
     // The total room a part gets in its slot, split across a finger's two faces
@@ -67,13 +72,18 @@ export const slidingBox: Generator = {
       label: "Thumb pull style",
     });
 
-    const outerL = length + 2 * t;
-    const outerW = width + 2 * t;
     // Base to the bottom's top face (2t: the groove sits t up and the bottom is
     // t thick), the clear inside, the lid track, then a t-thick rim above it.
     const track = t + lidClearance;
+    const inside = sizeMode === INSIDE;
+    const length = typed.length - (inside ? 0 : 2 * t);
+    const width = typed.width - (inside ? 0 : 2 * t);
+    const height = typed.height - (inside ? 0 : 3 * t + track);
+    const outerL = length + 2 * t;
+    const outerW = width + 2 * t;
     const trackLow = 2 * t + height;
     const totalH = trackLow + track + t;
+    noteBoxSizes(s, { length, width, height }, { length: outerL, width: outerW, height: totalH });
     // The front wall stops where the lid's track begins, so the lid slides over it.
     const frontH = trackLow;
 
