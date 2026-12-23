@@ -1,6 +1,6 @@
 /**
- * A profile enters a closed contour by spiralling down it, not by driving the
- * tool straight in. Run with: npx vitest run test/profileHelicalEntry.test.ts
+ * A profile enters a closed contour by ramping down along it, not by driving the
+ * tool straight in. How long that ramp is: test/profileRampLength.test.ts. Run with: npx vitest run test/profileHelicalEntry.test.ts
  *
  * Before this, every profile pass began `G1 Z<depth> F<plungeRate>` — an axial
  * plunge into solid stock at each stepdown, with a non-centre-cutting end mill
@@ -63,13 +63,13 @@ const helixArcs = (g: string[]) => g.filter((l) => /^G[23] .*\bZ-?\d/.test(l));
 const plunges = (g: string[]) => g.filter((l) => /^G1 Z-\d.*F/.test(l));
 
 // --- the entry ---------------------------------------------------------------
-test("a square profile spirals down its own contour instead of plunging", () => {
+test("a square profile ramps down its own contour instead of plunging", () => {
   const g = squareGcode();
-  // Three stepdowns; each descends around the four sides of the square.
-  expect(helixMoves(g).length).toBeGreaterThanOrEqual(12);
+  // Three stepdowns, each a ramp along the last side, up to the lap's start.
+  expect(helixMoves(g)).toHaveLength(3);
 
   // The flat lap after the descent is what actually cuts the wall to size, so
-  // the helix must not have replaced it: four corners, three times over.
+  // the ramp must not have replaced it: four corners, three times over.
   const flat = g.filter((l) => /^G1 X\S+ Y\S+(?! Z)/.test(l) && !/Z/.test(l));
   expect(flat.length).toBeGreaterThanOrEqual(12);
 });
@@ -81,16 +81,14 @@ test("a circle profile uses real helical interpolation, not a tessellated spiral
   expect(helixMoves(g)).toHaveLength(0);
 });
 
-test("a shallower ramp angle buys more laps, never a steeper dive", () => {
-  // One 6mm pass around a ~253mm perimeter. At 30° a single lap covers it
-  // easily; at 1° a lap only loses 253 × tan1° ≈ 4.4mm, so it must take two.
-  // The angle is a cap on the descent, so the only way to honour a shallow one
-  // is to go round again.
+test("a shallower ramp angle buys a longer ramp, never a steeper dive", () => {
+  // One 6mm pass around a ~253mm perimeter. At 30° the ramp is 10mm, part of one
+  // side; at 1° it is 344mm, a whole lap and 91mm more: two sides, then four.
   const deep = { depth: -6, stepdown: 6 };
   const shallow = helixMoves(squareGcode({ ...deep, rampAngle: 1 }));
   const steep = helixMoves(squareGcode({ ...deep, rampAngle: 30 }));
-  expect(steep).toHaveLength(4); // one lap of a square
-  expect(shallow).toHaveLength(8); // two
+  expect(steep).toHaveLength(1);
+  expect(shallow).toHaveLength(6);
 });
 
 // --- the cases that must keep plunging, and the one that must not ------------
@@ -110,20 +108,18 @@ test("a LINEAR lead-in keeps the ramp — it lies on the contour", () => {
   // stepdown became a full-width axial plunge at the point where the cutter is
   // tangent to the finished wall.
   const g = squareGcode({ leadIn: { type: "linear", length: 3 } });
-  expect(helixMoves(g).length).toBeGreaterThanOrEqual(12);
+  expect(helixMoves(g)).toHaveLength(3);
 
   // What Linear still buys is where the lap starts: mid-side rather than at the
   // corner a bare profile begins on. That is the whole of the difference now.
   const bare = squareGcode();
   const firstXY = (g2: string[]) => g2.find((l) => /^G0 X\S+ Y/.test(l));
   expect(firstXY(g)).not.toBe(firstXY(bare));
-  expect(firstXY(g)).toBe("G0 X50 Y81.59"); // midpoint of the offset top edge
+  // The ramp runs up to the midpoint of the offset top edge, where the lap starts.
+  expect(helixMoves(g)[0]).toMatch(/^G1 X50 Y81\.59 /);
 
   // The ramp is a cutting move and has to carry the cutting feed, not the plunge
-  // rate it descends from. `helicalDescent` issues that F itself, so this is not
-  // pinning the lead-side flag that replaced `liType === "none"` (mutating that
-  // to a constant reddens nothing) — it pins that routing a linear lead into the
-  // ramp did not put the descent on the plunge rate.
+  // rate it descends from.
   const firstCut = g.find((l) => /^G1 X\S+ Y\S+ Z/.test(l));
   expect(firstCut).toMatch(/F800$/);
 });

@@ -320,8 +320,8 @@ export interface CAMOperation {
   skipStockEdges?: boolean;
   /**
    * Entry ramp angle (degrees off horizontal) for ops that descend into the cut
-   * gradually instead of plunging straight down — the helical/linear pocket entry
-   * and the relief-roughing ramp. Lower = gentler on the cutter but a longer
+   * gradually instead of plunging straight down — the helical/linear pocket entry,
+   * the profile's ramp along its own outline, and the relief-roughing ramp. Lower = gentler on the cutter but a longer
    * entry; higher = steeper. Unset uses each mechanism's built-in default
    * (≈10° helix, 3° linear ramp, 20° relief rough); a set value overrides them
    * all and is clamped to 0.5–45°.

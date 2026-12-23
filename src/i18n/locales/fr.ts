@@ -1782,7 +1782,7 @@ export const fr: TranslationDictionary = {
     "skipStockEdges": "Pour une pièce à fleur d'une planche déjà mise à dimension : les côtés situés sur le bord de la planche seraient usinés avec l'outil entièrement dans le vide, ils sont donc omis, et les passes qui y mènent s'arrêtent là où l'outil quitte la planche.",
     "cornerOvercut": "Dégage chaque angle intérieur (les angles d'une poche, ou le fond d'une fente taillée dans le bord d'une pièce) en os de chien ou en T, pour qu'une pièce à angles vifs s'emboîte malgré le rayon de l'outil.",
     "cutDirection": "En avalant usine dans le sens de rotation de la fraise ; en opposition usine à contre-sens. L'avalant donne un état de surface plus net.",
-    "rampAngle": "Pénétration inclinée en rampe plutôt qu'en plongée directe afin de ménager l'outil. Laisser vide pour la valeur automatique.",
+    "rampAngle": "Pénétration inclinée en rampe plutôt qu'en plongée directe afin de ménager l'outil. Laisser vide pour la valeur automatique. Un angle plus grand donne une rampe plus courte et plus raide. Un profil avec une entrée en arc pénètre par l'arc à la place.",
     "tabs": "Petits ponts de matière maintenant la pièce fixée au brut. La largeur doit être supérieure au diamètre de l'outil, sinon l'attache disparaît.",
     "perforate": "De courts espaces faisceau éteint le long de la coupe au lieu d'une ligne continue — une ligne de déchirure, ou quelques larges espaces pour maintenir une pièce détachée en place. Contrairement à une attache de fraisage, l'espace demandé est l'espace obtenu — un faisceau n'a pas de rayon qui l'entame.",
     "vAngle": "Angle au sommet d'une fraise en V — détermine la largeur de la gravure pour une profondeur donnée.",

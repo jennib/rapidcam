@@ -493,10 +493,11 @@ Pairs with ${info.pairsWith}`
         (state.cornerStyle === "dogbone" || state.cornerStyle === "tbone")
           ? state.cornerStyle
           : undefined,
-      // Plunge ramp angle override — only for ops that ramp (pocket; a relief's
-      // ramp lives on its roughing op, written below).
-      rampAngle:
-        state.combo === "pocket" && state.rampAngle !== undefined ? state.rampAngle : undefined,
+      // Plunge ramp angle override — only for ops that ramp (a mill's pocket or
+      // profile; a relief's ramp lives on its roughing op, written below). It was
+      // pocket only, so opening a profile that arrived with an angle and pressing
+      // Apply threw the angle away.
+      rampAngle: (type === "pocket" || type === "profile") && !isLaser ? state.rampAngle : undefined,
       // Cut direction — mill profile contours only (a laser cut has no climb/conventional).
       cutDirection: type === "profile" && !isLaser ? state.cutDirection : undefined,
       // A finishing lap leaves a wall skin for the finish pass.

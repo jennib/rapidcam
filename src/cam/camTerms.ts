@@ -54,7 +54,7 @@ export const CAM_TERMS = {
   cutDirection:
     "Climb cuts with the tool's rotation; conventional cuts against it. Climb leaves a cleaner edge on rigid machines.",
   rampAngle:
-    "Descend into the cut along a slope instead of plunging straight down, to spare the tool. Empty uses a sensible default.",
+    "Descend into the cut along a slope instead of plunging straight down, to spare the tool. Empty uses a sensible default. A bigger angle is a shorter, steeper ramp. A profile with an arc lead-in goes in along the arc instead.",
   tabs:
     "Small bridges left uncut so the part stays attached to the blank until you snap it free. " +
     "Tab width is the span the cutter rides over, and it takes its own diameter out of that — " +

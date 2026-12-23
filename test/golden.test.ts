@@ -145,11 +145,17 @@ function laserGcode(): string {
 // quarter-turns flip G3 -> G2 with it. Diffed the two programs in full before
 // re-pinning; the laps, the pocket, the tabs and every header are identical.
 // Pinned by profileLeadSide.test.ts, which asserts the side rather than a hash.
+// `rotary` and `centerBed` re-baselined 2026-12-23: a profile's ramp is only as
+// long as its angle needs, where it used to be a whole lap (gcode.ts rampedCircle).
+// Both programs diffed in full, old generator against new: each pass starts part
+// way round and posts a part-turn `G2 ... Z` instead of a full one, and the run-time
+// comment drops. The level laps are the same lines. `enclosure` (an arc lead-in
+// keeps the plunge) and `laser` came out byte for byte identical: the controls.
 const GOLDEN = {
   enclosure: "893352a1b88b958a5cfbe70d1cdf9c76ae8d19ddd0c9c6a359e9008e1e7cde75",
-  rotary: "d2228e4a0e443e6b470284c98594750009ddb6c547a67706cf2843c43a734b13",
+  rotary: "1f6b7a6af1ab9f58127ca35a65bbbf45da797367912b998766ca49bddce32728",
   laser: "f3e5f9507f27537af3aed24b87a86529e246937d36e48327912626e00a29c51a",
-  centerBed: "7ade9976a6df896e4a385ea7c0096fa75a5cb5a46611ade4cd10f3bb582e402e",
+  centerBed: "d26b138009df8d74a2565cab32308ba4f629d74fe956677f1f95e1152c777ba5",
 };
 
 test("golden: flat-mill (Enclosure Lid) G-code is byte-stable", () => {

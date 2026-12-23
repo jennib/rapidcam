@@ -1196,8 +1196,11 @@ Three optional cut-control fields apply across operation types:
   Default `"none"`.
 - `rampAngle` (degrees off horizontal, clamped 0.5–45) — entry angle for
   operations that descend into the cut gradually (the pocket helical/linear
-  entry, the profile's descent around its own contour, the relief-rough ramp).
-  Omitted = each mechanism's built-in default. A profile ramps unless something
+  entry, the profile's ramp along its own contour, the relief-rough ramp).
+  Omitted = each mechanism's built-in default (10 for a profile). A profile's ramp
+  is as long as the angle needs for that pass (`stepdown / tan(rampAngle)`), ends
+  where the lap starts, and slows down when it would sink faster than
+  `plungeRate`. A profile ramps unless something
   takes the entry away from it: an `"arc"` lead-in, a finishing lap (which drops
   into the rough kerf), or a tab the ramp would otherwise machine off — in those
   cases the pass plunges instead.
