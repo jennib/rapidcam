@@ -36,6 +36,17 @@ const UNIT_ALIASES: Record<string, Unit> = {
 };
 
 /**
+ * Tidy the numbers in typed text, a lone value or a formula: a decimal comma
+ * becomes a point, and zeros in front of a number go (0922,5 to 922.5).
+ *
+ * Only zeros in FRONT. A word boundary also sits between a point and the digit
+ * after it, and matching on that turned 3.05 into 3.5.
+ */
+export function tidyNumbers(text: string): string {
+  return text.replace(/(\d+),(\d+)/g, "$1.$2").replace(/(^|[^\w.])0+(?=[1-9])/g, "$1");
+}
+
+/**
  * Parse a length string into internal millimetres.
  *
  * - A bare number ("12.5") is interpreted in `displayUnit`.

@@ -2,7 +2,7 @@ import type { CAMOperation } from "../cam/types";
 import { evalExpr, unitsToMM, type VarMap } from "../core/expr";
 import type { Unit } from "../core/units";
 import { parseLength } from "../core/units";
-import type { Dimension } from "./dimensions";
+import { type Dimension, dimensionAccepts } from "./dimensions";
 import { ORIGIN_ENTITY_ID, uniqueId } from "./ids";
 
 export interface Variable {
@@ -556,7 +556,7 @@ export function evaluateAll(
     // perfectly good coordinate left of the origin reads as a negative size.
     const axis = wcsCoordAxis(d);
     const stored = axis === null ? v : v + wcsCoordOffset(axis, ctx);
-    if (stored > 0 && d.value !== stored) {
+    if (dimensionAccepts(d.type, stored) && d.value !== stored) {
       d.value = stored;
       changed = true;
     }

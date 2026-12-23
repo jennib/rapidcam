@@ -13,6 +13,7 @@
  */
 import { expect, openDoc, test } from "./appFixture";
 import { CADDocument } from "../src/model/document";
+import { makeDimension } from "../src/model/dimensions";
 import { LineEntity } from "../src/model/entities";
 import { serializeDoc } from "../src/io/fileio";
 import type { Page } from "@playwright/test";
@@ -92,4 +93,40 @@ test("live: without Tab, the same gesture places that line's LENGTH", async ({ p
   expect(placed).toHaveLength(1);
   expect(placed[0].t).toBe("horizontal");
   expect(placed[0].v).toBeCloseTo(70, 1); // the line's own length
+});
+
+test("live: a number typed into it is degrees in an inch drawing", async ({ page }) => {
+  const d = new CADDocument({ width: 200, height: 150 }, "in");
+  const line = d.add(new LineEntity({ x: 20, y: 60 }, { x: 80, y: 60 }));
+  d.addDimension(makeDimension("angle-x", { entities: [line.id], value: 0, offset: 20 }));
+  await openDoc(page, JSON.stringify(serializeDoc(d, "angle-inches")));
+
+  const input = page.locator("input.dim-edit");
+  const enter = async (text: string) => {
+    await page.evaluate(() => {
+      const app = (window as any).__app;
+      app.openDimEditor(app.doc.dimensions[0]);
+    });
+    await input.fill(text);
+    await input.press("Enter");
+    await expect(input).toHaveCount(0);
+  };
+  const direction = () =>
+    page.evaluate(() => {
+      const l = (window as any).__app.doc.entities.find((e: any) => e.type === "line");
+      return (Math.atan2(l.b.y - l.a.y, l.b.x - l.a.x) * 180) / Math.PI;
+    });
+
+  // It was stored as 762 (30 x 25.4), which points the line at 42.
+  await enter("30");
+  expect((await dims(page))[0].v).toBe(30);
+  expect(await direction()).toBeCloseTo(30, 3);
+
+  await enter("lean = -20");
+  expect((await dims(page))[0].v).toBe(-20);
+  expect(await direction()).toBeCloseTo(-20, 3);
+
+  await enter("lean * 2");
+  expect((await dims(page))[0].v).toBe(-40);
+  expect(await direction()).toBeCloseTo(-40, 3);
 });

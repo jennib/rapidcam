@@ -49,6 +49,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Reverse no longer changes an arc's shape.** Reversing a quarter circle turned it into the other three quarters. Arcs always run counter-clockwise, so Reverse now leaves them as they are and says so, and still reverses everything else you selected.
 
+- **A number typed into an Angle to X dimension is degrees.** In an inch drawing, 30 was stored as 762 and the line pointed at 42 degrees. It now means 30 in any drawing, on the canvas and in Properties, and the box opens showing degrees. Zero and negative angles work there too, and a formula can take a line to zero or below. `lean = 30` makes a variable worth 30 degrees.
+
+- **3.05 stays 3.05.** A zero right after the decimal point was dropped, so a size of 3.05 became 3.5 and 25.05 became 25.5, in dimensions on the drawing and in the Variables panel. Opening a 25.05 dimension and clicking away was enough to change it. If you have used sizes like these, check them.
+
 - **Units inside a formula.** `200 - 3mm` and `w - 1/4in` now work. When an Insert dialog can't read a value, it says which one.
 
 - **A tab at the very start of a profile lap was drilled through.** When the point where a lap starts and ends fell inside a tab, every pass below the tab's top plunged to full depth there (or dropped to it at the end of the lap), leaving a cutter-sized hole through that tab. It takes a lap that starts inside a tab, which wide, overlapping tabs do. None of the bundled examples hit it: their programs are unchanged. A lap that starts or ends on a tab now goes in and comes out at the tab's top.
