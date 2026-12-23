@@ -389,6 +389,12 @@ function linesAngleGeometry(
   return { vertex, d1: normalize(raw1), d2: normalize(raw2) };
 }
 
+/** Where the two lines of an angle meet, and which way each runs from there. */
+export function angleArms(dim: Pick<Dimension, "entities">, geo: Geo) {
+  const [l1, l2] = dim.entities.map((id) => readLineGeom(geo, id));
+  return l1 && l2 ? linesAngleGeometry(l1, l2) : null;
+}
+
 // ---------------------------------------------------------------------------
 // Measurement + solver residual
 

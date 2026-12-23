@@ -41,6 +41,7 @@ import {
 import { varMap } from "../model/variables";
 import { buildBlockModel } from "./blockModel";
 import { determinedVariables, matrixRank, solveLinearSystem } from "./linalg";
+import { turnFirst } from "./turnFirst";
 
 export interface SolveResult {
   hasConstraints: boolean;
@@ -225,7 +226,18 @@ function worstCenterGap(doc: CADDocument, byId: Map<string, Entity>): number {
 }
 
 /**
- * Solve the document, iterating the one-way `center` snapshot to a fixed point.
+ * Solve the document: turn what an angle asks to be turned, then settle the rest.
+ *
+ * A drag (`pins`) is not turned for. It moves a little at a time, from a sketch
+ * that already has its angles, and must not jump.
+ */
+export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
+  if (!pins) turnFirst(doc, () => settle(doc));
+  return settle(doc, pins);
+}
+
+/**
+ * Settle the constraints, iterating the one-way `center` snapshot to a fixed point.
  *
  * `center` is one-way by design: {@link solvePass} freezes the reference centre
  * as a CONSTANT target so the finite-difference Jacobian never couples the
@@ -250,7 +262,7 @@ function worstCenterGap(doc: CADDocument, byId: Map<string, Entity>): number {
  * `doc.constraints.some(...)` for the privilege — this is not on the hot path
  * for anything that does not use the feature.
  */
-export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
+function settle(doc: CADDocument, pins?: PinMap): SolveResult {
   let res = solvePass(doc, pins);
   if (!doc.constraints.some((c) => c.type === "center")) return res;
 

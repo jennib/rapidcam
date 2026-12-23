@@ -25,6 +25,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **A size typed in Properties is the size you get.** Length, Angle, W, H, Sweep and Radius on a shape joined to others came out part-way between the old size and the one you typed. If the drawing can't take the size, RapidCAM says so and changes nothing.
 
+- **Changing an angle no longer stretches the shape.** An angle dimension taken from 0 to 90 degrees left a 50 mm line 107 mm long, and a slot turned to 200 degrees closed up. Lines and slots now turn at the size they are, whether you change the angle on the drawing, in Properties or through a formula. Whatever hangs off the end of a turned line comes along unchanged. Of two lines with an angle between them, the second one you picked turns, unless something holds it.
+
 - **Reverse keeps a line joined to its neighbours.** Reversing one line of a joined outline swapped its ends without telling the lines attached to it, which could fold the outline up.
 
 - **Dimensioning an imported part could cut inside it.** A DXF outline arrives as separate lines. Changing one slot's width moved only that line and left gaps too small to see, and Profile (outside) then followed an open line, inside the part. Imported DXF and SVG corners that meet are now joined, so the neighbouring lines move too.
