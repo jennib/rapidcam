@@ -25,6 +25,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Nested parts are exactly the gap you asked for.** Parts that met corner to corner could land about a hundredth of a millimetre too close. The export check then read the same corners as a tenth too far apart, and warned about a gap nobody had changed. Both now measure the real distance. The check also no longer counts parts that only meet diagonally, where four parts sit in a square: there is no strip between them to cut twice.
+
 - **A groove along the end of a panel stays with the panel.** After Nest turned a panel, a groove touching its end could be taken for a part of its own, and nesting again could move it somewhere else.
 
 - **A plate with carved letters is one part.** With two or more letters or pockets cut in it and no cut-out toolpath yet, Nest took the plate for the old sheet and the letters for the parts.

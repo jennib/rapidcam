@@ -49,6 +49,7 @@ import { FINISH_STEPOVER_FRACTION, cuspReadout } from "./scallop";
 import { hiddenOpEntityIds, isMachinable } from "./machinable";
 import { reliefImageIds, sharedReliefImageIds } from "./reliefOps";
 import { reliefFinishRemaining } from "./rest";
+import { ringGap } from "./ringGap";
 import { DEFAULT_STANDING_TAB, standingTabWidth, tabsStayOn, tabWidthFor } from "./tabs";
 import { checkMachinability, nominalSets } from "./machinability";
 import { collectClosedLoops, nearlyClosedOutlines, pointInPolygon } from "./loops";
@@ -2041,6 +2042,9 @@ export function profileCollisionIds(doc: CADDocument): Set<string> {
  * sheet than they need, and each pass eats part of the tabs the other leaves.
  * Nothing is damaged, which is why this is a warning: tighten the gap to one cut.
  *
+ * Only parts that face each other: two that meet corner to corner have no strip
+ * between them to cut twice, and no gap setting would bring them closer.
+ *
  * Within one operation only. That is how a nest is cut, and comparing every
  * part against every other on a big sheet is the cost pre-flight cannot afford:
  * pairs are measured only when their boxes are within two cuts of each other.
@@ -2074,12 +2078,17 @@ function checkProfileGapNearlyShared(doc: CADDocument): LintFinding[] {
         const dx = Math.max(0, a.min.x - b.max.x, b.min.x - a.max.x);
         const dy = Math.max(0, a.min.y - b.max.y, b.min.y - a.max.y);
         if (Math.hypot(dx, dy) >= 2 * cut) continue;
+        // Apart both ways: they meet corner to corner, with no strip between them.
+        // Four parts one cut apart always leave two such pairs, at √2 cuts.
+        if (dx > EPS && dy > EPS) continue;
         // One part inside another is a hole, not a neighbour: profile-outside-hole's.
         if (enclosedBy(sets[j].paths, sets[i].paths[0]) || enclosedBy(sets[i].paths, sets[j].paths[0]))
           continue;
-        const gap = clearanceTo(sets[i].paths, sets[j].paths[0], 1, 2 * cut);
-        // Rounding on either side: a nest built to exactly one cut lands a few
-        // hundredths over it, and one at two cuts a few hundredths under.
+        // Measured edge to edge. clearanceTo needs an overlap to have some area,
+        // and where two corners meet it read 6mm as 6.11mm and warned about it.
+        const gap = ringGap(sets[i].paths, [sets[j].paths[0]], 2 * cut);
+        // Room for parts placed by hand or by an older nest, a few hundredths
+        // over one cut or under two.
         if (gap <= cut + 0.05 || gap >= 2 * cut - 0.05) continue;
         gaps.push(gap);
         for (const id of [...sets[i].ids, ...sets[j].ids]) ids.add(id);

@@ -22,8 +22,8 @@
  * which is exactly "at least `spacing` of clear sheet between them". The cost
  * is up to about one and a half cells of extra gap per side.
  *
- * {@link verifyNest} checks the result again with exact polygon booleans, so
- * the claim above is driven by a test rather than taken on trust.
+ * {@link verifyNest} measures the result again, edge to edge, so the claim
+ * above is driven by a test rather than taken on trust.
  *
  * ## Holes
  *
@@ -34,6 +34,7 @@
 
 import type { Vec2 } from "../../core/vec2";
 import { intersectPolygonSets, offsetPolygons, signedArea } from "../offset";
+import { ringGap, SlidingRings, slideToGap } from "../ringGap";
 
 /** A part's material: one outer ring and any cut-outs, in its own frame (mm). */
 export interface NestShape {
@@ -414,7 +415,7 @@ function nestUpward(items: readonly NestItem[], opts: NestOptions): NestResult {
     remaining = next;
     sheet++;
   }
-  compact(items, placements, opts, c);
+  compact(items, placements, opts);
   return {
     placements,
     tooBig,
@@ -433,98 +434,86 @@ function nestUpward(items: readonly NestItem[], opts: NestOptions): NestResult {
  * snapped to whole cells, neighbours land up to two-and-a-half cells further
  * apart than asked. At a 6.35mm gap that was 7.2mm cut, which is no longer one
  * shared cut line but two passes down one strip — and pre-flight said so,
- * advising the gap the user had already set. Measured here with the same exact
- * polygon test as {@link verifyNest} (a hair stricter), so a part only ever
- * moves into space that check would pass; a slide that would bring it closer
- * than `spacing` to anything, or past the margin, is never taken.
+ * advising the gap the user had already set. The slide stops at the first
+ * contact (ringGap.ts), so it never brings a part closer than `spacing` to
+ * anything, corners included, nor past the margin.
  *
- * Down first, then left, part by part from the start of the sheet: what a part
- * slides against has already been tightened.
+ * Part by part from the start of the sheet: what a part slides against has
+ * already been tightened. Then again, because a part that has moved left may
+ * have cleared what it was resting on.
  */
 function compact(
   items: readonly NestItem[],
   placements: NestPlacement[],
   opts: NestOptions,
-  c: number,
 ): void {
-  if (placements.length === 0) return;
   const byId = new Map(items.map((it) => [it.id, it]));
-  // A hundredth over half the gap: the round joins are chords inside the true
-  // arc (arcTolerance), and this keeps every result clear of verifyNest's line.
-  const half = Math.max(0, opts.spacing) / 2 + 0.01;
-  // More than the grid can overshoot by between neighbours (half a diagonal
-  // each side, plus a cell of snapping)...
-  const overshoot = 3 * c;
+  const gap = Math.max(0, opts.spacing);
+  const margin = Math.max(0, opts.margin);
   const parts = placements.map((pl) => {
     const shape = placeShape(byId.get(pl.id)!.shape, pl);
-    const rings = windForFill(shape, true);
-    const grown =
-      half > 0 ? offsetPolygons(rings, half, { join: "round", arcTolerance: 0.01 }) : rings;
-    return { pl, grown, box: bboxOf([shape.outer]), gbox: bboxOf(grown) };
+    return {
+      pl,
+      rings: new SlidingRings([shape.outer, ...shape.holes]),
+      box: bboxOf([shape.outer]),
+      /** When it last moved, along each axis: which slide that was. */
+      moved: { x: 0, y: 0 },
+      /** What stopped it last, along each axis, and when. No `by`: the margin. */
+      rest: {} as { [axis in "x" | "y"]?: { by: { moved: { x: number; y: number } } | null; at: number } },
+    };
   });
-  const shifted = (rs: Vec2[][], dx: number, dy: number) =>
-    rs.map((r) => r.map((p) => ({ x: p.x + dx, y: p.y + dy })));
-  for (const axis of ["y", "x"] as const) {
-    // Nearest the start of THIS slide first, so what it meets is already tight.
-    const key = (k: number) => (axis === "x" ? parts[k].box.x0 : parts[k].box.y0);
-    const order = parts
-      .map((_, k) => k)
-      .sort((a, b) => parts[a].pl.sheet - parts[b].pl.sheet || key(a) - key(b));
-    // ...plus however far anything before it has already slid: a part that
-    // moves down opens the gap above it by exactly that much, so up a column
-    // of parts the slack adds up.
-    let slid = 0;
-    let sheetNow = -1;
-    for (const i of order) {
-      const P = parts[i];
-      if (P.pl.sheet !== sheetNow) {
-        sheetNow = P.pl.sheet;
-        slid = 0;
-      }
-      const lower = axis === "x" ? P.box.x0 : P.box.y0;
-      const room = Math.min(overshoot + slid, lower - Math.max(0, opts.margin));
-      if (!(room > 1e-4)) continue;
-      // Only what this part could reach on its way.
-      const near = parts.filter(
-        (Q, k) =>
-          k !== i &&
-          Q.pl.sheet === P.pl.sheet &&
-          Q.gbox.x0 <= P.gbox.x1 &&
-          Q.gbox.x1 >= P.gbox.x0 - (axis === "x" ? room : 0) &&
-          Q.gbox.y0 <= P.gbox.y1 &&
-          Q.gbox.y1 >= P.gbox.y0 - (axis === "y" ? room : 0),
-      );
-      const overlap = (g: Vec2[][], Q: (typeof parts)[number]) =>
-        Math.abs(intersectPolygonSets(g, Q.grown).reduce((a, r) => a + signedArea(r), 0));
-      // What each neighbour overlaps already. The grid can leave one inside
-      // the extra hundredth above (it is still a full gap away): the slide
-      // may not make any of these grow, which is what getting closer does.
-      const base = near.map((Q) => overlap(P.grown, Q));
-      const clear = (t: number): boolean => {
-        const g = axis === "x" ? shifted(P.grown, -t, 0) : shifted(P.grown, 0, -t);
-        return near.every((Q, k) => overlap(g, Q) <= base[k] + 1e-6);
-      };
-      let lo = 0;
-      let hi = room;
-      if (clear(hi)) lo = hi;
-      else
-        for (let n = 0; n < 16; n++) {
-          const mid = (lo + hi) / 2;
-          if (clear(mid)) lo = mid;
-          else hi = mid;
+  let slide = 0;
+  for (let round = 0; round < MAX_SLIDE_ROUNDS; round++) {
+    let moved = 0;
+    for (const axis of ["y", "x"] as const) {
+      const [lo, hi] = axis === "x" ? (["x0", "x1"] as const) : (["y0", "y1"] as const);
+      const [side0, side1] = axis === "x" ? (["y0", "y1"] as const) : (["x0", "x1"] as const);
+      const order = [...parts].sort((a, b) => a.pl.sheet - b.pl.sheet || a.box[lo] - b.box[lo]);
+      for (const P of order) {
+        slide++;
+        // Still against what stopped it, if neither has moved since.
+        const rest = P.rest[axis];
+        if (rest && P.moved[axis === "x" ? "y" : "x"] <= rest.at) {
+          if (!rest.by || Math.max(rest.by.moved.x, rest.by.moved.y) <= rest.at) continue;
         }
-      if (lo <= 0) continue;
-      slid = Math.max(slid, lo);
-      const dx = axis === "x" ? -lo : 0;
-      const dy = axis === "y" ? -lo : 0;
-      P.pl.x += dx;
-      P.pl.y += dy;
-      P.grown = shifted(P.grown, dx, dy);
-      P.box = { x0: P.box.x0 + dx, y0: P.box.y0 + dy, x1: P.box.x1 + dx, y1: P.box.y1 + dy };
-      P.gbox = { x0: P.gbox.x0 + dx, y0: P.gbox.y0 + dy, x1: P.gbox.x1 + dx, y1: P.gbox.y1 + dy };
+        let t = P.box[lo] - margin;
+        let by: (typeof parts)[number] | null = null;
+        const ahead = parts
+          .filter(
+            (Q) =>
+              Q !== P &&
+              Q.pl.sheet === P.pl.sheet &&
+              Q.box[lo] < P.box[hi] + gap &&
+              Q.box[side0] < P.box[side1] + gap &&
+              Q.box[side1] > P.box[side0] - gap,
+          )
+          // Nearest first: it usually settles how far, and the rest are out of reach.
+          .sort((a, b) => b.box[hi] - a.box[hi]);
+        for (const Q of ahead) {
+          if (!(t > MIN_SLIDE)) break;
+          if (P.box[lo] - Q.box[hi] - gap >= t) break;
+          const free = slideToGap(P.rings, Q.rings, axis, gap, t);
+          if (free < t) by = Q;
+          t = free;
+        }
+        P.rest[axis] = { by, at: slide };
+        if (!(t > MIN_SLIDE)) continue;
+        P.moved[axis] = slide;
+        moved = Math.max(moved, t);
+        P.pl[axis] -= t;
+        P.rings.at[axis] -= t;
+        P.box = { ...P.box, [lo]: P.box[lo] - t, [hi]: P.box[hi] - t };
+      }
     }
+    if (moved < SETTLED) break;
   }
 }
+
+/** A slide shorter than this (mm) is not worth making. */
+const MIN_SLIDE = 1e-5;
+/** Another round that would move nothing further than this (mm) is not needed. */
+const SETTLED = 1e-3;
+const MAX_SLIDE_ROUNDS = 8;
 
 function bboxOf(rings: Vec2[][]): { x0: number; y0: number; x1: number; y1: number } {
   let x0 = Infinity;
@@ -574,10 +563,6 @@ export function verifyNest(
         `${p.pl.id} is closer than ${opts.margin}mm to the edge of sheet ${p.pl.sheet + 1}`,
       );
   }
-  const half = Math.max(0, opts.spacing / 2 - tol);
-  const grown = placed.map((p) =>
-    half > 0 ? offsetPolygons(p.rings, half, { join: "round", arcTolerance: 0.01 }) : p.rings,
-  );
   for (let a = 0; a < placed.length; a++) {
     for (let b = a + 1; b < placed.length; b++) {
       const A = placed[a];
@@ -586,9 +571,11 @@ export function verifyNest(
       const s = opts.spacing;
       if (A.box.x0 > B.box.x1 + s || B.box.x0 > A.box.x1 + s) continue;
       if (A.box.y0 > B.box.y1 + s || B.box.y0 > A.box.y1 + s) continue;
-      const overlap = intersectPolygonSets(grown[a], grown[b]);
+      // Edge to edge, and then whether one lies on the other with no edges near.
+      const overlap = intersectPolygonSets(A.rings, B.rings);
       const area = Math.abs(overlap.reduce((acc, r) => acc + signedArea(r), 0));
-      if (area > tol) problems.push(`${A.pl.id} and ${B.pl.id} are closer than ${s}mm`);
+      if (area > tol || ringGap(A.rings, B.rings, s) < s - tol)
+        problems.push(`${A.pl.id} and ${B.pl.id} are closer than ${s}mm`);
     }
   }
   return problems;
