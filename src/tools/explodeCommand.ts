@@ -277,6 +277,7 @@ export function explodeSelected(doc: CADDocument): ExplodeOutcome {
     for (const part of parts) {
       part.layerId = e.layerId;
       part.isConstruction = e.isConstruction;
+      part.name = e.name;
       part.selected = true;
     }
     toRemove.push(e.id);

@@ -324,6 +324,7 @@ export const fr: TranslationDictionary = {
     "save-block": "Enregistrer le bloc dans la bibliothèque",
     "insert-block": "Insérer un bloc…",
     "nest-parts": "Imbriquer les pièces sur des panneaux…",
+    "copy-cut-list": "Copier la liste de débit",
     "trace-image": "Tracer le contour…",
     "linear-pattern": "Répétition linéaire…",
     "circular-pattern": "Répétition circulaire…",
@@ -3149,6 +3150,38 @@ export const fr: TranslationDictionary = {
         }
       }
     }
+  },
+  "partNames": {
+    "frontWall": "Paroi avant",
+    "backWall": "Paroi arrière",
+    "leftWall": "Paroi gauche",
+    "rightWall": "Paroi droite",
+    "bottom": "Fond",
+    "top": "Dessus",
+    "lid": "Couvercle",
+    "leftSide": "Côté gauche",
+    "rightSide": "Côté droit",
+    "shelf": "Étagère",
+    "plate": "Plaque",
+    "key": "Pièce d'essai"
+  },
+  "parts": {
+    "title": "Pièces",
+    "titleTip": "Une pièce est un contour fermé et tout ce qu'il contient",
+    "unnamed": "Pièce {n}",
+    "copyCutList": "Copier la liste de débit",
+    "copyCutListTip": "Copie les noms, les quantités et les dimensions, prêts à coller dans un tableur",
+    "copied": {
+      "one": "Liste de débit copiée : {count} pièce. Collez-la dans un tableur.",
+      "other": "Liste de débit copiée : {count} pièces. Collez-la dans un tableur."
+    },
+    "copyFailed": "Le navigateur n'a pas autorisé la copie. Cliquez sur le dessin et réessayez.",
+    "colPart": "Pièce",
+    "colQty": "Qté",
+    "colLength": "Longueur ({unit})",
+    "colWidth": "Largeur ({unit})",
+    "colThickness": "Épaisseur ({unit})",
+    "colMaterial": "Matériau"
   },
   "generatorNotes": {
     "boxGrooves": "Les rainures sont des poches d'environ l'épaisseur/2 ; le fond s'y insère.",

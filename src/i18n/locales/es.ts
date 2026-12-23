@@ -332,6 +332,7 @@ export const es: TranslationDictionary = {
     "save-block": "Guardar bloque en la biblioteca",
     "insert-block": "Insertar bloque…",
     "nest-parts": "Anidar piezas en tableros…",
+    "copy-cut-list": "Copiar lista de corte",
     "trace-image": "Vectorizar contorno…",
     "linear-pattern": "Patrón lineal…",
     "circular-pattern": "Patrón circular…",
@@ -3157,6 +3158,38 @@ export const es: TranslationDictionary = {
         }
       }
     }
+  },
+  "partNames": {
+    "frontWall": "Pared frontal",
+    "backWall": "Pared trasera",
+    "leftWall": "Pared izquierda",
+    "rightWall": "Pared derecha",
+    "bottom": "Fondo",
+    "top": "Parte superior",
+    "lid": "Tapa",
+    "leftSide": "Lateral izquierdo",
+    "rightSide": "Lateral derecho",
+    "shelf": "Estante",
+    "plate": "Placa",
+    "key": "Pieza de prueba"
+  },
+  "parts": {
+    "title": "Piezas",
+    "titleTip": "Una pieza es un contorno cerrado y todo lo que hay dentro",
+    "unnamed": "Pieza {n}",
+    "copyCutList": "Copiar lista de corte",
+    "copyCutListTip": "Copia los nombres, las cantidades y las medidas, listos para pegar en una hoja de cálculo",
+    "copied": {
+      "one": "Lista de corte copiada: {count} pieza. Pégala en una hoja de cálculo.",
+      "other": "Lista de corte copiada: {count} piezas. Pégala en una hoja de cálculo."
+    },
+    "copyFailed": "El navegador no permitió copiar. Haz clic en el dibujo e inténtalo de nuevo.",
+    "colPart": "Pieza",
+    "colQty": "Cant.",
+    "colLength": "Largo ({unit})",
+    "colWidth": "Ancho ({unit})",
+    "colThickness": "Grosor ({unit})",
+    "colMaterial": "Material"
   },
   "generatorNotes": {
     "boxGrooves": "Las ranuras son vaciados de profundidad ≈ espesor/2; el panel inferior encaja en ellas.",

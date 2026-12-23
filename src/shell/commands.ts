@@ -64,6 +64,7 @@ import {
 import { isReversibleEntity, reverseSelected } from "../tools/reverseCommand";
 import { openBlockLibraryDialog } from "../ui/blockLibraryDialog";
 import { openGeneratorDialog } from "../ui/generatorDialog";
+import { copyCutList } from "../ui/cutList";
 import { featureGeneratorName, generatorName } from "../ui/generatorLabels";
 import { openImageTraceDialog } from "../ui/imageTraceDialog";
 import { promptDialog } from "../ui/modal";
@@ -885,6 +886,14 @@ export const EDIT_COMMANDS: EditCommand[] = [
       }),
   },
   {
+    // Also a button under the Parts list in the Design Tree.
+    id: "copy-cut-list",
+    label: "Copy Cut List",
+    enabled: (ctx) => !ctx.doc.isRotary && !ctx.doc.isTufting,
+    why: () => t("nest.flatOnly"),
+    run: (ctx) => void copyCutList(ctx.doc),
+  },
+  {
     id: "trace-image",
     label: "Trace Outline…",
     visible: (ctx) => ctx.doc.selected?.some((e) => e instanceof RasterImageEntity) ?? false,
@@ -1075,6 +1084,7 @@ export const EDIT_MENU_LAYOUT: LayoutEntry[] = [
   "regenerate-patterns",
   SEP,
   "nest-parts",
+  "copy-cut-list",
   SEP,
   "edit-feature",
 ];

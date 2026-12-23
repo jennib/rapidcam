@@ -54,7 +54,7 @@ import { builtinContext, type CADDocument, type GroupDef } from "../../model/doc
 import { patternStepKeys, patternTurns, turnPattern } from "../../model/patternEngine";
 import type { PatternDef } from "../../model/patterns";
 import type { Dimension } from "../../model/dimensions";
-import type { Entity, EntityId } from "../../model/entities";
+import { CircleEntity, type Entity, type EntityId } from "../../model/entities";
 import { blockSubtreeEntityIds } from "../../model/blockTree";
 import { ORIGIN_ENTITY_ID } from "../../model/ids";
 import { builtinKeywords, readsKeyword } from "../../model/variables";
@@ -69,6 +69,10 @@ import { type NestItem, type NestPlacement, type NestShape, rotQuarter } from ".
 export interface DocPart {
   id: string;
   entityIds: EntityId[];
+  /** The entities that draw its outer edge: one for a rectangle, several for joined-up lines. */
+  outlineIds: EntityId[];
+  /** That edge as points, one ring per outline. `shape` can be more: a hull round what sticks out. */
+  outline: Vec2[][];
   /** Outermost blocks wholly inside the part — moved as blocks, not as loose entities. */
   blockIds: string[];
   shape: NestShape;
@@ -173,6 +177,11 @@ function hull(points: Vec2[]): Vec2[] {
  * Never one a generator drew. A fixture table is the whole board by default, and
  * its outline is not cut, so by size and use alone it reads as a sheet; but a
  * generator draws parts, and a sheet comes with a drawing.
+ *
+ * Nor a plate as big as the stock, which its toolpaths tell apart: it is the one
+ * being cut out, and nothing inside it is. Before it has any, a plate with only
+ * round holes in it is a drilled plate, unless it is the size of a standard
+ * panel, where the discs are as likely to be the parts.
  */
 function isSheetOutline(
   doc: CADDocument,
@@ -180,8 +189,13 @@ function isSheetOutline(
   children: LoopInfo[],
   cutIds: Set<string>,
   generated: ReadonlySet<EntityId>,
+  /** What a profile toolpath cuts round the outside of. */
+  cutOut: ReadonlySet<EntityId>,
+  round: ReadonlySet<EntityId>,
 ): boolean {
   if (info.loop.ids.every((id) => generated.has(id))) return false;
+  const insideCutOut = children.some((c) => c.loop.ids.some((id) => cutOut.has(id)));
+  if (!insideCutOut && info.loop.ids.some((id) => cutOut.has(id))) return false;
   const w = info.box.x1 - info.box.x0;
   const h = info.box.y1 - info.box.y0;
   if (!near(Math.abs(info.area), w * h, w * h * 0.005)) return false;
@@ -196,7 +210,7 @@ function isSheetOutline(
     near(info.box.x0, r.x, 2) &&
     near(info.box.y0, r.y, 2)
   )
-    return true;
+    return insideCutOut || !children.every((c) => c.loop.ids.every((id) => round.has(id)));
   const uncut = !info.loop.ids.some((id) => cutIds.has(id));
   return uncut && children.filter((c) => c.loop.ids.some((id) => cutIds.has(id))).length >= 2;
 }
@@ -216,18 +230,32 @@ export function scanParts(doc: CADDocument, only?: ReadonlySet<EntityId>): PartS
     .filter((l) => Math.abs(l.area) > 1e-6)
     .sort((a, b) => Math.abs(b.area) - Math.abs(a.area));
   // Parent = the smallest larger loop that contains this one. Sorted by area,
-  // so the last match while walking up is the smallest.
+  // so the first match walking back up the list is the smallest.
   for (let i = 0; i < loops.length; i++) {
     const probe = loops[i].loop.verts[0];
-    const own = corners(loops[i].box);
-    for (let j = 0; j < i; j++) {
+    const c = loops[i].box;
+    const own = corners(c);
+    for (let j = i - 1; j >= 0; j--) {
       const b = loops[j].box;
-      if (runsThrough(corners(b), own)) loops[i].parent = j;
-      if (probe.x < b.x0 || probe.x > b.x1 || probe.y < b.y0 || probe.y > b.y1) continue;
-      if (pointInPolygon(probe, loops[j].loop.verts)) loops[i].parent = j;
+      // Most pairs are nowhere near each other, and the list of parts asks on every change.
+      if (c.x0 > b.x1 || c.x1 < b.x0 || c.y0 > b.y1 || c.y1 < b.y0) continue;
+      const inBox = probe.x >= b.x0 && probe.x <= b.x1 && probe.y >= b.y0 && probe.y <= b.y1;
+      if (
+        runsThrough(corners(b), own) ||
+        (inBox && pointInPolygon(probe, loops[j].loop.verts))
+      ) {
+        loops[i].parent = j;
+        break;
+      }
     }
   }
   const cutIds = new Set(doc.operations.flatMap((op) => op.entityIds));
+  const cutOut = new Set(
+    doc.operations
+      .filter((op) => op.type === "profile" && op.side === "outside")
+      .flatMap((op) => op.entityIds),
+  );
+  const round = new Set(ents.filter((e) => e instanceof CircleEntity).map((e) => e.id));
 
   const ofFeature = new Set(doc.features.map((f) => f.groupId));
   const generated = new Set(
@@ -236,12 +264,20 @@ export function scanParts(doc: CADDocument, only?: ReadonlySet<EntityId>): PartS
 
   // Peel off the old sheet: its children become the top level.
   const sheetOutline = new Set<EntityId>();
-  const childrenOf = (i: number) => loops.filter((l) => l.parent === i);
+  const children = new Map<number, LoopInfo[]>();
+  for (const l of loops) {
+    if (l.parent < 0) continue;
+    const list = children.get(l.parent);
+    if (list) list.push(l);
+    else children.set(l.parent, [l]);
+  }
+  const childrenOf = (i: number) => children.get(i) ?? [];
   for (let i = 0; i < loops.length; i++) {
-    if (loops[i].parent !== -1) continue;
-    if (!isSheetOutline(doc, loops[i], childrenOf(i), cutIds, generated)) continue;
+    // The only outline there is: a sheet with nothing on it is the part.
+    if (loops[i].parent !== -1 || loops.length === 1) continue;
+    if (!isSheetOutline(doc, loops[i], childrenOf(i), cutIds, generated, cutOut, round)) continue;
     for (const id of loops[i].loop.ids) sheetOutline.add(id);
-    for (const l of loops) if (l.parent === i) l.parent = -1;
+    for (const l of childrenOf(i)) l.parent = -1;
     loops[i].parent = -2; // gone
   }
 
@@ -313,16 +349,15 @@ export function scanParts(doc: CADDocument, only?: ReadonlySet<EntityId>): PartS
   }
 
   const parts: DocPart[] = [];
+  const byId = new Map(ents.map((e) => [e.id, e] as const));
+  const indexOf = new Map(loops.map((l, i) => [l, i] as const));
   let n = 0;
   for (const [root, { ids, tops }] of [...byRoot].sort((a, b) => a[0] - b[0])) {
     let shape: NestShape;
     if (tops.length === 1) {
-      const idx = loops.indexOf(tops[0]);
       shape = {
         outer: tops[0].loop.verts.map((p) => ({ ...p })),
-        holes: loops
-          .filter((l) => l.parent === idx)
-          .map((l) => l.loop.verts.map((p) => ({ ...p }))),
+        holes: childrenOf(indexOf.get(tops[0])!).map((l) => l.loop.verts.map((p) => ({ ...p }))),
       };
     } else {
       // Several outlines that must travel together (the letters of one text):
@@ -331,9 +366,9 @@ export function scanParts(doc: CADDocument, only?: ReadonlySet<EntityId>): PartS
     }
     // Anything in the part that is not an outline — an engraving line poking
     // past the edge, a drill point — still has to clear the neighbours.
-    const extra = ids
-      .map((id) => doc.entities.find((e) => e.id === id)!)
-      .filter((e) => e && !tops.some((t) => t.loop.ids.includes(e.id)));
+    const outlineIds = [...new Set(tops.flatMap((t) => t.loop.ids))];
+    const drawsEdge = new Set(outlineIds);
+    const extra = ids.map((id) => byId.get(id)!).filter((e) => e && !drawsEdge.has(e.id));
     const ob = boxOf(shape.outer);
     if (
       extra.some((e) => {
@@ -351,6 +386,8 @@ export function scanParts(doc: CADDocument, only?: ReadonlySet<EntityId>): PartS
     parts.push({
       id: `part${++n}`,
       entityIds: ids,
+      outlineIds,
+      outline: tops.map((t) => t.loop.verts),
       blockIds: [...(blockIds.get(root) ?? [])],
       shape,
     });

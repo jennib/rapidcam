@@ -100,7 +100,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         tips: [
           "Top Menu Bar: Access project management (File), editing operations (Edit), viewport toggles (View), vector generator wizards (Insert), and documentation (Help).",
           "Tool Palette (Left Rail): Quick access to CAD drawing primitives (Line, Rect, Circle, Arc, Polyline, Bezier, Polygon, Slot, Text, Dimension, Measure, Fillet, Trim, Extend, Offset, Mirror, Rotate, Scale).",
-          "Design Tree (Left Sidebar - Toggle with Ctrl+B): Hierarchical tree displaying all geometric entities, layers, and active constraints.",
+          "Design Tree (Left Sidebar - Toggle with Ctrl+B): Hierarchical tree displaying your parts, all geometric entities, layers, and active constraints.",
           "Properties Panel (Right Sidebar): Real-time parameter inspector for selected entities, driving dimensions, constraint overrides, and layer styling.",
           "CAM Operations Bar (Bottom Dock): Configure stock dimensions, create toolpath operations (Profile, Pocket, V-Carve, Drill, Laser), manage the Tool Library, run 3D Simulation, and export G-Code.",
         ],
@@ -614,6 +614,18 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Board B must be BIGGER than board A, which catches people out. The plug needs the field around the design cleared away so it stands proud, so the male toolpath is wider than the female by the inlay margin on every side. Reaching for a small offcut in the contrasting species is the natural move and the wrong one — the toolpath runs off its edge.",
           "Board B must also be at least pocket depth + saw allowance thick, or the field cut goes straight through it. The Inlay fit section states the minimum size and thickness for you as you change the numbers.",
           "Cut the pocket first, then mount board B and re-zero Z on its top face before running the plug. The two programs share nothing but the fit.",
+        ],
+      },
+      {
+        heading: "The parts list and the cut list",
+        body: "The Design Tree (Ctrl+B) starts with the parts in your drawing: each one's name, how many there are and the size of board it comes from. A part is a closed outline and everything inside it. You don't have to set anything up; draw or insert something and it is listed.",
+        tips: [
+          "Click a part to select it on the drawing, with its holes and pockets. A row that says ×3 selects all three.",
+          "Double-click a part to name it. The name belongs to its outline, so copies, mirrored copies and patterns have it too. Clear the name and the part goes back to a number, or to its name from Insert.",
+          "Parts from Insert arrive named: Front wall, Left side, Shelf. Edit… keeps a name you changed.",
+          "Parts count as the same when their name and size match. Without a name, their holes and pockets have to match as well.",
+          "The size is measured along the part's own edges, longer side first, so turning a part on the sheet doesn't change it. It is the finished size: leave room for the bit when you cut a board for it.",
+          "Copy cut list (under the parts, or in the Edit menu) copies names, counts, sizes, board thickness and material, ready to paste into a spreadsheet.",
         ],
       },
       {

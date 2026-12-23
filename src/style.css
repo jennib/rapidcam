@@ -5243,6 +5243,33 @@ body.design-tree-open #design-tree-toggle {
   font-weight: 600;
 }
 
+/* The Parts list: the name gives way first, the size never does. */
+.tree-part-row .tree-label {
+  min-width: 0;
+}
+.tree-part-size {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.tree-row.selected .tree-part-size {
+  color: #cfe6ff;
+}
+.tree-cut-list-btn {
+  margin: 2px 8px 6px;
+  padding: 2px 6px;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.tree-cut-list-btn:hover {
+  background: var(--hover);
+}
+
 /* A row whose label is a TYPE, not user text (the constraint rows). It keeps
    its width and the subject beside it absorbs every pixel of the overflow.
    `max-width` is the backstop: a pathological name still clips rather than

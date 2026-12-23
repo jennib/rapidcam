@@ -241,9 +241,6 @@ export function keepPartPlacements(
     const ents = part.members.map((i) => fresh[i]);
     if (move.angle !== 0) {
       applyRotate(ents, 0, 0, move.angle, (oldE, newE) => {
-        // A rectangle turned off-square comes back as a polyline, which knows
-        // nothing of the layer the rebuild just gave the rectangle.
-        newE.layerId = oldE.layerId;
         const i = fresh.indexOf(oldE);
         if (i >= 0) fresh[i] = newE;
       });
