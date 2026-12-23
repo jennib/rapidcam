@@ -27,6 +27,7 @@ import { evalExpr } from "../core/expr";
 import { varMap } from "../model/variables";
 import { buildSuggestedOps } from "./suggestOps";
 import { keepPartPlacements, layoutParts } from "./keepPlacement";
+import { nameSketchParts, type PartNamer } from "./partNames";
 import {
   featureBoxes,
   findSpot,
@@ -520,6 +521,8 @@ export function runGenerator(
     library?: readonly ToolDef[];
     /** On a laser: how wide the beam cuts (mm), for the created cuts to make up for. */
     kerfWidth?: number;
+    /** Names the parts in the reader's language (partNames.ts); absent, English. */
+    partName?: PartNamer;
   } = {},
 ): GeneratorResult {
   const sketch = new Sketch({
@@ -535,6 +538,7 @@ export function runGenerator(
   // as a rebuild is concerned: `offset` is the layout's, and keepPartPlacements
   // reads each part's own move off the document.
   const { offset, moves, fits } = insertPlacement(doc, gen, sketch);
+  nameSketchParts(gen, sketch, opts.partName);
   prepareEntities(doc, sketch, moves);
   for (const e of sketch.entities) doc.add(e);
   upsertVariables(doc, sketch);
@@ -628,7 +632,12 @@ export function regenerateFeature(
   doc: CADDocument,
   featureId: string,
   newParams: Record<string, number>,
-  opts: { flatten?: TextFlattener; paramExprs?: Record<string, string> } = {},
+  opts: {
+    flatten?: TextFlattener;
+    paramExprs?: Record<string, string>;
+    /** Names new parts in the reader's language; one already named keeps its name. */
+    partName?: PartNamer;
+  } = {},
 ): GeneratorResult | null {
   const feature = doc.features.find((f) => f.id === featureId);
   if (!feature) return null;
@@ -696,6 +705,7 @@ export function regenerateFeature(
       again = insertPlacement(doc, gen, sketch, group.id);
     }
   }
+  nameSketchParts(gen, sketch, opts.partName);
   prepareEntities(doc, sketch, again?.moves ?? sketch.entities.map(() => seat));
 
   /** Parts kept in place that came out bigger, as indices into sketch.entities. */

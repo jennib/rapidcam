@@ -220,7 +220,7 @@ test("the design tree fits its rows, including the eye and lock", async ({ page 
   // Positive control: the crowded rows really rendered, so a clean sweep below
   // means "they fit" and not "the hard case never appeared".
   await expect(
-    page.locator(".tree-row", { hasText: "Cabinet hinge cup bore, left stile" }),
+    page.locator(".tree-item", { hasText: "Cabinet hinge cup bore, left stile" }),
   ).toHaveCount(1);
   // Two: the entity's own lock, and its group's, which reads locked because
   // every member is. Both are pinned visible, which is the crowded case.
@@ -230,7 +230,7 @@ test("the design tree fits its rows, including the eye and lock", async ({ page 
   // mean anything.
   await expect(
     page
-      .locator(".tree-row", { hasText: "Cabinet hinge cup bore, left stile" })
+      .locator(".tree-item", { hasText: "Cabinet hinge cup bore, left stile" })
       .locator(".tree-action-btn"),
   ).toHaveCount(3);
   // And the constraint row, whose long subject is the widest thing in the panel.

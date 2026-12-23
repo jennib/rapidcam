@@ -47,6 +47,7 @@ import { gcodeOptionsFromPrefs } from "../ui/camBar/gcodeOptions";
 import { copyToClipboard } from "../ui/clipboard";
 import { showError } from "../ui/errorNotice";
 import { localizedOpenFileText } from "../ui/fileText";
+import { partNameText } from "../ui/generatorLabels";
 import { openImageAdjustDialog } from "../ui/imageAdjustDialog";
 import { openImageTraceDialog } from "../ui/imageTraceDialog";
 import { choosePictureUse } from "../ui/pictureUseDialog";
@@ -850,6 +851,7 @@ export class ProjectManager {
       result = buildAndCommit(this.doc, gen, params, {
         createOps,
         library: createOps ? loadLibrary() : undefined,
+        partName: partNameText,
       });
     } catch (e) {
       this.keepUndoIfChanged(before);
@@ -907,7 +909,7 @@ export class ProjectManager {
     const before = this.doc.snapshot(); // committed only on success: see runGenerator
     let result: ReturnType<typeof regen>;
     try {
-      result = regen(this.doc, featureId, params);
+      result = regen(this.doc, featureId, params, { partName: partNameText });
     } catch (e) {
       this.keepUndoIfChanged(before);
       return { ok: false, error: `feature "${featureId}" failed to regenerate: ${(e as Error).message}` };

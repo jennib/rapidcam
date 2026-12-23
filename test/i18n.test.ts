@@ -1452,6 +1452,19 @@ describe("generator text", () => {
   });
 });
 
+describe("part names", () => {
+  it("the English dictionary says what the generators say, and every language has each one", async () => {
+    const { PART_NAMES } = await import("../src/generators/partNames");
+    expect(PART_NAMES.length, "control").toBeGreaterThan(10);
+    for (const [, id, text] of PART_NAMES) {
+      expect((en.partNames as Record<string, string>)[id], id).toBe(text);
+      for (const dict of [es, fr, de, ja, zh] as Record<string, Record<string, unknown>>[]) {
+        expect(dict.partNames[id], id).toBeTruthy();
+      }
+    }
+  });
+});
+
 describe("generator notes", () => {
   it("every note key a generator uses exists in each language", async () => {
     const { readdirSync, readFileSync } = await import("node:fs");

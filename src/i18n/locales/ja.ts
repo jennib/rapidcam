@@ -319,6 +319,7 @@ export const ja: TranslationDictionary = {
     "save-block": "ブロックをライブラリに保存",
     "insert-block": "ブロックを挿入…",
     "nest-parts": "パーツを板材にネスティング…",
+    "copy-cut-list": "カットリストをコピー",
     "trace-image": "輪郭をトレース…",
     "linear-pattern": "直線状パターン…",
     "circular-pattern": "円形パターン…",
@@ -3078,6 +3079,38 @@ export const ja: TranslationDictionary = {
         }
       }
     }
+  },
+  "partNames": {
+    "frontWall": "前板",
+    "backWall": "背板",
+    "leftWall": "左の板",
+    "rightWall": "右の板",
+    "bottom": "底板",
+    "top": "天板",
+    "lid": "ふた",
+    "leftSide": "左側板",
+    "rightSide": "右側板",
+    "shelf": "棚板",
+    "plate": "プレート",
+    "key": "テスト片"
+  },
+  "parts": {
+    "title": "パーツ",
+    "titleTip": "パーツとは、閉じた輪郭とその内側にあるすべてのものです",
+    "unnamed": "パーツ {n}",
+    "copyCutList": "カットリストをコピー",
+    "copyCutListTip": "名前、数量、寸法をコピーします。表計算ソフトにそのまま貼り付けられます",
+    "copied": {
+      "one": "カットリストをコピーしました（{count} 個）。表計算ソフトに貼り付けてください。",
+      "other": "カットリストをコピーしました（{count} 個）。表計算ソフトに貼り付けてください。"
+    },
+    "copyFailed": "ブラウザーがコピーを許可しませんでした。図面をクリックしてからもう一度お試しください。",
+    "colPart": "パーツ",
+    "colQty": "数量",
+    "colLength": "長さ ({unit})",
+    "colWidth": "幅 ({unit})",
+    "colThickness": "厚さ ({unit})",
+    "colMaterial": "材料"
   },
   "generatorNotes": {
     "boxGrooves": "溝は約 厚さ/2 の深さのポケットです。底板はそこにはまります。",

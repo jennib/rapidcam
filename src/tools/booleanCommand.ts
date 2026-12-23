@@ -32,7 +32,7 @@ import {
 import type { Vec2 } from "../core/vec2";
 import { t } from "../i18n";
 import type { CADDocument } from "../model/document";
-import { type Entity, PolylineEntity } from "../model/entities";
+import { commonName, type Entity, PolylineEntity } from "../model/entities";
 
 export type BooleanOp = "union" | "subtract" | "intersect";
 
@@ -118,11 +118,17 @@ export function booleanSelected(doc: CADDocument, op: BooleanOp): BooleanOutcome
   }
 
   const sources: Entity[] = [...doc.selected];
+  // One shape out of several is still the part it started as: the first with a
+  // name, or for a subtraction the one being cut into.
+  const nameOf = (l: RegionLoop) => commonName(sources.filter((e) => l.ids.includes(e.id)));
+  const names = (op === "subtract" ? loops.slice(0, 1) : loops).map(nameOf);
+  const name = rings.length === 1 ? names.find((n) => n) : undefined;
   for (const e of doc.entities) e.selected = false;
 
   for (const ring of rings) {
     const e = new PolylineEntity(ring, true);
     e.layerId = doc.activeLayerId;
+    e.name = name;
     e.selected = true;
     doc.add(e);
   }

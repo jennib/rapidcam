@@ -92,11 +92,44 @@ test("live: clicking a row selects that entity on the canvas", async ({ page }) 
 
   const picked = await selectedIds(page);
   expect(picked).toHaveLength(1);
-  await expect(page.locator(".tree-row.selected .tree-label")).toHaveText("Circle ⌀35.00 mm");
+  await expect(page.locator(".tree-item.selected .tree-label")).toHaveText("Circle ⌀35.00 mm");
 
   // The properties bar is the other half of "selected": the click has to reach
   // the same document the rest of the UI reads, not just paint a row.
   await expect(page.locator("#propertiesbar")).toContainText(/radius/i);
+});
+
+test("live: a double-click renames a row, and a part", async ({ page }) => {
+  // The first two clicks of it select, which redraws the tree under the rename
+  // box. Chrome blurs a box taken off the page, and that used to end the edit
+  // before a letter could be typed. happy-dom fires no such blur.
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await openDoc(page, threeShapes());
+  await openTree(page);
+  const box = page.locator(".tree-rename-input");
+
+  await page.locator(".tree-item .tree-label", { hasText: "Line 80.00 mm" }).dblclick();
+  await expect(box).toBeFocused();
+  // A redraw while typing keeps what was typed.
+  await page.keyboard.type("Datum");
+  await page.evaluate(() =>
+    (window as unknown as { __app: { doc: { emitChange(): void } } }).__app.doc.emitChange(),
+  );
+  await page.waitForTimeout(100);
+  await expect(box).toHaveValue("Datum");
+  await page.keyboard.press("End");
+  await page.keyboard.type(" edge");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".tree-item .tree-label", { hasText: "Datum edge" })).toBeVisible();
+
+  const part = page.locator(".tree-part-row", { hasText: "60 × 40" });
+  await part.locator(".tree-label").dblclick();
+  await expect(box).toBeFocused();
+  await page.keyboard.type("Shelf");
+  await page.keyboard.press("Enter");
+  await expect(part.locator(".tree-label")).toHaveText("Shelf");
+  // One name: the rectangle that draws the part has it too.
+  await expect(page.locator(".tree-item .tree-label", { hasText: "Shelf" })).toHaveCount(1);
 });
 
 test("live: hiding a row removes it from the canvas and from picking", async ({ page }) => {
@@ -532,14 +565,14 @@ test("live: every state toggle clears 3:1 against its row", async ({ page }) => 
   // measured ZERO buttons when it was first written, and passed.
   await expect(page.locator(".design-tree-panel .tree-action-btn.off")).toHaveCount(1);
   await expect(page.locator(".design-tree-panel .tree-action-btn.on")).toHaveCount(1);
-  await expect(page.locator(".design-tree-panel .tree-row.selected")).toHaveCount(1);
+  await expect(page.locator(".design-tree-panel .tree-item.selected")).toHaveCount(1);
 
   // Hover a plain row as well, so a resting control is measured against the
   // PANEL and not only against the selected row's blue. That distinction is the
   // whole test: black scrapes past 3:1 on the blue (3.78:1) and fails on the
   // panel (2.49:1), so a version of this that only looked at the selected row
   // passed with the defect in place. Verified by putting it back.
-  await page.locator(".design-tree-panel .tree-row").first().hover();
+  await page.locator(".design-tree-panel .tree-row:has(.tree-action-btn)").first().hover();
   await expect
     .poll(async () =>
       page.evaluate(

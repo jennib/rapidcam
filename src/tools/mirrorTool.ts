@@ -48,6 +48,12 @@ function reflectAngle(theta: number, axisAngle: number): number {
 
 /** Reflected copy of `ent` across the A→B axis, or null if unsupported. Exported for tests. */
 export function mirrorEntity(ent: Entity, A: Vec2, B: Vec2): Entity | null {
+  const e = reflected(ent, A, B);
+  if (e) e.name = ent.name;
+  return e;
+}
+
+function reflected(ent: Entity, A: Vec2, B: Vec2): Entity | null {
   const rx = B.x - A.x,
     ry = B.y - A.y;
   const len = Math.sqrt(rx * rx + ry * ry);

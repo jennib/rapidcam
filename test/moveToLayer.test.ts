@@ -141,7 +141,7 @@ describe("DesignTree Move to Layer", () => {
   }
 
   function row(text: string): HTMLElement {
-    const found = [...host.querySelectorAll<HTMLElement>(".tree-row")].find((r) =>
+    const found = [...host.querySelectorAll<HTMLElement>(".tree-row:not(.tree-part-row)")].find((r) =>
       r.querySelector(".tree-label")?.textContent?.includes(text),
     );
     if (!found) throw new Error(`no row matching "${text}"`);

@@ -349,6 +349,13 @@ export function applyRotate(
         if (renames.size > 0) poly.edgeRenames = renames;
         poly.selected = e.selected;
         poly.isConstruction = e.isConstruction;
+        // It is the same shape, still: on its layer, hidden or locked, and called
+        // what it was called.
+        poly.layerId = e.layerId;
+        poly.name = e.name;
+        poly.visible = e.visible;
+        poly.locked = e.locked;
+        if (e.fixtureHeight !== undefined) poly.fixtureHeight = e.fixtureHeight;
         entities[i] = poly;
         if (onReplace) onReplace(e, poly);
       }

@@ -84,14 +84,22 @@ function mount(doc: CADDocument, open = true): Harness {
   };
 }
 
-/** Every row label currently rendered, in tree order. */
+/**
+ * Every row label currently rendered, in tree order. Not the Parts list at the
+ * top, which names some of the same things again (test/partsList.test.ts).
+ */
 const labels = (h: Harness): string[] =>
-  [...h.host.querySelectorAll(".tree-label")].map((el) => el.textContent ?? "");
+  [...h.host.querySelectorAll(".tree-label")]
+    .filter((el) => !inPartsList(el))
+    .map((el) => el.textContent ?? "");
+
+const inPartsList = (el: Element): boolean =>
+  !!el.closest(".tree-node")?.querySelector(":scope > .tree-children > .tree-part-row");
 
 /** The row whose label contains `text`. */
 function row(h: Harness, text: string): HTMLElement {
-  const found = [...h.host.querySelectorAll<HTMLElement>(".tree-row")].find((r) =>
-    r.querySelector(".tree-label")?.textContent?.includes(text),
+  const found = [...h.host.querySelectorAll<HTMLElement>(".tree-row")].find(
+    (r) => !inPartsList(r) && r.querySelector(".tree-label")?.textContent?.includes(text),
   );
   if (!found) throw new Error(`no row matching "${text}" in: ${labels(h).join(" | ")}`);
   return found;
