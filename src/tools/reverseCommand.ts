@@ -13,13 +13,19 @@
  * opposite corners), and the CAM side already normalises them by winding, so a
  * Reverse would change nothing anyone can see or cut.
  *
+ * Arcs are refused too, for a different reason: an arc is always read
+ * counter-clockwise from `startAngle` to `endAngle`, by the canvas, the CAM code
+ * and the file format alike, so there is nowhere to store a reversed one.
+ * Swapping the angles does not turn it round, it selects the REST of the circle
+ * (a 90° arc became 270°). In a mixed selection the arcs are left as they are
+ * and counted, so the caller can say so.
+ *
  * Reversal preserves point identity where the model has stable ids — a
  * polyline's {@link PolylineEntity.reverse} keeps `vertexIds` in lock-step with
  * `points`, and `reverseNodes` keeps each curve node's id on its own knot — so
- * constraints and dimensions follow the geometry they were attached to. A line,
- * a single cubic and an arc have no such ids; reversing one swaps its named
- * endpoints, which is the only way to flip a direction that IS the endpoint
- * order.
+ * constraints and dimensions follow the geometry they were attached to. A line
+ * and a single cubic have no such ids; reversing one swaps its named endpoints,
+ * which is the only way to flip a direction that IS the endpoint order.
  */
 
 import { t } from "../i18n";
@@ -37,6 +43,8 @@ import { reverseNodes } from "../model/polyBezier";
 export interface ReverseOutcome {
   /** How many entities were reversed. */
   reversed: number;
+  /** How many selected arcs were left as they are. */
+  arcsLeft: number;
   /** Why nothing happened, when nothing did. Null when something reversed. */
   why: string | null;
 }
@@ -45,7 +53,6 @@ export interface ReverseOutcome {
 export function isReversibleEntity(e: Entity): boolean {
   return (
     e instanceof LineEntity ||
-    e instanceof ArcEntity ||
     e instanceof BezierEntity ||
     e instanceof PolylineEntity ||
     e instanceof PolyBezierEntity
@@ -57,10 +64,6 @@ function reverseEntity(e: Entity): void {
     const t = e.a;
     e.a = e.b;
     e.b = t;
-  } else if (e instanceof ArcEntity) {
-    const t = e.startAngle;
-    e.startAngle = e.endAngle;
-    e.endAngle = t;
   } else if (e instanceof BezierEntity) {
     const p0 = e.p0;
     const p1 = e.p1;
@@ -77,9 +80,11 @@ function reverseEntity(e: Entity): void {
 
 export function reverseSelected(doc: CADDocument): ReverseOutcome {
   const targets = doc.selected.filter(isReversibleEntity);
+  const arcsLeft = doc.selected.filter((e) => e instanceof ArcEntity).length;
   if (targets.length === 0) {
-    return { reversed: 0, why: t("toolMsgs.reverseSelect") };
+    const why = arcsLeft > 0 ? t("toolMsgs.reverseArc") : t("toolMsgs.reverseSelect");
+    return { reversed: 0, arcsLeft, why };
   }
   for (const e of targets) reverseEntity(e);
-  return { reversed: targets.length, why: null };
+  return { reversed: targets.length, arcsLeft, why: null };
 }

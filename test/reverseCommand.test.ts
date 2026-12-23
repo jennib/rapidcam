@@ -4,8 +4,9 @@
  * The invariant worth holding: where the model has stable point ids (a
  * polyline's `vertexIds`, a curve's node ids), reversal must keep each id on the
  * same physical point, so constraints and dimensions follow the geometry rather
- * than being silently re-pointed. The rest — a line, an arc, a single cubic —
- * has no such ids, and reversing one swaps its named endpoints.
+ * than being silently re-pointed. A line and a single cubic have no such ids, and
+ * reversing one swaps its named endpoints. An arc is always counter-clockwise, so
+ * it has no direction to flip and must come through untouched.
  */
 import { describe, expect, it } from "vitest";
 import { CADDocument } from "../src/model/document";
@@ -30,13 +31,45 @@ describe("reverse", () => {
     expect(l.b).toEqual({ x: 0, y: 0 });
   });
 
-  it("swaps an arc's start and end angles", () => {
+  /** What an arc covers: its sweep, and the point halfway along it. */
+  const arcShape = (a: ArcEntity) => {
+    const TAU = 2 * Math.PI;
+    const sweep = (((a.endAngle - a.startAngle) % TAU) + TAU) % TAU;
+    const mid = a.startAngle + sweep / 2;
+    return {
+      sweep,
+      x: a.center.x + a.radius * Math.cos(mid),
+      y: a.center.y + a.radius * Math.sin(mid),
+    };
+  };
+
+  it("leaves an arc covering the same part of its circle, and says why", () => {
     const doc = new CADDocument({ width: 400, height: 300 });
     const a = doc.add(new ArcEntity({ x: 0, y: 0 }, 20, 0, Math.PI / 2)) as ArcEntity;
+    const before = arcShape(a);
+    expect(before.sweep).toBeCloseTo(Math.PI / 2, 9);
     a.selected = true;
-    expect(reverseSelected(doc).why).toBeNull();
-    expect(a.startAngle).toBeCloseTo(Math.PI / 2, 9);
-    expect(a.endAngle).toBeCloseTo(0, 9);
+
+    const out = reverseSelected(doc);
+    // Swapping the angles would make this quarter circle the other three quarters.
+    expect(arcShape(a)).toEqual(before);
+    expect(out.reversed).toBe(0);
+    expect(out.why).toMatch(/arc.*counter-clockwise/i);
+  });
+
+  it("reverses the rest of a mixed selection and leaves its arcs alone", () => {
+    const doc = new CADDocument({ width: 400, height: 300 });
+    const l = doc.add(new LineEntity({ x: 0, y: 0 }, { x: 40, y: 0 })) as LineEntity;
+    const a = doc.add(new ArcEntity({ x: 40, y: 20 }, 20, -Math.PI / 2, 0)) as ArcEntity;
+    const before = arcShape(a);
+    l.selected = true;
+    a.selected = true;
+
+    const out = reverseSelected(doc);
+    expect(arcShape(a)).toEqual(before);
+    expect(l.a).toEqual({ x: 40, y: 0 });
+    expect(l.b).toEqual({ x: 0, y: 0 });
+    expect(out).toEqual({ reversed: 1, arcsLeft: 1, why: null });
   });
 
   it("swaps a single cubic's control points", () => {
@@ -104,6 +137,6 @@ describe("reverse", () => {
     c.selected = true;
     const out = reverseSelected(doc);
     expect(out.reversed).toBe(0);
-    expect(out.why).toMatch(/line, arc, curve or polyline/i);
+    expect(out.why).toMatch(/line, curve or polyline/i);
   });
 });

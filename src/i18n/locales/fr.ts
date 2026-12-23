@@ -2356,7 +2356,8 @@ export const fr: TranslationDictionary = {
     "selectToDelete": "Sélectionnez quelque chose à supprimer",
     "selectToJoin": "Sélectionnez au moins deux lignes, arcs ou courbes à joindre.",
     "selectToExplode": "Sélectionnez quelque chose à décomposer.",
-    "selectToReverse": "Sélectionnez une ligne, un arc, une courbe ou une polyligne à inverser.",
+    "selectToReverse": "Sélectionnez une ligne, une courbe ou une polyligne à inverser.",
+    "reversedNotArcs": "{done}. Les arcs vont toujours dans le sens antihoraire : ils n'ont pas été modifiés.",
     "reversed": {
       "one": "{count} objet inversé",
       "other": "{count} objets inversés"
@@ -3425,7 +3426,8 @@ export const fr: TranslationDictionary = {
     "rectStart": "Cliquez deux coins, ou tirez (Alt = depuis le centre, Ctrl = sans accrochage).",
     "rectSecond": "Cliquez le coin opposé, ou tirez (Alt = centré, Ctrl = sans accrochage).",
     "rectZero": "Les coins se sont accrochés ensemble — zoomez ou désactivez l'accrochage.",
-    "reverseSelect": "Sélectionnez une ligne, un arc, une courbe ou une polyligne à inverser.",
+    "reverseSelect": "Sélectionnez une ligne, une courbe ou une polyligne à inverser.",
+    "reverseArc": "Les arcs vont toujours dans le sens antihoraire : ils ne peuvent pas être inversés.",
     "splineFirst": "Cliquez les points par lesquels la courbe doit passer, ou saisissez un X/Y exact",
     "splineNext": "Cliquez le point suivant · Entrée termine · cliquez le premier point pour fermer",
     "trimmedPolyline": "Ajusté — la courbe est maintenant une polyligne.",

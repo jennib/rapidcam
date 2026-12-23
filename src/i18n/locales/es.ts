@@ -2364,7 +2364,8 @@ export const es: TranslationDictionary = {
     "selectToDelete": "Selecciona algo para eliminar",
     "selectToJoin": "Selecciona dos o más líneas, arcos o curvas para unir.",
     "selectToExplode": "Selecciona algo para descomponer.",
-    "selectToReverse": "Selecciona una línea, arco, curva o polilínea para invertir.",
+    "selectToReverse": "Selecciona una línea, curva o polilínea para invertir.",
+    "reversedNotArcs": "{done}. Los arcos siempre van en sentido antihorario, así que no se han cambiado.",
     "reversed": {
       "one": "Invertido {count} objeto",
       "other": "Invertidos {count} objetos"
@@ -3433,7 +3434,8 @@ export const es: TranslationDictionary = {
     "rectStart": "Clic en dos esquinas, o arrastra (Alt = desde el centro, Ctrl = sin ajuste).",
     "rectSecond": "Clic en la esquina opuesta, o arrastra (Alt = centrado, Ctrl = sin ajuste).",
     "rectZero": "Esquinas ajustadas al mismo punto — amplía zoom o desactiva ajuste.",
-    "reverseSelect": "Selecciona una línea, arco, curva o polilínea para invertir su sentido.",
+    "reverseSelect": "Selecciona una línea, curva o polilínea para invertir su sentido.",
+    "reverseArc": "Los arcos siempre van en sentido antihorario, así que no se pueden invertir.",
     "splineFirst": "Haz clic en los puntos por donde pasa la curva o escribe X/Y exactas",
     "splineNext": "Haz clic en el siguiente punto · Enter finaliza · clic en el primer punto cierra",
     "trimmedPolyline": "Recortada — la curva ahora es una polilínea.",

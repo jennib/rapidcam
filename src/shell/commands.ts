@@ -46,7 +46,7 @@ import {
 } from "../model/blockLibrary";
 import { blockSubtreeEntityIds, dofRootOf, selectionBlockOf } from "../model/blockTree";
 import { type CADDocument, type GroupDef, ORIGIN_ENTITY_ID } from "../model/document";
-import { RasterImageEntity, toggleConstruction } from "../model/entities";
+import { ArcEntity, RasterImageEntity, toggleConstruction } from "../model/entities";
 import { uniqueId } from "../model/ids";
 import { constraintJacobianRankChange } from "../solver/solver";
 import { withMod } from "./platformKeys";
@@ -314,9 +314,12 @@ function nodeEdit(ctx: CommandContext, apply: () => string | null | undefined): 
 
 const hasSelection = (ctx: CommandContext): boolean => ctx.doc.selected.length > 0;
 
-/** Whether any selected entity carries a traversal direction that can flip. */
-const hasReversibleSelection = (ctx: CommandContext): boolean =>
-  ctx.doc.selected.some(isReversibleEntity);
+/**
+ * Whether Reverse is offered: something selected can flip, or is an arc. An arc
+ * can't, but hiding the row would leave nobody to say why, so it runs and explains.
+ */
+const offersReverse = (ctx: CommandContext): boolean =>
+  ctx.doc.selected.some((e) => isReversibleEntity(e) || e instanceof ArcEntity);
 
 /** Whether any selected entity belongs to a rigid block. */
 const hasBlockSelection = (ctx: CommandContext): boolean =>
@@ -539,14 +542,15 @@ export const EDIT_COMMANDS: EditCommand[] = [
     label: "Reverse",
     // No binding: the obvious chord (Ctrl+R) is the browser's reload, and a
     // direction-flip reached beside Join/Explode in the menus needs no key.
-    visible: hasReversibleSelection,
-    enabled: hasReversibleSelection,
+    visible: offersReverse,
+    enabled: offersReverse,
     why: () => t("commandMsgs.selectToReverse"),
     run: (ctx) =>
       nodeEdit(ctx, () => {
         const out = reverseSelected(ctx.doc);
         if (out.reversed > 0) {
-          ctx.flash(tPlural("commandMsgs.reversed", out.reversed));
+          const done = tPlural("commandMsgs.reversed", out.reversed);
+          ctx.flash(out.arcsLeft > 0 ? t("commandMsgs.reversedNotArcs", { done }) : done);
         }
         return out.why;
       }),

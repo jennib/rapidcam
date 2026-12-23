@@ -2350,7 +2350,8 @@ export const en = {
     "selectToDelete": "Select something to delete",
     "selectToJoin": "Select two or more lines, arcs or curves to join.",
     "selectToExplode": "Select something to explode.",
-    "selectToReverse": "Select a line, arc, curve or polyline to reverse.",
+    "selectToReverse": "Select a line, curve or polyline to reverse.",
+    "reversedNotArcs": "{done}. Arcs always run counter-clockwise, so they were left as they are.",
     "reversed": {
       "one": "Reversed {count} object",
       "other": "Reversed {count} objects"
@@ -3419,7 +3420,8 @@ export const en = {
     "rectStart": "Click two corners, or drag (Alt = from centre, Ctrl = no snap).",
     "rectSecond": "Click the opposite corner, or drag (Alt = centred, Ctrl = no snap).",
     "rectZero": "Corners snapped together — zoom in or toggle snap.",
-    "reverseSelect": "Select a line, arc, curve or polyline to reverse.",
+    "reverseSelect": "Select a line, curve or polyline to reverse.",
+    "reverseArc": "Arcs always run counter-clockwise, so they can't be reversed.",
     "splineFirst": "Click the points the curve must pass through, or type an exact X/Y",
     "splineNext": "Click the next point · Enter finishes · click the first point to close",
     "trimmedPolyline": "Trimmed — the curve is now a polyline.",

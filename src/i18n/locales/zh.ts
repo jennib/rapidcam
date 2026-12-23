@@ -2302,7 +2302,8 @@ export const zh: TranslationDictionary = {
     "selectToDelete": "请先选择要删除的对象",
     "selectToJoin": "请选择两条或以上的直线、圆弧或曲线进行合并。",
     "selectToExplode": "请先选择要打散的对象。",
-    "selectToReverse": "请选择要反转的直线、圆弧、曲线或多段线。",
+    "selectToReverse": "请选择要反转的直线、曲线或多段线。",
+    "reversedNotArcs": "{done}。圆弧始终按逆时针方向，因此保持不变。",
     "reversed": {
       "other": "已反转 {count} 个对象"
     },
@@ -3349,7 +3350,8 @@ export const zh: TranslationDictionary = {
     "rectStart": "点击两个角点，或拖动（Alt = 从中心，Ctrl = 不捕捉）。",
     "rectSecond": "点击对角点，或拖动（Alt = 居中，Ctrl = 不捕捉）。",
     "rectZero": "角点被捕捉到一起 — 请放大视图或切换捕捉。",
-    "reverseSelect": "请选择要反转的直线、圆弧、曲线或多段线。",
+    "reverseSelect": "请选择要反转的直线、曲线或多段线。",
+    "reverseArc": "圆弧始终按逆时针方向，因此无法反转。",
     "splineFirst": "点击曲线必须经过的点，或输入精确的 X/Y",
     "splineNext": "点击下一个点 · Enter 结束 · 点击第一个点闭合",
     "trimmedPolyline": "已修剪 — 曲线现在是多段线。",
