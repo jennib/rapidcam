@@ -14,7 +14,7 @@
  */
 
 import { defaultSpacing } from "../cam/nest/nestDoc";
-import { partDocument, partPiece, sheetRects } from "../cam/nest/nestSheets";
+import { onSeveralSheets, partDocument, partPiece, partSheet } from "../cam/nest/nestSheets";
 import { opFace } from "../cam/flip";
 import type { PartInfo, PartRow } from "../cam/parts";
 import { formatLength, parseLength } from "../core/units";
@@ -35,18 +35,6 @@ export interface CutPartDeps {
 
 /** Room for the cut to go round the part: what an insert leaves at the stock's edge, or the cut's width. */
 const defaultRoom = (doc: CADDocument): number => Math.max(gapsFor(doc).edge, defaultSpacing(doc));
-
-/** 1-based sheet the part lies on, for a job nested on several. */
-function sheetOf(doc: CADDocument, part: PartInfo): number | null {
-  const rects = sheetRects(doc);
-  if (rects.length < 2) return null;
-  const { x, y, width, height } = partPiece(part, 0);
-  const c = { x: x + width / 2, y: y + height / 2 };
-  const k = rects.findIndex(
-    (r) => c.x >= r.x && c.x <= r.x + r.width && c.y >= r.y && c.y <= r.y + r.height,
-  );
-  return k < 0 ? null : k + 1;
-}
 
 /** Which way the piece's own grain has to lie on the machine. Null when the part has none. */
 function grainText(part: PartInfo): string | null {
@@ -115,10 +103,10 @@ export function openCutPartDialog(deps: CutPartDeps): void {
     row.parts.forEach((p, i) => {
       const o = document.createElement("option");
       o.value = String(i);
-      const sheet = sheetOf(doc, p);
+      const sheet = onSeveralSheets(doc) ? partSheet(doc, p) + 1 : 0;
       const at = { n: i + 1, count: row.parts.length };
       o.textContent =
-        sheet === null ? t("parts.cutNth", at) : t("parts.cutNthSheet", { ...at, sheet });
+        sheet === 0 ? t("parts.cutNth", at) : t("parts.cutNthSheet", { ...at, sheet });
       which.appendChild(o);
     });
     which.value = String(row.parts.indexOf(part));
@@ -187,7 +175,7 @@ export function openCutPartDialog(deps: CutPartDeps): void {
       t("parts.cutPiece", {
         w: len(width),
         h: len(height),
-        thickness: len(doc.stockThickness),
+        thickness: len(part.board?.thickness ?? doc.stockThickness),
         unit,
       }),
       grainText(part),

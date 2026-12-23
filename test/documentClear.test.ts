@@ -125,6 +125,7 @@ test("clear() returns every field snapshot() captures to a fresh document's valu
   doc.counter = 42;
   doc.stockRect = { x: 5, y: 5, width: 50, height: 50 };
   doc.nestSheets = { count: 2, gap: 50 };
+  doc.boards = [{ id: "board2", thickness: 6, x: 0, y: 150, width: 50, height: 50 }];
   doc.origin = { x: "center", y: "center", z: "bottom" } as any;
   doc.machineKind = "laser";
   doc.endPosition = { x: 0, y: 0 } as any;

@@ -36,6 +36,10 @@ integration guide, inlined as one plain-text document.
 - `features[]` in `.rcam`: geometry produced by a built-in generator (box,
   box-joint, spur gear, ...) that stays re-editable — `{id, generatorId,
   params, paramExprs?, groupId, offset}`.
+- `boards[]` in `.rcam` (optional): boards beside the stock with a thickness of
+  their own. A shape is cut from the board its middle lies on, `stock` in that
+  board's program is its thickness, and its `id` (`board2`) is a formula keyword
+  for the same number.
 - `paramExprs` (optional) holds an expression per param, evaluated against
   document `variables` and the built-in keywords (`stock`, `stock_width`,
   `fit`, `origin_x`, `pi`, `counter`, …; a user variable of the same name

@@ -2510,7 +2510,8 @@ export const en = {
     "flipMillOnly": "Two-sided machining is for flat (non-rotary) milling jobs.",
     "nothingToTile": "No toolpaths to tile — add some first.",
     "stitchNoPluginPost": "Stitch tiling writes GRBL programs. To tile this job, pick a built-in controller in Machine Settings.",
-    "stitchMillOnly": "Stitch tiling is for flat (non-rotary) milling jobs."
+    "stitchMillOnly": "Stitch tiling is for flat (non-rotary) milling jobs.",
+    "stitchOneSheet": "Tiling works on a job with one sheet. This one has several."
   },
   "export": {
     "generating": "Generating toolpaths…",
@@ -2663,6 +2664,38 @@ export const en = {
     "loading": "Loading the font list…",
     "loadFailed": "Couldn't load the font list — check your connection. A direct font URL still works."
   },
+  "boards": {
+    "title": "Other boards",
+    "titleTip": "For parts of another thickness, like a 6 mm drawer bottom. Each board has its own sheets, drawn above the stock, and its own program.",
+    "add": "Add a board",
+    "name": "{thickness} {unit} board",
+    "stock": "stock, {thickness} {unit}",
+    "nameTip": "In a formula, {id} is this board's thickness",
+    "typeSame": "Same as the stock",
+    "typeTip": "Sets the feeds in this board's program",
+    "remove": "Remove this board",
+    "removeHasParts": {
+      "one": "{count} shape lies on this board. Put it on another board or delete it first.",
+      "other": "{count} shapes lie on this board. Put them on another board or delete them first."
+    },
+    "removeRead": "A formula uses {id}, the thickness of this board. Change the formula first.",
+    "cutFrom": "Cut from: {board}",
+    "putOnNew": "Cut from a new board…",
+    "newTitle": "New board",
+    "newThickness": "How thick is it? ({unit})",
+    "badThickness": "Enter a thickness.",
+    "moved": {
+      "one": "Moved {count} part. It is now cut from: {board}.",
+      "other": "Moved {count} parts. They are now cut from: {board}."
+    },
+    "alreadyThere": "Already cut from: {board}.",
+    "tooBig": {
+      "one": "{count} part is bigger than a sheet of that board. Make the board bigger in Project Settings.",
+      "other": "{count} parts are bigger than a sheet of that board. Make the board bigger in Project Settings."
+    },
+    "bent": "The part's constraints would have bent it after the move, so it was put back. Remove the constraints that tie it to the drawing and try again.",
+    "dialogNote": "The bottom goes on another board, drawn above the stock: {board}. It gets its own program."
+  },
   "nest": {
     "title": "Re-nest parts on sheets",
     "button": "Nest parts on sheets…",
@@ -2768,7 +2801,17 @@ export const en = {
       "one": "Exported {count} sheet program in {file}.",
       "other": "Exported {count} sheet programs in {file}, one per sheet."
     },
-    "sendOneSheet": "This job is nested on several sheets. Generate G-code writes one program per sheet; send them one at a time."
+    "boardsKeepSize": "This is the size of the stock. Your other boards keep the size set in Project Settings.",
+    "boardLeft": "Nothing was moved on this board: {board}.",
+    "offSheetsTitle": "Not on a sheet",
+    "offSheets": {
+      "one": "{count} shape with a toolpath lies on no sheet, so no program cuts it. It is marked on the drawing. Move it onto a sheet to cut it.",
+      "other": "{count} shapes with a toolpath lie on no sheet, so no program cuts them. They are marked on the drawing. Move them onto a sheet to cut them."
+    },
+    "offSheetsGo": "Leave them out",
+    "sheetLabelThick": "Sheet {n} of {of}, {thickness} {unit}",
+    "sendWhichTitle": "Send which sheet?",
+    "sendWhich": "Each sheet is a program of its own. Put that sheet on the machine first."
   },
   "fingerJoint": {
     "title": "Finger Joint",
@@ -2932,10 +2975,16 @@ export const en = {
         "height": "Height (Z)",
         "sizeMode": "Sizes are for the",
         "thickness": "Material thickness",
+        "bottomBoard": "Bottom",
+        "bottomThickness": "Bottom thickness",
         "fingerWidth": "Finger width",
         "jointClearance": "Joint clearance"
       },
       "choices": {
+        "bottomBoard": {
+          "0": "Same as the walls",
+          "1": "Its own thickness"
+        },
         "sizeMode": {
           "0": "Outside",
           "1": "Inside"
@@ -3054,12 +3103,18 @@ export const en = {
         "height": "Height",
         "sizeMode": "Sizes are for the",
         "thickness": "Material thickness",
+        "bottomBoard": "Bottom",
+        "bottomThickness": "Bottom thickness",
         "fingerW": "Finger comb width",
         "jointClearance": "Joint clearance",
         "lidClearance": "Lid clearance",
         "thumbPull": "Thumb pull style"
       },
       "choices": {
+        "bottomBoard": {
+          "0": "Same as the walls",
+          "1": "Its own thickness"
+        },
         "sizeMode": {
           "0": "Outside",
           "1": "Inside"
@@ -3310,6 +3365,7 @@ export const en = {
     },
     "nothingToCut": "{name} — nothing to cut, so nothing is drawn.",
     "scopeTip": "Show the stock up to a chosen toolpath",
+    "sheetTip": "Which sheet to show",
     "allToolpaths": "All toolpaths",
     "resume": "Resume",
     "pause": "Pause",

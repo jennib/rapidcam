@@ -45,6 +45,10 @@ function param(s: Sketch, name: string): number {
   return p.value;
 }
 
+/** How thick the bottom is: the walls' thickness unless it was given its own. */
+const bottomOf = (s: Sketch, walls: number): number =>
+  s.params.find((q) => q.name === "bottomThickness")?.value ?? walls;
+
 /** Sample pitch, mm. Fine against a 4–6 mm board; joints are judged on volume. */
 const H = 0.5;
 
@@ -55,17 +59,22 @@ function reaches(parts: readonly PlacedPart[], p: V3, who: string): void {
   expect(f.single, `${who} does not reach (${p.x}, ${p.y}, ${p.z})`).toBeGreaterThan(0);
 }
 
+/** A bottom from a thinner board than the walls. */
+const THIN = { bottomBoard: 1, bottomThickness: 3 };
+
 describe("finger-joint box", () => {
   function assemble(params: Record<string, number>) {
     const s = new Sketch({ params });
     box.build(s);
     const t = param(s, "thickness");
-    // Asked for the inside: a board each side, and two under it (the bottom
-    // stands one board up from the walls' lower edge).
-    const more = param(s, "sizeMode") === 1 ? 2 * t : 0;
+    const b = bottomOf(s, t);
+    // Asked for the inside: a board each side, and under it the bottom, which
+    // stands one board up from the walls' lower edge.
+    const inside = param(s, "sizeMode") === 1;
+    const more = inside ? 2 * t : 0;
     const L = param(s, "length") + more;
     const W = param(s, "width") + more;
-    const Ht = param(s, "height") + more;
+    const Ht = param(s, "height") + (inside ? t + b : 0);
 
     // A wall's own coordinates: its outline's nominal corner is its bottom-left,
     // which is the outline's min corner because every corner comb RECEDES.
@@ -86,7 +95,7 @@ describe("finger-joint box", () => {
       outline: local(bottomOutline, minCorner(bottomOutline)),
       holes: [],
       pockets: [],
-      thickness: t,
+      thickness: b,
     };
 
     // Box occupies x 0…L, y 0…W, z 0…Ht. Each wall stands on its bottom edge
@@ -101,8 +110,8 @@ describe("finger-joint box", () => {
     // groove's lower wall, `t` above the box's base.
     const bw = Math.max(...bottom.outline.map((p) => p.x));
     const bd = Math.max(...bottom.outline.map((p) => p.y));
-    parts.push(placed(bottom, { origin: v3((L - bw) / 2, (W - bd) / 2, 2 * t), u: X, v: Y, w: neg(Z) }));
-    return { parts, L, W, Ht, t };
+    parts.push(placed(bottom, { origin: v3((L - bw) / 2, (W - bd) / 2, t + b), u: X, v: Y, w: neg(Z) }));
+    return { parts, L, W, Ht, t, b };
   }
 
   for (const params of <Record<string, number>[]>[
@@ -110,6 +119,8 @@ describe("finger-joint box", () => {
     { length: 160, width: 90, height: 55, thickness: 9, fingerWidth: 10 },
     { thickness: 6, jointClearance: 0.4 },
     { sizeMode: 1, length: 100, width: 60, height: 30, thickness: 6, fingerWidth: 12 },
+    { length: 160, width: 90, height: 55, thickness: 12, fingerWidth: 12, ...THIN },
+    { length: 160, width: 90, height: 55, thickness: 6, fingerWidth: 12, bottomBoard: 1, bottomThickness: 9 },
   ]) {
     test(`no two parts claim the same wood (${JSON.stringify(params)})`, () => {
       const cs = clashes(assemble(params).parts, H);
@@ -136,21 +147,32 @@ describe("finger-joint box", () => {
   });
 
   test("the bottom reaches into every groove", () => {
-    const { parts, L, W, t } = assemble({});
-    // Halfway along each wall, inside the groove (between the wall's inner face
-    // and the groove floor t/2 deeper), at the bottom's mid-thickness. Without
-    // this the bottom could "fit" by being too small to reach.
-    const z = 1.5 * t;
-    reaches(parts, v3(L / 2, 0.75 * t, z), "bottom (front groove)");
-    reaches(parts, v3(L / 2, W - 0.75 * t, z), "bottom (back groove)");
-    reaches(parts, v3(0.75 * t, W / 2, z), "bottom (left groove)");
-    reaches(parts, v3(L - 0.75 * t, W / 2, z), "bottom (right groove)");
+    for (const params of [{}, { thickness: 12, fingerWidth: 12, ...THIN }]) {
+      const { parts, L, W, t, b } = assemble(params);
+      // Halfway along each wall, inside the groove (between the wall's inner face
+      // and the groove floor t/2 deeper), at the bottom's mid-thickness. Without
+      // this the bottom could "fit" by being too small to reach.
+      const z = t + b / 2;
+      reaches(parts, v3(L / 2, 0.75 * t, z), "bottom (front groove)");
+      reaches(parts, v3(L / 2, W - 0.75 * t, z), "bottom (back groove)");
+      reaches(parts, v3(0.75 * t, W / 2, z), "bottom (left groove)");
+      reaches(parts, v3(L - 0.75 * t, W / 2, z), "bottom (right groove)");
+    }
+  });
+
+  test("the groove leaves the bottom its clearance and no more", () => {
+    const { parts, t, b, L } = assemble({ thickness: 12, fingerWidth: 12, jointClearance: 0.2, ...THIN });
+    // Just above the bottom and its clearance, the wall is whole again.
+    reaches(parts, v3(L / 2, 0.75 * t, t + b + 0.2 + 0.15), "front wall above the groove");
+    reaches(parts, v3(L / 2, 0.75 * t, t - 0.15), "front wall below the groove");
   });
 
   test("asked for the inside, the space inside is that size", () => {
     const t = 6;
     const { parts } = assemble({ sizeMode: 1, length: 100, width: 60, height: 30, thickness: t, fingerWidth: 12 });
     expectClearSpace(parts, v3(t, t, 2 * t), v3(t + 100, t + 60, 2 * t + 30), true);
+    const thin = assemble({ sizeMode: 1, length: 100, width: 60, height: 30, thickness: t, fingerWidth: 12, ...THIN });
+    expectClearSpace(thin.parts, v3(t, t, t + 3), v3(t + 100, t + 60, t + 3 + 30), true);
   });
 });
 
@@ -194,13 +216,14 @@ describe("sliding-lid box", () => {
     const s = new Sketch({ params });
     slidingBox.build(s);
     const t = param(s, "thickness");
+    const b = bottomOf(s, t);
     const lc = param(s, "lidClearance");
-    // Asked for the outside: take off a board each side, and in height the two
-    // under the bottom's top face, the lid's board and the play in its track.
+    // Asked for the outside: take off a board each side, and in height the bottom
+    // and the board under it, the lid's board and the play in its track.
     const outside = param(s, "sizeMode") === 0;
     const length = param(s, "length") - (outside ? 2 * t : 0);
     const width = param(s, "width") - (outside ? 2 * t : 0);
-    const height = param(s, "height") - (outside ? 3 * t + lc : 0);
+    const height = param(s, "height") - (outside ? 2 * t + b + lc : 0);
     const outerL = length + 2 * t;
     const outerW = width + 2 * t;
 
@@ -235,10 +258,10 @@ describe("sliding-lid box", () => {
     const frontH = Math.max(...keyedOutline(s, "front-wall").map((p) => p.y)) - minCorner(keyedOutline(s, "front-wall")).y;
 
     // The bottom rests on its grooves' lower wall, t above the base, centred.
-    const bottom = part("bottom-panel", []);
+    const bottom = { ...part("bottom-panel", []), thickness: b };
     const bw = Math.max(...bottom.outline.map((p) => p.x));
     const bd = Math.max(...bottom.outline.map((p) => p.y));
-    parts.push(placed(bottom, { origin: v3(outerL / 2 - bw / 2, outerW / 2 - bd / 2, 2 * t), u: X, v: Y, w: neg(Z) }));
+    parts.push(placed(bottom, { origin: v3(outerL / 2 - bw / 2, outerW / 2 - bd / 2, t + b), u: X, v: Y, w: neg(Z) }));
 
     // The lid rides in its tracks, which start where the front wall stops.
     // Pushed fully home its back edge is on the back track's floor; `lidOut`
@@ -256,7 +279,7 @@ describe("sliding-lid box", () => {
         w: neg(Z),
       }),
     );
-    return { parts, t, lc, length, width, height, outerL, outerW, totalH, frontH, trackLow, ld };
+    return { parts, t, b, lc, length, width, height, outerL, outerW, totalH, frontH, trackLow, ld };
   }
 
   for (const params of <Record<string, number>[]>[
@@ -265,6 +288,7 @@ describe("sliding-lid box", () => {
     { thumbPull: 2, jointClearance: 0, lidClearance: 0 },
     { thumbPull: 0, length: 90, width: 90, height: 30, thickness: 3, fingerW: 5 },
     { sizeMode: 0, length: 160, width: 90, height: 70, thickness: 6, fingerW: 10 },
+    { length: 120, width: 90, height: 40, thickness: 9, fingerW: 10, ...THIN },
   ]) {
     test(`no two parts claim the same wood (${JSON.stringify(params)})`, () => {
       const cs = clashes(assemble(params).parts, H);
@@ -287,8 +311,8 @@ describe("sliding-lid box", () => {
   });
 
   test("the bottom and the lid reach into every groove they ride in", () => {
-    const { parts, t, outerL, outerW, trackLow } = assemble({});
-    const zb = 1.5 * t;
+    const { parts, t, b, outerL, outerW, trackLow } = assemble({ thickness: 9, ...THIN });
+    const zb = t + b / 2;
     reaches(parts, v3(outerL / 2, 0.75 * t, zb), "bottom (front groove)");
     reaches(parts, v3(outerL / 2, outerW - 0.75 * t, zb), "bottom (back groove)");
     reaches(parts, v3(0.75 * t, outerW / 2, zb), "bottom (left groove)");
@@ -300,7 +324,7 @@ describe("sliding-lid box", () => {
   });
 
   test("asked for the outside, the closed box is that size", () => {
-    const { parts } = assemble({ sizeMode: 0, length: 160, width: 90, height: 70, thickness: 6, fingerW: 10 });
+    const { parts } = assemble({ sizeMode: 0, length: 160, width: 90, height: 70, thickness: 6, fingerW: 10, ...THIN });
     const boxes = parts.map(worldBounds);
     const lo = (k: "x" | "y" | "z") => Math.min(...boxes.map((b) => b.min[k]));
     const hi = (k: "x" | "y" | "z") => Math.max(...boxes.map((b) => b.max[k]));
@@ -321,21 +345,26 @@ describe("sliding-lid box", () => {
   });
 
   test("the inside is the size asked for", () => {
-    for (const params of <Record<string, number>[]>[{}, { length: 200, width: 60, height: 40, thickness: 6, fingerW: 10 }]) {
-      const { parts, t, length, width, height } = assemble(params);
+    for (const params of <Record<string, number>[]>[
+      {},
+      { length: 200, width: 60, height: 40, thickness: 6, fingerW: 10 },
+      { length: 200, width: 60, height: 40, thickness: 6, fingerW: 10, ...THIN },
+    ]) {
+      const { parts, t, b, length, width, height } = assemble(params);
       // Clear space: between the walls' inside faces, from the bottom's top face
-      // (2t up) to the lid's underside.
-      const inside = { min: v3(t, t, 2 * t), max: v3(t + length, t + width, 2 * t + height) };
+      // (t + b up) to the lid's underside.
+      const floor = t + b;
+      const inside = { min: v3(t, t, floor), max: v3(t + length, t + width, floor + height) };
       const f = fill(parts, inside, 1);
       expect(f.single + f.multi, "something inside the box").toBe(0);
       // ...and it is no bigger: just past each face is wood.
-      const mid = v3(t + length / 2, t + width / 2, 2 * t + height / 2);
+      const mid = v3(t + length / 2, t + width / 2, floor + height / 2);
       reaches(parts, v3(t - 0.25, mid.y, mid.z), "left wall's inside face");
       reaches(parts, v3(t + length + 0.25, mid.y, mid.z), "right wall's inside face");
       reaches(parts, v3(mid.x, t - 0.25, t + 0.5), "front wall's inside face");
       reaches(parts, v3(mid.x, t + width + 0.25, mid.z), "back wall's inside face");
-      reaches(parts, v3(mid.x, mid.y, 2 * t - 0.25), "bottom's top face");
-      reaches(parts, v3(mid.x, mid.y, 2 * t + height + 0.25), "lid's underside");
+      reaches(parts, v3(mid.x, mid.y, floor - 0.25), "bottom's top face");
+      reaches(parts, v3(mid.x, mid.y, floor + height + 0.25), "lid's underside");
     }
   });
 });

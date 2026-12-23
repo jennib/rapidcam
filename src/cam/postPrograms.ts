@@ -1,7 +1,8 @@
 /**
  * Shared "generate the machine program(s) and pre-flight them" routine —
  * routed exactly as the app export button routes: rotary wrap → one wrapped
- * program; double-sided flip → side A (+ registration pins) and side B;
+ * program; a job on several sheets or boards → a program for each sheet with
+ * something to cut; double-sided flip → side A (+ registration pins) and side B;
  * otherwise one flat program (which generateGCode itself dispatches to the
  * laser generator for laser machines). Every program is run through the
  * Apollo pre-flight lint with its matching context.
@@ -20,6 +21,7 @@ import { type GCodeOptions, generateGCode, generateInlayPrograms } from "./gcode
 import { generateRotaryProgram } from "./klein";
 import { fitLineLength } from "./lineLength";
 import { buildLintContext, type LintFinding, lintGCode } from "./lint";
+import { offEverySheet, onSeveralSheets, sheetDocument, sheetRects, sheetScope } from "./nest/nestSheets";
 
 export interface PostedProgram {
   /** Suggested output filename (e.g. "part-sideA.nc"). */
@@ -36,7 +38,8 @@ export interface PostResult {
 
 /**
  * Generate the machine program(s) for an already-loaded document. Throws when
- * the document has no CAM operations.
+ * the document has no CAM operations, and for a two-sided or inlay job on several
+ * sheets, which has no program that would be right.
  */
 export function postPrograms(
   doc: CADDocument,
@@ -75,6 +78,26 @@ export function postPrograms(
       name: `${baseName}-rotary.nc`,
       gcode: program,
       lint: lintGCode(program, buildLintContext(doc, lintOpts)),
+    });
+  } else if (onSeveralSheets(doc)) {
+    if (hasBottom || hasInlay) {
+      throw new Error("Two-sided and inlay jobs can't be split into sheets yet.");
+    }
+    const left = offEverySheet(doc, doc.operations).length;
+    if (left > 0) {
+      warnings.push(
+        `${left} shape${left === 1 ? " lies" : "s lie"} on no sheet and ${left === 1 ? "is" : "are"} OMITTED from the G-code`,
+      );
+    }
+    sheetRects(doc).forEach((_, k) => {
+      const sheet = sheetDocument(doc, k);
+      if (sheet.operations.length === 0) return;
+      const gcode = generateGCode(sheet.operations, sheet, opts);
+      programs.push({
+        name: `${baseName}-${sheetScope(doc, k)}.nc`,
+        gcode,
+        lint: lintGCode(gcode, buildLintContext(sheet, lintOpts)),
+      });
     });
   } else if (hasBottom) {
     const flip = doc.flip!;

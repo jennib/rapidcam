@@ -18,7 +18,8 @@
  * a fit that Nest would find. It never reports one that is not there.
  */
 
-import type { CADDocument } from "../model/document";
+import { sheetOf, sheetRects } from "../cam/nest/nestSheets";
+import type { Board, CADDocument } from "../model/document";
 import { stockBox } from "../model/document";
 import type { Bounds, Entity } from "../model/entities";
 import { layoutParts } from "./keepPlacement";
@@ -57,8 +58,10 @@ export interface InsertPlacement {
   offset: Pt;
   /** Each entity's whole move from where the generator drew it, `offset` included. */
   moves: Pt[];
-  /** Everything ended up on the stock. */
+  /** Everything ended up on the stock, or on the board it is cut from. */
   fits: boolean;
+  /** The boards the parts go on that the job does not have yet, or not with that many sheets. */
+  boards?: Board[];
 }
 
 /** Whether the parts were placed one by one, rather than as the generator drew them. */
@@ -130,18 +133,28 @@ export function stockArea(doc: CADDocument): Bounds {
   return { min: { x: s.x, y: s.y }, max: { x: s.x + s.width, y: s.y + s.height } };
 }
 
-/** The bounding box of each generated feature on the document, except `skipGroup`'s. */
+/**
+ * The bounding box of each generated feature on the document, except `skipGroup`'s.
+ * One for each sheet it has parts on: a box round a drawer's sides on one board and
+ * its bottom on another would cover everything between the two.
+ */
 export function featureBoxes(doc: CADDocument, skipGroup?: string): Bounds[] {
   if (doc.features.length === 0) return [];
   const byId = new Map(doc.entities.map((e) => [e.id, e] as const));
+  const sheets = sheetRects(doc);
   const out: Bounds[] = [];
   for (const f of doc.features) {
     if (f.groupId === skipGroup) continue;
     const group = doc.groups.find((g) => g.id === f.groupId);
     if (!group) continue;
     const live = group.entityIds.map((id) => byId.get(id)).filter((e): e is Entity => !!e);
-    const b = unionOf(live.map((e) => e.bounds()));
-    if (b) out.push(b);
+    const bySheet = new Map<number, Bounds[]>();
+    for (const e of live) {
+      const b = e.bounds();
+      const k = sheetOf(sheets, b);
+      bySheet.set(k, [...(bySheet.get(k) ?? []), b]);
+    }
+    for (const boxes of bySheet.values()) out.push(unionOf(boxes)!);
   }
   return out;
 }
@@ -180,7 +193,7 @@ export function findSpot(
  * generator says to cut out. Anything else (a lattice of slits, a coupon that is
  * one plate) only means something as drawn.
  */
-function separateParts(sketch: Sketch): { members: number[] }[] | null {
+function separateParts(sketch: Drawn): { members: number[] }[] | null {
   const cutOut = new Set<Entity>();
   for (const op of sketch.opSuggestions) {
     if (op.kind !== "profile-outside") continue;
@@ -191,10 +204,13 @@ function separateParts(sketch: Sketch): { members: number[] }[] | null {
   return parts.every((p) => cutOut.has(sketch.entities[p.outline])) ? parts : null;
 }
 
+/** What placing a sketch needs of it: the shapes, and which of them are cut out. */
+export type Drawn = Pick<Sketch, "entities" | "opSuggestions">;
+
 /** Decide where `sketch`'s output goes on `doc`. Pure: moves nothing. */
 export function placeOnStock(
   doc: CADDocument,
-  sketch: Sketch,
+  sketch: Drawn,
   /** The offset for the whole layout, already nudged clear of other features. */
   offset: Pt,
   /** The group being rebuilt, so its own parts are not in its way. */

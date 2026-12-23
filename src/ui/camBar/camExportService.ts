@@ -58,10 +58,17 @@ import { openInGeditor } from "../../io/geditor";
 import { sendToGsender } from "../../io/gsender";
 import { sendToNcsender } from "../../io/ncsender";
 import { zipStore } from "../../io/zip";
-import { sheetDocument, sheetRects } from "../../cam/nest/nestSheets";
+import {
+  offEverySheet,
+  onSeveralSheets,
+  sheetDocument,
+  sheetRects,
+  sheetScope,
+} from "../../cam/nest/nestSheets";
 import type { CADDocument } from "../../model/document";
 import { stockFootprint } from "../../model/document";
 import { TextEntity } from "../../model/entities";
+import { sheetName } from "../boardNames";
 import { busyOff, busyOn, nextPaint } from "../busy";
 import { type DrawingCheckView, drawingCheckMessageLines, openExportPreview } from "../exportPreviewDialog";
 import { applyLintFix, lintFixActions } from "../lintFixApply";
@@ -403,23 +410,18 @@ export class CamExportService {
       return;
     }
     if (!(await requireExportGates(this.doc))) return;
+    // A job on several sheets is several programs, each zeroed on its own corner
+    // and as deep as its own board. As one it would cut them all into sheet 1.
+    if (onSeveralSheets(this.doc)) {
+      await this.generateSheets();
+      return;
+    }
     if (this.doc.isLaser && isBinaryLaserPost(this.getLaserPost())) {
-      if ((this.doc.nestSheets?.count ?? 1) > 1) {
-        toast(t("nest.exportNoBinary"));
-        return;
-      }
       await this.exportBinaryLaser(this.doc.operations, this.ctx.copyOf?.scope ?? "all", { isAll: true });
       return;
     }
     if (!(await this.confirmMissingFonts())) return;
     const isRotary = this.doc.isRotary;
-    // A job re-nested across several sheets is several programs: one per
-    // sheet, each zeroed on its own corner. Posting it as one would cut every
-    // sheet's parts into sheet 1's blank.
-    if (!isRotary && (this.doc.nestSheets?.count ?? 1) > 1) {
-      await this.generateSheets();
-      return;
-    }
     // Double-sided jobs export two programs (top + mirrored bottom). Not for a
     // rotary job (flip and the wrap are mutually exclusive).
     if (!isRotary && this.doc.flip && this.doc.operations.some((op) => opFace(op) === "bottom")) {
@@ -592,6 +594,10 @@ export class CamExportService {
   ): Promise<void> {
     if (ops.length === 0) return;
     if (!(await requireExportGates(this.doc))) return;
+    if (onSeveralSheets(this.doc)) {
+      await this.generateSheets(ops, baseName);
+      return;
+    }
     if (this.doc.isLaser && isBinaryLaserPost(this.getLaserPost())) {
       await this.exportBinaryLaser(ops, baseName, opts);
       return;
@@ -614,6 +620,11 @@ export class CamExportService {
   /** Export a single operation. */
   public async exportSingleOp(op: CAMOperation, index: number): Promise<void> {
     if (!(await requireExportGates(this.doc))) return;
+    if (onSeveralSheets(this.doc)) {
+      const seconds = await this.generateSheets([op], `op${index + 1}-${op.name}`);
+      if (seconds !== null) this.ctx.onOpGenerated?.(op.id, seconds);
+      return;
+    }
     if (op.type === "inlay") {
       await this.exportInlayPrograms([op], `op${index + 1}-${op.name}`);
       return;
@@ -668,27 +679,75 @@ export class CamExportService {
   }
 
   /**
-   * A nested job, one program per sheet, zipped. Each sheet is posted from its
-   * own narrowed document (see cam/nest/nestSheets.ts) and pre-flighted
-   * against its own blank. Two-sided and inlay jobs are not split — those
-   * already produce a pair of programs, and a pair per sheet is not built yet.
+   * Why these toolpaths cannot go out a sheet at a time; said, and true. A pair of
+   * programs per sheet is not built yet, and neither is a laser file per sheet.
    */
-  public async generateSheets(): Promise<void> {
-    if (
-      (this.doc.flip && this.doc.operations.some((op) => opFace(op) === "bottom")) ||
-      this.doc.operations.some((op) => op.type === "inlay")
-    ) {
-      toast(t("nest.exportNoPairs"));
-      return;
+  private sheetsRefused(ops: readonly CAMOperation[]): boolean {
+    if (this.doc.isLaser && isBinaryLaserPost(this.getLaserPost())) {
+      toast(t("nest.exportNoBinary"), 6000);
+      return true;
     }
-    const count = sheetRects(this.doc).length;
+    const pair =
+      (this.doc.flip && ops.some((op) => opFace(op) === "bottom")) ||
+      ops.some((op) => op.type === "inlay");
+    if (pair) toast(t("nest.exportNoPairs"), 6000);
+    return !!pair;
+  }
+
+  /**
+   * Shapes lying on no sheet are in no sheet's program. Says so, with them marked
+   * on the drawing, and asks; true to go on without them.
+   */
+  private async confirmOffSheets(ops: readonly CAMOperation[]): Promise<boolean> {
+    const left = offEverySheet(this.doc, ops);
+    if (left.length === 0) return true;
+    this.shown.toolpathHighlightIds = new Set(left);
+    this.shown.emitViewChange();
+    try {
+      return await confirmDialog({
+        title: t("nest.offSheetsTitle"),
+        message: tPlural("nest.offSheets", left.length),
+        confirmLabel: t("nest.offSheetsGo"),
+        cancelLabel: t("common.cancel"),
+        peek: true,
+      });
+    } finally {
+      this.shown.toolpathHighlightIds = null;
+      this.shown.emitViewChange();
+    }
+  }
+
+  /** Each sheet these toolpaths cut something on: a copy holding only that sheet and them. */
+  private sheetsToCut(ops: readonly CAMOperation[]): { k: number; sheet: CADDocument }[] {
+    const ids = new Set(ops.map((op) => op.id));
+    return sheetRects(this.doc).flatMap((_, k) => {
+      const sheet = sheetDocument(this.doc, k);
+      sheet.operations = sheet.operations.filter((op) => ids.has(op.id));
+      return sheet.operations.length > 0 ? [{ k, sheet }] : [];
+    });
+  }
+
+  /**
+   * A job on several sheets, one program per sheet, zipped when there is more than
+   * one. Each is posted from its own narrowed document (see cam/nest/nestSheets.ts)
+   * and pre-flighted against its own blank. `scope` names a subset of the toolpaths.
+   * Returns how long they all run, or null when nothing was written.
+   */
+  private async generateSheets(
+    ops: readonly CAMOperation[] = this.doc.operations,
+    scope?: string,
+  ): Promise<number | null> {
+    if (this.sheetsRefused(ops)) return null;
+    if (!(await this.confirmMissingFonts([...ops]))) return null;
+    if (!(await this.confirmOffSheets(ops))) return null;
+    const of = sheetRects(this.doc).length;
     const files: { name: string; data: string }[] = [];
     const project = this.projectName();
     const stamp = timeStamp();
-    for (let k = 0; k < count; k++) {
-      const sheet = sheetDocument(this.doc, k);
-      if (sheet.operations.length === 0) continue;
-      busyOn(t("nest.generatingSheet", { n: k + 1, of: count }));
+    const prefix = scope ? `${scope}-` : "";
+    let seconds = 0;
+    for (const { k, sheet } of this.sheetsToCut(ops)) {
+      busyOn(t("nest.generatingSheet", { n: k + 1, of }));
       await nextPaint();
       let gcode: string;
       try {
@@ -699,30 +758,82 @@ export class CamExportService {
         busyOff();
       }
       const posted = await this.posted(gcode);
-      if (posted === null) return;
+      if (posted === null) return null;
       gcode = posted;
-      if (!(await this.preflight(gcode, undefined, undefined, sheet))) return;
+      const est = estimateGCodeTime(gcode, estimateOptsFromPrefs(this.doc));
+      seconds += est.seconds;
+      if (!(await this.preflight(gcode, { est }, undefined, sheet))) return null;
       files.push({
-        name: formatExportName({ project, scope: `sheet${k + 1}-of-${count}`, stamp, ext: this.programExt() }),
-        data: fitLineLength(await this.thumbnailed(gcode)),
+        name: formatExportName({
+          project,
+          scope: `${prefix}${sheetScope(this.doc, k)}`,
+          stamp,
+          ext: this.programExt(),
+        }),
+        data: await this.thumbnailed(gcode),
       });
     }
     if (files.length === 0) {
       toast(t("export.addToolpathFirst"));
+      return null;
+    }
+    track("gcode_generated", {
+      operation_count: ops.length,
+      sheets: files.length,
+      ...(this.doc.boards.length > 0 ? { boards: this.doc.boards.length + 1 } : {}),
+      ...(scope ? { subset: true } : {}),
+    });
+    if (files.length === 1) {
+      const file = this.download(files[0].data, files[0].name);
+      toast(t("export.exportedFile", { file }));
+    } else {
+      const zipName = formatExportName({ project, scope: `${prefix}sheets`, stamp, ext: "zip" });
+      const bytes = zipStore(files.map((f) => ({ ...f, data: fitLineLength(f.data) })));
+      const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/zip" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = zipName;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast(tPlural("nest.exportedSheets", files.length, { file: zipName }));
+    }
+    maybeShowSharePrompt();
+    return seconds;
+  }
+
+  /**
+   * Send one sheet of a job on several: which one is asked, unless only one has
+   * anything to cut. It goes out as a job of its own, so all that is asked and
+   * checked on the way to the machine is asked and checked about that sheet.
+   */
+  private async sendSheet(ops: readonly CAMOperation[]): Promise<void> {
+    if (this.sheetsRefused(ops)) return;
+    if (!(await this.confirmOffSheets(ops))) return;
+    const sheets = this.sheetsToCut(ops);
+    if (sheets.length === 0) {
+      toast(t("export.addToolpathFirst"));
       return;
     }
-    track("gcode_generated", { operation_count: this.doc.operations.length, sheets: files.length });
-    const zipName = formatExportName({ project, scope: "sheets", stamp, ext: "zip" });
-    const bytes = zipStore(files);
-    const blob = new Blob([bytes as BlobPart], { type: "application/zip" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = zipName;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast(tPlural("nest.exportedSheets", files.length, { file: zipName }));
-    maybeShowSharePrompt();
+    let one: (typeof sheets)[number] | undefined = sheets[0];
+    if (sheets.length > 1) {
+      const of = sheetRects(this.doc).length;
+      const pick = await choiceDialog({
+        title: t("nest.sendWhichTitle"),
+        message: t("nest.sendWhich"),
+        choices: sheets.map(({ k, sheet }) => ({
+          value: String(k),
+          label: sheetName(this.doc, k + 1, of, sheet.stockThickness),
+        })),
+      });
+      one = sheets.find(({ k }) => String(k) === pick);
+    }
+    if (!one) return;
+    const only = new CamExportService({
+      ...this.ctx,
+      doc: one.sheet,
+      copyOf: { drawing: this.doc, scope: sheetScope(this.doc, one.k) },
+    });
+    await only.sendToMachine();
   }
 
   /**
@@ -840,8 +951,8 @@ export class CamExportService {
     }
     // One sheet at a time: a nested job streamed whole would cut every sheet's
     // parts into the one blank on the bed.
-    if ((this.doc.nestSheets?.count ?? 1) > 1) {
-      toast(t("nest.sendOneSheet"), 6000);
+    if (onSeveralSheets(this.doc)) {
+      await this.sendSheet(ops);
       return;
     }
     if (this.doc.isLaser && isBinaryLaserPost(this.getLaserPost())) {
@@ -972,7 +1083,7 @@ export class CamExportService {
       toast(app === "GEditor" ? t("export.openingGeditor") : t("export.sendingTo", { app }));
     }
     // One name for both the send and any fallback download below.
-    const scope = subset ? `selected-${ops.length}` : "all";
+    const scope = this.ctx.copyOf?.scope ?? (subset ? `selected-${ops.length}` : "all");
     const jobName = this.exportName(isRotary ? `${scope}-rotary` : scope);
 
     const res = await this.sendProgram(app, jobName, gcode);

@@ -37,7 +37,13 @@
  */
 
 import { type CombSpec, notchedRect, panel, rect } from "./box";
-import { INSIDE, noteBoxSizes, sizeModeParam } from "./boxSizes";
+import {
+  bottomThicknessParam,
+  cutBottom,
+  INSIDE,
+  noteBoxSizes,
+  sizeModeParam,
+} from "./boxSizes";
 import type { Generator } from "./index";
 import type { Handle, Pt } from "./sketch";
 
@@ -54,6 +60,7 @@ export const slidingBox: Generator = {
     };
     const sizeMode = sizeModeParam(s, INSIDE);
     const t = s.param("thickness", 4, { unit: "len", min: 1.5, label: "Material thickness" });
+    const b = bottomThicknessParam(s, t);
     const f = s.param("fingerW", 8, { unit: "len", min: 2, label: "Finger comb width" });
     // The total room a part gets in its slot, split across a finger's two faces
     // (model/featureUpgrade.ts).
@@ -72,16 +79,16 @@ export const slidingBox: Generator = {
       label: "Thumb pull style",
     });
 
-    // Base to the bottom's top face (2t: the groove sits t up and the bottom is
-    // t thick), the clear inside, the lid track, then a t-thick rim above it.
+    // Base to the bottom's top face (t + b: the groove sits t up and the bottom is
+    // b thick), the clear inside, the lid track, then a t-thick rim above it.
     const track = t + lidClearance;
     const inside = sizeMode === INSIDE;
     const length = typed.length - (inside ? 0 : 2 * t);
     const width = typed.width - (inside ? 0 : 2 * t);
-    const height = typed.height - (inside ? 0 : 3 * t + track);
+    const height = typed.height - (inside ? 0 : 2 * t + b + track);
     const outerL = length + 2 * t;
     const outerW = width + 2 * t;
-    const trackLow = 2 * t + height;
+    const trackLow = t + b + height;
     const totalH = trackLow + track + t;
     noteBoxSizes(s, { length, width, height }, { length: outerL, width: outerW, height: totalH });
     // The front wall stops where the lid's track begins, so the lid slides over it.
@@ -162,6 +169,8 @@ export const slidingBox: Generator = {
       keyed("lid-panel", shift(lidOutline, xCol2, yLid)),
     ];
 
+    cutBottom(s, profiles[4]);
+
     // Thumb pull near the lid's front edge, where a thumb pulls it out.
     const lidPulls: Handle[] = [];
     if (thumbPull === 1) {
@@ -178,7 +187,7 @@ export const slidingBox: Generator = {
 
     // Grooves / dado tracks, cut in each wall's inside face.
     s.layer("Groove pockets", "#f59e0b");
-    const grooveW = t + clearance;
+    const grooveW = b + clearance;
     const bottomGroove = (len: number, ox: number, oy: number) => shift(rect(len - 2 * t, grooveW), ox + t, oy + t);
 
     const grooves: Handle[] = [
@@ -206,7 +215,7 @@ export const slidingBox: Generator = {
       targets: grooves,
       depth: -t / 2,
       cornerStyle: "dogbone",
-      toolDiameter: Math.max(1, Math.min(6, t / 2)),
+      toolDiameter: Math.max(1, Math.min(6, Math.min(t, b) / 2)),
       // Just under the narrower channel, as for the finger box's grooves.
       maxToolDiameter: Math.min(grooveW, track) - 0.01,
     });

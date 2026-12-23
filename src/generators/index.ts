@@ -17,17 +17,30 @@ import {
   type CADDocument,
   type FeatureInstance,
   type GroupDef,
+  type Board,
   type LayerDef,
   stockBox,
 } from "../model/document";
 import type { Bounds, Entity } from "../model/entities";
 import type { CAMOperation, ToolDef } from "../cam/types";
+import {
+  adoptBoards,
+  boardIsRead,
+  boardOfThickness,
+  boxesOnSheets,
+  newBoard,
+  shapesOnBoard,
+  spotOnBoard,
+  unionBox,
+} from "../cam/boards";
+import { scanParts } from "../cam/nest/nestDoc";
+import { sheetOf, sheetRects } from "../cam/nest/nestSheets";
 import { uniqueId } from "../model/ids";
 import { evalExpr } from "../core/expr";
 import { varMap } from "../model/variables";
 import { buildSuggestedOps } from "./suggestOps";
 import { drawnOutline, noteAdded } from "./addedShapes";
-import { keepPartPlacements, layoutParts } from "./keepPlacement";
+import { keepPartPlacements, type LayoutPart, layoutParts } from "./keepPlacement";
 import { nameSketchParts, type PartNamer } from "./partNames";
 import {
   featureBoxes,
@@ -336,14 +349,174 @@ export function insertPlacement(
   sketch: Sketch,
   /** The group being rebuilt, when this asks where its parts would go afresh. */
   skipGroup?: string,
+  /** The feature's formulas: one names the board a part is cut from. */
+  exprs?: Readonly<Record<string, string>>,
+  /** Ask where they went: on the board named, even if it has another thickness by now. */
+  asLastTime = false,
 ): InsertPlacement {
   const still = { x: 0, y: 0 };
   const b = boundsOf(sketch.entities);
   if (stockPlaced(gen) || !b) {
     return { offset: still, moves: sketch.entities.map(() => still), fits: true };
   }
-  const start = nudgeOffset(doc, b, centreOffset(doc, sketch.entities), skipGroup);
-  return placeOnStock(doc, sketch, start, skipGroup);
+  const away = planBoards(doc, sketch, { exprs, skipGroup, asLastTime }).filter((p) => p.board);
+  const gone = new Set(away.flatMap((p) => p.members));
+  const onStock = sketch.entities.map((_, i) => i).filter((i) => !gone.has(i));
+  const rest = onStock.map((i) => sketch.entities[i]);
+  const start = rest.length
+    ? nudgeOffset(doc, boundsOf(rest)!, centreOffset(doc, rest), skipGroup)
+    : still;
+  const put = placeOnStock(
+    doc,
+    { entities: rest, opSuggestions: sketch.opSuggestions },
+    start,
+    skipGroup,
+  );
+  if (away.length === 0) return put;
+  const moves = sketch.entities.map(() => put.offset);
+  onStock.forEach((i, k) => {
+    moves[i] = put.moves[k];
+  });
+  for (const p of away) for (const i of p.members) moves[i] = p.move;
+  const boards = new Map(away.map((p) => [p.board!.id, p.board!]));
+  return {
+    offset: put.offset,
+    moves,
+    fits: put.fits && away.every((p) => p.fits),
+    boards: [...boards.values()],
+  };
+}
+
+/** A part that says which board it is cut from (see {@link Sketch.cutFrom}). */
+interface BoardPart {
+  /** The parameter that says how thick its board is; null for the stock's thickness. */
+  param: string | null;
+  /** Its shapes, as indices into the sketch's entities. */
+  members: number[];
+  /**
+   * Its board: one the job has, one it does not have yet, or null for the stock.
+   * Parts that share a board share this object, with a sheet for each of them.
+   */
+  board: Board | null;
+  /** From where the sketch has it to a free place on that board. Not worked out for the stock. */
+  move: Pt;
+  fits: boolean;
+}
+
+/**
+ * Which board each such part goes on, and where. Changes nothing, so the Insert
+ * dialog can show it. A board is found by its thickness: the parameter is what
+ * the joints were drawn for, and a part cut from any other would not fit them.
+ */
+function planBoards(
+  doc: CADDocument,
+  sketch: Sketch,
+  opts: {
+    exprs?: Readonly<Record<string, string>>;
+    skipGroup?: string;
+    asLastTime?: boolean;
+    /** The sketch's parts, when they have been moved since it was drawn. */
+    layout?: readonly LayoutPart[];
+  } = {},
+): BoardPart[] {
+  if (doc.isRotary || doc.isTufting) return [];
+  if (doc.boards.length === 0 && ![...sketch.boardOf.values()].some((p) => p !== null)) return [];
+  if (sketch.boardOf.size === 0) return [];
+  const { exprs = {}, skipGroup } = opts;
+  const layout = opts.layout ?? layoutParts(sketch.entities);
+  const scan = scanParts(doc);
+  const own = new Set(doc.groups.find((g) => g.id === skipGroup)?.entityIds);
+  const mine = scan.parts.filter((p) => p.outlineIds.some((id) => own.has(id)));
+  const taken = boxesOnSheets(doc, scan, new Set(mine.map((p) => p.id)));
+  const boards = new Map(doc.boards.map((b) => [b.id, b]));
+  const out: BoardPart[] = [];
+  for (const [outline, param] of sketch.boardOf) {
+    const members = layout.find((p) => p.outline === outline)?.members;
+    const thickness = boardThickness(doc, sketch, param);
+    if (!members || thickness === undefined) continue;
+    const still = { x: 0, y: 0 };
+    const part = { param, members };
+    const box = unionBox(members.map((i) => sketch.entities[i].bounds()))!;
+    const named = param === null ? undefined : exprs[param];
+    let board =
+      param === null
+        ? null
+        : ((opts.asLastTime && named && boards.get(named)) ||
+          boardOfThickness([...boards.values()], doc.stockThickness, thickness, named));
+    if (board === null) {
+      out.push({ ...part, board, move: still, fits: true });
+      continue;
+    }
+    if (!board) {
+      const { edge } = gapsFor(doc);
+      const stock = stockBox(doc);
+      const size = {
+        width: Math.max(stock.width, box.max.x - box.min.x + 2 * edge),
+        height: Math.max(stock.height, box.max.y - box.min.y + 2 * edge),
+      };
+      const planned = [...boards.values()].filter((b) => !doc.boards.includes(b));
+      board = newBoard(doc, thickness, size, planned);
+    }
+    const spot = spotOnBoard(doc, board, box, taken);
+    boards.set(board.id, spot.board);
+    for (const p of out) if (p.board?.id === board.id) p.board = spot.board;
+    taken.push({
+      min: { x: box.min.x + spot.move.x, y: box.min.y + spot.move.y },
+      max: { x: box.max.x + spot.move.x, y: box.max.y + spot.move.y },
+    });
+    out.push({ ...part, board: spot.board, move: spot.move, fits: spot.fits });
+  }
+  return out;
+}
+
+/** How thick a board the parameter asks for; undefined when the generator has no such one. */
+const boardThickness = (doc: CADDocument, sketch: Sketch, param: string | null) =>
+  param === null ? doc.stockThickness : sketch.params.find((p) => p.name === param)?.value;
+
+/** Each of those thicknesses with no formula of its own follows the board the part is on. */
+function followBoards(
+  parts: readonly BoardPart[],
+  exprs: Readonly<Record<string, string>> = {},
+): Record<string, string> {
+  const out = { ...exprs };
+  for (const { board, param } of parts)
+    if (board && param !== null && out[param] === undefined) out[param] = board.id;
+  return out;
+}
+
+/** The board something lies on: null for the stock, undefined for no sheet at all. */
+function boardUnder(doc: CADDocument, box: Bounds): Board | null | undefined {
+  const sheets = sheetRects(doc);
+  return sheets[sheetOf(sheets, box)]?.board;
+}
+
+/**
+ * A new thickness for a part whose board has nothing else on it: that board is
+ * what changed. Otherwise the job would gain a board with every try at a number.
+ * Returns the boards the feature's parts were on, to clear away the ones it leaves.
+ */
+function rethickenBoards(
+  doc: CADDocument,
+  feature: FeatureInstance,
+  sketch: Sketch,
+  exprs: Readonly<Record<string, string>> = {},
+): string[] {
+  const wasOn: string[] = [];
+  for (const [outline, param] of sketch.boardOf) {
+    const key = sketch.entityKeys[outline];
+    const id = key && feature.keyIds?.[key];
+    const now = id ? doc.entities.find((e) => e.id === id) : undefined;
+    const board = now && boardUnder(doc, now.bounds());
+    if (!board) continue;
+    wasOn.push(board.id);
+    const thickness = boardThickness(doc, sketch, param);
+    if (param === null || thickness === undefined) continue;
+    if (boardOfThickness(doc.boards, doc.stockThickness, thickness, exprs[param]) !== undefined) continue;
+    const part = new Set(scanParts(doc).parts.find((p) => p.outlineIds.includes(id!))?.entityIds);
+    if (shapesOnBoard(doc, board).every((x) => part.has(x)) && !boardIsRead(doc, board.id, feature.id))
+      board.thickness = thickness;
+  }
+  return wasOn;
 }
 
 /**
@@ -538,7 +711,12 @@ export function runGenerator(
   // is already there. Parts placed one by one are parts the user moved, as far
   // as a rebuild is concerned: `offset` is the layout's, and keepPartPlacements
   // reads each part's own move off the document.
-  const { offset, moves, fits } = insertPlacement(doc, gen, sketch);
+  const { offset, moves, fits, boards } = insertPlacement(doc, gen, sketch, undefined, opts.paramExprs);
+  const paramExprs = followBoards(
+    planBoards(doc, sketch, { exprs: opts.paramExprs }),
+    opts.paramExprs,
+  );
+  adoptBoards(doc, boards ?? []);
   nameSketchParts(gen, sketch, opts.partName);
   prepareEntities(doc, sketch, moves);
   for (const e of sketch.entities) doc.add(e);
@@ -566,9 +744,7 @@ export function runGenerator(
     params: effectiveParams(sketch),
     groupId: group.id,
     offset,
-    ...(opts.paramExprs && Object.keys(opts.paramExprs).length
-      ? { paramExprs: { ...opts.paramExprs } }
-      : {}),
+    ...(Object.keys(paramExprs).length ? { paramExprs } : {}),
     ...(Object.keys(keyIds).length ? { keyIds } : {}),
   };
   doc.features.push(feature);
@@ -655,6 +831,8 @@ export function regenerateFeature(
     displayUnit: doc.displayUnit,
   });
   const handles = gen.build(sketch);
+  const exprs = opts.paramExprs ?? feature.paramExprs;
+  const wasOn = rethickenBoards(doc, feature, sketch, exprs);
   // What the generator suggested LAST time, so an operation still holding that
   // value can be told apart from one the user has tuned (see followSuggestedOps).
   // Built AFTER the real rebuild, so a generator that refuses the new inputs
@@ -675,6 +853,7 @@ export function regenerateFeature(
   // Read off before either is put anywhere: where a part went is told by these.
   const drewLast = before?.entities.map(drawnOutline) ?? [];
   const drewNow = sketch.entities.map(drawnOutline);
+  const layout = layoutParts(sketch.entities);
 
   // Re-apply the feature's stored placement so it rebuilds where it sits — but a
   // stock-placed feature re-derives its position from the CURRENT blank on every
@@ -683,7 +862,7 @@ export function regenerateFeature(
   // A table that is as big as the blank has one place it can be. The blank grows
   // from its corner and the table from its middle, so holding the old offset
   // would leave it hanging off one side.
-  const seat = sizedByStock(sketch, opts.paramExprs ?? feature.paramExprs)
+  const seat = sizedByStock(sketch, exprs)
     ? centreOffset(doc, sketch.entities)
     : offset;
 
@@ -704,9 +883,9 @@ export function regenerateFeature(
     now = before.entities.map((e) => docOf.get(e));
     // Nobody chose those places, so they are not kept: a thinner board makes the
     // bottom bigger, and it would grow into its neighbour. A part that was moved or nested IS kept, below.
-    const put = insertPlacement(doc, gen, before, group.id);
+    const put = insertPlacement(doc, gen, before, group.id, feature.paramExprs, true);
     if (isArranged(put) && stillWherePut(put, before.entities, now)) {
-      again = insertPlacement(doc, gen, sketch, group.id);
+      again = insertPlacement(doc, gen, sketch, group.id, exprs);
     }
   }
   // Holes and cutouts someone put on the parts.
@@ -756,6 +935,31 @@ export function regenerateFeature(
       }
     }
   }
+  // A part drawn for one thickness goes on the board of that thickness, wherever
+  // it was: cut from the one it was on, it would not fit its own joints.
+  const boardParts = planBoards(doc, sketch, { exprs, skipGroup: group.id, layout });
+  if (again) adoptBoards(doc, again.boards ?? []);
+  else {
+    for (const p of boardParts) {
+      const boxOf = () => unionBox(p.members.map((i) => sketch.entities[i].bounds()))!;
+      const on = boardUnder(doc, boxOf());
+      // On no sheet at all is where someone put it, unless its board went from under it.
+      if (on === undefined && wasOn.length === 0) continue;
+      const thickness = (b: Board | null) => b?.thickness ?? doc.stockThickness;
+      if (on !== undefined && Math.abs(thickness(on) - thickness(p.board)) < 0.01) continue;
+      let move: Pt | null = p.move;
+      if (p.board) adoptBoards(doc, [p.board]);
+      else {
+        const others = sketch.entities.filter((_, i) => !p.members.includes(i));
+        const taken = [...others.map((e) => e.bounds()), ...featureBoxes(doc, group.id)];
+        const { min, max } = boxOf();
+        const spot = findSpot(max.x - min.x, max.y - min.y, stockArea(doc), taken, gapsFor(doc));
+        move = spot && { x: spot.x - min.x, y: spot.y - min.y };
+      }
+      if (move) for (const i of p.members) sketch.entities[i].translate(move);
+      if (!move || !p.fits) outgrown.push(p.members);
+    }
+  }
   const { pairs, added: extra, removedIds } = matchEntities(
     group.entityIds,
     byId,
@@ -802,9 +1006,14 @@ export function regenerateFeature(
   // clears every stored expr — a field the user blanked out reverts to a plain
   // literal); omitting the option leaves whatever exprs are already stored
   // untouched, which is what regenerateStaleFeatures relies on.
-  if (opts.paramExprs !== undefined) {
-    feature.paramExprs = Object.keys(opts.paramExprs).length ? { ...opts.paramExprs } : undefined;
+  // Either way a thickness typed for a part's board follows that board from here on.
+  if (opts.paramExprs !== undefined || boardParts.length > 0) {
+    const next = followBoards(boardParts, exprs);
+    feature.paramExprs = Object.keys(next).length ? next : undefined;
   }
+  doc.boards = doc.boards.filter(
+    (b) => !wasOn.includes(b.id) || boardIsRead(doc, b.id) || shapesOnBoard(doc, b).length > 0,
+  );
   doc.emitChange();
 
   return { feature, group, handles, sketch, operations: [], fits: true };

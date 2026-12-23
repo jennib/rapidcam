@@ -8,6 +8,8 @@ import { onLocaleChange, t } from "../i18n";
 import { applyMaterial } from "../cam/applyMaterial";
 import { isMaterialId } from "../cam/materials";
 import { fillMaterialSelect, materialAppliedNotice } from "./materialLabels";
+import { keepBoardsClear } from "../cam/boards";
+import { BoardList } from "./boardList";
 import { toast } from "./toast";
 
 /**
@@ -48,6 +50,7 @@ export class SettingsBar {
   /** Set once the user types a sheet size; suppresses {@link autoSheet}. */
   private sheetIsManual = false;
   private placeFold!: HTMLDetailsElement;
+  private boardList!: BoardList;
   private placeFoldSummary!: HTMLElement;
   private stockFillsCheck!: HTMLInputElement;
   private stockWInput!: HTMLInputElement;
@@ -239,6 +242,8 @@ export class SettingsBar {
     this.placeFold.appendChild(this.widthField);
     this.placeFold.appendChild(this.heightField);
     this.stockGroup.appendChild(this.placeFold);
+    this.boardList = new BoardList(this.doc, this.pushHistory, () => this.onStockChanged());
+    this.stockGroup.appendChild(this.boardList.el);
     this.content.appendChild(this.stockGroup);
 
     // Origin (WCS)
@@ -639,6 +644,7 @@ export class SettingsBar {
       };
     }
     this.autoSheet();
+    keepBoardsClear(this.doc);
     this.onStockChanged();
     this.doc.emitChange();
   }
@@ -672,6 +678,7 @@ export class SettingsBar {
     }
     this.pushHistory();
     this.doc.canvas = { width: nw, height: nh };
+    keepBoardsClear(this.doc);
     this.onStockChanged();
     this.doc.emitChange();
   }
@@ -723,6 +730,7 @@ export class SettingsBar {
     if ((w !== null && w > 0) || (h !== null && h > 0)) this.pushHistory();
     if (w !== null && w > 0) this.doc.canvas.width = w;
     if (h !== null && h > 0) this.doc.canvas.height = h;
+    keepBoardsClear(this.doc);
     this.doc.emitChange();
   }
 
@@ -753,6 +761,7 @@ export class SettingsBar {
     this.fitField.title = t("projectSettings.jointClearanceTip");
     this.setFieldLabel(this.materialField, t("projectSettings.materialType"));
     this.materialField.title = t("projectSettings.materialTip");
+    this.boardList.relabel();
     fillMaterialSelect(this.materialSelect, this.doc.material);
     this.setFieldLabel(this.originXField, t("projectSettings.x"));
     this.setFieldLabel(this.originYField, t("projectSettings.y"));
@@ -863,6 +872,7 @@ export class SettingsBar {
     if (document.activeElement !== this.fitInput)
       this.fitInput.value = formatLength(this.doc.fitAllowance, u);
     this.materialSelect.value = this.doc.material ?? "";
+    this.boardList.refresh();
 
     // Stock (positioned blank) — hidden for a rotary job. The checkbox reflects
     // whether the stock fills the work area; the fields show the effective blank

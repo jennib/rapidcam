@@ -565,8 +565,14 @@ function setAside(
 
   const boxes = left.map((p) => ({ id: p.id, box: boundsOf(p.entityIds) }));
   const staying = boxes.filter(({ box }) => !onSheet(box)).map(({ box }) => box);
-  // Clear of whatever else stays where it is, too.
-  for (const id of [...scan.loose, ...scan.sheetOutline]) staying.push(boundsOf([id]));
+  // Clear of whatever else stays where it is, too: shapes in no part, and the parts
+  // of another board, which this scan may not list.
+  const going = new Set(scan.parts.flatMap((p) => p.entityIds));
+  for (const e of doc.entities)
+    if (e.id !== ORIGIN_ENTITY_ID && !going.has(e.id)) staying.push(boundsOf([e.id]));
+  // On another board's sheet it would be cut from that board.
+  for (const s of doc.isRotary || doc.isTufting ? [] : doc.boards)
+    staying.push({ x0: s.x, y0: s.y, x1: s.x + s.width, y1: s.y + s.height });
   const y = Math.max(y1, ...staying.map((b) => b.y1).filter(Number.isFinite)) + layout.gap;
   let x = layout.origin.x;
   const out: NestPlacement[] = [];

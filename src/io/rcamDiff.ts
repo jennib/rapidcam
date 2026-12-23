@@ -63,6 +63,7 @@ export interface RcamDiff {
  * changed shows up where it matters anyway — in the text entity that uses it.
  */
 const OTHER_COLLECTIONS = [
+  "boards",
   "groups",
   "blockDefinitions",
   "features",
@@ -93,6 +94,7 @@ const SCALARS = [
   "fitAllowance",
   "material",
   "stockRect",
+  "nestSheets",
   "origin",
   "machineKind",
   "endPosition",

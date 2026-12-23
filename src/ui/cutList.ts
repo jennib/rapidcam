@@ -5,6 +5,7 @@
  */
 
 import { listParts, type PartRow } from "../cam/parts";
+import type { MaterialId } from "../cam/materials";
 import { formatLength } from "../core/units";
 import { t, tPlural } from "../i18n";
 import type { CADDocument } from "../model/document";
@@ -33,11 +34,14 @@ function cell(text: string): string {
   return /^[=+\-@]/.test(flat) ? `'${flat}` : flat;
 }
 
+const materialText = (id: MaterialId | undefined): string => (id ? materialLabel(id) : "");
+
 /** The cut list as text, header first, in the drawing's own unit. */
 export function cutListText(doc: CADDocument, rows: readonly PartRow[]): string {
   const unit = doc.displayUnit;
   const len = (mm: number) => formatLength(mm, unit);
-  const material = doc.material ? cell(materialLabel(doc.material)) : null;
+  const materialOf = (r: PartRow) => r.board?.material ?? doc.material;
+  const material = rows.some(materialOf);
   // Only when some part has one: most drawings say nothing about grain.
   const grain = rows.some((r) => r.grain);
   const head = [
@@ -54,9 +58,9 @@ export function cutListText(doc: CADDocument, rows: readonly PartRow[]): string 
     String(r.parts.length),
     len(r.length),
     len(r.width),
-    len(doc.stockThickness),
+    len(r.board?.thickness ?? doc.stockThickness),
     ...(grain ? [r.grain ? t(r.grain === "length" ? "parts.grainLength" : "parts.grainWidth") : ""] : []),
-    ...(material ? [material] : []),
+    ...(material ? [cell(materialText(materialOf(r)))] : []),
   ]);
   return [head, ...lines].map((l) => l.join("\t")).join("\n");
 }

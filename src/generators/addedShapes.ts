@@ -138,7 +138,7 @@ function liesOn(e: Entity, ring: Vec2[]): boolean {
 }
 
 /** Slide shapes the generator did not draw, with all that is measured from the world about them. */
-function slide(doc: CADDocument, ids: readonly EntityId[], d: Vec2): void {
+export function slideShapes(doc: CADDocument, ids: readonly EntityId[], d: Vec2): void {
   if (Math.hypot(d.x, d.y) <= 1e-9) return;
   const moving = new Set(ids);
   const inBlock = new Set<EntityId>();
@@ -223,9 +223,9 @@ function returnMeasured(
     for (const x of unit) done.add(x);
     for (const w of went.slice(1)) {
       const d = { x: w.x - went[0].x, y: w.y - went[0].y };
-      slide(doc, unit, d);
+      slideShapes(doc, unit, d);
       if (unit.every((x) => liesOn(byId.get(x)!, ring))) break;
-      slide(doc, unit, { x: -d.x, y: -d.y });
+      slideShapes(doc, unit, { x: -d.x, y: -d.y });
     }
   }
 }
@@ -297,7 +297,7 @@ export function noteAdded(
           x: c.x - note.corners[i].x,
           y: c.y - note.corners[i].y,
         }));
-        slide(doc, note.ids, went[0]);
+        slideShapes(doc, note.ids, went[0]);
         if (turned) {
           // A part someone had reshaped or mirrored is drawn again as it was made,
           // so how the shapes lie on it is anyone's guess.

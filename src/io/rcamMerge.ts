@@ -71,6 +71,7 @@ export interface MergeResult {
 
 /** Every collection in the format that is keyed by `id`, in file order. */
 const COLLECTIONS = [
+  "boards",
   "groups",
   "blockDefinitions",
   "features",
@@ -101,6 +102,7 @@ const SCALARS = [
   "fitAllowance",
   "material",
   "stockRect",
+  "nestSheets",
   "origin",
   "machineKind",
   "endPosition",
@@ -457,6 +459,8 @@ export function mergeRcam(base: RcamFile, ours: RcamFile, theirs: RcamFile): Mer
     ...(s.material !== undefined ? { material: s.material } : {}),
     ...(counter !== 1 ? { counter } : {}),
     ...(s.stockRect ? { stockRect: s.stockRect } : {}),
+    ...(s.nestSheets ? { nestSheets: s.nestSheets } : {}),
+    ...(c.boards.length ? { boards: c.boards } : {}),
     origin: s.origin,
     ...(s.machineKind !== undefined && s.machineKind !== "mill"
       ? { machineKind: s.machineKind }

@@ -6,8 +6,9 @@
  * Construction (this is the first *coordinated multi-panel* generator — mating
  * features are pre-phased so the parts assemble):
  *  - Length (X) × width (Y) × height (Z), measured outside the box or, with the
- *    size switch, inside it (boxSizes.ts); material thickness t. Inside height is
- *    from the bottom panel's top face, 2t up, to the rim.
+ *    size switch, inside it (boxSizes.ts); material thickness t, and b for the
+ *    bottom, which is t unless it is a board of its own. Inside height is from
+ *    the bottom panel's top face, t + b up, to the rim.
  *  - The four vertical corners are box (finger) joints running the FULL height.
  *    Front/back and side walls comb their vertical edges with COMPLEMENTARY phase
  *    (where one is solid the other is notched), so tabs meet slots. Because these
@@ -26,7 +27,14 @@
  * layout in the work area. See generators/index.ts.
  */
 
-import { INSIDE, noteBoxSizes, OUTSIDE, sizeModeParam } from "./boxSizes";
+import {
+  bottomThicknessParam,
+  cutBottom,
+  INSIDE,
+  noteBoxSizes,
+  OUTSIDE,
+  sizeModeParam,
+} from "./boxSizes";
 import type { Generator } from "./index";
 import type { Handle, Pt } from "./sketch";
 
@@ -267,19 +275,20 @@ export const box: Generator = {
     };
     const sizeMode = sizeModeParam(s, OUTSIDE);
     const t = s.param("thickness", 6, { unit: "len", min: 0.5, label: "Material thickness" });
+    const b = bottomThicknessParam(s, t);
     const f = s.param("fingerWidth", 12, { unit: "len", min: 2, label: "Finger width" });
     // The total room a part gets in its slot (model/featureUpgrade.ts): a finger
     // has it split across its two faces, the bottom across its two grooves.
     const clearance = s.param("jointClearance", 0, { unit: "len", min: 0, label: "Joint clearance" });
     // Everything below is drawn from the OUTSIDE size. The boards take t at each
-    // wall, and t under the bottom plus the bottom's own t.
+    // wall, and t under the bottom plus the bottom's own b.
     const grow = sizeMode === INSIDE ? 2 * t : 0;
     const length = typed.length + grow;
     const width = typed.width + grow;
-    const height = typed.height + grow;
+    const height = typed.height + (sizeMode === INSIDE ? t + b : 0);
     noteBoxSizes(
       s,
-      { length: length - 2 * t, width: width - 2 * t, height: height - 2 * t },
+      { length: length - 2 * t, width: width - 2 * t, height: height - t - b },
       { length, width, height },
     );
     s.note("Grooves are pockets ≈ thickness/2 deep; the bottom panel drops into them.", {
@@ -334,11 +343,11 @@ export const box: Generator = {
     const bottom = notchedRect(length - t - clearance, width - t - clearance, t / 2);
 
     // A groove (dado) on each wall, inset t from the corners so it clears the
-    // corner fingers, a channel t wide (t + clearance, widened to match clearance)
+    // corner fingers, a channel b wide (b + clearance, widened to match clearance)
     // sitting `t` above the wall's bottom edge. Milled as a
     // shallow pocket (~t/2 deep); the bottom edge slides into it.
     const grooveOffset = t;
-    const grooveOf = (faceW: number): Pt[] => rect(faceW - 2 * t, t + clearance);
+    const grooveOf = (faceW: number): Pt[] => rect(faceW - 2 * t, b + clearance);
 
     const g = Math.max(4 * t, 6);
     const shift = (pts: Pt[], ox: number, oy: number): Pt[] =>
@@ -364,6 +373,7 @@ export const box: Generator = {
       keyed("right-wall", shift(right, 0, yRight)),
       keyed("bottom", shift(bottom, length + g, 0)),
     ];
+    cutBottom(s, profiles[4]);
     // Grooves are POCKETS, not profile cuts — put them on their own layer so the
     // distinction is obvious when assigning toolpaths.
     s.layer("Groove pockets", "#f59e0b");
@@ -398,17 +408,17 @@ export const box: Generator = {
       targets: grooves,
       depth: -t / 2,
       cornerStyle: "dogbone",
-      // The groove channel is only t wide. A bit exactly t wide would cut it as
+      // The groove channel is only b wide. A bit exactly b wide would cut it as
       // one centre-line pass (an exact-fit slot), but any wider is refused and
       // a real bit runs a little over or under its size, which a groove the
       // panel has to drop into cannot absorb. Half the channel width always
       // fits, with room to clear it.
-      toolDiameter: Math.min(6, t / 2),
+      toolDiameter: Math.min(6, b / 2),
       // A library bit up to just under the channel still pockets it: the walls
       // are where the drawing puts them whatever the bit, so a 1/8" end mill
       // in a 6.1 mm groove is as good as a 3 mm one. Only an exact fit is
       // the centre-line case above.
-      maxToolDiameter: t + clearance - 0.01,
+      maxToolDiameter: b + clearance - 0.01,
     });
 
     return [...profiles, ...grooves];

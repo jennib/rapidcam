@@ -73,6 +73,11 @@
       },
       "description": "A job nested across several sheets of the same blank (Re-nest). Sheet k (0-based) is the stock rectangle moved k * (stock width + gap) along +X; each sheet is exported as its own program, zeroed on its own corner. Omitted = one sheet. Flat stock only."
     },
+    "boards": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/board" },
+      "description": "Boards beside the stock, for a job cut from more than one thickness (a 6 mm drawer bottom beside 12 mm sides). A shape is cut from the board whose sheet the middle of its bounding box lies on, at that board's thickness; each sheet is exported as its own program. Omitted = everything is cut from the stock. Flat stock only."
+    },
     "origin": { "$ref": "#/$defs/origin" },
     "machineKind": {
       "enum": ["mill", "laser", "mill-rotary", "laser-rotary", "tufting"],
@@ -198,6 +203,30 @@
   },
 
   "$defs": {
+    "board": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "thickness", "x", "y", "width", "height"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^board[0-9]+$", "description": "Unique in the file. It is also a formula keyword for this board's thickness, so `board2` in an expression is the thickness of the board with that id." },
+        "thickness": { "type": "number", "exclusiveMinimum": 0, "description": "mm. On this board's sheets it is what `stock` means, so a depth of `-stock` cuts through it." },
+        "x": { "type": "number", "description": "Lower-left X of its first sheet on the canvas, mm." },
+        "y": { "type": "number", "description": "Lower-left Y of its first sheet on the canvas, mm. Keep it clear of the stock and of every other board; the app puts boards above the stock." },
+        "width": { "type": "number", "exclusiveMinimum": 0 },
+        "height": { "type": "number", "exclusiveMinimum": 0 },
+        "sheets": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["count", "gap"],
+          "properties": {
+            "count": { "type": "integer", "minimum": 2, "description": "How many sheets of this board the job uses." },
+            "gap": { "type": "number", "minimum": 0, "description": "Clear space between consecutive sheets on the canvas, mm." }
+          },
+          "description": "Its sheets, side by side along +X as for nestSheets. Omitted = one sheet."
+        },
+        "material": { "enum": ["softwood", "hardwood", "plastic", "aluminium"], "description": "What this board is, when it is not the document's material. Sets the feeds of its program." }
+      }
+    },
     "vec2": {
       "type": "object",
       "additionalProperties": false,

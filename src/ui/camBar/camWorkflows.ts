@@ -5,6 +5,7 @@
 
 import { timeStamp } from "../../cam/exportName";
 import { type GCodeOptions, generateGCode } from "../../cam/gcode";
+import { onSeveralSheets } from "../../cam/nest/nestSheets";
 import { isPluginPost } from "../../cam/postprocessors/controllers";
 import { buildJobFromLayers, type LayerSkip } from "../../cam/laserJob";
 import { generateMaterialTest } from "../../cam/materialTest";
@@ -166,6 +167,10 @@ export function openStitchWorkflow(
   }
   if (doc.machineKind !== "mill") {
     toast(t("layerJob.stitchMillOnly"));
+    return;
+  }
+  if (onSeveralSheets(doc)) {
+    toast(t("layerJob.stitchOneSheet"), 6000);
     return;
   }
   // Tiling cuts the GRBL program into pieces; a post plugin's program would be a different file.
