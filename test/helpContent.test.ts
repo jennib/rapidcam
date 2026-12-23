@@ -196,6 +196,26 @@ describe("Help Content & Dialog", () => {
     }
   });
 
+  it("the picture-tracing help names only controls the app actually renders", async () => {
+    const { en } = await import("../src/i18n/locales/en");
+    const section = HELP_TOPICS.flatMap((t) => t.sections).find(
+      (s) => s.heading === "Tracing a Picture",
+    );
+    const help = JSON.stringify(section);
+    for (const control of [
+      en.menu.importImage,
+      en.pictureUse.trace,
+      en.imageTrace.pictureWidth,
+      en.imageTrace.clearance,
+      en.imageTrace.darkSubject,
+      en.imageTrace.threshold,
+      en.properties.traceOutline,
+    ]) {
+      expect(help, `the help no longer mentions "${control}"`).toContain(control);
+    }
+    expect(JSON.stringify(HELP_TOPICS)).toContain(`choose ${en.pictureUse.carve}`);
+  });
+
   it("every topic has valid required fields and non-empty sections", () => {
     for (const topic of HELP_TOPICS) {
       expect(topic.id).toBeTruthy();

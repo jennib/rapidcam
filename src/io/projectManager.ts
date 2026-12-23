@@ -34,6 +34,7 @@ import {
   entityFromSnapshot,
   type EntitySnapshot,
   isLaser,
+  isTufting,
   isRotary,
   ORIGIN_ENTITY_ID,
   stockBox,
@@ -47,6 +48,8 @@ import { copyToClipboard } from "../ui/clipboard";
 import { showError } from "../ui/errorNotice";
 import { localizedOpenFileText } from "../ui/fileText";
 import { openImageAdjustDialog } from "../ui/imageAdjustDialog";
+import { openImageTraceDialog } from "../ui/imageTraceDialog";
+import { choosePictureUse } from "../ui/pictureUseDialog";
 import {
   chooseDxfUnits,
   chooseImportScale,
@@ -1319,6 +1322,24 @@ export class ProjectManager {
       return;
     }
 
+    const laser = isLaser(this.doc.machineKind);
+    // A tufting gun has no tones to carve: its pictures go through Image to Tufting.
+    const use = isTufting(this.doc.machineKind)
+      ? "tone"
+      : await choosePictureUse({ fileName: file.name, laser });
+    if (use === null) return;
+    if (use === "trace") {
+      const id = registerGrey(decoded.name, decoded.width, decoded.height, decoded.gray);
+      const fit = fitPicture(decoded.width, decoded.height, placementTarget(this.doc));
+      openImageTraceDialog({
+        entity: new RasterImageEntity(id, { x: fit.x, y: fit.y }, fit.width, fit.height),
+        importing: true,
+        doc: this.doc,
+        pushHistory: () => this.pushHistory(),
+      });
+      return;
+    }
+
     // Offer an import-time tone adjustment (baked into the stored buffer, so it
     // feeds laser power / mill relief depth identically). "Place" bakes and drops
     // the entity; cancelling aborts the import.
@@ -1337,7 +1358,7 @@ export class ProjectManager {
         this.doc.addSelected(ent);
         this.doc.emitChange();
       },
-      { laser: isLaser(this.doc.machineKind) },
+      { laser },
     );
   }
 

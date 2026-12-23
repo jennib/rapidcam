@@ -2053,17 +2053,32 @@ export const de: TranslationDictionary = {
       "other": "{count} Tufting-Füllungen hinzugefügt, eine pro Garn, jede auf ihrem eigenen Layer."
     }
   },
+  "pictureUse": {
+    "title": "Wofür ist dieses Bild?",
+    "intro": "Aus {name} können Linien zum Schneiden oder eine Oberfläche werden.",
+    "trace": "Umrisse nachzeichnen",
+    "traceNote": "Macht aus den Formen im Bild Linien für eine Tasche oder zum Ausschneiden. Für eine Werkzeugeinlage, ein Logo oder eine Skizze.",
+    "carve": "Als Relief schnitzen",
+    "carveNote": "Dunkle Bereiche werden tiefer gefräst, helle bleiben hoch. Für ein Porträt oder eine Tiefenkarte.",
+    "engrave": "Schattierung gravieren",
+    "engraveNote": "Dunkle Bereiche werden stärker gebrannt, Weiß bleibt unberührt. Für ein Foto oder eine Grafik."
+  },
   "imageTrace": {
     "wholeFrame": "Diese Kontur ist das eigene Rechteck des Bildes — der Schwellwert hat jeden Bildpunkt ausgewählt.",
     "notLoaded": "Die Bildpunkte sind nicht geladen.",
     "noteModel": "Extrahiert eine glatte, geschlossene 2D-Vektorkontur entlang des Umrisses des 3D-Reliefmodells, bereit für einen 2,5D-Konturschnitt.",
-    "noteImage": "Wandelt die Bildgrenzen oder einen Helligkeitsschwellwert in 2D-Vektorpolylinien um, zum Konturschneiden oder Gravieren.",
+    "noteImage": "Findet die Grenze zwischen Hell und Dunkel und zeichnet sie als geschlossene Linien, bereit für eine Tasche oder zum Ausschneiden.",
     "mode": "Modus",
     "modeOuter": "Nur äußere Silhouette (Ausschnitt)",
     "modeAll": "Alle Konturen (Umriss + Löcher)",
     "smoothing": "Glättung",
     "ignoreSpecks": "Flecken unter dieser Größe ignorieren",
     "invertDark": "Umkehren (dunkles Motiv)",
+    "darkSubject": "Das Motiv ist dunkler als der Hintergrund",
+    "clearance": "Spiel",
+    "clearanceHint": "zusätzlicher Platz ringsum, damit der Gegenstand passt",
+    "pictureWidth": "Bildbreite",
+    "pictureHeight": "wirkliche Größe des ganzen Bildes; {h} hoch",
     "alsoCutOut": "Außerdem ausschneiden (Kontur außen, mit Stegen)",
     "options": "Optionen",
     "warning": "Warnung · {warn}",
@@ -2078,8 +2093,8 @@ export const de: TranslationDictionary = {
       "other": "{count} geschlossene Vektorkonturen platziert und ein durchgehender Konturschnitt (außen) mit Haltestegen."
     },
     "placed": {
-      "one": "{count} geschlossene Vektorkontur platziert. Bereit für den Konturschnitt (außen)!",
-      "other": "{count} geschlossene Vektorkonturen platziert. Bereit für den Konturschnitt (außen)!"
+      "one": "{count} geschlossene Kontur platziert und ausgewählt. Als Nächstes einen Werkzeugweg hinzufügen: Tasche, um die Form zu vertiefen, Kontur (außen), um sie auszuschneiden.",
+      "other": "{count} geschlossene Konturen platziert und ausgewählt. Als Nächstes einen Werkzeugweg hinzufügen: Tasche, um die Formen zu vertiefen, Kontur (außen), um sie auszuschneiden."
     },
     "titleImage": "Bildkontur nachzeichnen",
     "titleModel": "Silhouette / Kontur des Modells nachzeichnen",

@@ -29,7 +29,7 @@
 
 import type { Vec2 } from "../core/vec2";
 import { pointInPolygon } from "./loops";
-import { signedArea } from "./offset";
+import { offsetPolygons, signedArea } from "./offset";
 
 export interface TraceOptions {
   /** Threshold value (0..255). STL heightfields default to 1 (modeled area vs base plane). */
@@ -46,6 +46,12 @@ export interface TraceOptions {
   smoothTolMM?: number;
   /** Minimum enclosed area in mm² to keep (filters out isolated dust specks; default 0.5 mm²). */
   minAreaMM2?: number;
+  /**
+   * Room to add all round the solid, in mm (default 0): a pocket traced from a
+   * photo of a tool has to be a little bigger than the tool. Holes get smaller by
+   * it, and outlines that then overlap become one.
+   */
+  clearanceMM?: number;
 }
 
 export interface TracedLoop {
@@ -137,6 +143,35 @@ export function suggestThreshold(gray: Uint8Array, isHeightfield = false): numbe
   // the "outline" is then the image's bounding rectangle, from a control labelled
   // Auto. Returning the first foreground level is what `>=` is asking for.
   return Math.min(255, bestThreshold + 1);
+}
+
+/**
+ * Whether a picture shows a dark subject on a light ground: a tool on a board, a
+ * drawing on paper. Read off the picture's EDGE, which is nearly always ground.
+ * Counting every pixel instead gets a subject that fills the frame backwards.
+ */
+export function isDarkSubject(gray: Uint8Array, width: number, height: number): boolean {
+  const light = suggestThreshold(gray);
+  let edge = 0;
+  let lightEdge = 0;
+  for (let y = 0; y < height; y++) {
+    const step = y === 0 || y === height - 1 ? 1 : Math.max(1, width - 1);
+    for (let x = 0; x < width; x += step) {
+      edge++;
+      if (gray[y * width + x] >= light) lightEdge++;
+    }
+  }
+  return lightEdge * 2 > edge;
+}
+
+/**
+ * {@link suggestThreshold} for the side being kept. It names the first LIGHT level;
+ * the tracer keeps `<= threshold` for a dark subject, so that one needs the last
+ * dark level or the ground's own first level comes along with it.
+ */
+export function subjectThreshold(gray: Uint8Array, darkSubject: boolean): number {
+  const light = suggestThreshold(gray);
+  return darkSubject ? Math.max(0, light - 1) : light;
 }
 
 /**
@@ -249,11 +284,26 @@ export function traceImageOutline(
     });
   }
 
-  if (mode === "outer") {
-    return results.filter((r) => r.isOuter);
-  }
+  const kept = mode === "outer" ? results.filter((r) => r.isOuter) : results;
+  const clearance = opts.clearanceMM ?? 0;
+  return clearance > 0 ? growLoops(kept, clearance, mode) : kept;
+}
 
-  return results;
+/**
+ * Loops grown by `by` as ONE region, so holes shrink while outlines grow. Round
+ * corners: every point of the result is `by` from the traced outline, where a
+ * mitre would run a sharp corner out to a spike.
+ */
+function growLoops(loops: TracedLoop[], by: number, mode: "outer" | "all"): TracedLoop[] {
+  const grown = offsetPolygons(
+    loops.map((l) => l.points),
+    by,
+    { join: "round", arcTolerance: Math.min(0.05, by / 10) },
+  ).map((points) => {
+    const area = signedArea(points);
+    return { points, areaMM2: Math.abs(area), isOuter: area > 0 };
+  });
+  return mode === "outer" ? grown.filter((l) => l.isOuter) : grown;
 }
 
 // ---------------------------------------------------------------------------

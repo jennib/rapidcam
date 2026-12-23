@@ -2010,17 +2010,32 @@ export const zh: TranslationDictionary = {
       "other": "已添加 {count} 个簇绒填充，每种纱线一个，各在自己的图层上。"
     }
   },
+  "pictureUse": {
+    "title": "这张图片用来做什么？",
+    "intro": "{name} 可以变成切割线条，也可以变成雕刻表面。",
+    "trace": "描摹轮廓",
+    "traceNote": "把图中的形状变成线条，用于挖槽或切割。适合工具收纳垫、徽标或草图。",
+    "carve": "雕刻成浮雕",
+    "carveNote": "暗处切得更深，亮处保持较高。适合肖像或深度图。",
+    "engrave": "雕刻明暗层次",
+    "engraveNote": "暗处烧得更重，白色保持不变。适合照片或插画。"
+  },
   "imageTrace": {
     "wholeFrame": "该轮廓就是图像自身的矩形 — 阈值选中了所有像素。",
     "notLoaded": "图像像素尚未加载。",
     "noteModel": "沿 3D 浮雕模型的外围提取平滑闭合的 2D 矢量轮廓，可直接用于 2.5D 外形切割。",
-    "noteImage": "将图像边界或亮度阈值转换为 2D 矢量多段线，用于外形切割或雕刻。",
+    "noteImage": "找出明暗之间的边界并画成闭合线条，可用于挖槽或切割。",
     "mode": "模式",
     "modeOuter": "仅外轮廓（切割）",
     "modeAll": "所有轮廓（外围 + 孔）",
     "smoothing": "平滑",
     "ignoreSpecks": "忽略小于此值的斑点",
     "invertDark": "反转（深色主体）",
+    "darkSubject": "主体比背景暗",
+    "clearance": "间隙",
+    "clearanceHint": "四周多留的空间，让物体放得进去",
+    "pictureWidth": "图片宽度",
+    "pictureHeight": "整张图片的实际尺寸；高 {h}",
     "alsoCutOut": "同时切下（外侧轮廓，带搭桥）",
     "options": "选项",
     "warning": "警告 · {warn}",
@@ -2033,7 +2048,7 @@ export const zh: TranslationDictionary = {
       "other": "已放置 {count} 个闭合矢量轮廓，并添加了带固定搭桥的切透轮廓（外侧）刀路。"
     },
     "placed": {
-      "other": "已放置 {count} 个闭合矢量轮廓，可用于轮廓（外侧）切割！"
+      "other": "已放置并选中 {count} 个闭合轮廓。接下来添加刀路：用挖槽加工凹形，用轮廓（外侧）切下形状。"
     },
     "titleImage": "提取图像轮廓线条",
     "titleModel": "提取 3D 模型轮廓边界",
