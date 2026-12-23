@@ -78,6 +78,13 @@ function reverseEntity(e: Entity): void {
   }
 }
 
+/** The point names a reversal swaps, on the kinds that name them by position. */
+function swappedKeys(e: Entity): Record<string, string> | null {
+  if (e instanceof LineEntity) return { a: "b", b: "a" };
+  if (e instanceof BezierEntity) return { p0: "p3", p3: "p0", p1: "p2", p2: "p1" };
+  return null;
+}
+
 export function reverseSelected(doc: CADDocument): ReverseOutcome {
   const targets = doc.selected.filter(isReversibleEntity);
   const arcsLeft = doc.selected.filter((e) => e instanceof ArcEntity).length;
@@ -85,6 +92,16 @@ export function reverseSelected(doc: CADDocument): ReverseOutcome {
     const why = arcsLeft > 0 ? t("toolMsgs.reverseArc") : t("toolMsgs.reverseSelect");
     return { reversed: 0, arcsLeft, why };
   }
-  for (const e of targets) reverseEntity(e);
+  const swaps = new Map<string, Record<string, string>>();
+  for (const e of targets) {
+    reverseEntity(e);
+    const keys = swappedKeys(e);
+    if (keys) swaps.set(e.id, keys);
+  }
+  // What was attached to an end stays on that end, which now has the other name.
+  // Left alone, a joined corner came to mean "this end is at the other corner",
+  // and the next solve folded the outline up to make it so.
+  for (const { points } of [...doc.constraints, ...doc.dimensions])
+    for (const p of points ?? []) p.key = swaps.get(p.entityId)?.[p.key] ?? p.key;
   return { reversed: targets.length, arcsLeft, why: null };
 }

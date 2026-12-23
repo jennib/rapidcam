@@ -19,6 +19,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A slot keeps its shape when you give it a size.** Dimensioning a slot's side from 50 mm to 40 used to bend it: one side came out 40, the other 48, and the round ends bulged. Slots now stay slots at any length, width or angle. Slots in your saved files get this when you open them, unless they are already bent.
+
+- **Dimensioning a sloped line no longer turns it.** A 50 mm line at 29 degrees dimensioned to 40 mm came out at 19 degrees, and a big change could fail altogether. Sizes and constraints now move a drawing as little as they can, whichever way it lies. Making two lines parallel, for example, no longer changes their lengths by a third.
+
+- **A size typed in Properties is the size you get.** Length, Angle, W, H, Sweep and Radius on a shape joined to others came out part-way between the old size and the one you typed. If the drawing can't take the size, RapidCAM says so and changes nothing.
+
+- **Reverse keeps a line joined to its neighbours.** Reversing one line of a joined outline swapped its ends without telling the lines attached to it, which could fold the outline up.
+
 - **Dimensioning an imported part could cut inside it.** A DXF outline arrives as separate lines. Changing one slot's width moved only that line and left gaps too small to see, and Profile (outside) then followed an open line, inside the part. Imported DXF and SVG corners that meet are now joined, so the neighbouring lines move too.
 
 - **An outline that looks closed but has a gap in it is named before you cut.** Pre-flight and the toolpath dialog say how big the gap is and how to close it.

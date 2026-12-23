@@ -499,6 +499,7 @@ export const fr: TranslationDictionary = {
     "driveHint": "Cliquer pour piloter ceci par une variable ou une formule (ex. width/2)",
     "formulaInputTip": "Saisissez un nombre, ou une formule de variables (ex. width/2) pour le piloter",
     "positionConflicts": "Cette position est en conflit avec les contraintes qui retiennent ce point ; rien n’a été modifié",
+    "sizeConflicts": "Cette dimension est en conflit avec les contraintes ou les cotes de cette forme ; rien n’a été modifié",
     "textLabel": "Texte",
     "alignLeft": "Gauche",
     "alignCentre": "Centré",

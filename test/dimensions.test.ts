@@ -26,19 +26,6 @@ function check(name: string, ok: boolean, detail = ""): void {
     expect(ok, detail).toBe(true);
   });
 }
-/**
- * KNOWN LIMITATION: when a length-locked endpoint is dragged PAST its reach, the
- * dragged end lands on the reachable circle but lags the cursor's angle slightly
- * (the soft pin is kept weak so the anchored end can't creep — see PIN_WEIGHT in
- * solver.ts). The anchored-end creep itself is fixed; this is a cosmetic angular
- * lag of the dragged end only. test.fails keeps the suite honest and will flag if
- * the behaviour ever improves enough to promote to check().
- */
-function checkKnownFail(name: string, ok: boolean, detail = ""): void {
-  test.fails(`[known-fail] ${name}`, () => {
-    expect(ok, detail).toBe(true);
-  });
-}
 const geoOf = (doc: CADDocument): Geo => {
   const m = new Map(doc.entities.map((e) => [e.id, e]));
   return (id) => m.get(id);
@@ -227,9 +214,9 @@ const pr = (e: LineEntity, k: "a" | "b") => ({ entityId: e.id, key: k });
     Math.abs(l.length - 100) < 1e-2,
     `len=${l.length.toFixed(4)}`,
   );
-  // b stays on the reachable circle (length holds) but may lag the cursor's angle
-  // slightly when dragged past reach — cosmetic; see PIN_WEIGHT note in solver.ts.
-  checkKnownFail(
+  // Dragged past its reach, b goes where the cursor points. It lagged behind the
+  // cursor's angle while the solver weighted x and y apart.
+  check(
     "b slid to the reachable point (~89.4, 44.7)",
     dist(l.b, { x: 89.44, y: 44.72 }) < 0.5,
     `b=(${l.b.x.toFixed(2)}, ${l.b.y.toFixed(2)})`,

@@ -505,6 +505,7 @@ export const de: TranslationDictionary = {
     "driveHint": "Klicken, um dies mit einer Variable oder Formel zu steuern (z. B. Breite/2)",
     "formulaInputTip": "Eine Zahl eingeben oder eine Formel über Variablen (z. B. Breite/2), um es zu steuern",
     "positionConflicts": "Diese Position widerspricht den Zwangsbedingungen, die diesen Punkt halten, daher wurde nichts geändert",
+    "sizeConflicts": "Dieses Maß widerspricht den Zwangsbedingungen oder Bemaßungen dieser Form, daher wurde nichts geändert",
     "textLabel": "Text",
     "alignLeft": "Links",
     "alignCentre": "Mitte",

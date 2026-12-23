@@ -489,6 +489,7 @@ export const zh: TranslationDictionary = {
     "driveHint": "点击以用变量或公式驱动此值（例如 width/2）",
     "formulaInputTip": "输入数字，或输入基于变量的公式（例如 width/2）来驱动它",
     "positionConflicts": "该位置与约束此点的约束条件冲突，因此未作任何更改",
+    "sizeConflicts": "该尺寸与此形状的约束或标注冲突，因此未作任何更改",
     "textLabel": "文字",
     "alignLeft": "左对齐",
     "alignCentre": "居中",
