@@ -31,6 +31,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A profile no longer goes round twice on every pass.** The cutter took a whole lap of the part to work its way down, then went round again to cut the pass level. On a cabinet panel that was two metres of slow descent each time, whatever **Ramp angle** said. It now goes down over a short ramp (34 mm for a 6 mm pass) and goes round once. A 600 × 400 mm panel in 19 mm plywood drops from an estimated 5.0 to 3.1 minutes. The two laps used to share the work, so one lap now cuts the whole stepdown: if your feed or stepdown was only just right for the bit, cut a test piece first. Steep ramps slow down so the bit never sinks faster than the plunge rate. Not yet cut on a real machine.
+
+- **Ramp angle works on profiles.** It is now in the toolpath dialog for a profile (among the settings behind **Show more**), and opening a profile that came with an angle, such as one from another program, no longer throws the angle away when you apply.
+
 - **Cut this part again cuts the part as it is drawn.** For a part whose size follows the stock by a formula, such as a spoilboard set to `stock_width - 40`, the program was made for the part redrawn to the size of its own small piece.
 
 - **Exporting some of the toolpaths of a nested job.** With parts nested on several sheets, exporting one toolpath or the ticked ones wrote a single program for the whole layout, so the parts of every sheet after the first were cut beside the sheet on the machine. You now get a program for each sheet, as Generate G-code always gave. Send to machine asks which sheet to send, where it used to refuse.

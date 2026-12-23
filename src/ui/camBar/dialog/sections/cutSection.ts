@@ -1085,8 +1085,8 @@ export function buildCutSection(
   const dirRow = dField(t("toolpath.cutDirection"), dirSelect, CAM_TERMS.cutDirection);
   cutSec.appendChild(markAdvanced(dirRow));
 
-  // Plunge ramp angle — pocket and relief-rough ramp into the cut instead of
-  // plunging straight. Empty = the per-context default (shown as placeholder);
+  // Plunge ramp angle — profile, pocket and relief-rough ramp into the cut instead
+  // of plunging straight. Empty = the per-context default (shown as placeholder);
   // visibility + placeholder are set in the combo handler below.
   const rampRow = paramRow(
     doc,
@@ -1378,9 +1378,9 @@ export function buildCutSection(
     dirRow.style.display =
       state.combo.startsWith("profile") && state.combo !== "profile-on" && !isLaser ? "" : "none";
 
-    // Plunge ramp angle — ops that ramp into the cut (pocket; a relief's ramp
-    // lives on its roughing stage).
-    const showRamp = state.combo === "pocket";
+    // Plunge ramp angle — ops that ramp into the cut (a mill's pocket or profile;
+    // a relief's ramp lives on its roughing stage).
+    const showRamp = state.combo === "pocket" || state.combo.startsWith("profile");
     rampRow.el.style.display = showRamp ? "" : "none";
     rampRow.inp.placeholder = "auto";
 

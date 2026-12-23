@@ -3,6 +3,7 @@ import { generateGCode } from "../src/cam/gcode";
 import type { CAMOperation } from "../src/cam/types";
 import { CADDocument } from "../src/model/document";
 import { PolylineEntity, RectEntity, type CornerType } from "../src/model/entities";
+import { cutPoints } from "./support/cutPoints";
 
 /**
  * The end of the chain: a shaped rectangle reaching the actual G-code.
@@ -53,16 +54,8 @@ function profileOp(rect: RectEntity, side: "outside" | "inside"): CAMOperation {
   };
 }
 
-/** Every cutting move's XY, in order. */
-function cutPath(code: string): { x: number; y: number }[] {
-  return code
-    .split("\n")
-    .filter((l) => /^G[123] /.test(l) && /X/.test(l) && /Y/.test(l))
-    .map((l) => ({
-      x: parseFloat(l.match(/X(-?[\d.]+)/)![1]),
-      y: parseFloat(l.match(/Y(-?[\d.]+)/)![1]),
-    }));
-}
+/** Where the cutter goes, in order: points along every cut, arcs included. */
+const cutPath = (code: string): { x: number; y: number }[] => cutPoints(code);
 
 test("an outside profile follows the ROUND, not the square corner", () => {
   const { doc, rect } = shapedDoc("round");
@@ -114,14 +107,13 @@ test("an inverted corner cuts INTO the shape, and no cut escapes the blank", () 
 test("a chamfered corner cuts a straight bevel", () => {
   const { doc, rect } = shapedDoc("chamfer");
   const path = cutPath(generateGCode([profileOp(rect, "outside")], doc));
-  // Points across the bottom-left bevel lie on one straight line, so the area
-  // of the triangle any three of them make is ~0.
-  const c = { x: 20 + R, y: 20 + R };
-  const bevel = path.filter((p) => p.x < c.x && p.y < c.y).sort((a, b) => a.x - b.x);
-  expect(bevel.length).toBeGreaterThanOrEqual(3);
-  const [a, b, d] = [bevel[0], bevel[Math.floor(bevel.length / 2)], bevel[bevel.length - 1]];
-  const area2 = Math.abs((b.x - a.x) * (d.y - a.y) - (d.x - a.x) * (b.y - a.y));
-  expect(area2 / Math.hypot(d.x - a.x, d.y - a.y)).toBeLessThan(0.6); // deviation, mm
+  // Every point across the bottom-left bevel lies on one straight line, a tool
+  // radius outside the one drawn from (20 + R, 20) to (20, 20 + R).
+  // Between its two ends, that is: past them the cutter is on the straight sides.
+  const bevel = path.filter((p) => p.x + p.y < 40 + 2 * R && Math.abs(p.x - p.y) < R);
+  expect(bevel.length).toBeGreaterThan(20);
+  for (const p of bevel)
+    expect((40 + R - p.x - p.y) / Math.SQRT2).toBeCloseTo(TOOL_D / 2, 2);
 });
 
 test("the toolpath keeps its winding — kerf side does not flip on a shaped corner", () => {
@@ -182,6 +174,8 @@ test("the cove is cut at its true radius, inside the tolerance budget", () => {
   const corner = { x: 20, y: 20 };
   const want = R - TOOL_D / 2;
   const onArc = path
+    // Not where the cutter rolls round the cove's two ends, a tool radius from each.
+    .filter((p) => p.x > corner.x + 0.5 && p.y > corner.y + 0.5)
     .map((p) => Math.hypot(p.x - corner.x, p.y - corner.y))
     .filter((d) => Math.abs(d - want) < 0.5);
   expect(onArc.length, "the cove must actually be traced").toBeGreaterThan(3);

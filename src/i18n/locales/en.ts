@@ -1776,7 +1776,7 @@ export const en = {
     "skipStockEdges": "For a part flush with a board already cut to size: the sides that lie on the board's edge would be cut with the tool entirely in air, so they are left out, and the cuts running up to them stop where the tool clears the board.",
     "cornerOvercut": "Over-cut each inside corner (a pocket's corners, or the floor of a slot cut into a part's edge) with a dog-bone or T-bone, so a square-edged mating part seats despite the tool's corner radius.",
     "cutDirection": "Climb cuts with the tool's rotation; conventional cuts against it. Climb leaves a cleaner edge on rigid machines.",
-    "rampAngle": "Descend into the cut along a slope instead of plunging straight down, to spare the tool. Empty uses a sensible default.",
+    "rampAngle": "Descend into the cut along a slope instead of plunging straight down, to spare the tool. Empty uses a sensible default. A bigger angle is a shorter, steeper ramp. A profile with an arc lead-in goes in along the arc instead.",
     "tabs": "Small bridges left uncut so the part stays attached to the blank until you snap it free. Tab width is the span the cutter rides over, and it takes its own diameter out of that — so the tab must be wider than the tool, or nothing is left.",
     "perforate": "Short beam-off gaps along the cut instead of one continuous line — a dashed tear line, or a few wide gaps to hold a freed piece in place until you snap it out. Unlike a mill tab, the gap you set is the gap (and the bridge) you get — a beam has no radius to eat into it.",
     "vAngle": "The included angle of a V-shaped cutter — it sets how wide a V-carve groove opens for a given depth.",

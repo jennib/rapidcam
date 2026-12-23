@@ -32,6 +32,7 @@ import {
   RectEntity,
 } from "../src/model/entities";
 import { comboOf, defaultCombo, isValidFor, OP_SHAPE_OF_COMBO } from "../src/ui/camBarHelpers";
+import { cutPoints } from "./support/cutPoints";
 
 const DIA = 6;
 const R = DIA / 2;
@@ -209,7 +210,12 @@ describe("a closed shape, tool on the line", () => {
     const c = doc.add(new CircleEntity({ x: 100, y: 60 }, 20));
     const prog = post(doc, [op([c.id], { depth: -1.5 })]);
     expect(prog.arcs.length).toBeGreaterThan(0);
-    for (const a of prog.arcs) expect(a).toMatch(/I-20(\.0+)?\b/);
+    // Every arc, the ramp's as well as the lap's, is about the circle's own centre
+    // at its own radius.
+    const pts = cutPoints(prog.text);
+    expect(pts.length).toBeGreaterThan(200); // 126 mm round, sampled every 0.5
+    const { ox, oy } = resolveOrigin(doc);
+    for (const p of pts) expect(Math.hypot(p.x + ox - 100, p.y + oy - 60)).toBeCloseTo(20, 2);
   });
 
   it("leaves tabs on a closed shape cut through", () => {
@@ -227,9 +233,16 @@ describe("a closed shape, tool on the line", () => {
     const doc = newDoc();
     const e = doc.add(new EllipseEntity({ x: 100, y: 60 }, 30, 15)) as EllipseEntity;
     const prog = post(doc, [op([e.id], { depth: -1.5 })]);
-    expect(prog.feeds.length).toBeGreaterThan(10);
     for (const m of prog.feeds)
       expect(distToPolyline(m.b, e.outlinePoints(), true)).toBeLessThan(1e-3);
+    // The lap itself is posted as arcs: follow them, within the arc fitter's 0.05.
+    const pts = cutPoints(prog.text);
+    expect(pts.length).toBeGreaterThan(250); // about 145 mm round
+    const { ox, oy } = resolveOrigin(doc);
+    for (const p of pts)
+      expect(
+        distToPolyline({ x: p.x + ox, y: p.y + oy }, e.outlinePoints(), true),
+      ).toBeLessThan(0.06);
   });
 });
 

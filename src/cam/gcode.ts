@@ -478,50 +478,38 @@ function profilePolygon(
     const zEnter = !plainLap && segs?.[0]?.isTab ? tabZOff : z;
     const geo = useLead ? leadInGeo(path, Math.max(liLen, loLen), leadSide) : null;
 
-    // A closed lap can be entered by spiralling down the contour itself, which
-    // spreads the descent along the cut instead of driving the tool in axially —
-    // the treatment pocket entries have always had. Two cases keep the plunge:
-    // an ARC lead-in (the lead IS the entry, and it starts OFF the contour, so a
-    // helix around the contour would cut before the lead did), and the finishing
-    // lap (`zFrom` null), whose plunge lands in the rough kerf rather than solid
-    // stock.
+    // A closed lap is entered by ramping down the contour itself, up to the
+    // lap's start, which spreads the descent along the cut instead of driving
+    // the tool in axially. Two cases keep the plunge: an ARC lead-in (the lead IS
+    // the entry, and it starts OFF the contour, so a ramp along the contour would
+    // cut before the lead did), and the finishing lap (`zFrom` null), whose
+    // plunge lands in the rough kerf rather than solid stock.
     //
     // A LINEAR lead is not one of them, though it used to be. It runs back along
     // the entry tangent with no normal offset, so it lies ON the contour — it is
     // the last `liLen` of the lap, cut first, and nothing can cut ahead of it.
     // Excluding it bought nothing and cost the ramp: picking "Linear" on a −6mm
-    // profile at 2mm stepdown turned a descent spread over the whole perimeter
-    // into three full-width axial plunges, each at the point where the cutter is
-    // tangent to the finished wall. Linear now means "None, started mid-side",
-    // which is what it has always actually been.
+    // profile at 2mm stepdown turned the ramp into three full-width axial
+    // plunges, each at the point where the cutter is tangent to the finished
+    // wall. Linear now means "None, started mid-side", which is what it has
+    // always actually been.
     //
-    // With tabs, the helix stops at the tab tops: it laps the WHOLE contour,
-    // including the spans that have to stay standing, so descending to `z` here
-    // would machine the tabs away. The tab-aware body below then takes the
-    // remaining depth between them, exactly as it did before.
+    // With tabs, the ramp stops at the tab tops: it can run over spans that have
+    // to stay standing, so descending to `z` here would machine tabs away. The
+    // tab-aware body below then takes the remaining depth between them.
     const entryFloor = useTabsThisPass ? Math.max(z, tabZOff) : z;
-    const canHelix =
-      zFrom !== null && liType !== "arc" && path.length >= 3 && zFrom - entryFloor > 1e-9;
+    const ramp =
+      zFrom !== null && liType !== "arc" && path.length >= 3
+        ? rampAlongLoop(path, zFrom, entryFloor, op, ox, oy, zOff)
+        : null;
     let reachedZ = zEnter;
-    // Whether the entry above ended with a lateral cutting move of its own, which
-    // leaves the cutting feed modal for the body. This was `liType === "none"`,
-    // which read the same fact off the wrong thing: it happened to agree only
-    // while every lead emitted its own move. It no longer does — a linear lead
-    // now hands the entry to the ramp.
-    //
-    // Honest about what this is worth: mutating it to a constant `false` reddens
-    // NOTHING, because `helicalDescent` also leaves the cutting feed modal, so
-    // the F word it controls here is redundant after a ramp either way. It is
-    // kept because the condition should say what it means, not because a test
-    // drives it.
+    // Whether the entry left the CUTTING feed modal for the body. The ramp does
+    // not: a steep one runs slower than the cut (see `rampFeed`), so the lap
+    // states its own feed.
     let feedIsModal = false;
 
-    if (canHelix) {
-      lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
-      lines.push(`G0 X${X(s.x, ox)} Y${Y(s.y, oy)}`);
-      lines.push(`G0 Z${Z(zFrom + RAMP_CLEAR, zOff)}`);
-      lines.push(`G1 Z${Z(zFrom, zOff)} F${n(op.plungeRate)}`);
-      lines.push(...helicalDescent(path, zFrom, entryFloor, op, ox, oy, zOff));
+    if (ramp) {
+      lines.push(...ramp);
       reachedZ = entryFloor;
     } else if (liType === "none" || !geo) {
       lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
@@ -720,9 +708,10 @@ const HELIX_ANGLE_MAX_DEG = 10;
 
 /**
  * Laps needed to lose `depth` around a path of length `perim` without exceeding
- * the op's helix angle. Shared by every helical entry — the pocket loop, the
- * bore and the profile entry — so they cannot drift into disagreeing about what
- * the angle means. Zero when there is nothing to descend, or nowhere to do it.
+ * the op's helix angle. For the entries that must go round WHOLE laps: a pocket's
+ * loop, and the small bore whose full turn is what clears the middle. A profile
+ * has no such reason, and on a cabinet panel a lap is 2 m: see `rampAlongLoop`.
+ * Zero when there is nothing to descend, or nowhere to do it.
  */
 function helixLapCount(perim: number, depth: number, op: CAMOperation): number {
   if (perim < 1e-9 || depth < 1e-9) return 0;
@@ -732,13 +721,35 @@ function helixLapCount(perim: number, depth: number, op: CAMOperation): number {
   );
 }
 
+/** How far (mm, in the plane) a profile's ramp runs to lose `depth`. */
+function rampLength(depth: number, op: CAMOperation): number {
+  return depth / Math.tan((rampAngleDeg(op, HELIX_ANGLE_MAX_DEG) * Math.PI) / 180);
+}
+
 /**
- * Spiral down `loop` from `zStart` to `zTarget`, ending back at `loop[0]` at
- * depth. Assumes the tool is already sitting at `loop[0]` at `zStart` — the
- * caller owns the approach — and emits no flat lap, because for a profile the
- * pass that follows this *is* one.
+ * The feed for a profile's ramp: the cutting feed, held back when the slope is
+ * steep enough that the cutter would sink faster than the plunge rate allows. At
+ * the default 10 degrees that takes a feed nearly six times the plunge rate; at
+ * 45 it takes one and a half.
  */
-function helicalDescent(
+function rampFeed(op: CAMOperation): number {
+  const sink = Math.sin((rampAngleDeg(op, HELIX_ANGLE_MAX_DEG) * Math.PI) / 180);
+  return op.plungeRate > 0 ? Math.min(op.feedrate, op.plungeRate / sink) : op.feedrate;
+}
+
+/**
+ * Ramp down the closed `loop` from `zStart` to `zTarget`, arriving at `loop[0]`
+ * at depth. The ramp is as long as the op's angle needs and no longer, and it is
+ * the LAST stretch of the loop, cut first: the lap that follows starts where it
+ * ended and comes back over it, so that one lap also levels the slope. A ramp
+ * longer than the loop goes round as often as it has to.
+ *
+ * This used to be whole laps, at least one. The angle could then only ever make
+ * the entry longer, and every pass on a big part went round twice.
+ *
+ * Null when there is nothing to descend, or nowhere to do it: plunge instead.
+ */
+function rampAlongLoop(
   loop: Vec2[],
   zStart: number,
   zTarget: number,
@@ -746,35 +757,42 @@ function helicalDescent(
   ox: number,
   oy: number,
   zOff: number,
-): string[] {
+): string[] | null {
   const N = loop.length;
-  const seg: number[] = [];
-  let perim = 0;
-  for (let i = 0; i < N; i++) {
-    const a = loop[i],
-      b = loop[(i + 1) % N];
-    const L = Math.hypot(b.x - a.x, b.y - a.y);
-    seg.push(L);
-    perim += L;
-  }
+  const cum = pathLengths(loop);
+  const perim = cum[N];
   const depth = zStart - zTarget;
-  const nLaps = helixLapCount(perim, depth, op);
-  if (nLaps === 0) return [];
+  // A loop too small to ramp along (a hole a hair wider than the bit) is a plunge.
+  if (perim < 0.01 || depth < 1e-9) return null;
 
-  const out: string[] = [];
-  const totalArc = nLaps * perim;
-  let acc = 0;
-  let first = true;
-  for (let lap = 0; lap < nLaps; lap++) {
-    for (let i = 1; i <= N; i++) {
-      acc += seg[(i - 1) % N];
-      const zc = zStart - depth * Math.min(1, acc / totalArc);
-      const p = loop[i % N];
-      out.push(
-        `G1 X${X(p.x, ox)} Y${Y(p.y, oy)} Z${Z(zc, zOff)}${first ? ` F${n(op.feedrate)}` : ""}`,
-      );
-      first = false;
-    }
+  // Walk back from loop[0] until the ramp is long enough, collecting the points
+  // it passes with how far each still is from the end.
+  const total = rampLength(depth, op);
+  const pts: { p: Vec2; left: number }[] = [{ p: loop[0], left: 0 }];
+  let left = 0;
+  for (let i = N - 1; total - left > 1e-9; i = (i + N - 1) % N) {
+    const len = cum[i + 1] - cum[i];
+    if (len < 1e-9) continue;
+    const a = loop[i];
+    const b = loop[(i + 1) % N];
+    const t = Math.min(1, (total - left) / len);
+    left += len * t;
+    pts.push({ p: { x: b.x + (a.x - b.x) * t, y: b.y + (a.y - b.y) * t }, left });
+  }
+  pts.reverse();
+
+  const start = pts[0].p;
+  const out = [
+    `G0 Z${Z(op.safeZ, zOff)}`,
+    `G0 X${X(start.x, ox)} Y${Y(start.y, oy)}`,
+    `G0 Z${Z(zStart + RAMP_CLEAR, zOff)}`,
+    `G1 Z${Z(zStart, zOff)} F${n(op.plungeRate)}`,
+  ];
+  for (let i = 1; i < pts.length; i++) {
+    const { p, left: togo } = pts[i];
+    const f = i === 1 ? ` F${n(rampFeed(op))}` : "";
+    const z = zTarget + depth * (togo / total);
+    out.push(`G1 X${X(p.x, ox)} Y${Y(p.y, oy)} Z${Z(z, zOff)}${f}`);
   }
   return out;
 }
@@ -1477,6 +1495,51 @@ function helicalBore(
   return out;
 }
 
+/**
+ * One pass round a circular profile: ramp down the wall as a true helical arc (G2
+ * with a Z word), only as far round as the angle needs, then one level lap that
+ * starts and ends where the ramp did. The round twin of `rampAlongLoop`; the
+ * whole turns of `helicalBore` are for a pocket, where they clear the middle.
+ */
+function rampedCircle(
+  cx: number,
+  cy: number,
+  rad: number,
+  zStart: number,
+  zTarget: number,
+  op: CAMOperation,
+  ox: number,
+  oy: number,
+  zOff: number,
+): string[] {
+  const sx = cx + rad;
+  const end = `G2 X${X(sx, ox)} Y${Y(cy, oy)}`;
+  const depth = zStart - zTarget;
+  const turns = Math.max(0, rampLength(depth, op) / (2 * Math.PI * rad));
+  // Whole turns come last, so only the first arc is a part turn. One too short to
+  // post as an arc of its own is dropped: a G2 whose ends coincide is a full turn.
+  let whole = Math.floor(turns);
+  let part = turns - whole;
+  if (part * 2 * Math.PI * rad < 0.01) part = 0;
+  if (whole === 0 && part === 0) whole = 1;
+  // Clockwise cutting runs the angle down to zero, so the ramp starts above it.
+  const a = part * 2 * Math.PI;
+  const px = cx + rad * Math.cos(a);
+  const py = cy + rad * Math.sin(a);
+  const out = [
+    `G0 Z${Z(op.safeZ, zOff)}`,
+    `G0 X${X(px, ox)} Y${Y(py, oy)}`,
+    `G0 Z${Z(zStart + RAMP_CLEAR, zOff)}`,
+    `G1 Z${Z(zStart, zOff)} F${n(op.plungeRate)}`,
+  ];
+  const f = ` F${n(rampFeed(op))}`;
+  const zAt = (done: number): string => Z(zStart - depth * (done / (whole + part)), zOff);
+  if (part > 0) out.push(`${end} I${n(cx - px)} J${n(cy - py)} Z${zAt(part)}${f}`);
+  for (let i = 1; i <= whole; i++) out.push(`${end} I${n(-rad)} J0 Z${zAt(part + i)}${f}`);
+  out.push(`${end} I${n(-rad)} J0 F${n(op.feedrate)}`); // the level lap
+  return out;
+}
+
 function pocketCircle(
   cx: number,
   cy: number,
@@ -1607,13 +1670,13 @@ function profileCircle(
     lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
     lines.push(`G2 X${X(sx, ox)} Y${Y(cy, oy)} I${n(-radius)} J0 F${n(op.feedrate)}`);
   };
-  // Spiral down the wall rather than plunging at each step. A circle can do this
-  // as true helical interpolation — G2 with a Z word — so the entry stays one
-  // arc per turn instead of the segment soup a tessellated helix would post.
+  // Ramp down the wall rather than plunging at each step. A circle can do this as
+  // true helical interpolation — G2 with a Z word — so the entry stays one arc
+  // instead of the segment soup a tessellated ramp would post.
   // The start depth, not the surface — see the note at the profile ladder.
   let prevZ = startDepthOf(op);
   for (const z of depthPasses(op)) {
-    lines.push(...helicalBore(cx, cy, cutRrough, prevZ, z, op, ox, oy, zOff));
+    lines.push(...rampedCircle(cx, cy, cutRrough, prevZ, z, op, ox, oy, zOff));
     prevZ = z;
   }
   // The finishing lap plunges: its centre sits inside the rough kerf, so it is

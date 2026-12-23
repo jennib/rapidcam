@@ -47,7 +47,9 @@ const key = (x: number, y: number): string => `${x.toFixed(3)},${y.toFixed(3)}`;
 /**
  * Walk a program's feed moves along the cutter centre, sampling every 0.5mm of
  * an axis-aligned move (on the absolute 0.5mm grid, so two moves over the same
- * ground sample the same points) and both its ends. A move that is neither
+ * ground sample the same points), and wherever on it ANY move of the program
+ * starts or ends. That last part is what lets a lap be seen cutting through the
+ * spot, off the grid, where the ramp before it began. A move that is neither
  * axis-aligned nor Z-only THROWS: an instrument that quietly skipped the moves
  * it cannot read would report them as cutting nothing.
  */
@@ -60,8 +62,12 @@ function walk(gcode: string): Walk {
     maxCut = Math.max(maxCut, was - z);
     if (z < was) floor.set(k, z);
   };
-  for (const m of parseMoves(gcode, 0)) {
-    if (m.motion !== 1) continue;
+  const moves = parseMoves(gcode, 0).filter((m) => m.motion === 1);
+  const ends = moves.flatMap((m) => [
+    { x: m.px, y: m.py },
+    { x: m.x, y: m.y },
+  ]);
+  for (const m of moves) {
     const dx = m.x - m.px;
     const dy = m.y - m.py;
     if (Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9) {
@@ -78,6 +84,10 @@ function walk(gcode: string): Walk {
     const hi = Math.max(a, b);
     const ts = [0, 1];
     for (let g = Math.ceil(lo * 2) / 2; g <= hi + 1e-9; g += 0.5) ts.push((g - a) / (b - a));
+    for (const e of ends) {
+      const [on, off] = along === "x" ? [e.x, e.y - m.y] : [e.y, e.x - m.x];
+      if (Math.abs(off) < 1e-6 && on > lo && on < hi) ts.push((on - a) / (b - a));
+    }
     for (const t of ts) {
       const x = along === "x" ? m.px + dx * t : m.x;
       const y = along === "y" ? m.py + dy * t : m.y;
