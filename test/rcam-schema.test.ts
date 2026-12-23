@@ -1165,6 +1165,7 @@ function allEntityTypesDoc(): CADDocument {
   const line = doc.add(new LineEntity({ x: 0, y: 0 }, { x: 20, y: 0 }));
   line.isConstruction = true;
   line.layerId = "layer-1";
+  line.grain = "width";
   doc.add(new CircleEntity({ x: 40, y: 40 }, 6));
   // Rotated, and with every optional field exercised: an ellipse that saved
   // its angle only when zero would validate here otherwise.

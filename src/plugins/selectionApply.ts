@@ -355,6 +355,7 @@ function edited(old: Entity, f: EditFields): Entity {
   e.isConstruction = "construction" in f ? (f.construction as boolean) : old.isConstruction;
   if (old.fixtureHeight !== undefined) e.fixtureHeight = old.fixtureHeight;
   if (old.name !== undefined) e.name = old.name;
+  if (old.grain !== undefined) e.grain = old.grain;
   e.visible = old.visible;
   e.locked = old.locked;
   return e;

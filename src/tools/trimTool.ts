@@ -55,6 +55,7 @@ import {
   PolylineEntity,
   RectEntity,
   TextEntity,
+  carryPartTags,
 } from "../model/entities";
 import {
   type BezierNode,
@@ -227,7 +228,7 @@ function applyLineTrim(line: LineEntity, clickT: number, ixs: LineIx[], doc: CAD
     const line2 = new LineEntity({ ...P2 }, oldB);
     line2.isConstruction = line.isConstruction;
     line2.layerId = line.layerId;
-    line2.name = line.name;
+    carryPartTags(line, line2);
 
     // BOTH collections, which this used to get half right: it remapped
     // constraints and left dimensions behind. A dimension does not go dangling
@@ -355,7 +356,7 @@ function applyCircleTrim(
   const arc = new ArcEntity(circle.center, circle.radius, end, start);
   arc.isConstruction = circle.isConstruction;
   arc.layerId = circle.layerId;
-  arc.name = circle.name;
+  carryPartTags(circle, arc);
   // Add, repoint, then remove — see repointOnto. The arc has the circle's
   // centre and radius, so a radius dimension on it still measures the same arc.
   doc.add(arc);
@@ -405,7 +406,7 @@ function applyArcTrim(arc: ArcEntity, clickOff: number, ixs: ArcIx[], doc: CADDo
     const arc2 = new ArcEntity(arc.center, arc.radius, P2.theta, arc.endAngle);
     arc2.isConstruction = arc.isConstruction;
     arc2.layerId = arc.layerId;
-    arc2.name = arc.name;
+    carryPartTags(arc, arc2);
 
     // Remap constraints at the end point to the new entity.
     for (const c of doc.constraints) {
@@ -545,7 +546,7 @@ function applyPolylineTrim(target: Entity, h: PolyHit, doc: CADDocument): void {
       clean.length === 2 ? new LineEntity(clean[0], clean[1]) : new PolylineEntity(clean, false);
     e.isConstruction = target.isConstruction;
     e.layerId = target.layerId;
-    e.name = target.name;
+    carryPartTags(target, e);
     return e;
   };
 
@@ -888,7 +889,7 @@ function applyChainTrim(
   const second = new PolyBezierEntity(far, false, undefined, false);
   second.isConstruction = pb.isConstruction;
   second.layerId = pb.layerId;
-  second.name = pb.name;
+  carryPartTags(pb, second);
 
   const movedIds = new Set(far.map((n) => n.id));
   for (const c of doc.constraints) {
@@ -953,7 +954,7 @@ function applyBezierTrim(bez: BezierEntity, clickT: number, ixs: number[], doc: 
     const bez2 = new BezierEntity(...bezierSubCurve(bez, hi, 1));
     bez2.isConstruction = bez.isConstruction;
     bez2.layerId = bez.layerId;
-    bez2.name = bez.name;
+    carryPartTags(bez, bez2);
 
     // Remap constraints at the p3 end to the new entity.
     for (const c of doc.constraints) {

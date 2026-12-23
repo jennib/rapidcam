@@ -38,12 +38,15 @@ export function cutListText(doc: CADDocument, rows: readonly PartRow[]): string 
   const unit = doc.displayUnit;
   const len = (mm: number) => formatLength(mm, unit);
   const material = doc.material ? cell(materialLabel(doc.material)) : null;
+  // Only when some part has one: most drawings say nothing about grain.
+  const grain = rows.some((r) => r.grain);
   const head = [
     t("parts.colPart"),
     t("parts.colQty"),
     t("parts.colLength", { unit }),
     t("parts.colWidth", { unit }),
     t("parts.colThickness", { unit }),
+    ...(grain ? [t("parts.colGrain")] : []),
     ...(material ? [t("parts.colMaterial")] : []),
   ];
   const lines = rows.map((r) => [
@@ -52,6 +55,7 @@ export function cutListText(doc: CADDocument, rows: readonly PartRow[]): string 
     len(r.length),
     len(r.width),
     len(doc.stockThickness),
+    ...(grain ? [r.grain ? t(r.grain === "length" ? "parts.grainLength" : "parts.grainWidth") : ""] : []),
     ...(material ? [material] : []),
   ]);
   return [head, ...lines].map((l) => l.join("\t")).join("\n");

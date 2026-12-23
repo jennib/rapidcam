@@ -18,7 +18,8 @@ import type { CADDocument } from "../model/document";
 import {
   type ArcEntity,
   BezierEntity,
-  commonName,
+  carryPartTags,
+  commonPartTags,
   type Entity,
   type EntityId,
   type LineEntity,
@@ -469,7 +470,7 @@ function joinSelectedCubic(doc: CADDocument, selected: Entity[]): JoinOutcome {
     pb.selected = true;
     const firstSrc = selected.find((e) => e.id === chain.ids[0]);
     if (firstSrc) pb.layerId = firstSrc.layerId;
-    pb.name = commonName(selected.filter((e) => chain.ids.includes(e.id)));
+    carryPartTags(commonPartTags(selected.filter((e) => chain.ids.includes(e.id))), pb);
     for (const id of chain.ids) joinedIds.add(id);
     toAdd.push(pb);
   }
@@ -516,7 +517,7 @@ export function joinSelected(doc: CADDocument): JoinOutcome {
     pl.selected = true;
     const firstSrc = selected.find((e) => e.id === chain.ids[0]);
     if (firstSrc) pl.layerId = firstSrc.layerId;
-    pl.name = commonName(selected.filter((e) => chain.ids.includes(e.id)));
+    carryPartTags(commonPartTags(selected.filter((e) => chain.ids.includes(e.id))), pl);
 
     for (const id of chain.ids) joinedIds.add(id);
     toAdd.push(pl);

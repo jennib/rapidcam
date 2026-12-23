@@ -149,6 +149,8 @@ export const fr: TranslationDictionary = {
     "fitViewTip": "Zoomer pour que tout le dessin tienne à l'écran",
     "zoomSelectionTip": "Zoomer sur les formes sélectionnées",
     "dimensionsTip": "Afficher ou masquer les cotes dessinées sur le dessin",
+    "partNotes": "Noms des pièces",
+    "partNotesTip": "Afficher ou masquer le nom et la flèche de fil de chaque pièce sur le dessin",
     "toolpathsTip": "Afficher ou masquer les trajets que suivra l'outil",
     "toolSwathTip": "Dessine chaque parcours aussi large que l'outil, pour voir toute la bande qu'il enlève (en tufting, la largeur d'une rangée de fil). Affichage seulement : le programme ne change pas.",
     "rotaryWrapHintTip": "Travaux rotatifs : repères d'angle montrant où tombe le dessin à plat une fois enroulé sur le cylindre",
@@ -325,6 +327,7 @@ export const fr: TranslationDictionary = {
     "insert-block": "Insérer un bloc…",
     "nest-parts": "Imbriquer les pièces sur des panneaux…",
     "copy-cut-list": "Copier la liste de débit",
+    "engrave-part-names": "Graver les noms des pièces",
     "trace-image": "Tracer le contour…",
     "linear-pattern": "Répétition linéaire…",
     "circular-pattern": "Répétition circulaire…",
@@ -2688,6 +2691,23 @@ export const fr: TranslationDictionary = {
     "marginHint": "Bordure libre autour de chaque panneau, pour les brides et les chants d'usine irréguliers.",
     "keepGrain": "Conserver le sens du fil",
     "keepGrainHint": "Les pièces peuvent tourner de 180° mais jamais de 90°, le fil reste dans le sens du dessin.",
+    "sheetGrain": "Fil du panneau",
+    "grainAcross": "De gauche à droite",
+    "grainUp": "De bas en haut",
+    "grainNone": "Pas de fil",
+    "sheetGrainHint": {
+      "one": "{count} pièce a un sens du fil et sera posée en le suivant.",
+      "other": "{count} pièces ont un sens du fil et seront posées en le suivant."
+    },
+    "keepGrainRestHint": "Pour les pièces sans sens du fil défini : elles peuvent tourner de 180° mais jamais de 90°.",
+    "leftOverOwnGrain": {
+      "one": "{count} pièce ne tient qu'avec son fil en travers de celui du panneau : elle a été laissée hors des panneaux. Changez le fil du panneau ou de la pièce, ou prenez un panneau plus grand.",
+      "other": "{count} pièces ne tiennent qu'avec leur fil en travers de celui du panneau : elles ont été laissées hors des panneaux. Changez le fil du panneau ou des pièces, ou prenez un panneau plus grand."
+    },
+    "leftOverSkewed": {
+      "one": "{count} pièce a un sens du fil mais est dessinée de biais : impossible de l'aligner sur le panneau, elle a été laissée hors des panneaux. Redressez-la et relancez l'imbrication.",
+      "other": "{count} pièces ont un sens du fil mais sont dessinées de biais : impossible de les aligner sur le panneau, elles ont été laissées hors des panneaux. Redressez-les et relancez l'imbrication."
+    },
     "useHoles": "Placer les petites pièces dans les découpes",
     "useHolesHint": "Utilise la chute à l'intérieur des grandes ouvertures. Découpez les pièces intérieures avant l'ouverture qui les entoure.",
     "go": "Imbriquer",
@@ -3181,6 +3201,24 @@ export const fr: TranslationDictionary = {
     "colLength": "Longueur ({unit})",
     "colWidth": "Largeur ({unit})",
     "colThickness": "Épaisseur ({unit})",
+    "colGrain": "Fil dans la",
+    "grainLength": "Longueur",
+    "grainWidth": "Largeur",
+    "grainAlongLength": "Fil dans la longueur",
+    "grainAlongWidth": "Fil dans la largeur",
+    "grainNone": "Pas de sens du fil",
+    "grainNoneTip": "Pas de sens du fil. Cliquez pour le mettre dans la longueur",
+    "grainLengthTip": "Le fil va dans la longueur. Cliquez pour le mettre dans la largeur",
+    "grainWidthTip": "Le fil va dans la largeur. Cliquez pour ne plus fixer de sens",
+    "engrave": "Graver les noms des pièces",
+    "engraveTip": "Ajoute le nom de chaque pièce en texte sur la pièce, et une trajectoire peu profonde qui les grave avant la découpe des pièces",
+    "labelled": {
+      "one": "{count} nom ajouté ou mis à jour, avec une trajectoire pour le graver.",
+      "other": "{count} noms ajoutés ou mis à jour, avec une trajectoire pour les graver."
+    },
+    "labelsUpToDate": "Les noms gravés sont déjà à jour.",
+    "labelNoRoom": "Pas la place de graver : {names}.",
+    "labelNoLetters": "Les polices disponibles n'ont pas les lettres pour : {names}. Renommez-les ou ajoutez une police qui les a.",
     "colMaterial": "Matériau"
   },
   "generatorNotes": {

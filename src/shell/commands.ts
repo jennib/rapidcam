@@ -65,6 +65,7 @@ import { isReversibleEntity, reverseSelected } from "../tools/reverseCommand";
 import { openBlockLibraryDialog } from "../ui/blockLibraryDialog";
 import { openGeneratorDialog } from "../ui/generatorDialog";
 import { copyCutList } from "../ui/cutList";
+import { engraveNames } from "../ui/partLabelsAction";
 import { featureGeneratorName, generatorName } from "../ui/generatorLabels";
 import { openImageTraceDialog } from "../ui/imageTraceDialog";
 import { promptDialog } from "../ui/modal";
@@ -894,6 +895,14 @@ export const EDIT_COMMANDS: EditCommand[] = [
     run: (ctx) => void copyCutList(ctx.doc),
   },
   {
+    // Also a button under the Parts list in the Design Tree.
+    id: "engrave-part-names",
+    label: "Engrave Part Names",
+    enabled: (ctx) => !ctx.doc.isRotary && !ctx.doc.isTufting,
+    why: () => t("nest.flatOnly"),
+    run: (ctx) => void engraveNames(ctx.doc, () => ctx.pushHistory()),
+  },
+  {
     id: "trace-image",
     label: "Trace Outline…",
     visible: (ctx) => ctx.doc.selected?.some((e) => e instanceof RasterImageEntity) ?? false,
@@ -1085,6 +1094,7 @@ export const EDIT_MENU_LAYOUT: LayoutEntry[] = [
   SEP,
   "nest-parts",
   "copy-cut-list",
+  "engrave-part-names",
   SEP,
   "edit-feature",
 ];

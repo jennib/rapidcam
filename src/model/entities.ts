@@ -363,6 +363,21 @@ export interface DofScalar {
   value: number;
 }
 
+/**
+ * Which way the wood grain runs on the part a shape outlines: along the part's
+ * longer side, or across it.
+ *
+ * Said of the part, not of the sheet or the drawing, so turning, mirroring,
+ * copying or nesting the part leaves it true with nothing to update. What
+ * "longer" means for a square part is settled in cam/parts.ts.
+ */
+export type PartGrain = "length" | "width";
+
+/** Two sizes this close are one size (mm). A solve leaves far less than this. */
+export const SAME_SIZE_MM = 0.02;
+
+export const isPartGrain = (v: unknown): v is PartGrain => v === "length" || v === "width";
+
 export abstract class Entity {
   readonly id: EntityId;
   abstract readonly type: EntityType;
@@ -370,6 +385,8 @@ export abstract class Entity {
   isConstruction = false;
   layerId = "layer-0";
   name?: string;
+  /** On a part's outline: which way its grain runs. Absent, it does not matter. */
+  grain?: PartGrain;
   visible = true;
   locked = false;
   /**
@@ -394,7 +411,7 @@ export abstract class Entity {
    * eighth (the same reason `EntitySnapshotCommon` was factored out).
    *
    * `name` goes along: a second shelf is still a shelf, and the list of parts
-   * counts parts by name (cam/parts.ts). `visible` and `locked` are deliberately
+   * counts parts by name (cam/parts.ts). So does `grain`. `visible` and `locked` are deliberately
    * NOT copied — that is the long-standing behaviour of every `duplicate()`,
    * preserved here rather than quietly changed. It is arguably wrong (a copy of
    * a hidden entity comes back visible), but that is its own decision.
@@ -402,7 +419,7 @@ export abstract class Entity {
   protected copyCommonTo(e: Entity): void {
     e.isConstruction = this.isConstruction;
     e.layerId = this.layerId;
-    if (this.name) e.name = this.name;
+    carryPartTags(this, e);
     if (this.fixtureHeight !== undefined) e.fixtureHeight = this.fixtureHeight;
   }
 
@@ -3425,13 +3442,36 @@ export class PointEntity extends Entity {
 }
 
 /**
- * The name at least half of these shapes carry: what an outline drawn as several
- * lines is called. One line with a label of its own does not speak for the rest.
+ * What a shape says about the part it outlines, put on the shape that takes its
+ * place. Every tool that rebuilds a shape calls this rather than copying the
+ * fields one by one, so the next one added reaches all of them.
  */
-export function commonName(entities: readonly Entity[]): string | undefined {
-  const count = new Map<string, number>();
-  for (const e of entities) if (e.name) count.set(e.name, (count.get(e.name) ?? 0) + 1);
-  let best: string | undefined;
-  for (const [name, n] of count) if (best === undefined || n > count.get(best)!) best = name;
-  return best !== undefined && count.get(best)! * 2 >= entities.length ? best : undefined;
+export function carryPartTags(from: Pick<Entity, "name" | "grain">, to: Entity): void {
+  to.name = from.name;
+  to.grain = from.grain;
 }
+
+/** What several shapes drawn as one outline say together (see {@link commonValue}). */
+export function commonPartTags(entities: readonly Entity[]): Pick<Entity, "name" | "grain"> {
+  return { name: commonName(entities), grain: commonGrain(entities) };
+}
+
+/**
+ * The value at least half of these shapes carry. One line that differs does not
+ * speak for the rest.
+ */
+function commonValue<T>(values: readonly (T | undefined)[]): T | undefined {
+  const count = new Map<T, number>();
+  for (const v of values) if (v !== undefined) count.set(v, (count.get(v) ?? 0) + 1);
+  let best: T | undefined;
+  for (const [v, n] of count) if (best === undefined || n > count.get(best)!) best = v;
+  return best !== undefined && count.get(best)! * 2 >= values.length ? best : undefined;
+}
+
+/** What an outline drawn as several lines is called. */
+export const commonName = (entities: readonly Entity[]): string | undefined =>
+  commonValue(entities.map((e) => e.name || undefined));
+
+/** Which way the grain runs on a part drawn as several lines. */
+export const commonGrain = (entities: readonly Entity[]): PartGrain | undefined =>
+  commonValue(entities.map((e) => e.grain));

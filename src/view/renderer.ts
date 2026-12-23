@@ -36,6 +36,7 @@ import {
   lineRefEntityId,
 } from "../model/constraints";
 import { dimensionLayout, setDimLabelMeasurer } from "../model/dimensions";
+import { NOTE_FONT, noteMoved, type PartNote, placeNote } from "./partNotes";
 import type { Viewport } from "./viewport";
 import { computeGrid, gridTicks } from "./grid";
 import { COLORS } from "./colors";
@@ -152,6 +153,10 @@ export class Renderer {
   previewHiddenIds: Set<string> = new Set();
   /** View preference (transient, not persisted): draw dimension annotations. */
   showDimensions = true;
+  /** View preference (transient, not persisted): draw each part's name and grain arrow. */
+  showPartNotes = true;
+  /** Made by the app when the drawing changes (view/partNotes.ts). */
+  partNotes: readonly PartNote[] = [];
   /**
    * View preference (transient, not persisted): draw the job's cutter paths on
    * the 2-D canvas. Toggled from View ▸ Toolpaths. The paths are still computed
@@ -223,6 +228,7 @@ export class Renderer {
     // The unselected toolpaths' cutter paths, UNDER the drawing — see
     // `drawToolpathBackplot` for why the two halves are split around it.
     if (this.showToolpathBackplot) this.drawToolpathBackplot(doc, view, false);
+    if (this.showPartNotes && !this.diff) this.drawPartNotes(doc, view);
     this.drawEntities(doc, view, overlay);
     // Clouds go over both, so a marked change is not covered by the geometry it
     // marks.
@@ -628,6 +634,53 @@ export class Renderer {
   }
 
   // --- entities ------------------------------------------------------------
+  /** Under the geometry, so a shape is never hidden by the name of what it is on. */
+  private drawPartNotes(doc: CADDocument, view: Viewport): void {
+    if (this.partNotes.length === 0) return;
+    const ctx = this.ctx;
+    const byId = new Map(doc.entities.map((e) => [e.id, e] as const));
+    ctx.save();
+    ctx.font = NOTE_FONT;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = COLORS.partNote;
+    ctx.strokeStyle = COLORS.partNote;
+    ctx.lineWidth = 1.25;
+    for (const note of this.partNotes) {
+      const e = byId.get(note.entityId);
+      if (!e || e.visible === false || !doc.layerFor(e).visible) continue;
+      if (this.previewHiddenIds.has(e.id)) continue; // a ghost is standing in for it
+      const at = placeNote(
+        note,
+        noteMoved(note, e),
+        (p) => view.worldToScreen(p),
+        view.scale,
+        (s) => ctx.measureText(s).width,
+      );
+      if (!at) continue;
+      ctx.save();
+      ctx.translate(at.x, at.y);
+      ctx.rotate(at.turn);
+      if (at.textAt !== null && note.name) ctx.fillText(note.name, at.textAt, 0);
+      if (at.arrow) {
+        ctx.translate(at.arrow.at, at.arrow.down);
+        if (at.arrow.across) ctx.rotate(Math.PI / 2);
+        const h = at.arrow.half;
+        ctx.beginPath();
+        ctx.moveTo(-h, 0);
+        ctx.lineTo(h, 0);
+        for (const s of [-1, 1]) {
+          ctx.moveTo(s * (h - 4), -3);
+          ctx.lineTo(s * h, 0);
+          ctx.lineTo(s * (h - 4), 3);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   private drawEntities(doc: CADDocument, view: Viewport, overlay: Overlay): void {
     const vb = view.visibleWorldBounds();
     // Edit Block is a CONTEXT, so the canvas has to show its boundary: anything

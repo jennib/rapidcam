@@ -16,6 +16,7 @@ import {
   partsMovedRigidly,
   scanParts,
 } from "../cam/nest/nestDoc";
+import { grainTurns, type SheetGrain } from "../cam/parts";
 import { type NestResult, nestParts, verifyNest } from "../cam/nest/nestEngine";
 import { layoutFor, setNestSheets } from "../cam/nest/nestSheets";
 import { getBed } from "../core/prefs";
@@ -175,7 +176,38 @@ export function openRenestDialog(deps: RenestDeps): void {
   const hIn = textInput(formatLength(startH, unit));
   const gapIn = textInput(formatLength(spacing0, unit));
   const marginIn = textInput(formatLength(saved.margin ?? 10, unit));
-  const grain = checkbox(t("nest.keepGrain"), saved.keepGrain ?? false, t("nest.keepGrainHint"));
+  // The parts that say which way their grain runs lie along the sheet's.
+  const grained = grainTurns(doc, scan, "x").turns.size;
+  const sheetGrain = document.createElement("select");
+  sheetGrain.style.cssText = "padding:4px 6px;";
+  for (const [value, label] of [
+    ["x", t("nest.grainAcross")],
+    ["y", t("nest.grainUp")],
+    ["none", t("nest.grainNone")],
+  ]) {
+    const o = document.createElement("option");
+    o.value = value;
+    o.textContent = label;
+    sheetGrain.appendChild(o);
+  }
+  // Sheet goods are sold with the grain along the long side, so it follows the
+  // size typed until it is set by hand. Plastic and metal sheets have none.
+  let grainTouched = doc.material === "plastic" || doc.material === "aluminium";
+  if (grainTouched) sheetGrain.value = "none";
+  const followLongSide = () => {
+    const w = parseLength(wIn.value, unit);
+    const hh = parseLength(hIn.value, unit);
+    if (!grainTouched && w !== null && hh !== null) sheetGrain.value = hh > w ? "y" : "x";
+  };
+  sheetGrain.addEventListener("change", () => {
+    grainTouched = true;
+  });
+  const grain = checkbox(
+    t("nest.keepGrain"),
+    saved.keepGrain ?? false,
+    t(grained > 0 ? "nest.keepGrainRestHint" : "nest.keepGrainHint"),
+  );
+  const allGrained = grained > 0 && grained === scan.parts.length;
   const holes = checkbox(t("nest.useHoles"), saved.useHoles ?? false, t("nest.useHolesHint"));
   const matchPreset = () => {
     const w = parseLength(wIn.value, unit);
@@ -189,12 +221,14 @@ export function openRenestDialog(deps: RenestDeps): void {
         Math.abs(oh - hh) < 0.05,
     );
     preset.value = hit ? hit[0] : "custom";
+    followLongSide();
   };
   preset.addEventListener("change", () => {
     const o = options.find(([v]) => v === preset.value);
     if (!o || o[0] === "custom") return;
     wIn.value = formatLength(o[2], unit);
     hIn.value = formatLength(o[3], unit);
+    followLongSide();
   });
   wIn.addEventListener("input", matchPreset);
   hIn.addEventListener("input", matchPreset);
@@ -212,7 +246,10 @@ export function openRenestDialog(deps: RenestDeps): void {
         : t("nest.spacingAssumed"),
     ),
     field(t("nest.margin", { unit }), marginIn, t("nest.marginHint")),
-    grain.el,
+    ...(grained > 0
+      ? [field(t("nest.sheetGrain"), sheetGrain, tPlural("nest.sheetGrainHint", grained))]
+      : []),
+    ...(allGrained ? [] : [grain.el]),
     holes.el,
   );
 
@@ -276,20 +313,27 @@ export function openRenestDialog(deps: RenestDeps): void {
       sheetH,
       spacing,
       margin,
-      rotations: grain.input.checked ? [0, 180] : [0, 90, 180, 270],
+      rotations: [0, 90, 180, 270],
       useHoles: holes.input.checked,
     };
     goBtn.disabled = true;
     busyOn(t("nest.working"));
     await nextPaint();
     try {
-      const items = nestItemsOf(scan, doc);
+      const keep = !allGrained && grain.input.checked;
+      const along: GrainRule =
+        sheetGrain.value === "none"
+          ? { turns: new Map(), skewed: new Set() }
+          : grainTurns(doc, scan, sheetGrain.value as SheetGrain);
+      const limits = new Map<string, readonly number[]>(along.turns);
+      if (keep) for (const p of scan.parts) if (!limits.has(p.id)) limits.set(p.id, [0, 180]);
+      const items = nestItemsOf(scan, doc, limits);
       const res = nestParts(items, opts);
       if (res.placements.length === 0) {
         // "No part fits" is untrue when they would, turned: say what stopped them.
         status.textContent =
-          res.fitsTurned.length > 0
-            ? leftOverNotes(res, grain.input.checked).join(" ")
+          res.fitsTurned.length > 0 || along.skewed.size > 0
+            ? leftOverNotes(res, keep, along).join(" ")
             : t("nest.noneFit");
         return;
       }
@@ -320,7 +364,7 @@ export function openRenestDialog(deps: RenestDeps): void {
           unit,
         }),
       ];
-      notes.push(...leftOverNotes(res, grain.input.checked));
+      notes.push(...leftOverNotes(res, keep, along));
       const removed = report.removedConstraints + report.removedDimensions;
       if (removed > 0) notes.push(tPlural("nest.removedLinks", removed));
       if (report.removedPatterns > 0)
@@ -340,23 +384,32 @@ export function openRenestDialog(deps: RenestDeps): void {
   wIn.focus();
 }
 
+/** Which turns the parts' own grain leaves them, and which it leaves none (cam/parts.ts). */
+type GrainRule = ReturnType<typeof grainTurns>;
+
 /**
  * Why parts were left where they were. A part that would fit TURNED is not
  * "bigger than the sheet": a 900 × 250 panel drawn upright on a 1219 × 610
  * sheet fits lying down, and "Keep grain direction" is what forbids that. Told
  * it was too big, the user goes looking for a bigger sheet they don't need.
- * With grain lock off, the only other thing that refuses a part a quarter-turn
- * is a pattern on it that can't follow one.
+ * The part's own grain forbids it the same way, and says so. Failing those, the
+ * only other thing that refuses a part a quarter-turn is a pattern on it that
+ * can't follow one.
  */
 export function leftOverNotes(
   res: Pick<NestResult, "tooBig" | "fitsTurned" | "overflow">,
   keepGrain: boolean,
+  along?: GrainRule,
 ): string[] {
   const notes: string[] = [];
-  const turned = res.fitsTurned.length;
-  if (turned > 0)
-    notes.push(tPlural(keepGrain ? "nest.leftOverGrain" : "nest.leftOverPattern", turned));
-  const left = res.tooBig.length - turned + res.overflow.length;
+  const skewed = res.tooBig.filter((id) => along?.skewed.has(id));
+  if (skewed.length > 0) notes.push(tPlural("nest.leftOverSkewed", skewed.length));
+  const turned = res.fitsTurned.filter((id) => !skewed.includes(id));
+  const own = turned.filter((id) => along?.turns.has(id)).length;
+  if (own > 0) notes.push(tPlural("nest.leftOverOwnGrain", own));
+  const rest = turned.length - own;
+  if (rest > 0) notes.push(tPlural(keepGrain ? "nest.leftOverGrain" : "nest.leftOverPattern", rest));
+  const left = res.tooBig.length - turned.length - skewed.length + res.overflow.length;
   if (left > 0) notes.push(tPlural("nest.leftOver", left));
   return notes;
 }

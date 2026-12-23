@@ -13,6 +13,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Grain direction.** Each part in the parts list can say which way its grain runs: along its length or along its width. Click the small board at the end of its row. The drawing shows an arrow, the cut list gets a column, and **Nest parts on sheets** lays every part along the grain of the sheet. A shelf cabinet from Insert comes with it set, up the sides and side to side on the shelves; before, nesting one with "Keep grain direction" on could lay the shelves across the grain of the sides.
+
+- **Part names on the drawing, and on the wood.** Each named part shows its name on the canvas (View ▸ Part names hides them). **Engrave part names**, under the parts list, adds them as text on the parts, clear of every pocket and hole, with one shallow toolpath that runs before the parts are cut out. Run it again after a change and it brings the names up to date. Not yet cut on a real machine.
+
 - **A list of your parts, and a cut list.** The Design Tree (Ctrl+B) now starts with the parts in your drawing: name, count and the size of board each one needs. Click one to select it with everything in it. Double-click to name it; copies, mirrored copies and patterns keep the name. Parts from Insert arrive named, such as Front wall or Shelf, and Edit… keeps a name you changed. **Copy cut list** puts names, counts, sizes, thickness and material on the clipboard, ready to paste into a spreadsheet.
 
 - **Drop in a photo and trace it.** Importing a picture now asks what it is for: trace its outlines, or carve it (engrave it, on a laser). Tracing goes straight to the outlines, without placing the picture first. Type the picture's real width and a clearance, and a photo of your tools becomes a drawer insert. It also works out by itself whether the subject is darker than its background; it used to assume light on dark, which traced the frame of an ordinary photo.
@@ -20,6 +24,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Cut tabs off on a last lap.** A new box under **Tabs** in a Profile toolpath. The tabs hold the part through every pass, as before. Then the tool goes round once more at full depth without lifting, like a finishing pass, and cuts each tab away as it reaches it, so there is nothing to chisel off or sand. A tab taller than the stepdown is cut in slices, back and forth along the tab, none deeper than the stepdown. With a finishing pass on, the finishing lap is the one that cuts the tabs, so there is no extra lap. The part comes loose on that lap, and the dialog says so under the box: hold it down some other way first (screws, double-sided tape or a vacuum table). The 3D preview shows the outline cut clean through. Pre-flight now knows nothing holds that part afterwards, so machining inside it after the cut-out is an error rather than a warning. The two-sided flip check does the same: it warns that the part comes loose before the flip. Checked by reading the posted program back: no tab left and no cut deeper than the stepdown, for stepdowns from 0.75 to 3 mm and tabs from 1 to 4 mm tall, with and without a finishing pass, on a circle, on two parts that share a cut line, and with "Skip edges on the stock edge". Not yet cut on a real machine.
 
 ### Fixed
+
+- **A groove along the end of a panel stays with the panel.** After Nest turned a panel, a groove touching its end could be taken for a part of its own, and nesting again could move it somewhere else.
+
+- **A plate with carved letters is one part.** With two or more letters or pockets cut in it and no cut-out toolpath yet, Nest took the plate for the old sheet and the letters for the parts.
 
 - **Double-click to rename works in Chrome and Edge.** In the Design Tree the name box closed as soon as it opened, for shapes and groups alike.
 

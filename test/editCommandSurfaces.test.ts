@@ -155,6 +155,7 @@ describe("Edit menu — as it stands", () => {
       ["Regenerate Patterns", "Ctrl+Shift+P"],
       ["Nest Parts on Sheets…", ""],
       ["Copy Cut List", ""],
+      ["Engrave Part Names", ""],
       ["Edit Feature…", ""],
     ]);
   });
@@ -195,6 +196,7 @@ describe("Edit menu — as it stands", () => {
       "regenerate-patterns",
       "nest-parts",
       "copy-cut-list",
+      "engrave-part-names",
       "edit-feature",
     ]);
     expect(openEditMenu(ctx).rows).toHaveLength(expected.length);

@@ -10,9 +10,14 @@
  *  - Optional top and bottom panels.
  *  - Dado/rabbet pocket rectangles on a "Dado Pockets" layer.
  *
+ * Each board says which way its grain runs, as a cabinetmaker would cut it: up
+ * the sides, and from side to side on the shelves, top and bottom, however wide
+ * or tall the cabinet is.
+ *
  * Centred on the origin; the runner places it in the work area.
  */
 
+import { SAME_SIZE_MM } from "../model/entities";
 import type { Generator } from "./index";
 import type { Handle, Pt } from "./sketch";
 
@@ -156,6 +161,9 @@ export const shelf: Generator = {
       keyed("side-left", shift(sidePanelOutline, xSideLeft, 0)),
       keyed("side-right", shift(sidePanelOutline, xSideRight, 0)),
     ];
+    // Said of the board's longer side; a square one counts left to right as its length.
+    for (const side of profiles)
+      side.entity.grain = height > depth + SAME_SIZE_MM ? "length" : "width";
 
     // Position Shelf panels (stacked in column 3)
     const totalShelvesToCut = shelfCount + (topBottomRabbet === 1 ? 2 : 0);
@@ -176,7 +184,9 @@ export const shelf: Generator = {
         : rectPoly(0, 0, cutShelfW, depth);
 
       const label = isTopBottom ? (i === 0 ? "panel-bottom" : "panel-top") : `shelf-${i}`;
-      profiles.push(keyed(label, shift(shelfPts, xShelf, yPos)));
+      const board = keyed(label, shift(shelfPts, xShelf, yPos));
+      board.entity.grain = cutShelfW > depth - SAME_SIZE_MM ? "length" : "width";
+      profiles.push(board);
     }
 
     // Dado and Rabbet Pockets on the side panels

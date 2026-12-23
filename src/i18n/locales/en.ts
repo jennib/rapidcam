@@ -143,6 +143,8 @@ export const en = {
     "fitViewTip": "Zoom so the whole design fits on screen",
     "zoomSelectionTip": "Zoom in on the shapes you have selected",
     "dimensionsTip": "Show or hide the measurements drawn on the design",
+    "partNotes": "Part names",
+    "partNotesTip": "Show or hide each part's name and grain arrow on the drawing",
     "toolpathsTip": "Show or hide the paths the tool will follow",
     "toolSwathTip": "Draw each toolpath as wide as the tool, so you see the whole strip it cuts away (or, for tufting, the width of a row of yarn). Display only: the program does not change.",
     "rotaryWrapHintTip": "Rotary jobs: angle marks showing where the flat drawing lands once it is wrapped around the cylinder",
@@ -319,6 +321,7 @@ export const en = {
     "insert-block": "Insert Block…",
     "nest-parts": "Nest Parts on Sheets…",
     "copy-cut-list": "Copy Cut List",
+    "engrave-part-names": "Engrave Part Names",
     "trace-image": "Trace Outline…",
     "linear-pattern": "Linear Pattern…",
     "circular-pattern": "Circular Pattern…",
@@ -2682,6 +2685,23 @@ export const en = {
     "marginHint": "Clear border around each sheet, for clamps and rough factory edges.",
     "keepGrain": "Keep grain direction",
     "keepGrainHint": "Parts may turn 180° but never 90°, so the grain runs the way it was drawn.",
+    "sheetGrain": "Grain of the sheet",
+    "grainAcross": "Left to right",
+    "grainUp": "Bottom to top",
+    "grainNone": "No grain",
+    "sheetGrainHint": {
+      "one": "{count} part has a grain direction and will lie along it.",
+      "other": "{count} parts have a grain direction and will lie along it."
+    },
+    "keepGrainRestHint": "For the parts with no grain direction set: they may turn 180° but never 90°.",
+    "leftOverOwnGrain": {
+      "one": "{count} part fits only with its grain running across the sheet's, so it was left off the sheets. Change the grain of the sheet or of the part, or use a bigger sheet.",
+      "other": "{count} parts fit only with their grain running across the sheet's, so they were left off the sheets. Change the grain of the sheet or of the parts, or use a bigger sheet."
+    },
+    "leftOverSkewed": {
+      "one": "{count} part has a grain direction but is drawn at an angle, so it can't be lined up with the sheet and was left off. Turn it straight and nest again.",
+      "other": "{count} parts have a grain direction but are drawn at an angle, so they can't be lined up with the sheet and were left off. Turn them straight and nest again."
+    },
     "useHoles": "Put small parts inside cut-outs",
     "useHolesHint": "Uses the waste inside large openings. Cut the inner parts before the opening around them.",
     "go": "Nest parts",
@@ -3175,6 +3195,24 @@ export const en = {
     "colLength": "Length ({unit})",
     "colWidth": "Width ({unit})",
     "colThickness": "Thickness ({unit})",
+    "colGrain": "Grain along",
+    "grainLength": "Length",
+    "grainWidth": "Width",
+    "grainAlongLength": "Grain along the length",
+    "grainAlongWidth": "Grain along the width",
+    "grainNone": "No grain direction",
+    "grainNoneTip": "No grain direction. Click to run it along the length",
+    "grainLengthTip": "Grain runs along the length. Click to run it along the width",
+    "grainWidthTip": "Grain runs along the width. Click for no grain direction",
+    "engrave": "Engrave part names",
+    "engraveTip": "Adds each part's name as text on the part, and a shallow toolpath that cuts them before the parts are cut out",
+    "labelled": {
+      "one": "{count} name added or updated, with a toolpath to engrave it.",
+      "other": "{count} names added or updated, with a toolpath to engrave them."
+    },
+    "labelsUpToDate": "The engraved names are already up to date.",
+    "labelNoRoom": "No room to engrave: {names}.",
+    "labelNoLetters": "The fonts here have no letters for: {names}. Rename them, or add a font that does.",
     "colMaterial": "Material"
   },
   "generatorNotes": {

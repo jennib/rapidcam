@@ -409,6 +409,7 @@
         "name": { "type": "string" },
         "visible": { "type": "boolean" },
         "locked": { "type": "boolean" },
+        "grain": { "enum": ["length", "width"], "description": "On the shape that draws a part's outline: the wood grain runs along the part's longer side (length) or its shorter one (width). It is said of the part and not of the sheet, so it stays true when the part is turned. Nest lays it along the sheet's grain. Omitted = no grain direction." },
         "fixtureHeight": { "type": "number", "exclusiveMinimum": 0, "description": "Workholding only: this clamp's own height above the stock top, mm, overriding its fixture layer's height so clamps of different heights can share a layer. Omitted = inherit the layer's." },
         "layerId": { "type": "string" }
       }
@@ -427,6 +428,7 @@
         "name": { "type": "string" },
         "visible": { "type": "boolean" },
         "locked": { "type": "boolean" },
+        "grain": { "enum": ["length", "width"], "description": "On the shape that draws a part's outline: the wood grain runs along the part's longer side (length) or its shorter one (width). It is said of the part and not of the sheet, so it stays true when the part is turned. Nest lays it along the sheet's grain. Omitted = no grain direction." },
         "fixtureHeight": { "type": "number", "exclusiveMinimum": 0, "description": "Workholding only: this clamp's own height above the stock top, mm, overriding its fixture layer's height so clamps of different heights can share a layer. Omitted = inherit the layer's." },
         "layerId": { "type": "string" }
       }
@@ -446,6 +448,7 @@
         "name": { "type": "string" },
         "visible": { "type": "boolean" },
         "locked": { "type": "boolean" },
+        "grain": { "enum": ["length", "width"], "description": "On the shape that draws a part's outline: the wood grain runs along the part's longer side (length) or its shorter one (width). It is said of the part and not of the sheet, so it stays true when the part is turned. Nest lays it along the sheet's grain. Omitted = no grain direction." },
         "fixtureHeight": { "type": "number", "exclusiveMinimum": 0, "description": "Workholding only: this clamp's own height above the stock top, mm, overriding its fixture layer's height so clamps of different heights can share a layer. Omitted = inherit the layer's." },
         "layerId": { "type": "string" }
       }
@@ -467,6 +470,7 @@
         "name": { "type": "string" },
         "visible": { "type": "boolean" },
         "locked": { "type": "boolean" },
+        "grain": { "enum": ["length", "width"], "description": "On the shape that draws a part's outline: the wood grain runs along the part's longer side (length) or its shorter one (width). It is said of the part and not of the sheet, so it stays true when the part is turned. Nest lays it along the sheet's grain. Omitted = no grain direction." },
         "fixtureHeight": { "type": "number", "exclusiveMinimum": 0, "description": "Workholding only: this clamp's own height above the stock top, mm, overriding its fixture layer's height so clamps of different heights can share a layer. Omitted = inherit the layer's." },
         "layerId": { "type": "string" }
       }
@@ -503,6 +507,7 @@
         "name": { "type": "string" },
         "visible": { "type": "boolean" },
         "locked": { "type": "boolean" },
+        "grain": { "enum": ["length", "width"], "description": "On the shape that draws a part's outline: the wood grain runs along the part's longer side (length) or its shorter one (width). It is said of the part and not of the sheet, so it stays true when the part is turned. Nest lays it along the sheet's grain. Omitted = no grain direction." },
         "fixtureHeight": { "type": "number", "exclusiveMinimum": 0, "description": "Workholding only: this clamp's own height above the stock top, mm, overriding its fixture layer's height so clamps of different heights can share a layer. Omitted = inherit the layer's." },
         "layerId": { "type": "string" }
       }
@@ -541,6 +546,7 @@
         "name": { "type": "string" },
         "visible": { "type": "boolean" },
         "locked": { "type": "boolean" },
+        "grain": { "enum": ["length", "width"], "description": "On the shape that draws a part's outline: the wood grain runs along the part's longer side (length) or its shorter one (width). It is said of the part and not of the sheet, so it stays true when the part is turned. Nest lays it along the sheet's grain. Omitted = no grain direction." },
         "fixtureHeight": { "type": "number", "exclusiveMinimum": 0, "description": "Workholding only: this clamp's own height above the stock top, mm, overriding its fixture layer's height so clamps of different heights can share a layer. Omitted = inherit the layer's." },
         "layerId": { "type": "string" }
       }
@@ -594,6 +600,7 @@
         "name": { "type": "string" },
         "visible": { "type": "boolean" },
         "locked": { "type": "boolean" },
+        "grain": { "enum": ["length", "width"], "description": "On the shape that draws a part's outline: the wood grain runs along the part's longer side (length) or its shorter one (width). It is said of the part and not of the sheet, so it stays true when the part is turned. Nest lays it along the sheet's grain. Omitted = no grain direction." },
         "fixtureHeight": { "type": "number", "exclusiveMinimum": 0, "description": "Workholding only: this clamp's own height above the stock top, mm, overriding its fixture layer's height so clamps of different heights can share a layer. Omitted = inherit the layer's." },
         "layerId": { "type": "string" }
       }
@@ -615,6 +622,7 @@
         "name": { "type": "string" },
         "visible": { "type": "boolean" },
         "locked": { "type": "boolean" },
+        "grain": { "enum": ["length", "width"], "description": "On the shape that draws a part's outline: the wood grain runs along the part's longer side (length) or its shorter one (width). It is said of the part and not of the sheet, so it stays true when the part is turned. Nest lays it along the sheet's grain. Omitted = no grain direction." },
         "fixtureHeight": { "type": "number", "exclusiveMinimum": 0, "description": "Workholding only: this clamp's own height above the stock top, mm, overriding its fixture layer's height so clamps of different heights can share a layer. Omitted = inherit the layer's." },
         "layerId": { "type": "string" }
       }
@@ -636,6 +644,7 @@
         "name": { "type": "string" },
         "visible": { "type": "boolean" },
         "locked": { "type": "boolean" },
+        "grain": { "enum": ["length", "width"], "description": "On the shape that draws a part's outline: the wood grain runs along the part's longer side (length) or its shorter one (width). It is said of the part and not of the sheet, so it stays true when the part is turned. Nest lays it along the sheet's grain. Omitted = no grain direction." },
         "fixtureHeight": { "type": "number", "exclusiveMinimum": 0, "description": "Workholding only: this clamp's own height above the stock top, mm, overriding its fixture layer's height so clamps of different heights can share a layer. Omitted = inherit the layer's." },
         "layerId": { "type": "string" }
       }
@@ -661,6 +670,7 @@
         "name": { "type": "string" },
         "visible": { "type": "boolean" },
         "locked": { "type": "boolean" },
+        "grain": { "enum": ["length", "width"], "description": "On the shape that draws a part's outline: the wood grain runs along the part's longer side (length) or its shorter one (width). It is said of the part and not of the sheet, so it stays true when the part is turned. Nest lays it along the sheet's grain. Omitted = no grain direction." },
         "fixtureHeight": { "type": "number", "exclusiveMinimum": 0, "description": "Workholding only: this clamp's own height above the stock top, mm, overriding its fixture layer's height so clamps of different heights can share a layer. Omitted = inherit the layer's." },
         "layerId": { "type": "string" }
       }
@@ -688,6 +698,7 @@
         "name": { "type": "string" },
         "visible": { "type": "boolean" },
         "locked": { "type": "boolean" },
+        "grain": { "enum": ["length", "width"], "description": "On the shape that draws a part's outline: the wood grain runs along the part's longer side (length) or its shorter one (width). It is said of the part and not of the sheet, so it stays true when the part is turned. Nest lays it along the sheet's grain. Omitted = no grain direction." },
         "fixtureHeight": { "type": "number", "exclusiveMinimum": 0, "description": "Workholding only: this clamp's own height above the stock top, mm, overriding its fixture layer's height so clamps of different heights can share a layer. Omitted = inherit the layer's." },
         "layerId": { "type": "string" }
       }

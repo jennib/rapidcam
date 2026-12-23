@@ -152,6 +152,8 @@ export const ja: TranslationDictionary = {
     "fitViewTip": "デザイン全体が画面に収まるようにズーム",
     "zoomSelectionTip": "選択した図形にズーム",
     "dimensionsTip": "デザイン上の寸法の表示/非表示",
+    "partNotes": "パーツ名",
+    "partNotesTip": "図面上の各パーツの名前と木目の矢印の表示/非表示",
     "toolpathsTip": "工具がたどる経路の表示/非表示",
     "toolSwathTip": "各ツールパスを工具の幅で描き、削り取る帯全体が見えるようにします(タフティングでは糸1列の幅)。表示のみで、プログラムは変わりません。",
     "rotaryWrapHintTip": "ロータリー加工:平面の図面を円筒に巻き付けたときの位置を示す角度目盛り",
@@ -320,6 +322,7 @@ export const ja: TranslationDictionary = {
     "insert-block": "ブロックを挿入…",
     "nest-parts": "パーツを板材にネスティング…",
     "copy-cut-list": "カットリストをコピー",
+    "engrave-part-names": "パーツ名を彫刻",
     "trace-image": "輪郭をトレース…",
     "linear-pattern": "直線状パターン…",
     "circular-pattern": "円形パターン…",
@@ -2620,6 +2623,23 @@ export const ja: TranslationDictionary = {
     "marginHint": "クランプや荒れた工場エッジのために、各板材の周囲に空ける余白です。",
     "keepGrain": "木目の向きを保つ",
     "keepGrainHint": "パーツは 180° 回転できますが 90° は回転せず、木目は描いた向きのままです。",
+    "sheetGrain": "板材の木目",
+    "grainAcross": "左から右",
+    "grainUp": "下から上",
+    "grainNone": "木目なし",
+    "sheetGrainHint": {
+      "one": "{count} 個のパーツに木目の方向があり、板材の木目に沿って配置されます。",
+      "other": "{count} 個のパーツに木目の方向があり、板材の木目に沿って配置されます。"
+    },
+    "keepGrainRestHint": "木目の指定がないパーツ用です。180° 回転できますが、90° は回転しません。",
+    "leftOverOwnGrain": {
+      "one": "{count} 個のパーツは、木目が板材の木目と交差する向きでしか収まらないため、板材の外に置きました。板材またはパーツの木目を変えるか、より大きな板材を使ってください。",
+      "other": "{count} 個のパーツは、木目が板材の木目と交差する向きでしか収まらないため、板材の外に置きました。板材またはパーツの木目を変えるか、より大きな板材を使ってください。"
+    },
+    "leftOverSkewed": {
+      "one": "{count} 個のパーツは木目の方向がありますが、斜めに描かれていて板材に揃えられないため、板材の外に置きました。まっすぐに回転してから、もう一度ネスティングしてください。",
+      "other": "{count} 個のパーツは木目の方向がありますが、斜めに描かれていて板材に揃えられないため、板材の外に置きました。まっすぐに回転してから、もう一度ネスティングしてください。"
+    },
     "useHoles": "小さなパーツを切り抜きの中に置く",
     "useHolesHint": "大きな開口部の内側の端材を使います。周りの開口部より先に内側のパーツを切ってください。",
     "go": "ネスティング",
@@ -3110,6 +3130,24 @@ export const ja: TranslationDictionary = {
     "colLength": "長さ ({unit})",
     "colWidth": "幅 ({unit})",
     "colThickness": "厚さ ({unit})",
+    "colGrain": "木目の方向",
+    "grainLength": "長さ",
+    "grainWidth": "幅",
+    "grainAlongLength": "木目を長さ方向に",
+    "grainAlongWidth": "木目を幅方向に",
+    "grainNone": "木目の指定なし",
+    "grainNoneTip": "木目の指定なし。クリックすると長さ方向になります",
+    "grainLengthTip": "木目は長さ方向です。クリックすると幅方向になります",
+    "grainWidthTip": "木目は幅方向です。クリックすると指定なしになります",
+    "engrave": "パーツ名を彫刻",
+    "engraveTip": "各パーツの名前を文字としてパーツ上に追加し、パーツを切り抜く前に浅く彫るツールパスを作ります",
+    "labelled": {
+      "one": "{count} 個の名前を追加または更新し、彫刻用のツールパスを用意しました。",
+      "other": "{count} 個の名前を追加または更新し、彫刻用のツールパスを用意しました。"
+    },
+    "labelsUpToDate": "彫刻する名前はすでに最新です。",
+    "labelNoRoom": "彫刻する場所がありません: {names}。",
+    "labelNoLetters": "使えるフォントに次の名前の文字がありません: {names}。名前を変えるか、その文字を含むフォントを追加してください。",
     "colMaterial": "材料"
   },
   "generatorNotes": {

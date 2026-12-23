@@ -23,6 +23,9 @@ export interface ViewMenuCallbacks {
   is3DVisible: () => boolean;
   onToggleDimensions: () => void;
   areDimensionsVisible: () => boolean;
+  /** Each part's name and grain arrow on the canvas (view/partNotes.ts). */
+  onTogglePartNotes: () => void;
+  arePartNotesVisible: () => boolean;
   /** The job's cutter paths on the 2-D canvas (see camBackplotManager.ts). */
   onToggleToolpaths: () => void;
   areToolpathsVisible: () => boolean;
@@ -125,6 +128,16 @@ export class ViewMenu {
       },
       false,
       t("menu.dimensionsTip"),
+    );
+    this.item(
+      `${this.cb.arePartNotesVisible() ? "✓ " : "   "}${t("menu.partNotes")}`,
+      "",
+      () => {
+        this.close();
+        this.cb.onTogglePartNotes();
+      },
+      false,
+      t("menu.partNotesTip"),
     );
     const toolpathsOn = this.cb.areToolpathsVisible();
     this.item(
