@@ -317,6 +317,7 @@ export const zh: TranslationDictionary = {
     "save-block": "将块保存到库",
     "insert-block": "插入块…",
     "nest-parts": "将零件排版到板材…",
+    "copy-cut-list": "复制下料清单",
     "trace-image": "描摹轮廓…",
     "linear-pattern": "线性阵列…",
     "circular-pattern": "环形阵列…",
@@ -3076,6 +3077,38 @@ export const zh: TranslationDictionary = {
         }
       }
     }
+  },
+  "partNames": {
+    "frontWall": "前板",
+    "backWall": "后板",
+    "leftWall": "左板",
+    "rightWall": "右板",
+    "bottom": "底板",
+    "top": "顶板",
+    "lid": "盖板",
+    "leftSide": "左侧板",
+    "rightSide": "右侧板",
+    "shelf": "层板",
+    "plate": "平板",
+    "key": "测试片"
+  },
+  "parts": {
+    "title": "零件",
+    "titleTip": "零件是一个封闭轮廓及其内部的所有内容",
+    "unnamed": "零件 {n}",
+    "copyCutList": "复制下料清单",
+    "copyCutListTip": "复制名称、数量和尺寸，可直接粘贴到电子表格",
+    "copied": {
+      "one": "已复制下料清单：{count} 个零件。请粘贴到电子表格中。",
+      "other": "已复制下料清单：{count} 个零件。请粘贴到电子表格中。"
+    },
+    "copyFailed": "浏览器不允许复制。请点击图纸后重试。",
+    "colPart": "零件",
+    "colQty": "数量",
+    "colLength": "长度 ({unit})",
+    "colWidth": "宽度 ({unit})",
+    "colThickness": "厚度 ({unit})",
+    "colMaterial": "材料"
   },
   "generatorNotes": {
     "boxGrooves": "槽是约为厚度一半深的型腔，底板嵌入其中。",

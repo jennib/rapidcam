@@ -2430,6 +2430,8 @@ export class CADDocument {
       return;
     }
     replacement.selected = this.entities[idx].selected;
+    // A name someone gave it outlasts the rebuild; the generator's own is only a default.
+    replacement.name = this.entities[idx].name ?? replacement.name;
     this.entities[idx] = replacement;
   }
   /** Return the pattern that contains this entity (as source or instance), or null. */

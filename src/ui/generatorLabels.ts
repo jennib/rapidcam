@@ -8,6 +8,7 @@
 
 import { findGenerator, type Generator } from "../generators/index";
 import { pluginIdOf } from "../plugins/definition";
+import type { PartNamer } from "../generators/partNames";
 import type { NoteMessage, ParamSpec } from "../generators/sketch";
 import { t, tPlural } from "../i18n";
 
@@ -30,6 +31,10 @@ export function featureGeneratorName(generatorId: string): string {
   if (gen) return generatorName(gen);
   return pluginIdOf(generatorId) ?? generatorId;
 }
+
+/** A generated part's name in the reader's language (generators/partNames.ts). */
+export const partNameText: PartNamer = (label) =>
+  label.i18n ? tOr(label.i18n, label.text) : label.text;
 
 export function generatorDescription(g: Pick<Generator, "id" | "description">): string {
   return tOr(`generators.${g.id}.description`, g.description);

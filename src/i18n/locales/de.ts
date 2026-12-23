@@ -330,6 +330,7 @@ export const de: TranslationDictionary = {
     "save-block": "Block in der Bibliothek speichern",
     "insert-block": "Block einfügen…",
     "nest-parts": "Teile auf Platten verschachteln…",
+    "copy-cut-list": "Zuschnittliste kopieren",
     "trace-image": "Kontur nachzeichnen…",
     "linear-pattern": "Lineares Muster…",
     "circular-pattern": "Kreismuster…",
@@ -3156,6 +3157,38 @@ export const de: TranslationDictionary = {
         }
       }
     }
+  },
+  "partNames": {
+    "frontWall": "Vorderwand",
+    "backWall": "Rückwand",
+    "leftWall": "Linke Wand",
+    "rightWall": "Rechte Wand",
+    "bottom": "Boden",
+    "top": "Oberseite",
+    "lid": "Deckel",
+    "leftSide": "Linke Seite",
+    "rightSide": "Rechte Seite",
+    "shelf": "Einlegeboden",
+    "plate": "Platte",
+    "key": "Probestück"
+  },
+  "parts": {
+    "title": "Teile",
+    "titleTip": "Ein Teil ist eine geschlossene Kontur mit allem, was darin liegt",
+    "unnamed": "Teil {n}",
+    "copyCutList": "Zuschnittliste kopieren",
+    "copyCutListTip": "Kopiert Namen, Stückzahlen und Maße zum Einfügen in eine Tabelle",
+    "copied": {
+      "one": "Zuschnittliste kopiert: {count} Teil. In eine Tabelle einfügen.",
+      "other": "Zuschnittliste kopiert: {count} Teile. In eine Tabelle einfügen."
+    },
+    "copyFailed": "Der Browser hat das Kopieren nicht erlaubt. In die Zeichnung klicken und erneut versuchen.",
+    "colPart": "Teil",
+    "colQty": "Stück",
+    "colLength": "Länge ({unit})",
+    "colWidth": "Breite ({unit})",
+    "colThickness": "Dicke ({unit})",
+    "colMaterial": "Material"
   },
   "generatorNotes": {
     "boxGrooves": "Die Nuten sind Taschen von etwa Materialstärke/2 Tiefe; die Bodenplatte wird in sie eingesetzt.",

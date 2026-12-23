@@ -390,6 +390,9 @@ Each entity is an object tagged by `type`. Common optional fields:
 - `layerId` (default `"layer-0"`).
 - `name` — a custom label shown in the design tree. Omit it and the tree derives
   a description from the geometry (`Circle ⌀35.00 mm`); it has no effect on output.
+  On the shape that draws a part's outline it is also the part's name, in the
+  Parts list and the cut list. When several lines draw the outline, put the same
+  name on each of them.
 - `visible` (default true) — `false` hides the entity on the canvas; it stops
   being pickable and snappable, and it **is excluded from CAM output**, exactly
   as geometry on a hidden layer is. If it isn't on screen, it isn't in the

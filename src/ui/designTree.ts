@@ -1,7 +1,7 @@
 /**
  * Left flyout Design Tree (object list): a hierarchical, live view of
- * everything in the document — layers, feature groups, entities, dimensions
- * and constraints — with per-object visibility, locking and naming.
+ * everything in the document — parts, layers, feature groups, entities,
+ * dimensions and constraints — with per-object visibility, locking and naming.
  *
  * The panel is a *view* of the document, never a second copy of it: every row
  * reads its state from the model on each rebuild, and every control mutates
@@ -14,7 +14,7 @@
  * rows. A closed panel marks itself dirty and rebuilds when it reopens.
  */
 
-import { formatAngle, formatLengthWithUnit } from "../core/units";
+import { formatAngle, formatLength, formatLengthWithUnit } from "../core/units";
 import { onLocaleChange, t, tPlural } from "../i18n";
 import { withMod } from "../shell/platformKeys";
 import {
@@ -25,6 +25,8 @@ import {
   saveBlock,
 } from "../model/blockLibrary";
 import { blockSubtreeEntityIds, childGroupsOf } from "../model/blockTree";
+import { nameParts, type PartRow } from "../cam/parts";
+import { copyCutList, partRowName, partRows } from "./cutList";
 import { describeDimension } from "./dimensionLabels";
 import { constraintLabel } from "./modelLabels";
 
@@ -128,6 +130,12 @@ export class DesignTreePanel {
    * doesn't yank the input out from under the caret.
    */
   private editing: string | null = null;
+  /** What has been typed in it so far, for the redrawn row to carry on with. */
+  private draft: string | null = null;
+  /** The rows are being taken down, so a blur is the redraw's and not the user's. */
+  private clearing = false;
+  /** The last selection was made in the Parts list: leave the panel scrolled there. */
+  private keepScroll = false;
   /** Selection key at the last rebuild, so we only auto-scroll on a real change. */
   private lastSelectionKey = "";
   /** Entity id → short label ("Line 2"), rebuilt each pass. See {@link shortLabels}. */
@@ -304,7 +312,11 @@ export class DesignTreePanel {
 
   private rebuild(): void {
     this.dirty = false;
+    // Chrome blurs a focused box as it comes off the page. A double-click selects
+    // the row first, so without this every rename ended here, before a letter.
+    this.clearing = true;
     this.bodyEl.innerHTML = "";
+    this.clearing = false;
     this.rowOrder = [];
 
     const drawable = this.doc.entities.filter((e) => e.id !== ORIGIN_ENTITY_ID);
@@ -313,6 +325,12 @@ export class DesignTreePanel {
     // point a constraint holds means resolving its entity, and a sketch can
     // carry far more constraints than entities.
     this.byId = new Map(this.doc.entities.map((e) => [e.id, e]));
+
+    // First, where Fusion and SolidWorks list bodies: the parts are what is
+    // being made, and the layers below are how they are drawn. A part is a flat
+    // piece of a sheet, so a wrapped or a tufted job has none.
+    const parts = this.doc.isRotary || this.doc.isTufting ? [] : partRows(this.doc);
+    if (parts.length > 0) this.bodyEl.appendChild(this.partsNode(parts));
 
     for (const layer of this.doc.layers) {
       const layerEnts = drawable.filter((e) => e.layerId === layer.id);
@@ -462,10 +480,92 @@ export class DesignTreePanel {
     ].join(",");
     if (key === this.lastSelectionKey) return;
     this.lastSelectionKey = key;
-    this.bodyEl.querySelector(".tree-row.selected")?.scrollIntoView({ block: "nearest" });
+    const inParts = this.keepScroll;
+    this.keepScroll = false;
+    if (inParts) return;
+    this.bodyEl
+      .querySelector(".tree-row.selected:not(.tree-part-row)")
+      ?.scrollIntoView({ block: "nearest" });
   }
 
   // --- node builders --------------------------------------------------------
+
+  /** The Parts folder: one row for each different part, and the cut list to copy. */
+  private partsNode(rows: PartRow[]): HTMLElement {
+    const folder = this.folderNode({
+      id: "section:parts",
+      title: t("parts.title"),
+      count: rows.reduce((n, r) => n + r.parts.length, 0),
+      badge: "▭",
+      labelTitle: t("parts.titleTip"),
+    });
+    for (const row of rows) folder.childrenEl.appendChild(this.partNode(row));
+
+    const copy = document.createElement("button");
+    copy.className = "tree-cut-list-btn";
+    copy.textContent = t("parts.copyCutList");
+    copy.title = t("parts.copyCutListTip");
+    copy.addEventListener("click", () => void copyCutList(this.doc));
+    folder.childrenEl.appendChild(copy);
+    return folder.nodeEl;
+  }
+
+  /** `Shelf  ×3   600 × 300`: click to select them all, double-click to rename. */
+  private partNode(part: PartRow): HTMLElement {
+    const members = part.parts
+      .flatMap((p) => p.entityIds)
+      .map((id) => this.byId.get(id))
+      .filter((e): e is Entity => e !== undefined && this.isDrawn(e));
+
+    const row = document.createElement("div");
+    row.className = "tree-row tree-part-row";
+    row.classList.toggle("selected", members.length > 0 && members.every((e) => e.selected));
+
+    const label = document.createElement("div");
+    label.className = "tree-label-group";
+
+    const text = document.createElement("span");
+    text.className = "tree-label";
+    text.textContent = partRowName(part);
+    if (part.name) text.classList.add("named");
+    label.appendChild(text);
+
+    if (part.parts.length > 1) {
+      const count = document.createElement("span");
+      count.className = "tree-count";
+      count.textContent = `×${part.parts.length}`;
+      label.appendChild(count);
+    }
+
+    const unit = this.doc.displayUnit;
+    const plain = (mm: number): string => String(Number(formatLength(mm, unit)));
+    const size = document.createElement("span");
+    size.className = "tree-part-size";
+    size.textContent = `${plain(part.length)} × ${plain(part.width)}`;
+    label.appendChild(size);
+    label.title = `${partRowName(part)}: ${size.textContent} ${unit}\n${t("designTree.selectRenameTip")}`;
+
+    this.wireRename(
+      text,
+      part.name ?? "",
+      `part:${part.key}`,
+      (name) => {
+        this.pushHistory();
+        nameParts(this.doc, part.parts, name);
+        this.doc.emitChange();
+      },
+      part.name ? undefined : partRowName(part),
+    );
+
+    label.addEventListener("click", (ev) => {
+      this.keepScroll = true;
+      this.selectBlock(members, ev);
+    });
+    row.addEventListener("mouseenter", () => this.onHoverEntity(part.parts[0].outlineIds[0]));
+    row.addEventListener("mouseleave", () => this.onHoverEntity(null));
+    row.appendChild(label);
+    return row;
+  }
 
   private folderNode(opts: {
     id: string;
@@ -1145,7 +1245,7 @@ export class DesignTreePanel {
       const input = document.createElement("input");
       input.type = "text";
       input.className = "tree-rename-input";
-      input.value = current;
+      input.value = this.draft ?? current;
       if (placeholder) input.placeholder = placeholder;
 
       let done = false;
@@ -1153,12 +1253,18 @@ export class DesignTreePanel {
         if (done) return;
         done = true;
         this.editing = null;
+        this.draft = null;
         const value = input.value.trim();
         if (save && value !== current) commit(value);
         else this.refresh();
       };
 
-      input.addEventListener("blur", () => finish(true));
+      input.addEventListener("input", () => {
+        this.draft = input.value;
+      });
+      input.addEventListener("blur", () => {
+        if (!this.clearing) finish(true);
+      });
       input.addEventListener("keydown", (ev) => {
         ev.stopPropagation(); // the canvas owns single-key shortcuts otherwise
         if (ev.key === "Enter") finish(true);
@@ -1168,7 +1274,7 @@ export class DesignTreePanel {
       // lets the next one restore it (see `resume`).
       text.replaceWith(input);
       input.focus();
-      input.select();
+      if (this.draft === null) input.select();
     };
 
     text.addEventListener("dblclick", (ev) => {

@@ -393,14 +393,16 @@ export abstract class Entity {
    * which is how a ninth field reaches seven shapes and silently misses the
    * eighth (the same reason `EntitySnapshotCommon` was factored out).
    *
-   * `name`, `visible` and `locked` are deliberately NOT copied — that is the
-   * long-standing behaviour of every `duplicate()`, preserved here rather than
-   * quietly changed. It is arguably wrong for `visible`/`locked` (a copy of a
-   * hidden entity comes back visible), but that is its own decision.
+   * `name` goes along: a second shelf is still a shelf, and the list of parts
+   * counts parts by name (cam/parts.ts). `visible` and `locked` are deliberately
+   * NOT copied — that is the long-standing behaviour of every `duplicate()`,
+   * preserved here rather than quietly changed. It is arguably wrong (a copy of
+   * a hidden entity comes back visible), but that is its own decision.
    */
   protected copyCommonTo(e: Entity): void {
     e.isConstruction = this.isConstruction;
     e.layerId = this.layerId;
+    if (this.name) e.name = this.name;
     if (this.fixtureHeight !== undefined) e.fixtureHeight = this.fixtureHeight;
   }
 
@@ -3420,4 +3422,16 @@ export class PointEntity extends Entity {
   override setPoint(key: string, v: Vec2): void {
     if (key === "p") this.pos = { ...v };
   }
+}
+
+/**
+ * The name at least half of these shapes carry: what an outline drawn as several
+ * lines is called. One line with a label of its own does not speak for the rest.
+ */
+export function commonName(entities: readonly Entity[]): string | undefined {
+  const count = new Map<string, number>();
+  for (const e of entities) if (e.name) count.set(e.name, (count.get(e.name) ?? 0) + 1);
+  let best: string | undefined;
+  for (const [name, n] of count) if (best === undefined || n > count.get(best)!) best = name;
+  return best !== undefined && count.get(best)! * 2 >= entities.length ? best : undefined;
 }

@@ -318,6 +318,7 @@ export const en = {
     "save-block": "Save Block to Library",
     "insert-block": "Insert Block…",
     "nest-parts": "Nest Parts on Sheets…",
+    "copy-cut-list": "Copy Cut List",
     "trace-image": "Trace Outline…",
     "linear-pattern": "Linear Pattern…",
     "circular-pattern": "Circular Pattern…",
@@ -3143,6 +3144,38 @@ export const en = {
         }
       }
     }
+  },
+  "partNames": {
+    "frontWall": "Front wall",
+    "backWall": "Back wall",
+    "leftWall": "Left wall",
+    "rightWall": "Right wall",
+    "bottom": "Bottom",
+    "top": "Top",
+    "lid": "Lid",
+    "leftSide": "Left side",
+    "rightSide": "Right side",
+    "shelf": "Shelf",
+    "plate": "Plate",
+    "key": "Test key"
+  },
+  "parts": {
+    "title": "Parts",
+    "titleTip": "A part is a closed outline and everything inside it",
+    "unnamed": "Part {n}",
+    "copyCutList": "Copy cut list",
+    "copyCutListTip": "Copy the names, counts and sizes, ready to paste into a spreadsheet",
+    "copied": {
+      "one": "Cut list copied: {count} part. Paste it into a spreadsheet.",
+      "other": "Cut list copied: {count} parts. Paste it into a spreadsheet."
+    },
+    "copyFailed": "The browser would not let RapidCAM copy. Click on the drawing and try again.",
+    "colPart": "Part",
+    "colQty": "Qty",
+    "colLength": "Length ({unit})",
+    "colWidth": "Width ({unit})",
+    "colThickness": "Thickness ({unit})",
+    "colMaterial": "Material"
   },
   "generatorNotes": {
     "boxGrooves": "Grooves are pockets ≈ thickness/2 deep; the bottom panel drops into them.",

@@ -97,7 +97,8 @@
           "radius": 8,
           "id": "ent-def-boss",
           "isConstruction": false,
-          "layerId": "layer-feet"
+          "layerId": "layer-feet",
+          "name": "Foot boss"
         },
         {
           "type": "circle",
@@ -108,7 +109,8 @@
           "radius": 3.25,
           "id": "ent-def-bore",
           "isConstruction": false,
-          "layerId": "layer-feet"
+          "layerId": "layer-feet",
+          "name": "Foot bore"
         },
         {
           "type": "circle",
@@ -119,7 +121,8 @@
           "radius": 2,
           "id": "ent-def-dowel",
           "isConstruction": false,
-          "layerId": "layer-feet"
+          "layerId": "layer-feet",
+          "name": "Anti-rotation dowel"
         }
       ]
     }

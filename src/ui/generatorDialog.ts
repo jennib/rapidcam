@@ -42,7 +42,7 @@ import { t } from "../i18n";
 import { builtinContext, type CADDocument, type FeatureInstance } from "../model/document";
 import { varMap } from "../model/variables";
 import type { PreviewShape } from "../view/overlay";
-import { choiceLabel, generatorName, noteText, paramLabel } from "./generatorLabels";
+import { choiceLabel, generatorName, noteText, paramLabel, partNameText } from "./generatorLabels";
 import { StorageKeys } from "../core/storageKeys";
 import { makeDialogDraggable, restoreDialogPosition } from "./dialogDrag";
 import { registerModal } from "./modal";
@@ -707,7 +707,11 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
           .map((op) => op.id),
       );
       measure(`generator:update:${gen.id}`, () =>
-        regenerateFeature(doc, editing.id, params, { flatten: opts.flatten, paramExprs }),
+        regenerateFeature(doc, editing.id, params, {
+          flatten: opts.flatten,
+          paramExprs,
+          partName: partNameText,
+        }),
       );
       for (const op of doc.operations) {
         if (hadGeometry.has(op.id) && op.entityIds.length === 0 && !(op.regions?.length ?? 0)) {
@@ -724,6 +728,7 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
           // The toolpaths cut with your tools (cam/toolPick.ts).
           library: createOps ? loadLibrary() : undefined,
           kerfWidth,
+          partName: partNameText,
         }),
       );
       // A toolpath nothing in the library fits keeps the generator's own cutter.

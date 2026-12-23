@@ -154,6 +154,7 @@ describe("Edit menu — as it stands", () => {
       ["Hexagonal Pattern…", ""],
       ["Regenerate Patterns", "Ctrl+Shift+P"],
       ["Nest Parts on Sheets…", ""],
+      ["Copy Cut List", ""],
       ["Edit Feature…", ""],
     ]);
   });
@@ -193,6 +194,7 @@ describe("Edit menu — as it stands", () => {
       "hex-pattern",
       "regenerate-patterns",
       "nest-parts",
+      "copy-cut-list",
       "edit-feature",
     ]);
     expect(openEditMenu(ctx).rows).toHaveLength(expected.length);
