@@ -7,7 +7,7 @@ import {
   groupLinesIntoClosedChains,
   pointInPolygon,
 } from "../../../../cam/loops";
-import { profileHoleFinding } from "../../../../cam/lint";
+import { outlineGapFinding, profileHoleFinding } from "../../../../cam/lint";
 import { checkOpMachinability, regionReach } from "../../../../cam/machinability";
 import { interiorPoint, regionAtPoint } from "../../../../cam/regions";
 import { textToContours } from "../../../../cam/textOutlines";
@@ -352,7 +352,9 @@ export function buildGeometrySection(
     // commonest first mistake, and it is said here, beside the list, before Apply: the same finding
     // export would raise as an error, so the two cannot disagree.
     const hole = shape.type === "profile" && shape.side === "outside" ? profileHoleFinding(doc, probe) : null;
-    const findings = hole ? [hole] : checkOpMachinability(doc, probe);
+    // An outline with a gap too small to see is not a shape to the cutter: same reason, same place.
+    const first = hole ?? outlineGapFinding(doc, probe);
+    const findings = first ? [first] : checkOpMachinability(doc, probe);
     if (findings.length === 0) {
       reachWarn.style.display = "none";
       return;

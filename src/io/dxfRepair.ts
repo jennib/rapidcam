@@ -26,13 +26,17 @@
  */
 
 import type { Vec2 } from "../core/vec2";
+import { type Constraint, makeConstraint } from "../model/constraints";
 import {
   type Entity,
   LineEntity,
   CircleEntity,
   ArcEntity,
   PolylineEntity,
+  BezierEntity,
+  PolyBezierEntity,
 } from "../model/entities";
+import { nodeKey } from "../model/polyBezier";
 
 /** Endpoints closer than this (mm) are treated as the same point when welding. */
 export const DEFAULT_WELD_TOLERANCE = 0.05;
@@ -136,6 +140,8 @@ function dupeKey(e: Entity): string | null {
 interface WeldNode {
   owner: Entity;
   pos: Vec2;
+  /** The point's DOF key on `owner`, for a constraint to name it by. */
+  key: string;
   /** Undefined = immovable anchor (an arc endpoint keeps arcs exact). */
   set?: (p: Vec2) => void;
 }
@@ -161,6 +167,7 @@ function weldNodes(entities: Entity[]): WeldNode[] {
       nodes.push({
         owner: e,
         pos: e.a,
+        key: "a",
         set: (p) => {
           e.a = { ...p };
         },
@@ -168,19 +175,21 @@ function weldNodes(entities: Entity[]): WeldNode[] {
       nodes.push({
         owner: e,
         pos: e.b,
+        key: "b",
         set: (p) => {
           e.b = { ...p };
         },
       });
     } else if (e instanceof ArcEntity) {
       const [a, b] = arcEndpoints(e);
-      nodes.push({ owner: e, pos: a });
-      nodes.push({ owner: e, pos: b });
+      nodes.push({ owner: e, pos: a, key: "start" });
+      nodes.push({ owner: e, pos: b, key: "end" });
     } else if (e instanceof PolylineEntity && !e.closed && e.points.length >= 2) {
       const last = e.points.length - 1;
       nodes.push({
         owner: e,
         pos: e.points[0],
+        key: `v${e.vertexIds[0]}`,
         set: (p) => {
           e.points[0] = { ...p };
         },
@@ -188,6 +197,7 @@ function weldNodes(entities: Entity[]): WeldNode[] {
       nodes.push({
         owner: e,
         pos: e.points[last],
+        key: `v${e.vertexIds[last]}`,
         set: (p) => {
           e.points[last] = { ...p };
         },
@@ -331,6 +341,49 @@ export function repairImportedEntities(
   }
 
   return { entities: result, report };
+}
+
+/** The loose ends of cubics: joined by {@link joinImportedCorners}, never moved by a repair. */
+function cubicEnds(entities: Entity[]): WeldNode[] {
+  return entities.flatMap((e): WeldNode[] => {
+    if (e instanceof BezierEntity)
+      return [
+        { owner: e, pos: e.p0, key: "p0" },
+        { owner: e, pos: e.p3, key: "p3" },
+      ];
+    if (e instanceof PolyBezierEntity && !e.closed && e.nodes.length >= 2) {
+      const [a, b] = [e.nodes[0], e.nodes[e.nodes.length - 1]];
+      return [
+        { owner: e, pos: a.pos, key: nodeKey(a.id) },
+        { owner: e, pos: b.pos, key: nodeKey(b.id) },
+      ];
+    }
+    return [];
+  });
+}
+
+/**
+ * Coincident constraints for every corner where imported curves already meet.
+ *
+ * A DXF outline (or an SVG path with an arc in it) is separate lines that happen to end at the same place. Nothing
+ * held them there, so the first dimension moved one line and left its
+ * neighbours behind: a 0.15 mm gap nobody can see, an outline that is no longer
+ * closed, and a Profile (outside) that then ran INSIDE the part. Lines drawn in
+ * the app are joined as they are drawn; these are the same joins for lines that
+ * arrive already drawn.
+ *
+ * Only ends the CAM side already reads as one point are joined. A gap the user
+ * chose to keep is left a gap (`outline-gap` in pre-flight names it).
+ */
+export function joinImportedCorners(entities: Entity[]): Constraint[] {
+  const nodes = [...weldNodes(entities), ...cubicEnds(entities)];
+  const out: Constraint[] = [];
+  const ref = (i: number) => ({ entityId: nodes[i].owner.id, key: nodes[i].key });
+  for (const [first, ...rest] of clusterEndpoints(nodes, GAP_CHAIN_EPS)) {
+    for (const i of rest)
+      out.push(makeConstraint("coincident", { points: [ref(first), ref(i)] }));
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------

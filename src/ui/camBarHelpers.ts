@@ -4,7 +4,7 @@
  * be unit-tested and reasoned about independently of the dialog UI.
  */
 
-import { collectClosedLoops } from "../cam/loops";
+import { chainOpenCurvesIntoLoops, collectClosedLoops } from "../cam/loops";
 import { interiorPoint, resolveRegion, seedsFromEntityIds } from "../cam/regions";
 import { reliefImageIds } from "../cam/reliefOps";
 import type { CAMOperation, CAMOpType, ProfileSide, RegionRef } from "../cam/types";
@@ -134,7 +134,7 @@ export function autoName(combo: OpCombo, doc: CADDocument): string {
 /** The toolpath types a tufting machine has. */
 const TUFT_COMBOS: readonly OpCombo[] = ["tuft-line", "tuft-fill"];
 
-/** An open curve — a line the gun can follow but not a shape it can fill. */
+/** An open curve on its own: a line to follow, not a shape with an inside. */
 function isOpenCurve(e: Entity): boolean {
   return (
     e instanceof LineEntity ||
@@ -146,11 +146,27 @@ function isOpenCurve(e: Entity): boolean {
 }
 
 /**
+ * Whether `picked` is nothing but open lines. Four lines that meet at their
+ * corners are a closed shape, however they were drawn, and most DXF outlines
+ * arrive that way: starting those on the line cut half a bit's width into the
+ * part.
+ */
+function onlyOpenLines(picked: readonly Entity[]): boolean {
+  return (
+    picked.length > 0 &&
+    picked.every(isOpenCurve) &&
+    chainOpenCurvesIntoLoops(picked).loops.length === 0
+  );
+}
+
+/**
  * The op-type a freshly opened toolpath dialog should start on:
  * - editing an existing op → its own type;
  * - a new op in a tufting doc → a fill, unless everything picked is an open
  *   line, which can only be followed;
  * - a new op in a laser doc → a beam-capable type (profile/engrave);
+ * - a new mill op on nothing but open lines → on the line; lines that make a
+ *   closed shape between them are that shape, not open lines;
  * - a new op whose selection includes a raster image → **Engrave** (laser) or
  *   **3-D Relief** (mill), because an image can only be engraved. Any other default
  *   would let the geometry list strip the image as "invalid for profile", leaving
@@ -167,7 +183,7 @@ export function defaultCombo(
   // carried over from another machine kind opens as one of them.
   if (doc.isTufting) {
     if (TUFT_COMBOS.includes(combo)) return combo;
-    return preSelected.length > 0 && preSelected.every(isOpenCurve) ? "tuft-line" : "tuft-fill";
+    return onlyOpenLines(preSelected) ? "tuft-line" : "tuft-fill";
   }
   if (TUFT_COMBOS.includes(combo)) combo = isLaser ? "engrave" : "profile-outside";
   // Laser has no spindle/Z ops; keep only beam-capable types.
@@ -180,9 +196,8 @@ export function defaultCombo(
   )
     combo = "profile-outside";
   // A new mill op on nothing but open lines starts ON the line: outside and
-  // inside need a closed shape and would skip every one of them.
-  if (!existing && !isLaser && preSelected.length > 0 && preSelected.every(isOpenCurve))
-    combo = "profile-on";
+  // inside need a closed shape.
+  if (!existing && !isLaser && onlyOpenLines(preSelected)) combo = "profile-on";
   // A new op on an image starts as the merged relief job (mill) or engrave (laser).
   if (!existing && preSelected.some((e) => e instanceof RasterImageEntity)) {
     combo = isLaser ? "engrave" : "relief";

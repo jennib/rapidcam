@@ -685,3 +685,141 @@ export function chainOpenCurvesIntoLoops(entities: Iterable<Entity>): {
     leftover: [...bySeg.entries()].filter(([s]) => !used.has(s)).map(([, e]) => e),
   };
 }
+
+/** An outline that misses being closed by a small gap. See {@link nearlyClosedOutlines}. */
+export interface NearlyClosedOutline {
+  /** The curves on either side of its gaps. */
+  gapIds: string[];
+  /** Its widest gap, mm. */
+  gap: number;
+}
+
+/** A run of open curves that meet end to end, walked from one loose end to the other. */
+interface OpenRun {
+  pts: Vec2[];
+  /** The curve at the start, and the one at the end. */
+  ids: [string, string];
+  length: number;
+}
+
+/** The unbranched open runs in `segs`. One with a junction in it has no two ends to speak of. */
+function openRunsOf(segs: OpenSeg[]): OpenRun[] {
+  const g = buildSegGraph(segs);
+  const runs: OpenRun[] = [];
+  for (const part of componentsOf(g)) {
+    if (part.junction || part.segs.length !== part.nodes - 1) continue;
+    const loose = (n: number) => g.adj[n].length === 1;
+    const first = part.segs.find((s) => {
+      const e = g.ends.get(s)!;
+      return loose(e.a) || loose(e.b);
+    });
+    if (!first) continue;
+    const e0 = g.ends.get(first)!;
+    let node = loose(e0.a) ? e0.a : e0.b;
+    let last = first;
+    const pts: Vec2[] = [];
+    for (let seg: OpenSeg | undefined = first; seg; ) {
+      const here: OpenSeg = seg;
+      const e = g.ends.get(here)!;
+      const forward = e.a === node;
+      pts.push(...(forward ? here.pts : [...here.pts].reverse()));
+      last = here;
+      node = forward ? e.b : e.a;
+      seg = g.adj[node].find((x) => x.seg !== here)?.seg;
+    }
+    let length = 0;
+    for (let i = 1; i < pts.length; i++)
+      length += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    runs.push({ pts, ids: [first.id, last.id], length });
+  }
+  return runs;
+}
+
+/**
+ * Outlines among `entities` that would be closed shapes but for gaps of at most
+ * `maxGap` mm.
+ *
+ * To the cutter these are open lines, and an open line has no inside or outside.
+ * On screen they are closed shapes. That difference is worth naming, because a
+ * 0.15 mm gap is invisible and moves the cut a whole bit's width.
+ *
+ * Runs that already meet are followed end to end first; only their loose ends
+ * can be a gap's two sides, nearest pair first. The result has to look like a
+ * shape with a gap in it rather than lines that happen to run near each other:
+ * two hatch lines 3 mm apart also have ends 3 mm apart, so the gap must be small
+ * beside the width of what it would close.
+ */
+export function nearlyClosedOutlines(
+  entities: Iterable<Entity>,
+  maxGap: number,
+): NearlyClosedOutline[] {
+  const segs = chainOpenCurvesIntoLoops(entities)
+    .leftover.map(openSegOf)
+    .filter((s): s is OpenSeg => s !== null);
+  if (segs.length === 0) return [];
+  const runs = openRunsOf(segs);
+
+  // Pair the loose ends, nearest first. End 2r is run r's start, 2r+1 its end.
+  const ends = runs.flatMap((r, i) => [
+    { n: 2 * i, p: r.pts[0] },
+    { n: 2 * i + 1, p: r.pts[r.pts.length - 1] },
+  ]);
+  ends.sort((a, b) => a.p.x - b.p.x);
+  const pairs: { a: number; b: number; d: number }[] = [];
+  for (let i = 0; i < ends.length; i++) {
+    for (let j = i + 1; j < ends.length && ends[j].p.x - ends[i].p.x <= maxGap; j++) {
+      const a = ends[i];
+      const b = ends[j];
+      const d = Math.hypot(a.p.x - b.p.x, a.p.y - b.p.y);
+      if (d > maxGap) continue;
+      // A short line's own two ends are near each other because it is short.
+      if (a.n >> 1 === b.n >> 1 && runs[a.n >> 1].length < 4 * d) continue;
+      pairs.push({ a: a.n, b: b.n, d });
+    }
+  }
+  pairs.sort((x, y) => x.d - y.d);
+  const mate = new Map<number, { to: number; d: number }>();
+  for (const { a, b, d } of pairs) {
+    if (mate.has(a) || mate.has(b)) continue;
+    mate.set(a, { to: b, d });
+    mate.set(b, { to: a, d });
+  }
+
+  const out: NearlyClosedOutline[] = [];
+  const seen = new Set<number>();
+  for (let r = 0; r < runs.length; r++) {
+    if (seen.has(r)) continue;
+    const verts: Vec2[] = [];
+    const gapIds = new Set<string>();
+    let gap = 0;
+    let closed = false;
+    // `at` is the end a run is entered by; it is left by the other one. Mates are
+    // pairs, so the walk either gets back to where it began or runs out of mates.
+    for (let at = 2 * r; ; ) {
+      const run = at >> 1;
+      seen.add(run);
+      verts.push(...(at % 2 === 0 ? runs[run].pts : [...runs[run].pts].reverse()));
+      const exit = at ^ 1;
+      const next = mate.get(exit);
+      if (!next) break;
+      gap = Math.max(gap, next.d);
+      gapIds.add(runs[run].ids[exit % 2]);
+      gapIds.add(runs[next.to >> 1].ids[next.to % 2]);
+      at = next.to;
+      closed = at === 2 * r;
+      if (closed || seen.has(at >> 1)) break;
+    }
+    if (!closed) continue;
+    let area = 0;
+    let perimeter = 0;
+    for (let i = 0; i < verts.length; i++) {
+      const p = verts[i];
+      const q = verts[(i + 1) % verts.length];
+      area += (p.x * q.y - q.x * p.y) / 2;
+      perimeter += Math.hypot(q.x - p.x, q.y - p.y);
+    }
+    const width = perimeter > 0 ? (2 * Math.abs(area)) / perimeter : 0;
+    if (gap * 4 <= width) out.push({ gapIds: [...gapIds], gap });
+  }
+  return out;
+}

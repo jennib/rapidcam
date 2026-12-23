@@ -1093,6 +1093,7 @@ export const de: TranslationDictionary = {
     "exprValue": "= {value}",
     "fromProject": "= {value} (Projekteinstellungen)",
     "lostGeometry": "„{name}“ hat seine Geometrie verloren — weisen Sie sie neu zu oder löschen Sie sie.",
+    "cantRead": "„{text}“ ist für {label} nicht lesbar. Geben Sie eine Größe ein, z. B. 200 oder 8in, oder eine Formel, z. B. stock * 2.",
     "toolNotInLibrary": "Kein Werkzeug in Ihrer Bibliothek passt, daher verwenden diese Werkzeugwege einen Fräser in der Größe des Generators: {list}. Fügen Sie Ihrer Bibliothek ein passendes Werkzeug hinzu oder wählen Sie eines im Werkzeugweg.",
     "laserNoKerf": "Keine Schnittfugenbreite angegeben, daher macht die Breite des Strahls jede Verbindung locker. Schneiden Sie ein Testquadrat, messen Sie, wie viel kleiner als gezeichnet es geworden ist, und geben Sie diesen Wert hier ein.",
     "laserNoKerfToolpath": "Der Werkzeugweg, der dieses Teil schneidet, hat keine Schnittfugenbreite, daher macht die Breite des Strahls jede Verbindung locker. Stellen Sie die Schnittfugenbreite in diesem Werkzeugweg ein.",
@@ -2720,20 +2721,20 @@ export const de: TranslationDictionary = {
       "other": "{count} Platten"
     },
     "leftOver": {
-      "one": "{count} Teil ist größer als die Platte und blieb, wo es war.",
-      "other": "{count} Teile sind größer als die Platte und blieben, wo sie waren."
+      "one": "{count} Teil ist größer als die Platte und liegt jetzt neben den Platten.",
+      "other": "{count} Teile sind größer als die Platte und liegen jetzt neben den Platten."
     },
     "removedLinks": {
       "one": "{count} Abhängigkeit oder Bemaßung zwischen Teilen entfernt.",
       "other": "{count} Abhängigkeiten und Bemaßungen zwischen Teilen entfernt."
     },
     "leftOverGrain": {
-      "one": "{count} Teil passt nur um 90° gedreht auf die Platte, was „Faserrichtung beibehalten“ verbietet, daher blieb es, wo es war. Deaktivieren Sie „Faserrichtung beibehalten“, damit es drehen darf.",
-      "other": "{count} Teile passen nur um 90° gedreht auf die Platte, was „Faserrichtung beibehalten“ verbietet, daher blieben sie, wo sie waren. Deaktivieren Sie „Faserrichtung beibehalten“, damit sie drehen dürfen."
+      "one": "{count} Teil passt nur um 90° gedreht auf die Platte, was „Faserrichtung beibehalten“ verbietet, daher liegt es jetzt neben den Platten. Deaktivieren Sie „Faserrichtung beibehalten“ und verschachteln Sie erneut, damit es drehen darf.",
+      "other": "{count} Teile passen nur um 90° gedreht auf die Platte, was „Faserrichtung beibehalten“ verbietet, daher liegen sie jetzt neben den Platten. Deaktivieren Sie „Faserrichtung beibehalten“ und verschachteln Sie erneut, damit sie drehen dürfen."
     },
     "leftOverPattern": {
-      "one": "{count} Teil passt nur um 90° gedreht auf die Platte, und ein Muster darauf (mit Abstand oder sechseckig) kann sich nicht mitdrehen, daher blieb es, wo es war.",
-      "other": "{count} Teile passen nur um 90° gedreht auf die Platte, und ein Muster darauf (mit Abstand oder sechseckig) kann sich nicht mitdrehen, daher blieben sie, wo sie waren."
+      "one": "{count} Teil passt nur um 90° gedreht auf die Platte, und ein Muster darauf (mit Abstand oder sechseckig) kann sich nicht mitdrehen, daher liegt es jetzt neben den Platten.",
+      "other": "{count} Teile passen nur um 90° gedreht auf die Platte, und ein Muster darauf (mit Abstand oder sechseckig) kann sich nicht mitdrehen, daher liegen sie jetzt neben den Platten."
     },
     "removedPatterns": {
       "one": "{count} Muster konnte nicht mit seinen Teilen verschoben werden; seine Kopien sind jetzt einfache Formen. Nichts wurde gelöscht.",
@@ -3691,6 +3692,14 @@ export const de: TranslationDictionary = {
     "profile-outside-hole": {
       "one": "„{name}“: {count} gewählte Form liegt innerhalb von {names}. Eine Außenkontur schneidet um sie herum und lässt sie als loses Stück stehen, und der Fräser fräst dabei einen Teil von {names} daneben weg. Um sie als Loch zu schneiden, verwenden Sie Kontur (innen) in einem eigenen Werkzeugweg, getrennt von der Außenlinie.",
       "other": "„{name}“: {count} gewählte Formen liegen innerhalb von {names}. Eine Außenkontur schneidet um jede von ihnen herum und lässt sie als lose Stücke stehen, und der Fräser fräst dabei einen Teil von {names} daneben weg. Um sie als Löcher zu schneiden, verwenden Sie Kontur (innen) in einem eigenen Werkzeugweg, getrennt von der Außenlinie."
+    },
+    "outline-gap": {
+      "one": "„{name}“: {count} Umriss sieht geschlossen aus, hat aber eine Lücke von {gap} mm. Der Fräser folgt ihm als offener Linie, die kein Innen und Außen hat, daher kann der Schnitt innerhalb des Teils liegen. Ziehen Sie ein Ende auf das andere, um die Lücke zu schließen.",
+      "other": "„{name}“: {count} Umrisse sehen geschlossen aus, haben aber Lücken von bis zu {gap} mm. Der Fräser folgt ihnen als offenen Linien, die kein Innen und Außen haben, daher kann der Schnitt innerhalb des Teils liegen. Ziehen Sie ein Ende auf das andere, um die Lücke zu schließen."
+    },
+    "outline-gap-skipped": {
+      "one": "„{name}“: {count} Umriss sieht geschlossen aus, hat aber eine Lücke von {gap} mm. Dieser Werkzeugweg schneidet nur geschlossene Formen, daher wird er ausgelassen. Ziehen Sie ein Ende auf das andere, um die Lücke zu schließen.",
+      "other": "„{name}“: {count} Umrisse sehen geschlossen aus, haben aber Lücken von bis zu {gap} mm. Dieser Werkzeugweg schneidet nur geschlossene Formen, daher werden sie ausgelassen. Ziehen Sie ein Ende auf das andere, um die Lücke zu schließen."
     },
     "profile-gap-nearly-shared": {
       "one": "„{name}“: {count} Teilepaar liegt {gaps} auseinander. Das ist mehr als die {cut} mm, die dieser Schnitt braucht, aber weniger als zwei Schnitte: Der Fräser fährt den Streifen dazwischen zweimal ab, überlappend, und jeder Durchgang frisst in die Haltestege des anderen Teils. Setzen Sie den Abstand auf {cut} mm: Dann teilen sich die Teile eine Schnittlinie und brauchen weniger Platte.",

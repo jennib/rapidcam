@@ -763,7 +763,10 @@ rather than quietly refusing a spoilboard nobody has drawn yet.
 references other variables** (`"width * 0.1"`). Variables are evaluated in
 dependency order, so declaration order doesn't matter; a reference cycle (or a
 self-reference) leaves those variables at their last value rather than looping.
-Bare numbers inside a formula are millimetres (like dimension formulas).
+Bare numbers inside a formula are millimetres (like dimension formulas), and a
+number may carry its own unit: `"width - 3mm"`, `"width - 1/4in"`. That holds
+for every expression in the format, not only a variable's. An app older than
+this rule can't evaluate such a formula and keeps the cached number.
 
 The global constant `stock` (or `$stock`) is always available to expressions and evaluates to the project's `stockThickness` in mm. This allows parametric designs (e.g. box joints) to automatically scale to the material thickness.
 

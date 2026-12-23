@@ -51,7 +51,7 @@ import { reliefImageIds, sharedReliefImageIds } from "./reliefOps";
 import { reliefFinishRemaining } from "./rest";
 import { DEFAULT_STANDING_TAB, standingTabWidth, tabsStayOn, tabWidthFor } from "./tabs";
 import { checkMachinability, nominalSets } from "./machinability";
-import { collectClosedLoops, pointInPolygon } from "./loops";
+import { collectClosedLoops, nearlyClosedOutlines, pointInPolygon } from "./loops";
 import { intersectPolygonSets, offsetPolygons, signedArea, subtractPolygonSets } from "./offset";
 import type { Vec2 } from "../core/vec2";
 import { type OpFloor, opStockFloors } from "./stockRasterizer";
@@ -2122,6 +2122,64 @@ export function profileHoleFinding(doc: CADDocument, op: CAMOperation): LintFind
 }
 
 /**
+ * The gap finding for ONE toolpath, or null: what the toolpath dialog asks while the operation is
+ * still being built, for the same reason as {@link profileHoleFinding}.
+ */
+export function outlineGapFinding(doc: CADDocument, op: CAMOperation): LintFinding | null {
+  return outlineGapFindings(doc, [op])[0] ?? null;
+}
+
+/**
+ * An outline that looks closed and is not.
+ *
+ * Its ends miss each other by less than the cutter's width, so on screen it is a shape, and to the
+ * toolpath it is an open line. A milled Profile then takes "outside" to mean LEFT of that line,
+ * which is as likely as not to be inside the part: the v3 benchmark cut an imported part 1.5 mm
+ * under size all round, and its slots a bit's width over, with pre-flight clean. That is an ERROR.
+ *
+ * Everything that only cuts closed shapes (a pocket, a V-carve, a chamfer's lines, a laser's profile)
+ * leaves the outline out instead. Nothing is spoiled, so that is a WARNING.
+ *
+ * On the line there is nothing to say: the cut runs where it was drawn either way.
+ */
+function outlineGapFindings(doc: CADDocument, ops: readonly CAMOperation[]): LintFinding[] {
+  const byId = new Map(doc.entities.map((e) => [e.id, e] as const));
+  const out: LintFinding[] = [];
+  for (const op of ops) {
+    const sided = op.type === "profile" && op.side !== "on";
+    if (!sided && op.type !== "pocket" && op.type !== "vcarve" && op.type !== "chamfer") continue;
+    const ents = op.entityIds
+      .map((id) => byId.get(id))
+      .filter((e): e is Entity => !!e && isMachinable(doc, e));
+    const maxGap = Math.max(1, doc.isLaser ? 0 : resolveOpTool(op, doc.tools).diameter || 0);
+    const found = nearlyClosedOutlines(ents, maxGap);
+    if (found.length === 0) continue;
+    const count = found.length;
+    const one = count === 1;
+    const gap = r(Math.max(0.01, ...found.map((f) => f.gap)));
+    const wrongSide = sided && !doc.isLaser;
+    const what = one
+      ? `${count} outline looks closed but has a gap of ${gap}mm in it`
+      : `${count} outlines look closed but have gaps of up to ${gap}mm in them`;
+    out.push({
+      code: "outline-gap",
+      severity: wrongSide ? "error" : "warning",
+      message: wrongSide
+        ? `"${op.name}": ${what}. The cutter follows ${one ? "it as an open line" : "them as open lines"}, ` +
+          `which ${one ? "has" : "have"} no inside or outside, so the cut can land inside the part. Drag one end onto the ` +
+          "other to close the gap."
+        : `"${op.name}": ${what}. This toolpath only cuts closed shapes, so ${one ? "it is" : "they are"} ` +
+          "left out. Drag one end onto the other to close the gap.",
+      ...(wrongSide ? {} : { i18nKey: "outline-gap-skipped" }),
+      params: { name: op.name, count, gap },
+      entityIds: [...new Set(found.flatMap((f) => f.gapIds))],
+      ...(op.id === "__reachProbe__" ? {} : { opId: op.id }),
+    });
+  }
+  return out;
+}
+
+/**
  * Profile collisions for `ops`, in two voices.
  *
  * A shape that sits INSIDE another and is picked for an OUTSIDE profile is a hole being cut the wrong
@@ -2634,6 +2692,8 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
     findings.push(...checkProfileCollision(doc));
     findings.push(...checkProfileGapNearlyShared(doc));
   }
+  // A beam needs a closed shape as much as a cutter does.
+  findings.push(...outlineGapFindings(doc, doc.operations));
   // Machine-agnostic: a laser part drops through the bed the moment it is free,
   // which is worse than a milled one sitting in its own slot.
   findings.push(...checkCutFreeBeforeFinish(doc));

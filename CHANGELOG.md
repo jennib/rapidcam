@@ -19,6 +19,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Dimensioning an imported part could cut inside it.** A DXF outline arrives as separate lines. Changing one slot's width moved only that line and left gaps too small to see, and Profile (outside) then followed an open line, inside the part. Imported DXF and SVG corners that meet are now joined, so the neighbouring lines move too.
+
+- **An outline that looks closed but has a gap in it is named before you cut.** Pre-flight and the toolpath dialog say how big the gap is and how to close it.
+
+- **Nesting a second time could stack parts on top of each other.** Parts left off the sheets, because Keep grain direction forbids turning them, stayed underneath the nested ones. They now move clear of the sheets, so nesting again finds every part.
+
+- **Better starting toolpaths.** A closed outline drawn as separate lines starts as Profile (outside) instead of on the line, and a hole inside its counterbore circle starts as a hole.
+
+- **C, P, E and H work again with shapes selected.** If the selected shapes can't take the constraint, the key switches to its tool. V and K say what they need.
+
+- **Units inside a formula.** `200 - 3mm` and `w - 1/4in` now work. When an Insert dialog can't read a value, it says which one.
+
 - **A tab at the very start of a profile lap was drilled through.** When the point where a lap starts and ends fell inside a tab, every pass below the tab's top plunged to full depth there (or dropped to it at the end of the lap), leaving a cutter-sized hole through that tab. It takes a lap that starts inside a tab, which wide, overlapping tabs do. None of the bundled examples hit it: their programs are unchanged. A lap that starts or ends on a tab now goes in and comes out at the tab's top.
 
 - **Send to machine: a reply that comes too late no longer answers the wrong command.** RapidCAM pairs each `ok` from the controller with a command by order, because GRBL replies carry no label. When a command went unanswered and was given up on, its `ok` could still arrive later and be taken as the answer to whatever was sent next: an unlock or a jog reported done before it had run. Now, once a command times out, RapidCAM sends no further lines and says to press **STOP** (or reconnect). STOP, hold and status requests still go out. After STOP, RapidCAM waits for the controller's start-up line (`Grbl …`) before it sends anything, so a reply from before the reset can't be mistaken for a new one. STOP also sends one reset instead of two. A command can still wait as long as it needs while the controller reports it is busy, as before. Checked on a grblHAL simulator with a reply held back past the timeout. Not yet tried on a real controller.
