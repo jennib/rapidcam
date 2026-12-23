@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { CADDocument } from "../src/model/document";
-import { RectEntity } from "../src/model/entities";
+import { PolylineEntity, RectEntity } from "../src/model/entities";
 import { buildLintContext, lintDocumentFast } from "../src/cam/lint";
 import { DEFAULTS, type CAMOperation } from "../src/cam/types";
 
@@ -70,6 +70,51 @@ describe("parts nested between one cut and two apart", () => {
   ])("is quiet at %s", (_, gap) => {
     expect(findings(doc(gap), "profile-gap-nearly-shared")).toHaveLength(0);
     expect(findings(doc(gap), "profile-collision")).toHaveLength(0);
+  });
+
+  /** Boards of 100 × 100 with these lower-left corners, cut out together. */
+  function boards(...corners: [number, number][]): CADDocument {
+    const d = doc(D);
+    const old = new Set(d.operations[0].entityIds);
+    d.entities = d.entities.filter((e) => !old.has(e.id));
+    d.operations[0].entityIds = corners.map(
+      ([x, y]) => d.add(new RectEntity({ x, y }, { x: x + 100, y: y + 100 })).id,
+    );
+    return d;
+  }
+
+  it("is quiet about four parts one cut apart, though the diagonal pairs are further", () => {
+    const four = (dx: number, dy: number) =>
+      findings(
+        boards([10, 10], [10 + dx, 10], [10, 10 + dy], [10 + dx, 10 + dy]),
+        "profile-gap-nearly-shared",
+      );
+    expect(four(100 + D, 100 + D)).toHaveLength(0);
+    // Control: one column a millimetre further out. Two pairs face each other across that.
+    expect(four(101 + D, 100 + D)[0]?.params?.count).toBe(2);
+  });
+
+  it("measures corner to corner as it is, not a tenth over", () => {
+    // A corner resting in a notch: the boxes overlap, and the nearest points are two corners.
+    const corner = (gap: number) => {
+      const d = boards([10, 10]);
+      const k = 110 + gap / Math.SQRT2;
+      const notched = new PolylineEntity(
+        [
+          { x: k, y: k },
+          { x: k + 20, y: k },
+          { x: k + 20, y: k - 40 },
+          { x: k + 100, y: k - 40 },
+          { x: k + 100, y: k + 100 },
+          { x: k, y: k + 100 },
+        ],
+        true,
+      );
+      d.operations[0].entityIds.push(d.add(notched).id);
+      return findings(d, "profile-gap-nearly-shared");
+    };
+    expect(corner(D)).toHaveLength(0);
+    expect(corner(D + 0.225)[0]?.params?.gaps).toBe("3.4mm");
   });
 
   it("leaves a gap under one cut to the collision error", () => {
