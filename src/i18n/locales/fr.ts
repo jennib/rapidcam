@@ -742,7 +742,7 @@ export const fr: TranslationDictionary = {
     "clampCeiling": "Retrait de sécurité maximal au-dessus du brut ({unit})",
     "clampCeilingTip": "Hauteur maximale à laquelle votre machine peut relever l'outil au-dessus du dessus du brut — vérifiez la longueur de votre outil et la course en Z. Quand un déplacement rapide heurterait une bride, RapidCAM relève le retrait de cette trajectoire juste assez pour la dégager, sans jamais dépasser cette valeur.",
     "clampCeilingNote": "Facultatif, et désactivé si vide. Vide : RapidCAM ne modifie jamais un retrait — un déplacement rapide au-dessus d'une bride est seulement signalé. Cela relève seulement la hauteur de déplacement entre les coupes : une trajectoire qui plonge depuis cette hauteur (un perçage le fait) commence donc sa plongée plus haut et dure un peu plus longtemps. Une coupe qui rencontre une bride reste une erreur.",
-    "speedNote": "Facultatif, et utilisé seulement pour l'estimation de la durée. Laissé vide, l'estimation suppose que la machine avance toujours à pleine vitesse, donc les durées réelles sont plus longues. Relevez ces valeurs dans les réglages de votre contrôleur ; si vous ne les connaissez pas, laissez vide plutôt que de deviner.",
+    "speedNote": "Facultatif. Sert à estimer la durée et à vous avertir d'une avance plus rapide que ce que la machine peut atteindre. Laissé vide, l'estimation suppose que la machine avance toujours à pleine vitesse, donc les durées réelles sont plus longues. Relevez ces valeurs dans les réglages de votre contrôleur ; si vous ne les connaissez pas, laissez vide plutôt que de deviner.",
     "wrapAxis": "Axe d'enroulement",
     "rotaryAxisWord": "Mot d'axe rotatif",
     "cylinderDiameter": "Diamètre du cylindre ({unit})",
@@ -3396,6 +3396,7 @@ export const fr: TranslationDictionary = {
     "dimVarNotPositive": "La valeur d'une cote doit être supérieure à zéro",
     "dimVarAngle": "Les cotes d'angle ne peuvent pas utiliser de variable — saisissez un angle",
     "compareFailed": "Impossible de comparer avec {name} — {error}",
+    "tooCloseToCut": "Trop près pour couper : écart de {gap}, il faut {needs}",
     "compareHint": "Comparaison — vert ajouté, rouge supprimé, orange modifié. Choisissez une modification pour aller la voir.",
     "cantMoveFullyConstrained": "Entièrement contraint — modifiez une cote ou supprimez une contrainte pour le déplacer",
     "constraintsResisted": "Les contraintes ont bloqué le déplacement — un double-clic sélectionne la géométrie connectée",
@@ -3612,6 +3613,7 @@ export const fr: TranslationDictionary = {
     },
     "joinTooFar": "Ces extrémités ne se rejoignent pas — la jonction exige moins de {tol} mm d'écart.",
     "offsetSide": "Cliquez le côté · Maj = toute la chaîne ({n} éléments)",
+    "oneCutApart": "À une largeur de coupe ({gap}) · maintenez Ctrl pour désactiver l'accrochage",
     "snappedTo": "Accroché à {kind} · maintenez Ctrl pour désactiver l'accrochage",
     "joinedN": "Joints ({n} contraintes)",
     "trimLost": {
@@ -3776,6 +3778,7 @@ export const fr: TranslationDictionary = {
       "other": "{count} numéros d'outil sont utilisés par plusieurs fraises différentes ({clashes}). Le programme ne marque une pause que lorsque le NUMÉRO d'outil change, donc il passera directement d'une fraise à l'autre sans s'arrêter pour l'échange. Donnez à chaque fraise son propre numéro."
     },
     "missing-tool-change": "Le travail nécessite un changement d'outil manuel (ligne {line}) mais aucune pause active n'est présente — la machine ne s'arrêtera pas pour l'échange. Décommentez le M0, ou votre logiciel d'envoi doit marquer une pause dessus.",
+    "feed-above-machine": "Le programme demande F{f}, et votre machine se déplace au plus à {top} mm/min en {axis} (Paramètres machine ; à la ligne {line}{opPhrase} pour la première fois). Elle coupera donc à sa propre vitesse maximale : le travail dure plus longtemps et chaque dent prend un copeau plus fin, ce qui use la fraise. Réduisez l'avance à {top} et la vitesse de broche avec elle, ou corrigez la vitesse dans les Paramètres machine.",
     "tool-changer-assumed": "Le programme demande à la machine de changer d'outil toute seule (ligne {line}), et les Paramètres machine n'ont jamais précisé si la vôtre en est capable. La plupart des fraiseuses de loisir n'ont pas de changeur d'outils, et un contrôleur GRBL s'arrête sur cette ligne avec « error:20 ». Si la vôtre n'en a pas, décochez « Changeur d'outils automatique (émet T/M6) » dans les Paramètres machine puis exportez à nouveau ; si elle en a un, cochez-le une fois et cette remarque disparaîtra.",
     "fixture-collision-both": "La trajectoire traverse le maintien de la pièce : {cuts} déplacements de coupe et {rapids} rapides passent sous le sommet d'un montage/serre-joint (à la ligne {line}). Un déplacement de coupe ne peut pas être relevé — il doit couper à cet endroit. Déplacez le serre-joint hors de la trajectoire, ou coupez cette zone dans une autre mise en position.",
     "fixture-collision-cuts": "La trajectoire traverse le maintien de la pièce : {cuts} déplacements de coupe passent sous le sommet d'un montage/serre-joint (à la ligne {line}). Un déplacement de coupe ne peut pas être relevé — il doit couper à cet endroit. Déplacez le serre-joint hors de la trajectoire, ou coupez cette zone dans une autre mise en position.",

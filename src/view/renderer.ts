@@ -36,6 +36,7 @@ import {
   lineRefEntityId,
 } from "../model/constraints";
 import { dimensionLayout, setDimLabelMeasurer } from "../model/dimensions";
+import type { CutMark } from "./cutMarks";
 import { NOTE_FONT, noteMoved, type PartNote, placeNote } from "./partNotes";
 import type { Viewport } from "./viewport";
 import { computeGrid, gridTicks } from "./grid";
@@ -157,6 +158,8 @@ export class Renderer {
   showPartNotes = true;
   /** Made by the app when the drawing changes (view/partNotes.ts). */
   partNotes: readonly PartNote[] = [];
+  /** Made by the app when the drawing settles (view/cutMarks.ts). */
+  cutMarks: readonly CutMark[] = [];
   /**
    * View preference (transient, not persisted): draw the job's cutter paths on
    * the 2-D canvas. Toggled from View ▸ Toolpaths. The paths are still computed
@@ -230,6 +233,7 @@ export class Renderer {
     if (this.showToolpathBackplot) this.drawToolpathBackplot(doc, view, false);
     if (this.showPartNotes && !this.diff) this.drawPartNotes(doc, view);
     this.drawEntities(doc, view, overlay);
+    if (!this.diff) this.drawCutMarks(view);
     // Clouds go over both, so a marked change is not covered by the geometry it
     // marks.
     if (this.diff) this.drawDiffMarkers(doc, view);
@@ -679,6 +683,59 @@ export class Renderer {
         ctx.stroke();
       }
       ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  /** Over the geometry: the strip of a part that the cut beside it would take away. */
+  private drawCutMarks(view: Viewport): void {
+    if (this.cutMarks.length === 0) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.font = NOTE_FONT;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 1.5;
+    ctx.lineJoin = "round";
+    const labels: { text: string; x: number; y: number }[] = [];
+    for (const mark of this.cutMarks) {
+      ctx.beginPath();
+      let x0 = Infinity,
+        y0 = Infinity,
+        x1 = -Infinity,
+        y1 = -Infinity;
+      for (const ring of mark.area) {
+        ring.forEach((p, i) => {
+          const s = view.worldToScreen(p);
+          if (i === 0) ctx.moveTo(s.x, s.y);
+          else ctx.lineTo(s.x, s.y);
+          x0 = Math.min(x0, s.x);
+          y0 = Math.min(y0, s.y);
+          x1 = Math.max(x1, s.x);
+          y1 = Math.max(y1, s.y);
+        });
+        ctx.closePath();
+      }
+      ctx.fillStyle = COLORS.cutIntoFill;
+      ctx.strokeStyle = COLORS.cutInto;
+      ctx.fill("evenodd");
+      ctx.stroke();
+      // Zoomed out far enough that the strip is a speck, words would only cover it.
+      if (mark.label && Math.max(x1 - x0, y1 - y0) >= 24)
+        // Below the strip: on it, the selected part's handles would cover the words.
+        labels.push({ text: mark.label, x: (x0 + x1) / 2, y: y1 + 20 });
+    }
+    for (const { text, x, y } of labels) {
+      const w = ctx.measureText(text).width + 12;
+      ctx.fillStyle = COLORS.background;
+      ctx.strokeStyle = COLORS.cutInto;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.rect(Math.round(x - w / 2) + 0.5, Math.round(y - 10) + 0.5, Math.round(w), 20);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = COLORS.cutInto;
+      ctx.fillText(text, x, y + 1);
     }
     ctx.restore();
   }

@@ -205,6 +205,7 @@ export class CamExportService {
         bed: getBed(),
         clampCeiling: getClampCeiling(),
         toolChangerAssumed: isToolChangerAssumed(),
+        motion: estimateOptsFromPrefs(this.doc).motion,
         tufting: getTuftMachine(),
         postReference: this.postRefs.get(gcode),
       }));
@@ -468,6 +469,7 @@ export class CamExportService {
         bed: getBed(),
         clampCeiling: getClampCeiling(),
         toolChangerAssumed: isToolChangerAssumed(),
+        motion: estimateOptsFromPrefs(this.doc).motion,
         tufting: getTuftMachine(),
         postReference: this.postRefs.get(gcode),
       }),

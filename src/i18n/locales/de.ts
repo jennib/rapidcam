@@ -748,7 +748,7 @@ export const de: TranslationDictionary = {
     "clampCeiling": "Höchste sichere Anhebung über dem Rohling ({unit})",
     "clampCeilingTip": "Wie hoch Ihre Maschine das Werkzeug sicher über die Rohlingsoberseite heben kann — prüfen Sie die Werkzeuglänge und den Z-Verfahrweg der Maschine. Würde ein Eilgang gegen eine Klemme fahren, hebt RapidCAM die Rückzugshöhe dieses Werkzeugwegs gerade so weit an, dass sie frei ist, und nie über diesen Wert hinaus.",
     "clampCeilingNote": "Optional, und solange leer, ausgeschaltet. Leer bedeutet, dass RapidCAM Rückzugshöhen nie ändert — ein Eilgang über eine Klemme wird nur gemeldet. Es erhöht nur die Höhe, in der das Werkzeug zwischen den Schnitten fährt; ein Werkzeugweg, der aus dieser Höhe eintaucht (wie ein Bohrer), beginnt sein Eintauchen dann höher und braucht etwas länger. Ein Schnitt, der in eine Klemme läuft, bleibt ein Fehler.",
-    "speedNote": "Optional und nur für die Laufzeitschätzung verwendet. Bleibt es leer, geht die Schätzung davon aus, dass die Maschine immer mit voller Geschwindigkeit fährt, sodass echte Läufe länger dauern. Lesen Sie die Werte aus den Einstellungen Ihrer Steuerung ab; wenn Sie sie nicht kennen, lassen Sie die Felder lieber leer, statt zu raten.",
+    "speedNote": "Optional. Wird für die Laufzeitschätzung verwendet und um vor einem Vorschub zu warnen, der schneller ist, als die Maschine fahren kann. Bleibt es leer, geht die Schätzung davon aus, dass die Maschine immer mit voller Geschwindigkeit fährt, sodass echte Läufe länger dauern. Lesen Sie die Werte aus den Einstellungen Ihrer Steuerung ab; wenn Sie sie nicht kennen, lassen Sie die Felder lieber leer, statt zu raten.",
     "wrapAxis": "Umwickelachse",
     "rotaryAxisWord": "Drehachsen-Buchstabe",
     "cylinderDiameter": "Zylinderdurchmesser ({unit})",
@@ -3403,6 +3403,7 @@ export const de: TranslationDictionary = {
     "dimVarNotPositive": "Der Wert einer Bemaßung muss größer als null sein",
     "dimVarAngle": "Winkelbemaßungen können keine Variable verwenden — geben Sie einen Winkel ein",
     "compareFailed": "Vergleich mit {name} nicht möglich — {error}",
+    "tooCloseToCut": "Zu nah zum Schneiden: {gap} Abstand, nötig sind {needs}",
     "compareHint": "Vergleich — grün hinzugefügt, rot entfernt, gelb geändert. Wählen Sie eine Änderung aus, um sie sich anzusehen.",
     "cantMoveFullyConstrained": "Vollständig bestimmt — bearbeiten Sie eine Bemaßung oder entfernen Sie eine Zwangsbedingung, um dies zu verschieben",
     "constraintsResisted": "Die Zwangsbedingungen haben dem Verschieben widerstanden — Doppelklick wählt verbundene Geometrie aus",
@@ -3619,6 +3620,7 @@ export const de: TranslationDictionary = {
     },
     "joinTooFar": "Diese Enden treffen sich nicht — zum Verbinden müssen sie höchstens {tol} mm auseinanderliegen.",
     "offsetSide": "Die Seite anklicken · Umschalt = die ganze Kette ({n} Teile)",
+    "oneCutApart": "Eine Schnittbreite Abstand ({gap}) · Strg gedrückt halten, um den Fang zu deaktivieren",
     "snappedTo": "Eingerastet auf {kind} · Strg gedrückt halten, um den Fang zu deaktivieren",
     "joinedN": "Verbunden ({n} Zwangsbedingungen)",
     "trimLost": {
@@ -3783,6 +3785,7 @@ export const de: TranslationDictionary = {
       "other": "{count} Werkzeugnummern werden von mehr als einem Fräser verwendet ({clashes}). Das Programm hält nur dort an, wo sich die Werkzeug-NUMMER ändert; daher fährt es von einem Fräser direkt in den nächsten, ohne für den Wechsel anzuhalten. Geben Sie jedem Fräser eine eigene Nummer."
     },
     "missing-tool-change": "Der Auftrag braucht einen manuellen Werkzeugwechsel (Zeile {line}), hat aber keine aktive Pause — die Maschine hält für den Wechsel nicht an. Entfernen Sie das Auskommentieren des M0, oder Ihr Sender muss an dieser Stelle anhalten.",
+    "feed-above-machine": "Das Programm verlangt F{f}, Ihre Maschine fährt in {axis} aber höchstens {top} mm/min (Maschineneinstellungen; erstmals in Zeile {line}{opPhrase}). Sie schneidet stattdessen mit ihrer eigenen Höchstgeschwindigkeit: Der Auftrag dauert länger, und jede Schneide nimmt einen dünneren Span ab, was den Fräser abnutzt. Senken Sie den Vorschub auf {top} und die Spindeldrehzahl entsprechend mit, oder berichtigen Sie die Geschwindigkeit in den Maschineneinstellungen.",
     "tool-changer-assumed": "Das Programm verlangt, dass die Maschine das Werkzeug selbst wechselt (Zeile {line}), und in den Maschineneinstellungen wurde nie angegeben, ob Ihre Maschine das kann. Die meisten Hobby-Fräsen haben keinen Werkzeugwechsler, und eine GRBL-Steuerung hält bei dieser Zeile mit \"error:20\" an. Wenn Ihre keinen hat, entfernen Sie in den Maschineneinstellungen das Häkchen bei „Automatischer Werkzeugwechsler (T/M6 ausgeben)“ und exportieren Sie erneut. Hat sie einen, setzen Sie das Häkchen einmal, dann verschwindet dieser Hinweis.",
     "fixture-collision-both": "Der Werkzeugweg kreuzt die Spannmittel: {cuts} schneidende Bewegungen und {rapids} Eilgänge führen über eine Vorrichtung oder Klemme unterhalb ihrer Oberseite (erstmals in Zeile {line}). Eine schneidende Bewegung kann nicht freigehoben werden — sie muss dort schneiden. Verschieben Sie die Klemme aus dem Werkzeugweg oder schneiden Sie diesen Bereich in einer zweiten Aufspannung.",
     "fixture-collision-cuts": "Der Werkzeugweg kreuzt die Spannmittel: {cuts} schneidende Bewegungen führen über eine Vorrichtung oder Klemme unterhalb ihrer Oberseite (erstmals in Zeile {line}). Eine schneidende Bewegung kann nicht freigehoben werden — sie muss dort schneiden. Verschieben Sie die Klemme aus dem Werkzeugweg oder schneiden Sie diesen Bereich in einer zweiten Aufspannung.",

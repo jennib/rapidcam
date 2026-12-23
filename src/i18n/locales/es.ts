@@ -750,7 +750,7 @@ export const es: TranslationDictionary = {
     "clampCeiling": "Retracción máxima segura sobre el material ({unit})",
     "clampCeilingTip": "Hasta qué altura puede elevar tu máquina la herramienta de forma segura sobre la superficie del material: comprueba la longitud de tu herramienta y el recorrido en Z de la máquina. Cuando un movimiento rápido chocaría con una brida, RapidCAM eleva la retracción de esa trayectoria justo lo necesario para librarla, y nunca por encima de este valor.",
     "clampCeilingNote": "Opcional, y desactivado mientras esté en blanco. En blanco significa que RapidCAM nunca modifica una retracción: un rápido sobre una brida solo se avisa. Únicamente sube la altura a la que viaja la herramienta entre cortes, así que una trayectoria que penetra desde esa altura (un taladrado lo hace) empieza la penetración más arriba y tarda un poco más. Un corte que choque con una brida sigue siendo un error.",
-    "speedNote": "Opcional, y solo se usa para estimar el tiempo de ejecución. En blanco, la estimación supone que la máquina siempre se mueve a máxima velocidad, así que las ejecuciones reales tardan más. Toma los valores de los ajustes de tu controlador; si no los conoces, déjalos en blanco en lugar de adivinar.",
+    "speedNote": "Opcional. Se usa para estimar el tiempo de ejecución y para avisar de un avance más rápido de lo que la máquina puede ir. En blanco, la estimación supone que la máquina siempre se mueve a máxima velocidad, así que las ejecuciones reales tardan más. Toma los valores de los ajustes de tu controlador; si no los conoces, déjalos en blanco en lugar de adivinar.",
     "wrapAxis": "Eje rotativo envuelto",
     "rotaryAxisWord": "Letra del eje rotativo",
     "cylinderDiameter": "Diámetro del cilindro ({unit})",
@@ -3404,6 +3404,7 @@ export const es: TranslationDictionary = {
     "dimVarNotPositive": "El valor de una cota debe ser mayor que cero",
     "dimVarAngle": "Las cotas de ángulo no pueden usar una variable — introduce un ángulo",
     "compareFailed": "No se pudo comparar con {name} — {error}",
+    "tooCloseToCut": "Demasiado cerca para cortar: {gap} de separación, hacen falta {needs}",
     "compareHint": "Comparar — verde añadido, rojo eliminado, ámbar modificado. Selecciona un cambio para inspeccionarlo.",
     "cantMoveFullyConstrained": "Totalmente restringido — edita una cota o elimina una restricción para mover esto",
     "constraintsResisted": "Las restricciones impidieron el movimiento — doble clic selecciona geometría conectada",
@@ -3620,6 +3621,7 @@ export const es: TranslationDictionary = {
     },
     "joinTooFar": "Esos extremos no se tocan — unir requiere que estén a menos de {tol}mm.",
     "offsetSide": "Haz clic en el lado · Shift = cadena completa ({n} elementos)",
+    "oneCutApart": "A un corte de distancia ({gap}) · mantén Ctrl para desactivar ajuste",
     "snappedTo": "Ajustado a {kind} · mantén Ctrl para desactivar ajuste",
     "joinedN": "Unido ({n} restricciones)",
     "trimLost": {
@@ -3784,6 +3786,7 @@ export const es: TranslationDictionary = {
       "other": "{count} números de herramienta están asignados a más de una fresa ({clashes}). El programa solo pausa cuando cambia el NÚMERO de herramienta, por lo que pasaría de una fresa a la siguiente sin detenerse para el cambio. Asigna a cada herramienta su propio número."
     },
     "missing-tool-change": "El trabajo requiere un cambio manual de herramienta (línea {line}) pero no tiene una pausa activa — la máquina no se detendrá para el cambio. Descomenta el M0 o configura tu emisor para pausar.",
+    "feed-above-machine": "El programa pide F{f}, y tu máquina se mueve como máximo a {top} mm/min en {axis} (Ajustes de máquina; primera vez en la línea {line}{opPhrase}). Cortará a su propia velocidad máxima: el trabajo tarda más y cada filo arranca una viruta más fina, lo que desgasta la fresa. Baja el avance a {top} y, con él, la velocidad del husillo, o corrige la velocidad en Ajustes de máquina.",
     "tool-changer-assumed": "El programa pide a la máquina cambiar de herramienta automáticamente (línea {line}), pero en Ajustes de máquina no se ha especificado si dispone de cambiador automático. La mayoría de fresadoras de aficionado no disponen de cambiador y un controlador GRBL se detiene con \"error:20\". Si la tuya no tiene, desmarca \"Cambiador automático de herramientas (emitir T/M6)\" en Ajustes de máquina; si tiene, márcalo y esta nota desaparecerá.",
     "fixture-collision-both": "La trayectoria cruza la sujeción: {cuts} movimientos de corte y {rapids} rápidos pasan sobre una brida por debajo de su altura (primero en la línea {line}). Un movimiento de corte no puede elevarse para librarla: tiene que cortar ahí. Mueve la brida fuera de la trayectoria o corta esa zona en un segundo montaje.",
     "fixture-collision-cuts": "La trayectoria cruza la sujeción: {cuts} movimientos de corte pasan sobre una brida por debajo de su altura (primero en la línea {line}). Un movimiento de corte no puede elevarse para librarla: tiene que cortar ahí. Mueve la brida fuera de la trayectoria o corta esa zona en un segundo montaje.",

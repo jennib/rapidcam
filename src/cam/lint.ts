@@ -36,6 +36,7 @@ import {
   startDepthOf,
 } from "./types";
 import { fixtureHits, LIFT_MARGIN } from "./fixtureLift";
+import type { MachineMotion } from "./timeEstimate";
 import { SPOILBOARD_NO_BED_NOTE, STOCK_EDGE_NOTHING_NOTE } from "./gcode";
 import { regionFacePasses, regionFaceSpan } from "./facing";
 import { finishAllowance } from "./finishAllowance";
@@ -171,6 +172,11 @@ export interface LintContext {
    * {@link checkAssumedToolChanger}; absent means "don't say anything".
    */
   toolChangerAssumed?: boolean;
+  /**
+   * How fast the owner says the machine can move (Machine Settings), or absent when
+   * they have not said: then no feed is called too fast for it.
+   */
+  motion?: MachineMotion | null;
   machineKind: "mill" | "laser" | "tufting";
   /**
    * Tufting only: the machine the program was posted for — its Z positions,
@@ -441,6 +447,61 @@ function checkFastPlunge(moves: Move[]): LintFinding | null {
       ...(first.op ? { opName: first.op } : {}),
     },
   };
+}
+
+/**
+ * WARNING: a cut asks for more speed than the machine has.
+ *
+ * A controller does not refuse such a feed. It runs the move at the axis's own top
+ * speed ($110 to $112 in GRBL) and says nothing, so the job takes longer than it
+ * was planned to and each tooth takes a thinner bite than the feed was chosen for.
+ *
+ * Judged per axis, as the controller does: on a diagonal two axes share the feed,
+ * so one that is over on a straight can be within reach there. Only against speeds
+ * the owner typed into Machine Settings; nothing is assumed about a machine.
+ */
+function checkFeedAboveMachine(moves: Move[], ctx: LintContext): LintFinding[] {
+  const over = (axis: string, top: number | undefined, share: (m: Move) => number) => {
+    if (!top) return [];
+    let worst: Move | null = null;
+    let first: Move | null = null;
+    for (const m of moves) {
+      if (m.motion === 0 || m.invTime || m.machineFrame) continue;
+      if (!(m.f * share(m) > top + 0.5)) continue;
+      first ??= m;
+      if (!worst || m.f > worst.f) worst = m;
+    }
+    if (!first || !worst) return [];
+    const finding: LintFinding = {
+      code: "feed-above-machine",
+      severity: "warning",
+      line: first.line,
+      message:
+        `The program asks for F${r(worst.f)}, and your machine moves at ${r(top)} mm/min at most in ${axis} ` +
+        `(Machine Settings; first at line ${first.line}${inToolpath(first.op)}). It will cut at its own top speed ` +
+        `instead: the job takes longer, and each tooth takes a thinner bite, which wears the bit. Lower the feed ` +
+        `to ${r(top)} and the spindle speed with it, or correct the speed in Machine Settings.`,
+      params: {
+        f: r(worst.f),
+        top: r(top),
+        axis,
+        line: first.line,
+        ...(first.op ? { opName: first.op } : {}),
+      },
+    };
+    return [finding];
+  };
+  const along = (m: Move, d: number): number => {
+    const len = Math.hypot(m.x - m.px, m.y - m.py, m.z - m.pz);
+    return len > EPS ? Math.abs(d) / len : 0;
+  };
+  return [
+    // Somewhere on an arc one axis carries nearly all of the feed.
+    ...over("X/Y", ctx.motion?.rapidXY, (m) =>
+      m.motion !== 1 ? 1 : Math.max(along(m, m.x - m.px), along(m, m.y - m.py)),
+    ),
+    ...over("Z", ctx.motion?.rapidZ, (m) => (m.motion !== 1 ? 0 : along(m, m.z - m.pz))),
+  ];
 }
 
 /** WARNING: a manual tool change is required but nothing pauses the machine for it. */
@@ -2031,6 +2092,25 @@ export function profileCollisionIds(doc: CADDocument): Set<string> {
   return new Set(hit?.entityIds ?? []);
 }
 
+/** One cut that goes into the shape beside it. */
+export interface CutInto {
+  /** The shapes cut round, and the shape the cut goes into. */
+  cutIds: string[];
+  intoIds: string[];
+  /** The material it would take out of that shape. */
+  area: Vec2[][];
+  /** How far apart the two are, and how far apart they have to be, mm. */
+  gap: number;
+  needs: number;
+}
+
+/** Each cut pre-flight's `profile-collision` error is about, with where it lands. */
+export function profileCutInto(doc: CADDocument): CutInto[] {
+  const cuts: CutInto[] = [];
+  profileCollisionFindings(doc, doc.operations, cuts);
+  return cuts;
+}
+
 /**
  * WARNING: parts in one outside profile nested further apart than the cut
  * needs, but closer than two cuts.
@@ -2199,10 +2279,15 @@ function outlineGapFindings(doc: CADDocument, ops: readonly CAMOperation[]): Lin
  * setups, or profile with a smaller tool", and none of those is the fix. The fix is a toolpath of
  * their own with Profile (inside). Same severity as before (an error); only the diagnosis changes.
  */
-function profileCollisionFindings(doc: CADDocument, ops: readonly CAMOperation[]): LintFinding[] {
+function profileCollisionFindings(
+  doc: CADDocument,
+  ops: readonly CAMOperation[],
+  cuts?: CutInto[],
+): LintFinding[] {
   const machinable = doc.entities.filter((e) => isMachinable(doc, e));
   const victims = collectClosedLoops(machinable);
   if (victims.length === 0) return [];
+  const victimBoxes = victims.map((v) => boxOf([v.verts]));
   const liveIds = new Set(machinable.map((e) => e.id));
 
   const problems: string[] = [];
@@ -2243,13 +2328,13 @@ function profileCollisionFindings(doc: CADDocument, ops: readonly CAMOperation[]
       if (swept.length === 0) continue;
       const sweptBox = boxOf(swept);
 
-      for (const v of victims) {
-        if (v.ids.some((id) => own.has(id))) continue; // the op's own geometry
+      for (const [i, v] of victims.entries()) {
         // Every branch below ends in `continue` when the sweep and the victim
         // share no area, so a victim whose box misses the sweep's box is settled
         // here without a clip. On a nest that is nearly every pair: each part was
         // clipped against every loop on the sheet, and pre-flight took seconds.
-        if (!boxesOverlap(sweptBox, boxOf([v.verts]))) continue;
+        if (!boxesOverlap(sweptBox, victimBoxes[i])) continue;
+        if (v.ids.some((id) => own.has(id))) continue; // the op's own geometry
         // The inside branch's counterpart to subtracting `nominal` above. An
         // inside sweep is an annulus lying, by construction, strictly within the
         // op's own outline, so ANY loop enclosing that outline encloses the whole
@@ -2292,6 +2377,7 @@ function profileCollisionFindings(doc: CADDocument, ops: readonly CAMOperation[]
             : -1;
         const gap = clearanceTo(set.paths, v.verts, towards, reach);
         if (gap >= reach - SWEEP_GRAZE_MM) continue;
+        cuts?.push({ cutIds: [...set.ids], intoIds: [...v.ids], area: hit, gap, needs: reach });
         const names = v.ids.map((id) => doc.entities.find((e) => e.id === id)?.type ?? id);
         problems.push(
           `"${op.name}" (⌀${r(eff.diameter)}mm, ${op.side}) sweeps through ${names.join(", ")}, ` +
@@ -2778,6 +2864,7 @@ export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
     findings.push(checkRapidThroughStock(moves, ctx));
     findings.push(checkOverDeep(moves, ctx));
     findings.push(checkFastPlunge(moves));
+    findings.push(...checkFeedAboveMachine(moves, ctx));
     findings.push(checkFixtures(moves, ctx));
     findings.push(checkBedTravel(moves, ctx));
     findings.push(checkMissingToolChange(gcode));
@@ -2808,6 +2895,8 @@ export function buildLintContext(
     clampCeiling?: number | null;
     /** The tool-change setting is a default, not the owner's answer. See {@link LintContext}. */
     toolChangerAssumed?: boolean;
+    /** The machine's top speeds; omit/null when unset. */
+    motion?: MachineMotion | null;
     /** Tufting only: the machine (Machine Settings). Absent = the defaults. */
     tufting?: Partial<TuftMachine>;
     /** A plugin post wrote the program: what to hold it to. */
@@ -2870,6 +2959,7 @@ export function buildLintContext(
     clampCeiling: opts.clampCeiling ?? null,
     edgeAllowance: edgeAllowances(doc),
     toolChangerAssumed: opts.toolChangerAssumed ?? false,
+    motion: opts.motion ?? null,
     machineKind: headOf(doc.machineKind),
     ...(doc.isTufting ? { tufting: sanitizeTuftMachine(opts.tufting) } : {}),
     ...(opts.postReference ? { postReference: opts.postReference } : {}),
