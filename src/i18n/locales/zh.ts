@@ -3778,6 +3778,9 @@ export const zh: TranslationDictionary = {
     "finger-joint-notch-narrower-than-tool": "“{name}”：一个指接榫的槽口宽 {width} mm，比 ⌀{diameter} mm 刀具还窄，无法切出。请换用更小的刀具，或加宽指和间隙。",
     "finger-joint-corner-crowded": "两个指接榫在一个角相遇，边距加间隙（{have} mm）小于材料厚度（{need} mm），两个榫接的指会在那里相撞。请把边距宽度设为至少 {border} mm。",
     "unreachable-features-dead": "“{name}”：其几何图形没有任何部分能被 ⌀{diameter} mm 的刀具触及 — 该刀路将为空。",
+    "unreachable-features-some": {
+      "other": "“{name}”：所选形状中有 {count} 个对于 ⌀{diameter} mm 的刀具来说太小，不会被切削。请为它们单独建立刀路，使用更小的刀具或钻头。"
+    },
     "unreachable-features-hairline": {
       "other": "“{name}”：{count} 处特征区域属于“极限贴合” — 刀具理论上能放入，但间隙过小，无法进行清根移动。请改用钻头、更小的刀具，或放大该特征。"
     },

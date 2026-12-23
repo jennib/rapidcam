@@ -3781,6 +3781,9 @@ export const ja: TranslationDictionary = {
     "finger-joint-notch-narrower-than-tool": "「{name}」：フィンガージョイントの切り欠きが幅 {width} mm で、⌀{diameter} mm の工具より狭いため削れません。小さい工具を使うか、指と隙間を広げてください。",
     "finger-joint-corner-crowded": "2 つのフィンガージョイントが角で接しており、余白＋隙間（{have} mm）が材料の厚さ（{need} mm）より小さいため、両方のジョイントの指がそこでぶつかります。余白幅を {border} mm 以上にしてください。",
     "unreachable-features-dead": "「{name}」: その形状のどの部分にも、⌀{diameter} mm の工具は届きません — ツールパスは空になります。",
+    "unreachable-features-some": {
+      "other": "「{name}」: 選んだ形状のうち {count} 個は ⌀{diameter} mm の工具には小さすぎるため、切削されません。小さい刃物かドリルを使う別のツールパスにしてください。"
+    },
     "unreachable-features-hairline": {
       "other": "「{name}」: 形状の領域 {count} 個は「ぎりぎり」の嵌まり方です — 工具は理論上は入りますが、動かすための隙間が狭すぎます。ドリルを使うか、より小さい工具を使うか、形状を大きくしてください。"
     },

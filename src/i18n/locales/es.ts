@@ -3890,6 +3890,10 @@ export const es: TranslationDictionary = {
     "finger-joint-notch-narrower-than-tool": "\"{name}\": una unión de dedos tiene muescas de {width} mm, más estrechas que la herramienta de ⌀{diameter} mm, que no puede cortarlas. Usa una herramienta más pequeña o ensancha dedos y huecos.",
     "finger-joint-corner-crowded": "Dos uniones de dedos se juntan en una esquina, y margen más hueco ({have} mm) es menor que el grosor del material ({need} mm), así que los dedos de las dos uniones chocan ahí. Pon el ancho de margen en al menos {border} mm.",
     "unreachable-features-dead": "\"{name}\": ninguna parte de su geometría es accesible para la herramienta de ⌀{diameter} mm — la trayectoria estará vacía.",
+    "unreachable-features-some": {
+      "one": "\"{name}\": {count} de las formas elegidas es demasiado pequeña para la herramienta de ⌀{diameter} mm y no se cortará. Dale su propia trayectoria, con una fresa más pequeña o una broca.",
+      "other": "\"{name}\": {count} de las formas elegidas son demasiado pequeñas para la herramienta de ⌀{diameter} mm y no se cortarán. Dales su propia trayectoria, con una fresa más pequeña o una broca."
+    },
     "unreachable-features-hairline": {
       "one": "\"{name}\": {count} región tiene un ajuste extremadamente justo — la herramienta cabe pero sin espacio para desbastar. Usa una broca o una herramienta menor.",
       "other": "\"{name}\": {count} regiones tienen ajustes extremadamente justos — la herramienta cabe pero sin espacio para desbastar. Usa una broca o una herramienta menor."

@@ -408,10 +408,24 @@ function checkOverDeep(moves: Move[], ctx: LintContext): LintFinding | null {
   };
 }
 
-/** WARNING: a pure vertical plunge fed as fast as (or faster than) the cutting
- *  feed. Ramped entries move laterally and are intentionally left alone. */
-function checkFastPlunge(moves: Move[]): LintFinding | null {
-  let lastHorizFeed = 0;
+/**
+ * WARNING: a pure vertical plunge fed as fast as (or faster than) the cutting
+ * feed. Ramped entries move laterally and are intentionally left alone.
+ *
+ * The cutting feed is the plunge's OWN toolpath's: the fastest sideways cut in
+ * the same block. It used to be the last sideways feed seen anywhere, so an
+ * outline after slowly engraved part names was told its F1100 plunge beat a
+ * cutting feed of F2190, and a toolpath's first plunge was held against whatever
+ * ran before it, or against nothing.
+ *
+ * A plunge that stops at the stock's top (the way into a ramp) cuts nothing.
+ */
+function checkFastPlunge(moves: Move[], ctx: LintContext): LintFinding | null {
+  const cuttingFeed = new Map<number, number>();
+  for (const m of moves) {
+    if (m.invTime || m.motion === 0 || !(m.hasX || m.hasY)) continue;
+    cuttingFeed.set(m.block, Math.max(cuttingFeed.get(m.block) ?? 0, m.f));
+  }
   let first: Move | null = null,
     count = 0;
   for (const m of moves) {
@@ -422,10 +436,10 @@ function checkFastPlunge(moves: Move[]): LintFinding | null {
     // plunges. Not comparable across moves at all, so skip them outright.
     if (m.invTime) continue;
     const lateral = m.hasX || m.hasY;
-    if (m.motion === 1 && lateral) lastHorizFeed = m.f || lastHorizFeed;
     // Pure downward Z feed (no lateral component) = a straight plunge.
-    if (m.motion === 1 && m.hasZ && !lateral && m.z < m.pz - EPS) {
-      if (lastHorizFeed > 0 && m.f >= lastHorizFeed - EPS) {
+    if (m.motion === 1 && m.hasZ && !lateral && m.z < m.pz - EPS && m.z < ctx.zTop - EPS) {
+      const feed = cuttingFeed.get(m.block) ?? 0;
+      if (feed > 0 && m.f >= feed - EPS) {
         count++;
         if (!first) first = m;
       }
@@ -2863,7 +2877,7 @@ export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
   if (!isLaser(ctx.machineKind)) {
     findings.push(checkRapidThroughStock(moves, ctx));
     findings.push(checkOverDeep(moves, ctx));
-    findings.push(checkFastPlunge(moves));
+    findings.push(checkFastPlunge(moves, ctx));
     findings.push(...checkFeedAboveMachine(moves, ctx));
     findings.push(checkFixtures(moves, ctx));
     findings.push(checkBedTravel(moves, ctx));

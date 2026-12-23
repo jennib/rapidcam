@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { collectClosedLoops } from "../src/cam/loops";
+import { checkOpMachinability } from "../src/cam/machinability";
 import { loadLibrary, saveLibrary } from "../src/cam/toolLibrary";
 import { loadFromFile } from "../src/core/fontManager";
 import type { CAMOperation, ToolDef } from "../src/cam/types";
@@ -229,6 +230,53 @@ describe("a selection of holes", () => {
     expect(op.side).toBe("inside");
     expect(op.diameter).toBe(3);
     expect(op.toolNumber).toBe(2);
+    closeAllModals();
+    document.body.innerHTML = "";
+
+    // The same when nothing fits them all: a ⌀3 hole too, which no bit enters.
+    select(doc.add(new CircleEntity({ x: 90, y: 60 }, 1.5)));
+    doc.operations.splice(doc.operations.indexOf(op), 1);
+    const mixed = applied(doc, openAddToolpath(doc));
+    expect(mixed.entityIds).toHaveLength(2);
+    expect(mixed.diameter).toBe(3);
+    expect(mixed.toolNumber).toBe(2);
+  });
+
+  test("no bit fits them all: the one that cuts the most, not one that cuts none", () => {
+    // Job 5: a 9 x 3.5 slot and ⌀3 screw holes picked together, after an outline on
+    // the ⌀6. Every library bit is too big for the ⌀3 holes, and the start kept the
+    // ⌀6, which fits neither shape.
+    const { doc, plate } = plateDoc();
+    select(plate);
+    expect(applied(doc, openAddToolpath(doc)).diameter).toBe(3);
+    closeAllModals();
+    document.body.innerHTML = "";
+    plate.selected = false;
+    doc.operations[0].toolId = undefined;
+    doc.operations[0].diameter = 6;
+    const slot = doc.add(new RectEntity({ x: 100, y: 60 }, { x: 109, y: 63.5 }));
+    const holes = [30, 60].map((x) => doc.add(new CircleEntity({ x, y: 60 }, 1.5)));
+    select(slot, ...holes);
+    const dialog = openAddToolpath(doc);
+    expect(typeOf(dialog)).toBe("profile-inside");
+    const op = applied(doc, dialog);
+    expect(op.diameter).toBe(3);
+    const said = checkOpMachinability(doc, op);
+    expect(said).toHaveLength(1);
+    expect(said[0].message).not.toContain("will be empty");
+    expect(said[0].entityIds?.sort()).toEqual(holes.map((h) => h.id).sort());
+  });
+
+  test("no bit gets into any of them: the job's bit stays, and the check says why", () => {
+    const { doc } = plateDoc();
+    select(
+      doc.add(new CircleEntity({ x: 50, y: 60 }, 0.5)),
+      doc.add(new CircleEntity({ x: 80, y: 60 }, 0.7)),
+    );
+    const op = applied(doc, openAddToolpath(doc));
+    expect(op.diameter).toBe(3);
+    expect(op.toolId).toBe("builtin-em-3"); // the usual first end mill
+    expect(checkOpMachinability(doc, op)[0].message).toContain("will be empty");
   });
 
   test("passing over the library's first end mill does not add it to the job", () => {
