@@ -3173,7 +3173,8 @@ export interface GCodeOptions {
    * How the machine moves (rapid speeds, acceleration), or null/absent when the
    * owner hasn't said. Like `bed`, it generates nothing: it only reaches the
    * run-time estimate that is printed into the header and shown on each toolpath,
-   * which are part of producing a program. Mill only — a laser is usually a
+   * and the pre-flight check for a feed the machine cannot reach, which are part
+   * of producing a program. Mill only — a laser is usually a
    * different machine, so the laser generator never reads it.
    */
   motion?: MachineMotion | null;

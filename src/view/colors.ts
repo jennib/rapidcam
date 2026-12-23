@@ -75,6 +75,10 @@ export const COLORS = {
   // A part's name and grain arrow: about the drawing, and not part of it.
   partNote: "#8b909c",
 
+  // Where a cut goes into the part beside it (view/cutMarks.ts).
+  cutInto: "#ff5d5d",
+  cutIntoFill: "rgba(255,93,93,0.38)",
+
   toolpathHighlight: "#f59e42",
   regionFill: "rgba(245,158,66,0.22)",
   regionFillHover: "rgba(245,158,66,0.42)",
@@ -105,6 +109,7 @@ export const TOKEN_MIRRORS: Partial<Record<keyof typeof COLORS, string>> = {
   entityConstruction: "--canvas-dim",
   selectionRectBorder: "--accent",
   toolpathHighlight: "--tp-color",
+  cutInto: "--danger",
   constraintGlyph: "--constraint-glyph",
   dimension: "--dimension",
 };

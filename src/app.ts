@@ -37,6 +37,7 @@ import { initBundledFonts } from "./core/fontManager";
 import { measure } from "./core/longTasks";
 import { getPostFor } from "./core/prefs";
 import { singleBlockOf, translateBlock, zoomToSelectionBounds } from "./core/transform";
+import { formatLengthWithUnit } from "./core/units";
 import { dist, type Vec2 } from "./core/vec2";
 import {
   findFeatureForEntities,
@@ -157,6 +158,7 @@ import type {
   PreviewShape,
   StitchPreview,
 } from "./view/overlay";
+import { cutMarks, cutMarksKey, marksStillTrue } from "./view/cutMarks";
 import { partNotes } from "./view/partNotes";
 import { Renderer } from "./view/renderer";
 import { Viewport } from "./view/viewport";
@@ -204,6 +206,8 @@ export class App {
   /** Pending recompute of an on-screen compare after a document edit. */
   private compareRefreshTimer: number | null = null;
   private partNotesTimer: number | null = null;
+  /** What the marks on the drawing were worked out from (view/cutMarks.ts). */
+  private cutMarksKey: string | null = null;
   /**
    * Optional because it is built after the ProjectManager that can ask it to
    * repaint — anything that clears the unsaved marker before the chrome exists
@@ -2423,16 +2427,33 @@ export class App {
   }
 
   /**
-   * The names and grain arrows on the parts. Debounced: finding the parts reads
-   * every outline, and `doc.onChange` fires on every frame of a drag.
+   * The names and grain arrows on the parts, and the marks where a cut goes into
+   * its neighbour. Debounced: finding the parts reads every outline, and
+   * `doc.onChange` fires on every frame of a drag.
    */
   private schedulePartNotes(): void {
+    if (this.renderer.cutMarks.length > 0) {
+      const still = marksStillTrue(this.renderer.cutMarks, this.doc);
+      if (still.length < this.renderer.cutMarks.length) this.cutMarksKey = null;
+      this.renderer.cutMarks = still;
+    }
     if (this.partNotesTimer !== null) window.clearTimeout(this.partNotesTimer);
     this.partNotesTimer = window.setTimeout(() => {
       this.partNotesTimer = null;
       this.refreshPartNotes();
+      this.refreshCutMarks();
       this.requestRender();
     }, 150);
+  }
+
+  private refreshCutMarks(): void {
+    const key = cutMarksKey(this.doc);
+    if (key === this.cutMarksKey) return;
+    this.cutMarksKey = key;
+    const mm = (n: number) => formatLengthWithUnit(n, this.doc.displayUnit);
+    this.renderer.cutMarks = cutMarks(this.doc, (cut) =>
+      t("appMsgs.tooCloseToCut", { gap: mm(cut.gap), needs: mm(cut.needs) }),
+    );
   }
 
   private refreshPartNotes(): void {

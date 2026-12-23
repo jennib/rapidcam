@@ -725,7 +725,7 @@ export const zh: TranslationDictionary = {
     "clampCeiling": "毛坯顶面之上的最大安全抬刀高度 ({unit})",
     "clampCeilingTip": "机床能把刀具安全抬到毛坯顶面之上多高 — 请核对刀具长度和 Z 行程。当快速空移会撞到夹具时，RapidCAM 只会把该刀路的抬刀高度提高到刚好避开夹具，且绝不超过此值。",
     "clampCeilingNote": "可选，留空即关闭。留空时 RapidCAM 绝不修改抬刀高度 — 快速空移经过夹具只会被提示。它只抬高切削之间空移所用的高度，因此从该高度开始下刀的刀路（例如钻孔）会从更高处开始下刀，耗时略长。切削撞到夹具仍然是错误。",
-    "speedNote": "可选，仅用于加工时间估算。留空时，估算按机床始终以全速运动计算，因此实际加工会更久。请从控制器设置中读取这些数值；不清楚就留空，不要猜测。",
+    "speedNote": "可选。用于加工时间估算，并在进给超过机床所能达到的速度时提醒你。留空时，估算按机床始终以全速运动计算，因此实际加工会更久。请从控制器设置中读取这些数值；不清楚就留空，不要猜测。",
     "wrapAxis": "旋转轴",
     "rotaryAxisWord": "旋转轴代号",
     "cylinderDiameter": "圆柱体直径 ({unit})",
@@ -3320,6 +3320,7 @@ export const zh: TranslationDictionary = {
     "dimVarNotPositive": "尺寸的数值必须大于零",
     "dimVarAngle": "角度尺寸不能使用变量 — 请输入角度",
     "compareFailed": "无法与 {name} 比较 — {error}",
+    "tooCloseToCut": "间距太小，无法切割：相距 {gap}，需要 {needs}",
     "compareHint": "比较 — 绿色为新增，红色为删除，琥珀色为更改。选择一项更改即可跳转查看。",
     "cantMoveFullyConstrained": "已完全约束 — 请修改尺寸或删除约束后再移动",
     "constraintsResisted": "约束阻止了移动 — 双击可选择相连的几何",
@@ -3535,6 +3536,7 @@ export const zh: TranslationDictionary = {
     },
     "joinTooFar": "这些端点没有相接 — 合并要求它们相距在 {tol}mm 以内。",
     "offsetSide": "点击偏移的一侧 · Shift = 整条链（{n} 段）",
+    "oneCutApart": "相隔一个切口宽度（{gap}）· 按住 Ctrl 可禁用捕捉",
     "snappedTo": "已捕捉到{kind} · 按住 Ctrl 可禁用捕捉",
     "joinedN": "已连接（{n} 个约束）",
     "trimLost": {
@@ -3681,6 +3683,7 @@ export const zh: TranslationDictionary = {
       "other": "{count} 个刀具编号被多把不同刀具使用（{clashes}）。程序仅在刀具编号改变时才会暂停，因此将直接从一把刀具切换到下一把而不会停止换刀。请为每把刀具分配唯一的编号。"
     },
     "missing-tool-change": "此作业需要手动换刀（第 {line} 行）但没有有效的暂停指令 — 机床不会为换刀停止。请取消 M0 的注释，或确保发送软件会在该处暂停。",
+    "feed-above-machine": "程序要求 F{f}，而你的机床在 {axis} 方向最快只有 {top} mm/min（见机床设置；首次出现在第 {line} 行{opPhrase}）。机床会改用自身的最高速度切削：加工时间更长，每个刀刃切下的切屑更薄，会加快刀具磨损。请把进给降到 {top} 并相应降低主轴转速，或在机床设置中更正速度。",
     "tool-changer-assumed": "程序要求机床自动换刀（第 {line} 行），而机床设置里从未说明你的机器是否支持。大多数入门级雕刻机没有换刀装置，GRBL 控制器会在该行报错 “error:20” 并停止。如果你的机器没有，请在机床设置中取消勾选“自动换刀装置 (输出 T/M6)”后重新导出；如果有，请勾选一次，此提示就会消失。",
     "fixture-collision-both": "刀路穿过了工件的夹持部位：{cuts} 次切削移动和 {rapids} 次快速移动经过某个夹具/压板顶面以下（首次出现在第 {line} 行）。切削移动无法抬刀避开 — 它必须在此处切削。请将夹具移出刀路范围，或在另一次装夹中加工该区域。",
     "fixture-collision-cuts": "刀路穿过了工件的夹持部位：{cuts} 次切削移动经过某个夹具/压板顶面以下（首次出现在第 {line} 行）。切削移动无法抬刀避开 — 它必须在此处切削。请将夹具移出刀路范围，或在另一次装夹中加工该区域。",

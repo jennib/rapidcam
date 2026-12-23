@@ -736,7 +736,7 @@ export const en = {
     "clampCeiling": "Highest safe retract above stock ({unit})",
     "clampCeilingTip": "How high your machine can safely lift the tool above the top of the stock — check your tool's length and the machine's Z travel. When a rapid would hit a clamp, RapidCAM raises that toolpath's retract just high enough to clear it, and never above this.",
     "clampCeilingNote": "Optional, and off while blank. Blank means RapidCAM never changes a retract — a rapid across a clamp is only reported. It only raises the height the tool travels at between cuts, so a toolpath that plunges from that height (a drill does) starts its plunge higher and takes a little longer. A cut that runs into a clamp is still an error.",
-    "speedNote": "Optional, and only used for the run-time estimate. Left blank, the estimate assumes the machine always moves at full speed, so real runs take longer. Read the numbers off your controller's settings; if you don't know them, leave them blank rather than guess.",
+    "speedNote": "Optional. Used for the run-time estimate, and to warn you about a feed faster than the machine can go. Left blank, the estimate assumes the machine always moves at full speed, so real runs take longer. Read the numbers off your controller's settings; if you don't know them, leave them blank rather than guess.",
     "wrapAxis": "Wrap axis",
     "rotaryAxisWord": "Rotary axis word",
     "cylinderDiameter": "Cylinder diameter ({unit})",
@@ -3390,6 +3390,7 @@ export const en = {
     "dimVarNotPositive": "A dimension's value must be greater than zero",
     "dimVarAngle": "Angle dimensions can't use a variable — enter an angle",
     "compareFailed": "Could not compare with {name} — {error}",
+    "tooCloseToCut": "Too close to cut: {gap} apart, needs {needs}",
     "compareHint": "Compare — green added, red removed, amber changed. Pick a change to go and look at it.",
     "cantMoveFullyConstrained": "Fully constrained — edit a dimension or remove a constraint to move this",
     "constraintsResisted": "Constraints resisted the move — double-click selects connected geometry",
@@ -3606,6 +3607,7 @@ export const en = {
     },
     "joinTooFar": "Those ends don't meet — join needs them within {tol}mm.",
     "offsetSide": "Click the side · Shift = the whole chain ({n} pieces)",
+    "oneCutApart": "One cut apart ({gap}) · hold Ctrl to disable snapping",
     "snappedTo": "Snapped to {kind} · hold Ctrl to disable snapping",
     "joinedN": "Joined ({n} constraints)",
     "trimLost": {
@@ -3770,6 +3772,7 @@ export const en = {
       "other": "{count} tool numbers are used by more than one cutter ({clashes}). The program only pauses where the tool NUMBER changes, so it will run straight from one cutter into the next without stopping for the swap. Give each cutter its own number."
     },
     "missing-tool-change": "The job needs a manual tool change (line {line}) but has no active pause — the machine won't stop for the swap. Uncomment the M0, or your sender must pause on it.",
+    "feed-above-machine": "The program asks for F{f}, and your machine moves at {top} mm/min at most in {axis} (Machine Settings; first at line {line}{opPhrase}). It will cut at its own top speed instead: the job takes longer, and each tooth takes a thinner bite, which wears the bit. Lower the feed to {top} and the spindle speed with it, or correct the speed in Machine Settings.",
     "tool-changer-assumed": "The program asks the machine to change tool by itself (line {line}), and Machine Settings has never been told whether yours can. Most hobby routers have no tool changer, and a GRBL controller stops on that line with \"error:20\". If yours has none, untick \"Automatic tool changer (emit T/M6)\" in Machine Settings and export again; if it has one, tick it once and this note goes away.",
     "fixture-collision-both": "The toolpath crosses the workholding: {cuts} cutting moves and {rapids} rapids pass over a fixture/clamp below its top (first at line {line}). A cutting move cannot be lifted clear — it has to cut there. Move the clamp off the toolpath, or cut that region in a second setup.",
     "fixture-collision-cuts": "The toolpath crosses the workholding: {cuts} cutting moves pass over a fixture/clamp below its top (first at line {line}). A cutting move cannot be lifted clear — it has to cut there. Move the clamp off the toolpath, or cut that region in a second setup.",

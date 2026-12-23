@@ -13,6 +13,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Parts you drag leave room for the cutter.** A part that a profile cuts out now stops one cut away from its neighbour (the width of the bit, plus any finishing allowance), and still lines up with it along the other edge. Before, it snapped edge to edge, and each part's cut went into the other. Hold Ctrl while dragging to put it anywhere. Shapes that no profile cuts out, and laser jobs, snap as they always did.
+
+- **Parts too close together are marked on the drawing.** Where a cut would go into the part beside it, the strip it would take shows in red, with how far apart the two are and how far they need to be. The export check always caught this, but only at the end. Moving, turning, pasting or picking a bigger bit all count.
+
+- **A warning for feeds your machine can't reach.** A controller runs a feed above its limit at its own top speed, without a word, so the job takes longer than planned. With your machine's speeds filled in under Machine Settings, the check before export now names the toolpath and both numbers.
+
 - **More than one board.** A job can now use boards of different thicknesses, such as a drawer with 12 mm sides and a 6 mm bottom. In the Finger-Joint Box and the Sliding-Lid Box, set **Bottom** to "Its own thickness": the grooves are cut to fit it, and the bottom is drawn on a 6 mm board of its own, above the stock. To add a board yourself, use **Add a board** in Project Settings. To move a part, right-click it in the parts list. Each board gets its own program, cut to its own thickness, and **Nest parts on sheets** keeps every part on its board. The cut list, the 3D preview and **Send to machine** all know which board is which. Not yet cut on a real machine.
 
 - **What you add to a part stays with it.** Put a cable hole or a row of shelf-pin holes in a cabinet from Insert, and it moves, turns and copies with the cabinet, and **Edit…** brings it along when a part changes size or place. Before, the holes stayed where they were and were drilled into whatever lay there. If a part comes out too small for something you added, a notice says so and shows it to you. Right-click a part and choose **Select This Part** to take one panel with everything in it.

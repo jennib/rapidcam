@@ -1,3 +1,4 @@
+import { crowds, type PartGapRule, partGapRule, snapToGap } from "../cam/partGap";
 import {
   type AlignmentGuide,
   extractAlignmentTargets,
@@ -18,6 +19,7 @@ import {
   singleBlockOf,
   translateBlock,
 } from "../core/transform";
+import { formatLengthWithUnit } from "../core/units";
 import { clone, dist, sub, type Vec2 } from "../core/vec2";
 import { pickAdded, picks } from "../generators/addedShapes";
 import { noteFeatureTranslation } from "../generators/index";
@@ -150,6 +152,8 @@ export class SelectTool implements Tool {
   // snapshot frame the drag re-applies deltas to), the ids to exclude from
   // targets, and the currently matched target for the on-screen marker.
   private dragSnapPoints: Vec2[] = [];
+  /** The room the dragged parts need for the cutter, or null when none is cut out. */
+  private dragGapRule: PartGapRule | null = null;
   private dragExclude = new Set<string>();
   private dragSnapTarget: SnapPoint | null = null;
   private alignmentGuides: AlignmentGuide[] = [];
@@ -517,6 +521,7 @@ export class SelectTool implements Tool {
       // and made every block drag stick to itself for the first ~10px.
       for (const id of blockIdsForDragExclude(ctx.doc, ctx.doc.selected)) this.dragExclude.add(id);
       this.dragSnapPoints = selectionSnapPositions(ctx.doc);
+      this.dragGapRule = partGapRule(ctx.doc, this.dragExclude);
     } else if (
       this.mode === "maybeDragDimLabel" &&
       dist(e.screen, this.downScreen) > DRAG_THRESHOLD_PX
@@ -701,7 +706,10 @@ export class SelectTool implements Tool {
         // Alt is taken by the rotate gesture above).
         this.dragSnapTarget = null;
         this.alignmentGuides = [];
+        let cutGap: number | null = null;
         if (!e.ctrlKey) {
+          const rule = this.dragGapRule;
+          const tooClose = (at: Vec2): boolean => rule !== null && crowds(rule, at);
           const r = ctx.snap.resolveDrag(
             d,
             this.dragSnapPoints,
@@ -709,26 +717,52 @@ export class SelectTool implements Tool {
             ctx.doc,
             this.dragExclude,
           );
-          d = r.delta;
-          this.dragSnapTarget = r.snap;
-
-          if (this.originalBounds) {
-            const targets = extractAlignmentTargets(ctx.doc, this.dragExclude);
-            const alignRes = findAlignmentGuidesForMove(this.originalBounds, d, targets, ctx.view);
-            d = alignRes.delta;
-            this.alignmentGuides = alignRes.guides;
+          const targets = extractAlignmentTargets(ctx.doc, this.dragExclude);
+          const held =
+            rule && ctx.snap.objectSnapEnabled
+              ? snapToGap(rule, d, ctx.view.toWorldLen(ctx.snap.pixelTolerance))
+              : null;
+          if (held && (held.gap.x !== null || held.gap.y !== null)) {
+            // Parts that are cut out stop one cut apart (cam/partGap.ts). Sliding
+            // along each other they can still line up, so a free axis keeps its guides.
+            d = held.delta;
+            cutGap = Math.max(held.gap.x ?? 0, held.gap.y ?? 0);
+            const along = findAlignmentGuidesForMove(this.originalBounds, d, targets, ctx.view);
+            const free = along.guides.filter((g) => held.gap[g.axis] === null);
+            const lined = {
+              x: held.gap.x === null ? along.delta.x : d.x,
+              y: held.gap.y === null ? along.delta.y : d.y,
+            };
+            this.alignmentGuides = held.guides;
+            if (free.length > 0 && (!tooClose(lined) || tooClose(d))) {
+              d = lined;
+              this.alignmentGuides = [...held.guides, ...free];
+            }
+          } else {
+            // A snap that would put a part in its neighbour's cut is not offered.
+            if (!tooClose(r.delta)) {
+              d = r.delta;
+              this.dragSnapTarget = r.snap;
+            }
+            const aligned = findAlignmentGuidesForMove(this.originalBounds, d, targets, ctx.view);
+            if (!tooClose(aligned.delta)) {
+              d = aligned.delta;
+              this.alignmentGuides = aligned.guides;
+            }
           }
         }
         // Teach the modifier at the moment it matters: while a snap has hold
         // of the drag, the hint line says how to break free.
         ctx.setHint(
-          this.dragSnapTarget
-            ? t("toolMsgs.snappedTo", { kind: t(`snapKinds.${this.dragSnapTarget.kind}`) })
-            : this.alignmentGuides.length > 0
-              ? t("toolMsgs.aligned")
-              : e.ctrlKey
-                ? t("toolMsgs.snappingOff")
-                : null,
+          cutGap !== null
+            ? t("toolMsgs.oneCutApart", { gap: formatLengthWithUnit(cutGap, ctx.doc.displayUnit) })
+            : this.dragSnapTarget
+              ? t("toolMsgs.snappedTo", { kind: t(`snapKinds.${this.dragSnapTarget.kind}`) })
+              : this.alignmentGuides.length > 0
+                ? t("toolMsgs.aligned")
+                : e.ctrlKey
+                  ? t("toolMsgs.snappingOff")
+                  : null,
         );
         if (d.x !== 0 || d.y !== 0) {
           const block = singleBlockOf(ctx.doc.selected, ctx.doc);
@@ -1065,6 +1099,7 @@ export class SelectTool implements Tool {
     this.pickedEntId = null;
     this.scaleWarned = false;
     this.dragSnapPoints = [];
+    this.dragGapRule = null;
     this.dragExclude.clear();
     this.dragSnapTarget = null;
     this.dragResisted = false;
@@ -1121,6 +1156,7 @@ export class SelectTool implements Tool {
     this.dragDimId = null;
     this.scaleWarned = false;
     this.dragSnapPoints = [];
+    this.dragGapRule = null;
     this.dragExclude.clear();
     this.dragSnapTarget = null;
     this.dragResisted = false;

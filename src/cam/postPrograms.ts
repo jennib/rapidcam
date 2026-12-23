@@ -65,6 +65,7 @@ export function postPrograms(
     bed: opts.bed,
     clampCeiling: opts.clampCeiling,
     toolChangerAssumed: opts.toolChangerAssumed,
+    motion: opts.motion,
     tufting: opts.tufting,
   };
   const isRotary = doc.isRotary;
