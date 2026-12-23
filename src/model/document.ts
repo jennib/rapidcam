@@ -215,6 +215,34 @@ export interface NestSheets {
 }
 
 /**
+ * Another board of the job, beside the stock: the 6 mm ply a drawer's bottom is
+ * cut from when its sides are 12 mm. It has its own sheets on the canvas, and a
+ * part is cut from whichever board's sheet it LIES on. Nothing else says so: a
+ * second record of it could disagree with the drawing, and a part cut at another
+ * board's thickness is scrap. See `cam/boards.ts`.
+ */
+export interface Board {
+  /** `board2`, `board3`…: also what formulas call its thickness. */
+  id: string;
+  /** mm. */
+  thickness: number;
+  /** Its sheet 1 on the canvas, mm. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Set when its parts take more than one sheet, side by side as the stock's are. */
+  sheets?: NestSheets;
+  /** What it is made of, when that is not what the stock is made of. */
+  material?: MaterialId;
+}
+
+export const cloneBoard = (b: Board): Board => ({
+  ...b,
+  ...(b.sheets ? { sheets: { ...b.sheets } } : {}),
+});
+
+/**
  * Resolve the named origin into concrete offsets used by G-code generation.
  * ox / oy: subtract from canvas coords to get G-code coords. When the stock is a
  * positioned {@link StockRect}, the datums are relative to the stock (its corner /
@@ -321,6 +349,7 @@ export function builtinContext(doc: CADDocument): StockContext {
     originZ: zOffset,
     counter: doc.counter,
     fitAllowance: doc.fitAllowance,
+    boards: doc.boards,
   };
   if (isRotary(doc.machineKind)) {
     const s = doc.stock as { kind: "cylinder"; length: number; diameter: number; wall: number };
@@ -1547,6 +1576,7 @@ export interface DocSnapshot {
   counter?: number;
   stockRect?: StockRect | null;
   nestSheets?: NestSheets | null;
+  boards?: Board[];
   origin?: OriginDef;
   machineKind?: MachineKind;
   endPosition?: EndPosition | null;
@@ -1825,6 +1855,8 @@ export class CADDocument {
   stockRect: StockRect | null = null;
   /** Extra sheets of the same blank, laid out beside the stock. See {@link NestSheets}. */
   nestSheets: NestSheets | null = null;
+  /** Boards beside the stock, each with its own thickness. See {@link Board}. */
+  boards: Board[] = [];
   /**
    * Transient, never saved: parts a generator rebuild kept where they had been
    * put (nested, dragged) that came out BIGGER than the space they were put in,
@@ -2269,6 +2301,7 @@ export class CADDocument {
     // project opened as "Sheet 1 of 2 / Sheet 2 of 2", posted a zip, and Send
     // to machine refused it as multi-sheet.
     this.nestSheets = null;
+    this.boards = [];
     this.outgrownParts = [];
     this.addedToCheck = [];
     this.blockDefinitions = [];
@@ -2948,6 +2981,7 @@ export class CADDocument {
       counter: this.counter,
       stockRect: this.stockRect ? { ...this.stockRect } : null,
       nestSheets: this.nestSheets ? { ...this.nestSheets } : null,
+      boards: this.boards.map(cloneBoard),
       origin: { ...this.origin },
       machineKind: this.machineKind,
       endPosition: this.endPosition ? { ...this.endPosition } : null,
@@ -3081,6 +3115,7 @@ export class CADDocument {
     if (s.counter !== undefined) this.counter = s.counter;
     this.stockRect = s.stockRect ? { ...s.stockRect } : null;
     this.nestSheets = s.nestSheets ? { ...s.nestSheets } : null;
+    this.boards = (s.boards ?? []).map(cloneBoard);
     // Undo puts back a document from before the rebuild: nothing it reported
     // has happened there.
     this.outgrownParts = [];

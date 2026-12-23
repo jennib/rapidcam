@@ -30,7 +30,7 @@ import type { Vec2 } from "../core/vec2";
 import { generatedPartName, type PartNamer } from "../generators/partNames";
 import { renameBlockDefinition } from "../model/blockLibrary";
 import { blockSubtreeEntityIds } from "../model/blockTree";
-import type { CADDocument, GroupDef } from "../model/document";
+import type { Board, CADDocument, GroupDef } from "../model/document";
 import {
   commonGrain,
   commonName,
@@ -41,6 +41,7 @@ import {
   SAME_SIZE_MM,
 } from "../model/entities";
 import { type DocPart, type PartScan, scanParts } from "./nest/nestDoc";
+import { boardOfPart, partSheet } from "./nest/nestSheets";
 import { signedArea } from "./offset";
 
 export interface PartInfo {
@@ -59,6 +60,10 @@ export interface PartInfo {
   /** Its outer edge as points, one ring per outline, and the openings in it. */
   outline: Vec2[][];
   holes: Vec2[][];
+  /** The board it is cut from; null for the stock. */
+  board: Board | null;
+  /** It lies on no sheet of any board, so no sheet's program cuts it. */
+  offSheet: boolean;
 }
 
 /** Parts that are the same: one line of a cut list. */
@@ -73,6 +78,8 @@ export interface PartRow {
   grain: PartGrain | null;
   /** Whether a grain can be given at all: not on a disc, which has no length. */
   directed: boolean;
+  /** The board they are all cut from; null for the stock. */
+  board: Board | null;
   parts: PartInfo[];
 }
 
@@ -257,6 +264,7 @@ export function listParts(doc: CADDocument, say?: PartNamer): PartRow[] {
     const grain = directed ? (grainOf(part, byId) ?? null) : null;
     const name = nameOf(doc, part, byId, say);
     const inside = cutOuts(part);
+    const board = boardOfPart(doc, part);
     const info: PartInfo = {
       entityIds: part.entityIds,
       outlineIds: part.outlineIds,
@@ -267,11 +275,14 @@ export function listParts(doc: CADDocument, say?: PartNamer): PartRow[] {
       angle,
       outline: part.outline,
       holes: part.shape.holes,
+      board,
+      offSheet: partSheet(doc, part) < 0,
     };
     const row = rows.find(
       (r) =>
         r.name === name &&
         r.grain === grain &&
+        r.board === board &&
         Math.abs(r.length - length) < SAME_SIZE_MM &&
         Math.abs(r.width - width) < SAME_SIZE_MM &&
         // A name says they are the same part. Without one, the shapes have to.
@@ -283,7 +294,7 @@ export function listParts(doc: CADDocument, say?: PartNamer): PartRow[] {
     else {
       const number = name === null ? ++unnamed : 0;
       const key = part.outlineIds[0];
-      rows.push({ key, name, number, length, width, grain, directed, parts: [info], inside });
+      rows.push({ key, name, number, length, width, grain, directed, board, parts: [info], inside });
     }
   }
   return rows.map(({ inside: _, ...row }) => row);

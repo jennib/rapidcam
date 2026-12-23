@@ -12,15 +12,16 @@
  * - a cut that now reaches into a neighbour, by pre-flight's own
  *   `profile-collision` check (the same function export runs, so the prompt and
  *   pre-flight cannot disagree), or
- * - a part that now runs past the edge of the stock.
+ * - a part that now runs past the edge of the sheet it is on.
  *
  * A part with no profile toolpath yet can only be judged by the stock edge:
  * without a cutter there is no clearance to measure. Pre-flight checks it again
  * once a toolpath cuts it out.
  */
 
-import { type CADDocument, stockFootprint } from "../../model/document";
+import type { CADDocument } from "../../model/document";
 import { profileCollisionIds } from "../lint";
+import { sheetOf, sheetRects } from "./nestSheets";
 
 /** How far past the stock's edge a part must reach to count (mm). */
 const EDGE_TOL = 1e-6;
@@ -38,17 +39,17 @@ export function crowdedParts(doc: CADDocument, parts: readonly string[][]): stri
     .filter((ids) => ids.length > 0);
   if (live.length === 0) return [];
 
-  const { width, height } = stockFootprint(doc);
-  const sx = doc.stockRect?.x ?? 0;
-  const sy = doc.stockRect?.y ?? 0;
+  const sheets = sheetRects(doc);
   const pastStock = (ids: string[]): boolean =>
     ids.some((id) => {
       const b = byId.get(id)!.bounds();
+      const s = sheets[sheetOf(sheets, b)];
       return (
-        b.min.x < sx - EDGE_TOL ||
-        b.min.y < sy - EDGE_TOL ||
-        b.max.x > sx + width + EDGE_TOL ||
-        b.max.y > sy + height + EDGE_TOL
+        !s ||
+        b.min.x < s.x - EDGE_TOL ||
+        b.min.y < s.y - EDGE_TOL ||
+        b.max.x > s.x + s.width + EDGE_TOL ||
+        b.max.y > s.y + s.height + EDGE_TOL
       );
     });
 

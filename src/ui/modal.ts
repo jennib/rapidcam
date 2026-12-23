@@ -320,6 +320,8 @@ export function choiceDialog<T extends string>(opts: ChoiceOptions<T>): Promise<
 
     const ftr = document.createElement("div");
     ftr.className = "tp-dialog-footer";
+    // As many choices as there are sheets, for one of them.
+    ftr.style.flexWrap = "wrap";
     const cancelBtn = document.createElement("button");
     cancelBtn.className = "btn";
     cancelBtn.textContent = opts.cancelLabel ?? t("common.cancel");

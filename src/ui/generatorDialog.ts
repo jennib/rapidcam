@@ -31,6 +31,7 @@ import {
 import { closedBox } from "../generators/closedBox";
 import { layoutParts } from "../generators/keepPlacement";
 import { sketchPreviews } from "../generators/preview";
+import { boardName } from "./boardNames";
 import {
   type NoteMessage,
   type ParamSpec,
@@ -186,7 +187,8 @@ function exprValueHint(
   if (read.expr === undefined) return null;
   const value =
     spec.unit === "len" ? formatLength(read.mm, doc.displayUnit) : String(Number(read.mm.toFixed(4)));
-  return PROJECT_KEYWORDS.has(read.expr.trim())
+  const name = read.expr.trim();
+  return PROJECT_KEYWORDS.has(name) || doc.boards.some((b) => b.id === name)
     ? t("generator.fromProject", { value })
     : t("generator.exprValue", { value });
 }
@@ -601,14 +603,19 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
       reprobe();
       return;
     }
-    renderNotes(p.noteMessages);
+    const put = editing ? null : insertPlacement(doc, gen, p);
+    const added = put?.boards?.filter((b) => !doc.boards.some((have) => have.id === b.id)) ?? [];
+    renderNotes([
+      ...p.noteMessages,
+      ...added.map((b) => ({ text: t("boards.dialogNote", { board: boardName(doc, b) }) })),
+    ]);
     renderWarnings(dialogWarnings(specs, effectiveParams(p), doc, laserCut(p)));
     if (opts.onPreview) {
-      if (editing) {
-        const offset = gen.placement === "stock" ? { x: 0, y: 0 } : (editing.offset ?? { x: 0, y: 0 });
+      if (editing || !put) {
+        const offset = gen.placement === "stock" ? { x: 0, y: 0 } : (editing?.offset ?? { x: 0, y: 0 });
         opts.onPreview(sketchPreviews(p, offset));
       } else {
-        const { moves } = insertPlacement(doc, gen, p);
+        const { moves } = put;
         for (let i = 0; i < moves.length; i++) p.entities[i].translate(moves[i]);
         opts.onPreview(sketchPreviews(p, { x: 0, y: 0 }));
       }

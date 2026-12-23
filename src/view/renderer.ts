@@ -110,8 +110,8 @@ function revisionCloud(ctx: CanvasRenderingContext2D, cx: number, cy: number, r:
 import type { EntityStatusMap } from "../solver/solver";
 import type { LaserPreviewPath } from "../cam/lasergcode";
 import { rotaryWrapHint, tickLabel } from "./rotaryOverlay";
-import { t } from "../i18n";
 import { sheetRects } from "../cam/nest/nestSheets";
+import { sheetName } from "../ui/boardNames";
 
 /** The one font dimension labels are drawn AND measured in — see setDimLabelMeasurer. */
 const DIM_LABEL_FONT = "11px ui-monospace, monospace";
@@ -396,8 +396,9 @@ export class Renderer {
     // and which is spare work area (e.g. room for fixtures). Rotary ignores it.
     // A job re-nested across several sheets draws every sheet as stock, side by
     // side, each named — the label is how you tell which program cuts which.
+    // Another board is drawn the same way, and its label says how thick it is.
     const r = doc.stockRect;
-    if (r && !doc.isRotary) {
+    if ((r || doc.boards.length > 0) && !doc.isRotary) {
       const sheets = sheetRects(doc);
       sheets.forEach((s, k) => {
         const ra = view.worldToScreen({ x: s.x, y: s.y });
@@ -417,7 +418,8 @@ export class Renderer {
           ctx.fillStyle = COLORS.stockBorder;
           ctx.font = "12px system-ui, sans-serif";
           ctx.textBaseline = "bottom";
-          ctx.fillText(t("nest.sheetLabel", { n: k + 1, of: sheets.length }), rx + 4, ry - 4);
+          const thickness = s.board?.thickness ?? doc.stockThickness;
+          ctx.fillText(sheetName(doc, k + 1, sheets.length, thickness), rx + 4, ry - 4);
         }
       });
     }

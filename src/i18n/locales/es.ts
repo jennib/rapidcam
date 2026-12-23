@@ -2524,7 +2524,8 @@ export const es: TranslationDictionary = {
     "flipMillOnly": "El mecanizado a dos caras es para trabajos de fresado plano (no rotativo).",
     "nothingToTile": "No hay trayectorias para dividir en mosaicos — añade algunas primero.",
     "stitchNoPluginPost": "La división en mosaicos escribe programas GRBL. Para dividir este trabajo, elija un controlador integrado en Ajustes de la máquina.",
-    "stitchMillOnly": "La división en mosaicos es para trabajos de fresado plano (no rotativo)."
+    "stitchMillOnly": "La división en mosaicos es para trabajos de fresado plano (no rotativo).",
+    "stitchOneSheet": "La división en mosaicos es para trabajos con un solo tablero. Este tiene varios."
   },
   "export": {
     "generating": "Generando trayectorias…",
@@ -2677,6 +2678,38 @@ export const es: TranslationDictionary = {
     "loading": "Cargando catálogo de fuentes…",
     "loadFailed": "No se pudo cargar la lista de fuentes — comprueba tu conexión. Una URL directa a la fuente seguirá funcionando."
   },
+  "boards": {
+    "title": "Otros tableros",
+    "titleTip": "Para piezas de otro grosor, como el fondo de 6 mm de un cajón. Cada tablero tiene sus propias planchas, dibujadas encima del material bruto, y su propio programa.",
+    "add": "Añadir un tablero",
+    "name": "tablero de {thickness} {unit}",
+    "stock": "material bruto, {thickness} {unit}",
+    "nameTip": "En una fórmula, {id} es el grosor de este tablero",
+    "typeSame": "Igual que el material bruto",
+    "typeTip": "Define los avances en el programa de este tablero",
+    "remove": "Quitar este tablero",
+    "removeHasParts": {
+      "one": "{count} forma está sobre este tablero. Ponla antes en otro tablero o elimínala.",
+      "other": "{count} formas están sobre este tablero. Ponlas antes en otro tablero o elimínalas."
+    },
+    "removeRead": "Una fórmula usa {id}, el grosor de este tablero. Cambia antes la fórmula.",
+    "cutFrom": "Cortar de: {board}",
+    "putOnNew": "Cortar de un tablero nuevo…",
+    "newTitle": "Tablero nuevo",
+    "newThickness": "¿Qué grosor tiene? ({unit})",
+    "badThickness": "Introduce un grosor.",
+    "moved": {
+      "one": "Se movió {count} pieza. Ahora se corta de: {board}.",
+      "other": "Se movieron {count} piezas. Ahora se cortan de: {board}."
+    },
+    "alreadyThere": "Ya se corta de: {board}.",
+    "tooBig": {
+      "one": "{count} pieza es más grande que ese tablero. Agranda el tablero en Ajustes del proyecto.",
+      "other": "{count} piezas son más grandes que ese tablero. Agranda el tablero en Ajustes del proyecto."
+    },
+    "bent": "Las restricciones de la pieza la habrían deformado al moverla, así que volvió a su sitio. Quita las restricciones que la unen al dibujo e inténtalo de nuevo.",
+    "dialogNote": "El fondo va en otro tablero, dibujado encima del material bruto: {board}. Tiene su propio programa."
+  },
   "nest": {
     "title": "Volver a anidar piezas en tableros",
     "button": "Anidar piezas en tableros…",
@@ -2782,7 +2815,17 @@ export const es: TranslationDictionary = {
       "one": "Se exportó {count} programa de tablero en {file}.",
       "other": "Se exportaron {count} programas en {file}, uno por tablero."
     },
-    "sendOneSheet": "Este trabajo está anidado en varios tableros. Generar G-code escribe un programa por tablero; envíalos de uno en uno."
+    "boardsKeepSize": "Este es el tamaño del material bruto. Tus otros tableros conservan el tamaño de Ajustes del proyecto.",
+    "boardLeft": "No se movió nada en este tablero: {board}.",
+    "offSheetsTitle": "Fuera de los tableros",
+    "offSheets": {
+      "one": "{count} forma con trayectoria no está sobre ningún tablero, así que ningún programa la corta. Está marcada en el dibujo. Muévela a un tablero para cortarla.",
+      "other": "{count} formas con trayectoria no están sobre ningún tablero, así que ningún programa las corta. Están marcadas en el dibujo. Muévelas a un tablero para cortarlas."
+    },
+    "offSheetsGo": "Dejarlas fuera",
+    "sheetLabelThick": "Tablero {n} de {of}, {thickness} {unit}",
+    "sendWhichTitle": "¿Qué tablero enviar?",
+    "sendWhich": "Cada tablero tiene su propio programa. Pon primero ese tablero en la máquina."
   },
   "fingerJoint": {
     "title": "Unión de dedos",
@@ -2946,10 +2989,16 @@ export const es: TranslationDictionary = {
         "height": "Altura (Z)",
         "sizeMode": "Las medidas son del",
         "thickness": "Espesor del material",
+        "bottomBoard": "Fondo",
+        "bottomThickness": "Grosor del fondo",
         "fingerWidth": "Anchura de espigas",
         "jointClearance": "Holgura de unión"
       },
       "choices": {
+        "bottomBoard": {
+          "0": "Igual que las paredes",
+          "1": "Grosor propio"
+        },
         "sizeMode": {
           "0": "Exterior",
           "1": "Interior"
@@ -3068,12 +3117,18 @@ export const es: TranslationDictionary = {
         "height": "Altura",
         "sizeMode": "Las medidas son del",
         "thickness": "Espesor del material",
+        "bottomBoard": "Fondo",
+        "bottomThickness": "Grosor del fondo",
         "fingerW": "Anchura de espigas",
         "jointClearance": "Holgura de unión",
         "lidClearance": "Holgura de tapa",
         "thumbPull": "Tipo de tirador de tapa"
       },
       "choices": {
+        "bottomBoard": {
+          "0": "Igual que las paredes",
+          "1": "Grosor propio"
+        },
         "sizeMode": {
           "0": "Exterior",
           "1": "Interior"
@@ -3324,6 +3379,7 @@ export const es: TranslationDictionary = {
     },
     "nothingToCut": "{name} — nada que cortar, por lo que no se genera trazado.",
     "scopeTip": "Mostrar el material hasta una trayectoria seleccionada",
+    "sheetTip": "Qué tablero mostrar",
     "allToolpaths": "Todas las trayectorias",
     "resume": "Reanudar",
     "pause": "Pausa",

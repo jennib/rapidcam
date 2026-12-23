@@ -107,6 +107,7 @@ vocabularies is unchanged.
   "machineKind": "mill",                         // "mill" | "laser" | "mill-rotary" | "laser-rotary" | "tufting", default "mill"
   "endPosition": null,                          // optional park position; see below
   "nestSheets": { "count": 3, "gap": 50 },      // optional; a job nested across several sheets, see below
+  "boards": [ /* optional; boards of another thickness, see below */ ],
   "metadata": { "job": "", "revision": "", "notes": "" }, // optional job info; see below
   "groups": [],
   "layers": [ /* optional; a Default layer is created if omitted OR empty */ ],
@@ -140,6 +141,41 @@ sheets sit side by side on the canvas.
 Each sheet is exported as its own program, zeroed on that sheet's corner: the
 geometry that lies on sheet *k* is cut as if sheet *k* were the stock. Geometry
 on no sheet is not cut by the per-sheet export.
+
+### Boards
+
+`boards[]` (optional, flat stock only) is for a job cut from more than one
+thickness: a drawer with 12 mm sides and a 6 mm bottom. The stock is the first
+board and stays where it is (`stockThickness`, `stockRect`, `material`); each
+entry here is one more.
+
+```jsonc
+"boards": [
+  { "id": "board2", "thickness": 6, "x": 0, "y": 650, "width": 1200, "height": 600,
+    "sheets": { "count": 2, "gap": 50 },   // optional; one sheet when omitted
+    "material": "softwood" }               // optional; the document's when omitted
+]
+```
+
+- `id` — `board` and a number, unique in the file. It is also a
+  [formula keyword](#variables) for that board's thickness.
+- `x`, `y`, `width`, `height` — its first sheet on the canvas, mm. Keep it clear
+  of the stock and of the other boards. The app puts boards above the stock, and
+  nothing requires them to be inside `canvas`.
+- `sheets` — more than one sheet of it, laid out along +X as for `nestSheets`.
+
+**A shape is cut from the board it lies on**: the one with a sheet under the
+middle of the shape's bounding box. Nothing on the shape says so. To put a part
+on another board, draw it there.
+
+Every sheet of every board is exported as its own program, zeroed on that sheet's
+corner. In it, `stock` is that board's thickness, so one profile with
+`"paramExprs": { "depth": "-stock" }` over parts on both boards cuts 12 mm deep
+on one and 6 mm deep on the other. A plain number stays the number it is: `-12` on
+the 6 mm board is reported by pre-flight as deeper than the stock. A `face`
+operation that names no shape cuts the stock's sheets only.
+
+Two-sided (`flip`) and `inlay` jobs cannot be exported from several sheets yet.
 
 ### Groups & rigid blocks
 
@@ -789,6 +825,7 @@ built-in). The set present depends on the machine kind:
 | Math constants | `pi`, `PI` · `e`, `E` | π ≈ 3.141592653589793 · Euler's number ≈ 2.718281828459045 |
 | Flat stock | `stock`, `stock_thickness`, `stockThickness`, `stock_t` | material thickness (mm) |
 | | `stock_width`, `stockWidth`, `stock_w` · `stock_height`, `stockHeight`, `stock_h` | blank width/height (mm) |
+| Boards | `board2`, `board3`, … | the thickness (mm) of the entry in [`boards`](#boards) with that `id` |
 | Fit | `fit`, `fit_allowance`, `fitAllowance` | the project's joint fit allowance (mm): how much wider a slot is than the part that goes into it, in total |
 | Rotary stock (rotary only) | `stock_diameter`, `stockDiameter`, `stock_dia`, `stock_d` | cylinder diameter (mm) |
 | | `stock_length`, `stockLength`, `stock_len` | cylinder length (mm) |

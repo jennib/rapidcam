@@ -326,6 +326,13 @@ export class Sketch {
    */
   readonly displayUnit: Unit;
 
+  /**
+   * The parts that say which board they are cut from: the outline, as an index
+   * into {@link entities}, and the length parameter that is the board's thickness,
+   * or null for the stock (see {@link cutFrom}).
+   */
+  readonly boardOf = new Map<number, string | null>();
+
   private readonly overrides: Map<string, number>;
   private readonly flatten?: TextFlattener;
   private curLayer?: LayerHint;
@@ -460,6 +467,19 @@ export class Sketch {
   /** Declare a document variable (e.g. exposing a driving dimension by name). */
   variable(name: string, expr: string): void {
     this.variables.push(makeVariable(name, expr, "mm"));
+  }
+
+  /**
+   * Say that a part is cut from the board as thick as the parameter `param` says,
+   * rather than from the stock: a drawer's bottom. `outline` is the part's outer
+   * edge, and must have a {@link key}; what is drawn inside it goes with it. The
+   * host finds the job's board of that thickness, or adds one, and puts the part
+   * on it (generators/index.ts). Null says the stock, for a part that is only
+   * sometimes on a board of its own. One nothing is said about is inserted on the
+   * stock and left where it is put.
+   */
+  cutFrom(outline: Handle, param: string | null): void {
+    this.boardOf.set(this.entities.indexOf(outline.entity), param);
   }
 
   /** Recommend a CAM operation for part of this sketch's output (see {@link OpSuggestion}). */

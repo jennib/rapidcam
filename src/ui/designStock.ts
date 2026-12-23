@@ -10,6 +10,7 @@
  * drift from the values Project Settings edits.
  */
 
+import { otherBoards } from "../cam/nest/nestSheets";
 import { stockFootprint, type CADDocument } from "../model/document";
 import { onLocaleChange, t } from "../i18n";
 
@@ -66,6 +67,13 @@ export class DesignStock {
       window.dispatchEvent(new Event("rcam:open-project-settings"));
     });
 
-    this.el.replaceChildren(title, size, link);
+    const others = otherBoards(this.doc).map((b) => {
+      const line = document.createElement("div");
+      line.className = "design-stock-size";
+      line.textContent = t("panels.stockSize", { w: fmt(b.width), h: fmt(b.height), t: fmt(b.thickness) });
+      return line;
+    });
+
+    this.el.replaceChildren(title, size, ...others, link);
   }
 }

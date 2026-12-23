@@ -272,7 +272,7 @@ describe("nested sheets", () => {
     const { doc, res } = nested();
     expect(doc.stockRect).toEqual({ x: 0, y: 0, width: 600, height: 1200 });
     expect(doc.nestSheets).toEqual({ count: res.sheets, gap: 50 });
-    expect(sheetRects(doc)[1]).toEqual({ x: 650, y: 0, width: 600, height: 1200 });
+    expect(sheetRects(doc)[1]).toMatchObject({ x: 650, y: 0, width: 600, height: 1200 });
     const back = new CADDocument({ width: 10, height: 10 });
     applyFile(back, JSON.parse(JSON.stringify(serializeDoc(doc, "t"))));
     expect(back.nestSheets).toEqual(doc.nestSheets);

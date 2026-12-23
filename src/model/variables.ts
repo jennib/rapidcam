@@ -74,6 +74,8 @@ export interface StockContext {
   counter: number;
   /** The project's joint fit allowance in mm — the `fit` keyword. */
   fitAllowance: number;
+  /** The boards beside the stock: each one's id is a keyword for its thickness. */
+  boards?: readonly { id: string; thickness: number }[];
   /** Rotary cylinder — null for a flat blank. */
   diameter: number | null;
   length: number | null;
@@ -97,6 +99,7 @@ export function builtinKeywords(ctx: StockContext): Map<string, number> {
   m.set("stock_thickness", ctx.stockThickness);
   m.set("stockThickness", ctx.stockThickness);
   m.set("stock_t", ctx.stockThickness);
+  for (const b of ctx.boards ?? []) m.set(b.id, b.thickness);
   m.set("fit", ctx.fitAllowance);
   m.set("fit_allowance", ctx.fitAllowance);
   m.set("fitAllowance", ctx.fitAllowance);

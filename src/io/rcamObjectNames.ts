@@ -140,6 +140,7 @@ function describeEntityJson(o: Record<string, unknown>, unit: Unit): string | nu
 
 /** What each non-entity collection calls one of its members. */
 const NOUN: Record<string, string> = {
+  boards: "Board",
   groups: "Group",
   blockDefinitions: "Block",
   features: "Feature",
@@ -189,6 +190,7 @@ const SCALAR_LABEL: Record<string, string> = {
   fitAllowance: "Joint fit allowance",
   material: "Material",
   stockRect: "Stock position",
+  nestSheets: "Sheets",
   origin: "Origin corner",
   machineKind: "Machine kind",
   endPosition: "End position",

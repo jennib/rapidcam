@@ -11,6 +11,7 @@
  * attempt.
  */
 
+import { otherBoards } from "../cam/nest/nestSheets";
 import formatGuide from "../../docs/rcam-format-v3.md?raw";
 import { getPostFor, getHasToolChanger } from "../core/prefs";
 import type { CADDocument } from "../model/document";
@@ -61,6 +62,11 @@ function describeMachineContext(doc: CADDocument): string {
     lines.push("- Stock: fills the sheet (omit `stockRect`)");
   }
   lines.push(`- Stock thickness: ${doc.stockThickness} mm`);
+  for (const b of otherBoards(doc)) {
+    lines.push(
+      `- Another board, \`${b.id}\`: ${b.width} × ${b.height} mm, ${b.thickness} mm thick, at (${b.x}, ${b.y}) (keep it in top-level \`boards\`; a shape drawn on it is cut from it, and \`${b.id}\` in a formula is its thickness)`,
+    );
+  }
   lines.push(
     `- Origin: x=${doc.origin.x}, y=${doc.origin.y}, z=${doc.origin.z}` +
       " (informational — coordinates in the file are always canvas-frame mm)",

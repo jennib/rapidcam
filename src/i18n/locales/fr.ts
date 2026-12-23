@@ -2516,7 +2516,8 @@ export const fr: TranslationDictionary = {
     "flipMillOnly": "L'usinage double face est réservé au fraisage à plat (non rotatif).",
     "nothingToTile": "Aucune trajectoire à découper en tuiles — ajoutez-en d'abord.",
     "stitchNoPluginPost": "Le découpage en tuiles écrit des programmes GRBL. Pour découper ce travail, choisissez un contrôleur intégré dans les Réglages de la machine.",
-    "stitchMillOnly": "Le découpage en tuiles est réservé au fraisage à plat (non rotatif)."
+    "stitchMillOnly": "Le découpage en tuiles est réservé au fraisage à plat (non rotatif).",
+    "stitchOneSheet": "Le découpage en tuiles fonctionne pour un travail sur un seul panneau. Celui-ci en a plusieurs."
   },
   "export": {
     "generating": "Génération des trajectoires…",
@@ -2669,6 +2670,38 @@ export const fr: TranslationDictionary = {
     "loading": "Chargement de la liste des polices…",
     "loadFailed": "Impossible de charger la liste des polices — vérifiez votre connexion. Une URL de police directe fonctionne toujours."
   },
+  "boards": {
+    "title": "Autres panneaux",
+    "titleTip": "Pour des pièces d'une autre épaisseur, comme un fond de tiroir de 6 mm. Chaque panneau est dessiné au-dessus du brut et a son propre programme.",
+    "add": "Ajouter un panneau",
+    "name": "panneau de {thickness} {unit}",
+    "stock": "brut, {thickness} {unit}",
+    "nameTip": "Dans une formule, {id} est l'épaisseur de ce panneau",
+    "typeSame": "Comme le brut",
+    "typeTip": "Règle les avances dans le programme de ce panneau",
+    "remove": "Retirer ce panneau",
+    "removeHasParts": {
+      "one": "{count} forme se trouve sur ce panneau. Placez-la d'abord sur un autre panneau ou supprimez-la.",
+      "other": "{count} formes se trouvent sur ce panneau. Placez-les d'abord sur un autre panneau ou supprimez-les."
+    },
+    "removeRead": "Une formule utilise {id}, l'épaisseur de ce panneau. Modifiez d'abord la formule.",
+    "cutFrom": "Découper dans : {board}",
+    "putOnNew": "Découper dans un nouveau panneau…",
+    "newTitle": "Nouveau panneau",
+    "newThickness": "Quelle est son épaisseur ? ({unit})",
+    "badThickness": "Saisissez une épaisseur.",
+    "moved": {
+      "one": "{count} pièce déplacée. Elle est maintenant découpée dans : {board}.",
+      "other": "{count} pièces déplacées. Elles sont maintenant découpées dans : {board}."
+    },
+    "alreadyThere": "Déjà découpée dans : {board}.",
+    "tooBig": {
+      "one": "{count} pièce est plus grande que ce panneau. Agrandissez le panneau dans les paramètres du projet.",
+      "other": "{count} pièces sont plus grandes que ce panneau. Agrandissez le panneau dans les paramètres du projet."
+    },
+    "bent": "Les contraintes de la pièce l'auraient déformée après le déplacement, elle a donc été remise en place. Retirez les contraintes qui la lient au dessin et réessayez.",
+    "dialogNote": "Le fond va sur un autre panneau, dessiné au-dessus du brut : {board}. Il a son propre programme."
+  },
   "nest": {
     "title": "Réimbriquer les pièces sur des panneaux",
     "button": "Imbriquer les pièces sur des panneaux…",
@@ -2774,7 +2807,17 @@ export const fr: TranslationDictionary = {
       "one": "{count} programme de panneau exporté dans {file}.",
       "other": "{count} programmes exportés dans {file}, un par panneau."
     },
-    "sendOneSheet": "Ce travail est imbriqué sur plusieurs panneaux. Générer le G-code écrit un programme par panneau ; envoyez-les un par un."
+    "boardsKeepSize": "C'est la taille du brut. Vos autres panneaux gardent la taille indiquée dans les paramètres du projet.",
+    "boardLeft": "Rien n'a été déplacé sur ce panneau : {board}.",
+    "offSheetsTitle": "Hors des panneaux",
+    "offSheets": {
+      "one": "{count} forme avec une trajectoire ne se trouve sur aucun panneau, donc aucun programme ne la découpe. Elle est marquée sur le dessin. Placez-la sur un panneau pour la découper.",
+      "other": "{count} formes avec une trajectoire ne se trouvent sur aucun panneau, donc aucun programme ne les découpe. Elles sont marquées sur le dessin. Placez-les sur un panneau pour les découper."
+    },
+    "offSheetsGo": "Les laisser de côté",
+    "sheetLabelThick": "Panneau {n} sur {of}, {thickness} {unit}",
+    "sendWhichTitle": "Envoyer quel panneau ?",
+    "sendWhich": "Chaque panneau a son propre programme. Placez d'abord ce panneau sur la machine."
   },
   "fingerJoint": {
     "title": "Assemblage à entures",
@@ -2938,10 +2981,16 @@ export const fr: TranslationDictionary = {
         "height": "Hauteur (Z)",
         "sizeMode": "Les cotes sont pour",
         "thickness": "Épaisseur du matériau",
+        "bottomBoard": "Fond",
+        "bottomThickness": "Épaisseur du fond",
         "fingerWidth": "Largeur des doigts",
         "jointClearance": "Jeu d'assemblage"
       },
       "choices": {
+        "bottomBoard": {
+          "0": "Comme les parois",
+          "1": "Sa propre épaisseur"
+        },
         "sizeMode": {
           "0": "L'extérieur",
           "1": "L'intérieur"
@@ -3060,12 +3109,18 @@ export const fr: TranslationDictionary = {
         "height": "Hauteur",
         "sizeMode": "Les cotes sont pour",
         "thickness": "Épaisseur du matériau",
+        "bottomBoard": "Fond",
+        "bottomThickness": "Épaisseur du fond",
         "fingerW": "Largeur des doigts",
         "jointClearance": "Jeu d'assemblage",
         "lidClearance": "Jeu du couvercle",
         "thumbPull": "Style de prise"
       },
       "choices": {
+        "bottomBoard": {
+          "0": "Comme les parois",
+          "1": "Sa propre épaisseur"
+        },
         "sizeMode": {
           "0": "L'extérieur",
           "1": "L'intérieur"
@@ -3316,6 +3371,7 @@ export const fr: TranslationDictionary = {
     },
     "nothingToCut": "{name} — rien à usiner, donc rien n'est dessiné.",
     "scopeTip": "Afficher le brut jusqu'à une trajectoire choisie",
+    "sheetTip": "Quel panneau afficher",
     "allToolpaths": "Toutes les trajectoires",
     "resume": "Reprendre",
     "pause": "Pause",

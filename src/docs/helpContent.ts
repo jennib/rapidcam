@@ -663,6 +663,21 @@ export const HELP_TOPICS: HelpTopic[] = [
         ],
       },
       {
+        heading: "Boards of different thicknesses",
+        body: "A job can be cut from more than one board: a drawer with 12 mm sides and a 6 mm bottom, for example. The stock is the first board. Each other board is drawn above it, with its thickness on its label. A part is cut from the board it lies on, and each board gets its own program, cut to its own thickness.",
+        tips: [
+          "For a box: in the Finger-Joint Box or the Sliding-Lid Box, set Bottom to Its own thickness and type the thickness. The grooves are drawn to fit it, and the bottom goes on a board that thick. The board is added if the job does not have one.",
+          "For any other part: right-click it in the parts list (Ctrl+B) and choose which board to cut it from, or Cut from a new board….",
+          "To set a board's size, thickness and material, or to remove it, open Project Settings and look under Material.",
+          "Set a cut-through toolpath's depth to = -stock. On each board, stock is that board's own thickness, so one toolpath cuts through them all. A depth you typed as a number is the same on every board, and the pre-flight check says when it is too deep for one.",
+          "In a formula, the first board you add is board2, the next board3. Hold the pointer over a board in Project Settings to see its name.",
+          "Generate G-code writes one program per sheet, with the thickness in the file name. Send to machine asks which sheet to send.",
+          "Nest parts on sheets packs each part onto its own board and never moves it to another.",
+          "Changing the thickness of a board redraws the grooves of the box that uses it.",
+          "Two-sided jobs, inlays, tiles and binary laser files work with one board only.",
+        ],
+      },
+      {
         heading: "Re-nesting a job onto smaller sheets",
         body: 'A file laid out for a 4 × 8 sheet is no use on a machine that can\'t take one. "Nest parts on sheets…" in the toolpath panel packs the same parts onto the sheet size you choose, using as many sheets as it takes. A part is a closed outline and everything inside it — its holes, pockets, engraving and drill points all move with it, and the toolpaths that cut them follow without being redone. One Undo puts everything back.',
         tips: [

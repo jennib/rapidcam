@@ -1,12 +1,16 @@
 /**
- * A job nested across several sheets (see {@link ../../model/document.NestSheets}),
- * cut one sheet at a time.
+ * A job on several sheets (nested across them, see
+ * {@link ../../model/document.NestSheets}, or on boards of different thickness,
+ * see {@link ../../model/document.Board}), cut one sheet at a time.
  *
  * Each sheet is turned into a document of its own: the stock moved onto that
  * sheet, only the geometry lying on it, and the operations narrowed to that
  * geometry. Generating G-code from it needs nothing special — the origin is
  * resolved from the blank as always, so each program is zeroed on its own
- * sheet's corner, and pre-flight checks it against its own stock.
+ * sheet's corner, and pre-flight checks it against its own stock. On another
+ * board's sheet the stock is that board: its thickness is what `stock` means, so
+ * a cut of depth `-stock` goes through 6 mm there and 12 mm here, and a depth
+ * someone typed for the 12 mm board is reported as too deep.
  *
  * Narrowing rather than hiding: hidden geometry is reported by pre-flight as
  * "will not be cut", which on a five-sheet job is four sheets of noise per
@@ -15,6 +19,8 @@
 
 import type { Vec2 } from "../../core/vec2";
 import {
+  type Board,
+  builtinContext,
   type CADDocument,
   CADDocument as Doc,
   type NestSheets,
@@ -24,21 +30,47 @@ import {
 import { ORIGIN_ENTITY_ID } from "../../model/ids";
 import { constraintEntityIds } from "../../model/constraints";
 import { keepPatternTargets } from "../../model/patterns";
+import type { Bounds } from "../../model/entities";
+import { evaluateAll } from "../../model/variables";
+import { applyMaterial } from "../applyMaterial";
+import { sanitizePart } from "../exportName";
 import { type CAMOperation, regionRefBaseId } from "../types";
 import type { SheetLayout } from "./nestDoc";
 
-/** The sheets of a nested job, sheet 1 first. One rectangle — the stock — when it is not nested. */
-export function sheetRects(doc: CADDocument): StockRect[] {
-  const s = stockBox(doc);
-  const n = doc.nestSheets?.count ?? 1;
-  const gap = doc.nestSheets?.gap ?? 0;
-  return Array.from({ length: Math.max(1, n) }, (_, k) => ({
+/** One sheet of the job. */
+export interface Sheet extends StockRect {
+  /** The board it is a sheet of; null for the stock. */
+  board: Board | null;
+}
+
+/** The sheets of one board, side by side. */
+export function boardSheets(doc: CADDocument, board: Board | null): Sheet[] {
+  const s = board ?? stockBox(doc);
+  const { count, gap } = (board ? board.sheets : doc.nestSheets) ?? { count: 1, gap: 0 };
+  return Array.from({ length: Math.max(1, count) }, (_, k) => ({
     x: s.x + k * (s.width + gap),
     y: s.y,
     width: s.width,
     height: s.height,
+    board,
   }));
 }
+
+/** The boards beside the stock. A cylinder and a frame of cloth are the only stock there is. */
+export const otherBoards = (doc: CADDocument): readonly Board[] =>
+  doc.isRotary || doc.isTufting ? [] : doc.boards;
+
+/**
+ * Every sheet of the job: the stock's, sheet 1 first, then each other board's.
+ * One rectangle, the stock, when there is only that.
+ */
+export function sheetRects(doc: CADDocument): Sheet[] {
+  return [null, ...otherBoards(doc)].flatMap((b) => boardSheets(doc, b));
+}
+
+/** Whether the job is more than one program: one for each sheet. */
+export const onSeveralSheets = (doc: CADDocument): boolean =>
+  otherBoards(doc).length > 0 || (!doc.isRotary && (doc.nestSheets?.count ?? 1) > 1);
 
 /** The layout {@link ./nestDoc.applyNest} places into, for a sheet size and position. */
 export function layoutFor(origin: Vec2, sheetW: number, sheetH: number, gap: number): SheetLayout {
@@ -70,8 +102,53 @@ export function setNestSheets(doc: CADDocument, layout: SheetLayout, count: numb
 const inRect = (p: Vec2, r: StockRect) =>
   p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
 
-/** Narrow one operation to the ids still present; null when it had targets and none survived. */
-function narrowOp(op: CAMOperation, present: (id: string) => boolean): CAMOperation | null {
+/**
+ * What an exported file is named for sheet `k`: `sheet2-of-3`, and how thick a
+ * board it is when they are not all the stock, since that is the one to put down.
+ */
+export function sheetScope(doc: CADDocument, k: number): string {
+  const sheets = sheetRects(doc);
+  const name = `sheet${k + 1}-of-${sheets.length}`;
+  if (otherBoards(doc).length === 0) return name;
+  const thickness = sheets[k].board?.thickness ?? doc.stockThickness;
+  return sanitizePart(`${name}-${Number(thickness.toFixed(2))}mm`);
+}
+
+/** Which of `sheets` something lies on, by the middle of the box round it; -1 for none. */
+export function sheetOf(sheets: readonly StockRect[], { min, max }: Bounds): number {
+  const c = { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2 };
+  return sheets.findIndex((r) => inRect(c, r));
+}
+
+/** The shapes an operation names, islands left out: they are not cut. */
+const targetsOf = (op: CAMOperation): string[] => [
+  ...(op.entityIds ?? []),
+  ...(op.reliefBoundaryIds ?? []),
+  ...(op.regions ?? []).flatMap((r) => r.containingLoops.flat().map(regionRefBaseId)),
+];
+
+/**
+ * The shapes these toolpaths cut that lie on no sheet, so no sheet's program cuts
+ * them. An export asks before it leaves them out.
+ */
+export function offEverySheet(doc: CADDocument, ops: readonly CAMOperation[]): string[] {
+  const cut = new Set(ops.flatMap(targetsOf));
+  const sheets = sheetRects(doc);
+  return doc.entities
+    .filter((e) => cut.has(e.id) && e.id !== ORIGIN_ENTITY_ID && sheetOf(sheets, e.bounds()) < 0)
+    .map((e) => e.id);
+}
+
+/**
+ * Narrow one operation to the ids still present; null when it had targets and
+ * none survived. One that names no shape faces the stock: every sheet of the
+ * stock, and no other board, which it would take below its thickness.
+ */
+function narrowOp(
+  op: CAMOperation,
+  present: (id: string) => boolean,
+  board: Board | null,
+): CAMOperation | null {
   const had =
     (op.entityIds?.length ?? 0) +
     (op.islandIds?.length ?? 0) +
@@ -92,20 +169,39 @@ function narrowOp(op: CAMOperation, present: (id: string) => boolean): CAMOperat
         }
       : {}),
   };
-  if (had === 0) return out; // facing and friends: they belong to every sheet
+  if (had === 0) return board ? null : out;
   const left =
     out.entityIds.length + (out.regions?.length ?? 0) + (out.reliefBoundaryIds?.length ?? 0);
   return left > 0 ? out : null;
 }
 
 /**
- * The document narrowed to the shapes in `keep`, on a blank of `rect`: a copy,
- * with the operations that still have something to cut.
+ * Make `board` the stock of `copy`. Everything that asks how thick the stock is
+ * then gets this board's answer: the depths that follow it here, and the origin,
+ * tabs and pre-flight when the program is made.
+ */
+function cutFrom(copy: CADDocument, board: Board): void {
+  copy.stockThickness = board.thickness;
+  if (board.material && board.material !== copy.material) applyMaterial(copy, board.material);
+  evaluateAll(
+    copy.variables,
+    copy.dimensions,
+    copy.displayUnit,
+    { ...builtinContext(copy), stockWidth: board.width, stockHeight: board.height },
+    copy.operations,
+  );
+}
+
+/**
+ * The document narrowed to the shapes in `keep`, on a blank of the given
+ * rectangle cut from `board`: a copy, with the operations that still have
+ * something to cut.
  */
 function narrowedDocument(
   doc: CADDocument,
   keep: (copy: CADDocument) => Iterable<string>,
-  rect: StockRect,
+  { x, y, width, height }: StockRect,
+  board: Board | null,
 ): CADDocument {
   const copy = new Doc({ ...doc.canvas }, doc.displayUnit);
   copy.restore(doc.snapshot());
@@ -121,14 +217,19 @@ function narrowedDocument(
   for (const g of copy.groups) g.entityIds = g.entityIds.filter(present);
   // An operation may be named one hole of a pattern and find this one through it.
   for (const pat of copy.patterns) keepPatternTargets(copy.operations, pat);
-  copy.patterns = copy.patterns.filter((p) =>
-    [...p.sourceIds, ...p.instanceIds.flat()].every(present),
-  );
+  // The program is written by a worker that is sent this copy as a file, and
+  // opening a file redraws a generated part or a pattern whose formulas no longer
+  // agree with it. Here `stock` and `stock_width` are this piece's, so they never
+  // would: only the shapes go, as they are drawn.
+  copy.patterns = [];
+  copy.features = [];
   copy.operations = copy.operations
-    .map((op) => narrowOp(op, present))
+    .map((op) => narrowOp(op, present, board))
     .filter((op): op is CAMOperation => op !== null);
-  copy.stockRect = { ...rect };
+  if (board) cutFrom(copy, board);
+  copy.stockRect = { x, y, width, height };
   copy.nestSheets = null;
+  copy.boards = [];
   return copy;
 }
 
@@ -138,13 +239,9 @@ function narrowedDocument(
  * its outline, so they always land with it.
  */
 export function sheetDocument(doc: CADDocument, k: number): CADDocument {
-  const rect = sheetRects(doc)[k];
-  const onSheet = (copy: CADDocument) =>
-    copy.entities.filter((e) => {
-      const b = e.bounds();
-      return inRect({ x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2 }, rect);
-    });
-  return narrowedDocument(doc, (copy) => onSheet(copy).map((e) => e.id), rect);
+  const sheets = sheetRects(doc);
+  const onSheet = (copy: CADDocument) => copy.entities.filter((e) => sheetOf(sheets, e.bounds()) === k);
+  return narrowedDocument(doc, (copy) => onSheet(copy).map((e) => e.id), sheets[k], sheets[k].board);
 }
 
 /**
@@ -157,7 +254,25 @@ export function partDocument(
   part: { entityIds: readonly string[]; outline: readonly (readonly Vec2[])[] },
   room: number,
 ): CADDocument {
-  return narrowedDocument(doc, () => part.entityIds, partPiece(part, room));
+  return narrowedDocument(doc, () => part.entityIds, partPiece(part, room), boardOfPart(doc, part));
+}
+
+/** The sheet a part lies on, 0-based; -1 for none. */
+export function partSheet(
+  doc: CADDocument,
+  part: { outline: readonly (readonly Vec2[])[] },
+): number {
+  const { x, y, width, height } = partPiece(part, 0);
+  return sheetOf(sheetRects(doc), { min: { x, y }, max: { x: x + width, y: y + height } });
+}
+
+/** The board a part lies on. Null for the stock, and for a part that lies on no sheet. */
+export function boardOfPart(
+  doc: CADDocument,
+  part: { outline: readonly (readonly Vec2[])[] },
+): Board | null {
+  if (otherBoards(doc).length === 0) return null;
+  return sheetRects(doc)[partSheet(doc, part)]?.board ?? null;
 }
 
 /** The piece {@link partDocument} cuts a part from, in drawing coordinates. */

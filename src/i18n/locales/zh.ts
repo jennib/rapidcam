@@ -2450,7 +2450,8 @@ export const zh: TranslationDictionary = {
     "flipMillOnly": "双面加工仅适用于平面（非旋转轴）铣削作业。",
     "nothingToTile": "没有可分块的刀路 — 请先添加。",
     "stitchNoPluginPost": "分块拼接编写的是 GRBL 程序。要对此作业分块，请在机器设置中选择内置控制器。",
-    "stitchMillOnly": "分块拼接仅适用于平面（非旋转轴）铣削作业。"
+    "stitchMillOnly": "分块拼接仅适用于平面（非旋转轴）铣削作业。",
+    "stitchOneSheet": "分块拼接适用于只有一块板材的作业。此作业有多块。"
   },
   "export": {
     "generating": "正在生成刀路…",
@@ -2599,6 +2600,38 @@ export const zh: TranslationDictionary = {
     "loading": "正在加载字体列表…",
     "loadFailed": "无法加载字体列表 — 请检查网络连接。直接输入字体网址仍然可用。"
   },
+  "boards": {
+    "title": "其他板材",
+    "titleTip": "用于厚度不同的零件，例如 6 mm 的抽屉底板。每种板材都有自己的板，画在毛坯上方，并有自己的程序。",
+    "add": "添加板材",
+    "name": "{thickness} {unit} 板材",
+    "stock": "毛坯，{thickness} {unit}",
+    "nameTip": "在公式中，{id} 表示这块板材的厚度",
+    "typeSame": "与毛坯相同",
+    "typeTip": "决定这块板材的程序所用的进给",
+    "remove": "移除这块板材",
+    "removeHasParts": {
+      "one": "这块板材上有 {count} 个图形。请先把它移到其他板材上或删除。",
+      "other": "这块板材上有 {count} 个图形。请先把它们移到其他板材上或删除。"
+    },
+    "removeRead": "有公式使用了这块板材的厚度 {id}。请先修改公式。",
+    "cutFrom": "切割自：{board}",
+    "putOnNew": "从新板材切割…",
+    "newTitle": "新板材",
+    "newThickness": "厚度是多少？({unit})",
+    "badThickness": "请输入厚度。",
+    "moved": {
+      "one": "已移动 {count} 个零件。现在切割自：{board}。",
+      "other": "已移动 {count} 个零件。现在切割自：{board}。"
+    },
+    "alreadyThere": "已经切割自：{board}。",
+    "tooBig": {
+      "one": "{count} 个零件比这块板材大。请在项目设置中把板材改大。",
+      "other": "{count} 个零件比这块板材大。请在项目设置中把板材改大。"
+    },
+    "bent": "移动后零件的约束会使它变形，因此已放回原处。请移除把它与图纸相连的约束，然后重试。",
+    "dialogNote": "底板会放在画于毛坯上方的另一块板材上：{board}。它有自己的程序。"
+  },
   "nest": {
     "title": "将零件重新排版到板材",
     "button": "将零件排版到板材…",
@@ -2704,7 +2737,17 @@ export const zh: TranslationDictionary = {
       "one": "已将 {count} 个板材程序导出到 {file}。",
       "other": "已将 {count} 个程序导出到 {file}，每块板材一个。"
     },
-    "sendOneSheet": "此作业排版在多块板材上。生成 G 代码会为每块板材写一个程序；请逐个发送。"
+    "boardsKeepSize": "这是毛坯的尺寸。其他板材保持项目设置中的尺寸。",
+    "boardLeft": "这块板材上没有移动任何零件：{board}。",
+    "offSheetsTitle": "不在板材上",
+    "offSheets": {
+      "one": "{count} 个带刀路的图形不在任何板材上，因此没有程序会切割它。图纸上已标出。把它移到板材上即可切割。",
+      "other": "{count} 个带刀路的图形不在任何板材上，因此没有程序会切割它们。图纸上已标出。把它们移到板材上即可切割。"
+    },
+    "offSheetsGo": "不切割它们",
+    "sheetLabelThick": "第 {n} 块板材，共 {of} 块，{thickness} {unit}",
+    "sendWhichTitle": "发送哪块板材？",
+    "sendWhich": "每块板材都有自己的程序。请先把那块板材放到机床上。"
   },
   "fingerJoint": {
     "title": "指接榫",
@@ -2865,10 +2908,16 @@ export const zh: TranslationDictionary = {
         "height": "高度 (Z)",
         "sizeMode": "尺寸指的是",
         "thickness": "材料厚度",
+        "bottomBoard": "底板",
+        "bottomThickness": "底板厚度",
         "fingerWidth": "指接齿宽度",
         "jointClearance": "接缝间隙"
       },
       "choices": {
+        "bottomBoard": {
+          "0": "与侧板相同",
+          "1": "单独的厚度"
+        },
         "sizeMode": {
           "0": "外部",
           "1": "内部"
@@ -2987,12 +3036,18 @@ export const zh: TranslationDictionary = {
         "height": "高度",
         "sizeMode": "尺寸指的是",
         "thickness": "材料厚度",
+        "bottomBoard": "底板",
+        "bottomThickness": "底板厚度",
         "fingerW": "指接齿宽度",
         "jointClearance": "接缝间隙",
         "lidClearance": "盖子间隙",
         "thumbPull": "拉口样式"
       },
       "choices": {
+        "bottomBoard": {
+          "0": "与侧板相同",
+          "1": "单独的厚度"
+        },
         "sizeMode": {
           "0": "外部",
           "1": "内部"
@@ -3241,6 +3296,7 @@ export const zh: TranslationDictionary = {
     },
     "nothingToCut": "{name} — 没有可切削的内容，因此不显示。",
     "scopeTip": "显示到所选刀路为止的毛坯",
+    "sheetTip": "显示哪块板材",
     "allToolpaths": "全部刀路",
     "resume": "继续",
     "pause": "暂停",

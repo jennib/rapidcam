@@ -2523,7 +2523,8 @@ export const de: TranslationDictionary = {
     "flipMillOnly": "Beidseitige Bearbeitung ist für Fräsaufträge auf ebenen (nicht rotierenden) Maschinen gedacht.",
     "nothingToTile": "Keine Werkzeugwege zum Kacheln — fügen Sie zuerst welche hinzu.",
     "stitchNoPluginPost": "Die Stich-Kachelung schreibt GRBL-Programme. Um diesen Auftrag zu kacheln, wählen Sie in den Maschineneinstellungen einen eingebauten Controller.",
-    "stitchMillOnly": "Die Stich-Kachelung ist für Fräsaufträge auf ebenen (nicht rotierenden) Maschinen gedacht."
+    "stitchMillOnly": "Die Stich-Kachelung ist für Fräsaufträge auf ebenen (nicht rotierenden) Maschinen gedacht.",
+    "stitchOneSheet": "Die Kachelung funktioniert nur bei einem Auftrag mit einer Platte. Dieser hat mehrere."
   },
   "export": {
     "generating": "Werkzeugwege werden erzeugt…",
@@ -2676,6 +2677,38 @@ export const de: TranslationDictionary = {
     "loading": "Die Schriftliste wird geladen…",
     "loadFailed": "Die Schriftliste konnte nicht geladen werden — prüfen Sie Ihre Verbindung. Eine direkte Schrift-URL funktioniert weiterhin."
   },
+  "boards": {
+    "title": "Weitere Platten",
+    "titleTip": "Für Teile in einer anderen Dicke, etwa einen 6-mm-Schubladenboden. Jede Platte hat eigene Tafeln, die über dem Rohling gezeichnet sind, und ein eigenes Programm.",
+    "add": "Platte hinzufügen",
+    "name": "Platte, {thickness} {unit}",
+    "stock": "Rohling, {thickness} {unit}",
+    "nameTip": "In einer Formel steht {id} für die Dicke dieser Platte",
+    "typeSame": "Wie der Rohling",
+    "typeTip": "Legt die Vorschübe im Programm dieser Platte fest",
+    "remove": "Diese Platte entfernen",
+    "removeHasParts": {
+      "one": "{count} Form liegt auf dieser Platte. Legen Sie sie zuerst auf eine andere Platte oder löschen Sie sie.",
+      "other": "{count} Formen liegen auf dieser Platte. Legen Sie sie zuerst auf eine andere Platte oder löschen Sie sie."
+    },
+    "removeRead": "Eine Formel verwendet {id}, die Dicke dieser Platte. Ändern Sie zuerst die Formel.",
+    "cutFrom": "Schneiden aus: {board}",
+    "putOnNew": "Aus einer neuen Platte schneiden…",
+    "newTitle": "Neue Platte",
+    "newThickness": "Wie dick ist sie? ({unit})",
+    "badThickness": "Geben Sie eine Dicke ein.",
+    "moved": {
+      "one": "{count} Teil verschoben. Es wird jetzt geschnitten aus: {board}.",
+      "other": "{count} Teile verschoben. Sie werden jetzt geschnitten aus: {board}."
+    },
+    "alreadyThere": "Wird schon geschnitten aus: {board}.",
+    "tooBig": {
+      "one": "{count} Teil ist größer als diese Platte. Vergrößern Sie die Platte in den Projekteinstellungen.",
+      "other": "{count} Teile sind größer als diese Platte. Vergrößern Sie die Platte in den Projekteinstellungen."
+    },
+    "bent": "Die Abhängigkeiten des Teils hätten es nach dem Verschieben verformt, deshalb liegt es wieder am alten Platz. Entfernen Sie die Abhängigkeiten zur übrigen Zeichnung und versuchen Sie es erneut.",
+    "dialogNote": "Der Boden kommt auf eine weitere Platte, die über dem Rohling gezeichnet ist: {board}. Sie bekommt ein eigenes Programm."
+  },
   "nest": {
     "title": "Teile neu auf Platten verschachteln",
     "button": "Teile auf Platten verschachteln…",
@@ -2781,7 +2814,17 @@ export const de: TranslationDictionary = {
       "one": "{count} Plattenprogramm in {file} exportiert.",
       "other": "{count} Programme in {file} exportiert, eines pro Platte."
     },
-    "sendOneSheet": "Dieser Auftrag ist auf mehrere Platten verschachtelt. G-Code erzeugen schreibt ein Programm pro Platte; senden Sie sie einzeln."
+    "boardsKeepSize": "Das ist die Größe des Rohlings. Ihre weiteren Platten behalten die Größe aus den Projekteinstellungen.",
+    "boardLeft": "Auf dieser Platte wurde nichts verschoben: {board}.",
+    "offSheetsTitle": "Nicht auf einer Platte",
+    "offSheets": {
+      "one": "{count} Form mit einem Werkzeugweg liegt auf keiner Platte und wird deshalb von keinem Programm geschnitten. Sie ist in der Zeichnung markiert. Schieben Sie sie auf eine Platte, um sie zu schneiden.",
+      "other": "{count} Formen mit einem Werkzeugweg liegen auf keiner Platte und werden deshalb von keinem Programm geschnitten. Sie sind in der Zeichnung markiert. Schieben Sie sie auf eine Platte, um sie zu schneiden."
+    },
+    "offSheetsGo": "Weglassen",
+    "sheetLabelThick": "Platte {n} von {of}, {thickness} {unit}",
+    "sendWhichTitle": "Welche Platte senden?",
+    "sendWhich": "Jede Platte hat ein eigenes Programm. Legen Sie zuerst diese Platte auf die Maschine."
   },
   "fingerJoint": {
     "title": "Fingerzinkung",
@@ -2945,10 +2988,16 @@ export const de: TranslationDictionary = {
         "height": "Höhe (Z)",
         "sizeMode": "Maße gelten",
         "thickness": "Materialstärke",
+        "bottomBoard": "Boden",
+        "bottomThickness": "Dicke des Bodens",
         "fingerWidth": "Zinkenbreite",
         "jointClearance": "Fugenspiel"
       },
       "choices": {
+        "bottomBoard": {
+          "0": "Wie die Wände",
+          "1": "Eigene Dicke"
+        },
         "sizeMode": {
           "0": "Außen",
           "1": "Innen"
@@ -3067,12 +3116,18 @@ export const de: TranslationDictionary = {
         "height": "Höhe",
         "sizeMode": "Maße gelten",
         "thickness": "Materialstärke",
+        "bottomBoard": "Boden",
+        "bottomThickness": "Dicke des Bodens",
         "fingerW": "Zinkenkammbreite",
         "jointClearance": "Fugenspiel",
         "lidClearance": "Deckelspiel",
         "thumbPull": "Form des Fingergriffs"
       },
       "choices": {
+        "bottomBoard": {
+          "0": "Wie die Wände",
+          "1": "Eigene Dicke"
+        },
         "sizeMode": {
           "0": "Außen",
           "1": "Innen"
@@ -3323,6 +3378,7 @@ export const de: TranslationDictionary = {
     },
     "nothingToCut": "{name} — nichts zu schneiden, daher wird nichts gezeichnet.",
     "scopeTip": "Das Rohmaterial bis zu einem gewählten Werkzeugweg anzeigen",
+    "sheetTip": "Welche Platte angezeigt wird",
     "allToolpaths": "Alle Werkzeugwege",
     "resume": "Fortsetzen",
     "pause": "Pause",

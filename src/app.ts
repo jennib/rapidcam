@@ -72,7 +72,7 @@ import {
   dimensionLayout,
   findConflictingConstraint,
 } from "./model/dimensions";
-import { builtinContext, CADDocument, docGeo, ORIGIN_ENTITY_ID } from "./model/document";
+import { type Board, builtinContext, CADDocument, docGeo, ORIGIN_ENTITY_ID } from "./model/document";
 import type { Bounds, Entity, EntityId } from "./model/entities";
 import { makeVariable, varMap } from "./model/variables";
 import { type AppCommandContext, type ChordHit, chordForEvent } from "./shell/appCommands";
@@ -112,7 +112,10 @@ import { busyOff, busyOn } from "./ui/busy";
 import { CamBar } from "./ui/camBar";
 import { openRenestDialog } from "./ui/nestDialog";
 import type { PartInfo, PartRow } from "./cam/parts";
+import { onSeveralSheets, sheetDocument, sheetRects } from "./cam/nest/nestSheets";
+import { sheetName } from "./ui/boardNames";
 import { openCutPartDialog } from "./ui/cutPartDialog";
+import { movePartsToBoard } from "./ui/putOnBoard";
 import { showRenestNotice, showStrandedNotice } from "./ui/renestNotice";
 import { crowdedParts } from "./cam/nest/outgrown";
 import type { DialogBox } from "./ui/camBar/dialog/dialogDom";
@@ -297,6 +300,9 @@ export class App {
   private simSeq = 0;
   private previewFocusOpId: string | null = null;
   private focusSelect: HTMLSelectElement | null = null;
+  /** Which sheet the 3D preview shows, 0-based, for a job on several. */
+  private previewSheet = 0;
+  private sheetSelect: HTMLSelectElement | null = null;
   /** Which face the 3D preview carves for a double-sided (flip) job. */
   private preview3DSide: "A" | "B" = "A";
   /** The A/B side-toggle overlay in the 3D pane (double-sided jobs only). */
@@ -419,6 +425,7 @@ export class App {
       onDeleteSelection: () => void this.deleteSelected(),
       onGroup: () => runCommand(command("make-block"), this.commandContext()),
       onCutPart: (row) => this.openCutPart(row),
+      onPutOnBoard: (row, board) => this.putPartsOnBoard(row, board),
     });
     new ToolPalette(dom.palette, this.tools, () => this.designTree.toggle());
     const openMachineSettings = (): void =>
@@ -1048,6 +1055,16 @@ export class App {
     const row = this.topRight(webglHost, "row");
     row.insertBefore(sel, row.firstChild);
     this.focusSelect = sel;
+    const sheet = document.createElement("select");
+    sheet.className = "webgl-sheet-select";
+    sheet.title = t("preview3d.sheetTip");
+    sheet.addEventListener("change", () => {
+      this.previewSheet = Number(sheet.value);
+      this.resetSimulation();
+      this.schedulePreviewUpdate();
+    });
+    row.insertBefore(sheet, sel);
+    this.sheetSelect = sheet;
     this.updateFocusSelect();
   }
 
@@ -1055,6 +1072,21 @@ export class App {
   private updateFocusSelect(): void {
     if (!this.focusSelect) return;
     const { ops } = this.previewInput();
+    if (this.sheetSelect) {
+      const twoSided = !!this.doc.flip && this.doc.operations.some((op) => opFace(op) === "bottom");
+      const sheets = !twoSided && onSeveralSheets(this.doc) ? sheetRects(this.doc) : [];
+      this.sheetSelect.style.display = sheets.length > 1 ? "" : "none";
+      this.sheetSelect.replaceChildren(
+        ...sheets.map((s, k) => {
+          const o = document.createElement("option");
+          o.value = String(k);
+          const thickness = s.board?.thickness ?? this.doc.stockThickness;
+          o.textContent = sheetName(this.doc, k + 1, sheets.length, thickness);
+          return o;
+        }),
+      );
+      this.sheetSelect.value = String(this.previewSheet);
+    }
     if (this.previewFocusOpId && !ops.some((o) => o.id === this.previewFocusOpId)) {
       this.previewFocusOpId = null; // the focused toolpath was deleted
     }
@@ -1227,7 +1259,14 @@ export class App {
    */
   private previewInput(): { ops: CAMOperation[]; doc: CADDocument } {
     const twoSided = !!this.doc.flip && this.doc.operations.some((op) => opFace(op) === "bottom");
-    if (!twoSided) return { ops: this.doc.operations, doc: this.doc };
+    if (!twoSided) {
+      if (!onSeveralSheets(this.doc)) return { ops: this.doc.operations, doc: this.doc };
+      // One sheet at a time, as it is cut: its own thickness, its own parts.
+      const last = sheetRects(this.doc).length - 1;
+      this.previewSheet = Math.min(this.previewSheet, last);
+      const doc = sheetDocument(this.doc, this.previewSheet);
+      return { ops: doc.operations, doc };
+    }
     if (this.preview3DSide === "B") {
       const sideB = buildSideB(this.doc);
       if (sideB) return sideB;
@@ -1465,6 +1504,21 @@ export class App {
     });
   }
 
+  private putPartsOnBoard(row: PartRow, board: Board | null | "new"): void {
+    const ctx = this.commandContext();
+    const count = this.doc.boards.length;
+    const deps = {
+      doc: this.doc,
+      pushHistory: () => ctx.pushHistory(),
+      undo: () => ctx.undo(),
+      solve: () => ctx.solve(),
+    };
+    // A board that was not there is outside the view.
+    void movePartsToBoard(deps, row, board).then(() => {
+      if (this.doc.boards.length !== count) this.fitView();
+    });
+  }
+
   private openCutPart(row: PartRow, part?: PartInfo): void {
     openCutPartDialog({
       doc: this.doc,
@@ -1569,7 +1623,9 @@ export class App {
       max: { x: this.doc.canvas.width, y: this.doc.canvas.height },
     };
     const gb = this.doc.bounds();
-    const b = gb ? unionBounds(wa, gb) : wa;
+    let b = gb ? unionBounds(wa, gb) : wa;
+    for (const s of onSeveralSheets(this.doc) ? sheetRects(this.doc) : [])
+      b = unionBounds(b, { min: { x: s.x, y: s.y }, max: { x: s.x + s.width, y: s.y + s.height } });
     this.view.fit(b, 48);
     this.requestRender();
   }
