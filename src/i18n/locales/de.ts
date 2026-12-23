@@ -3889,6 +3889,10 @@ export const de: TranslationDictionary = {
     "finger-joint-notch-narrower-than-tool": "„{name}“: Eine Fingerzinkung hat {width} mm breite Aussparungen, schmaler als das ⌀{diameter}-mm-Werkzeug, das sie nicht schneiden kann. Verwenden Sie ein kleineres Werkzeug oder verbreitern Sie Finger und Lücken.",
     "finger-joint-corner-crowded": "Zwei Fingerzinkungen treffen sich an einer Ecke, und Rand plus Lücke ({have} mm) ist kleiner als die Materialstärke ({need} mm), daher stoßen die Finger beider Zinkungen dort zusammen. Stellen Sie die Randbreite auf mindestens {border} mm.",
     "unreachable-features-dead": "„{name}“: Kein Teil seiner Geometrie ist mit dem ⌀{diameter} mm Werkzeug erreichbar — der Werkzeugweg bleibt leer.",
+    "unreachable-features-some": {
+      "one": "„{name}“: {count} der gewählten Formen ist zu klein für das ⌀{diameter} mm Werkzeug und wird nicht geschnitten. Gib ihr einen eigenen Werkzeugweg mit einem kleineren Fräser oder einem Bohrer.",
+      "other": "„{name}“: {count} der gewählten Formen sind zu klein für das ⌀{diameter} mm Werkzeug und werden nicht geschnitten. Gib ihnen einen eigenen Werkzeugweg mit einem kleineren Fräser oder einem Bohrer."
+    },
     "unreachable-features-hairline": {
       "one": "„{name}“: {count} Merkmalsbereich ist eine „Haarlinien“-Passung — das Werkzeug passt rechnerisch hinein, aber der Freiraum ist für die Ausräumbewegung zu knapp. Verwenden Sie einen Bohrer, ein kleineres Werkzeug oder vergrößern Sie das Merkmal.",
       "other": "„{name}“: {count} Merkmalsbereiche sind „Haarlinien“-Passungen — das Werkzeug passt rechnerisch hinein, aber der Freiraum ist für die Ausräumbewegung zu knapp. Verwenden Sie einen Bohrer, ein kleineres Werkzeug oder vergrößern Sie die Merkmale."

@@ -47,6 +47,11 @@ export interface Move {
    */
   op?: string;
   /**
+   * Which block of the program this move is in, counted from 0 and stepped at
+   * every header. `op` alone cannot tell two toolpaths of one name apart.
+   */
+  block: number;
+  /**
    * G53 was on this line, so its coordinates are raw MACHINE position rather than
    * work position. Nothing in the program records where the work origin sits on
    * the table (the same limit {@link checkBedTravel} documents), so these
@@ -87,6 +92,7 @@ export function parseMoves(gcode: string, zTop: number): Move[] {
   let invTime = false;
   let lineNo = 0;
   let op: string | undefined;
+  let block = 0;
 
   for (const raw of gcode.split(/\r?\n/)) {
     lineNo++;
@@ -96,6 +102,7 @@ export function parseMoves(gcode: string, zTop: number): Move[] {
     // A plugin post writes it as `(--- <type> "<name>"  …)` (cam/postprocessors/dialect.ts).
     if (/^\s*(?:; |\()\s*--- /.test(raw)) {
       op = OP_HEADER.exec(raw)?.[1];
+      block++;
       continue;
     }
     // Scan words rather than whitespace-separated tokens. Splitting on spaces
@@ -172,6 +179,7 @@ export function parseMoves(gcode: string, zTop: number): Move[] {
         invTime,
         machineFrame,
         op,
+        block,
       });
     }
 

@@ -574,6 +574,29 @@ export function checkOpMachinability(doc: CADDocument, op: CAMOperation): LintFi
   // name back out of the message.
   const at = { opId: op.id, ...(entityIds ? { entityIds } : {}) };
 
+  // Some of the shapes cut cleanly and the rest cannot be entered: the toolpath
+  // is not empty, and which shapes it leaves is the thing to say.
+  if (
+    deadBoundaries > 0 &&
+    deadBoundaries < sets.length &&
+    pieceCount === 0 &&
+    hairlineBoundaries === 0
+  ) {
+    const one = deadBoundaries === 1;
+    return [
+      {
+        code: "unreachable-features",
+        i18nKey: "unreachable-features-some",
+        severity: "warning",
+        message:
+          `"${op.name}": ${deadBoundaries} of the picked shapes ${one ? "is" : "are"} too small for the ` +
+          `⌀${dia} mm tool and will not be cut. Give ${one ? "it its" : "them their"} own toolpath, ` +
+          `with a smaller bit or a drill.`,
+        params: { count: deadBoundaries, name: op.name, diameter: dia },
+        ...at,
+      },
+    ];
+  }
   if (deadBoundaries > 0 && pieceCount === 0 && hairlineBoundaries === 0) {
     return [
       {

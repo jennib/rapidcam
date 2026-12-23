@@ -3882,6 +3882,10 @@ export const fr: TranslationDictionary = {
     "finger-joint-notch-narrower-than-tool": "« {name} » : un assemblage à entures a des encoches de {width} mm, plus étroites que l’outil de ⌀{diameter} mm, qui ne peut pas les couper. Utilisez un outil plus petit, ou élargissez doigts et écarts.",
     "finger-joint-corner-crowded": "Deux assemblages à entures se rejoignent dans un coin, et marge plus écart ({have} mm) est inférieur à l’épaisseur du matériau ({need} mm) : les doigts des deux assemblages s’y heurtent. Réglez la largeur de marge à au moins {border} mm.",
     "unreachable-features-dead": "« {name} » : aucune partie de sa géométrie n'est atteignable par l'outil ⌀{diameter} mm — la trajectoire sera vide.",
+    "unreachable-features-some": {
+      "one": "« {name} » : {count} des formes choisies est trop petite pour l'outil ⌀{diameter} mm et ne sera pas usinée. Donnez-lui sa propre trajectoire, avec une fraise plus petite ou un foret.",
+      "other": "« {name} » : {count} des formes choisies sont trop petites pour l'outil ⌀{diameter} mm et ne seront pas usinées. Donnez-leur leur propre trajectoire, avec une fraise plus petite ou un foret."
+    },
     "unreachable-features-hairline": {
       "one": "« {name} » : {count} zone est un ajustement « au fil du rasoir » — l'outil rentre techniquement, mais le jeu est trop serré pour un mouvement de dégagement. Utilisez un foret, un outil plus petit, ou élargissez la zone.",
       "other": "« {name} » : {count} zones sont des ajustements « au fil du rasoir » — l'outil rentre techniquement, mais le jeu est trop serré pour un mouvement de dégagement. Utilisez un foret, un outil plus petit, ou élargissez les zones."

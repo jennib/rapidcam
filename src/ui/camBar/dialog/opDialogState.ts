@@ -434,8 +434,10 @@ function roughingTool(
  * mill in the library closest to the last one that does. Job 5 of the v3
  * benchmark was told "no part of its geometry is reachable by the ⌀6 mm tool"
  * with a ⌀3 bit already in the job: a hole is a cut whose size limits the
- * cutter, so the start honours it. Nothing fits: the usual start, and the
- * geometry check says why.
+ * cutter, so the start honours it. When no one bit gets into every hole (a slot
+ * and small screw holes picked together), the same choice is made among the bits
+ * that get into the most of them, and the geometry check names the ones left.
+ * Nothing gets into any: the usual start, and the geometry check says why.
  *
  * The job is asked first and without the library, because the library branch
  * ADDS its pick to the job's tools: asking it for a tool that is then passed
@@ -448,15 +450,22 @@ function holeTool(
   library?: readonly ToolDef[],
 ): StartingTool | undefined {
   if (holes.drill && library) return fromLibrary(doc, holes.drill, library);
-  const fitsInJob = startingTool(doc, "end-mill", undefined, holes.fits);
+  const shelf = library ? libraryInJob(library, doc.tools, doc.material) : [];
+  const inUse = doc.operations.map((o) => resolveOpTool(o, doc.tools));
+  const reach = [...shelf, ...inUse]
+    .filter((t) => t.toolType === "end-mill")
+    .map((t) => holes.reaches(t.diameter));
+  const most = Math.max(0, ...reach);
+  const best = (d: number) => most > 0 && holes.reaches(d) === most;
+  const fitsInJob = startingTool(doc, "end-mill", undefined, best);
   if (fitsInJob) return fitsInJob;
   const inJob = startingTool(doc, "end-mill");
   if (library) {
-    const fit = pickLibraryTool(libraryInJob(library, doc.tools, doc.material), {
+    const fit = pickLibraryTool(shelf, {
       toolType: "end-mill",
       preferred: inJob?.diameter ?? seedDiameter,
       max: Number.POSITIVE_INFINITY,
-      fits: holes.fits,
+      fits: best,
       unit: doc.displayUnit,
     });
     if (fit) return fromLibrary(doc, fit, library);

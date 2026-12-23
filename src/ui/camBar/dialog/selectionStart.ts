@@ -44,6 +44,8 @@ export interface SelectionStart {
   drill?: ToolDef;
   /** Whether a cutter of diameter `d` (mm) gets into every selected hole. */
   fits: (d: number) => boolean;
+  /** How many of the selected holes a cutter of diameter `d` (mm) gets into. */
+  reaches: (d: number) => number;
 }
 
 /**
@@ -88,7 +90,16 @@ export function selectionStart(
     if (around.length !== 1 || around[0].sub !== undefined) return null;
   }
 
-  const fits = (d: number) => chosen.every((L) => offsetPolygons([L.verts], -d / 2).length > 0);
+  const reached = new Map<number, number>();
+  const reaches = (d: number): number => {
+    let n = reached.get(d);
+    if (n === undefined) {
+      n = chosen.filter((L) => offsetPolygons([L.verts], -d / 2).length > 0).length;
+      reached.set(d, n);
+    }
+    return n;
+  };
+  const fits = (d: number) => reaches(d) === chosen.length;
 
   const circles = chosen.map((L) =>
     L.ids.length === 1 ? doc.entities.find((e) => e.id === L.ids[0]) : undefined,
@@ -102,8 +113,8 @@ export function selectionStart(
         preferred: d,
         unit: doc.displayUnit,
       });
-      if (drill) return { combo: "drill", drill, fits };
+      if (drill) return { combo: "drill", drill, fits, reaches };
     }
   }
-  return { combo: "profile-inside", fits };
+  return { combo: "profile-inside", fits, reaches };
 }

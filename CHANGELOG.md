@@ -37,6 +37,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **No false "plunging too fast" warning.** The check before export compared each plunge with whatever was cut before it. After engraved part names, which cut slowly, an ordinary outline was reported and you were asked "Export anyway?". Each toolpath is now held against its own cutting feed, its first plunge included, and coming down to the top of the board is not counted.
+
+- **A slot and small holes picked together start on a bit that can cut something.** When no one bit fits every shape you picked, a new toolpath now starts on the one that fits the most of them. Before, it kept the last bit even if that fitted none. The warning says how many shapes will not be cut, instead of saying the toolpath will be empty when only some of it is.
+
 - **A profile no longer goes round twice on every pass.** The cutter took a whole lap of the part to work its way down, then went round again to cut the pass level. On a cabinet panel that was two metres of slow descent each time, whatever **Ramp angle** said. It now goes down over a short ramp (34 mm for a 6 mm pass) and goes round once. A 600 × 400 mm panel in 19 mm plywood drops from an estimated 5.0 to 3.1 minutes. The two laps used to share the work, so one lap now cuts the whole stepdown: if your feed or stepdown was only just right for the bit, cut a test piece first. Steep ramps slow down so the bit never sinks faster than the plunge rate. Not yet cut on a real machine.
 
 - **Ramp angle works on profiles.** It is now in the toolpath dialog for a profile (among the settings behind **Show more**), and opening a profile that came with an angle, such as one from another program, no longer throws the angle away when you apply.

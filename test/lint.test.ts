@@ -113,6 +113,83 @@ test("fast plunge: a ramp entry (lateral + Z at feed) is not flagged", () => {
   expect(codes(g)).not.toContain("fast-plunge");
 });
 
+test("fast plunge: a plunge is compared with its OWN toolpath's feed, not the one before", () => {
+  // Benchmark job 6: names engraved at F800, then the outline plunging at F1100
+  // and cutting at F2190. Nothing is wrong, and the export asked "Export anyway?".
+  const g = [
+    `; --- Engrave "Part names"  T3 V-Bit`,
+    "G0 X10 Y10",
+    "G1 Z-0.4 F200",
+    "G1 X20 Y10 F800",
+    "G0 Z5",
+    `; --- Profile (outside) "Outline"  T9 End Mill`,
+    "G0 X30 Y30",
+    "G1 Z-3 F1100",
+    "G1 X60 Y30 F2190",
+  ].join("\n");
+  expect(codes(g)).not.toContain("fast-plunge");
+});
+
+test("fast plunge: a toolpath's first plunge is checked too, though its cut comes after it", () => {
+  const g = [
+    `; --- Pocket "Slow cut"  T9 End Mill`,
+    "G0 X30 Y30",
+    "G1 Z-3 F1100",
+    "G1 X60 Y30 F600",
+  ].join("\n");
+  const f = lintGCode(g, CTX).find((x) => x.code === "fast-plunge");
+  expect(f?.line).toBe(3);
+  expect(f?.params?.opName).toBe("Slow cut");
+});
+
+test("fast plunge: two toolpaths of one name are still two toolpaths", () => {
+  const g = [
+    `; --- Profile "Outline"  T3 End Mill`,
+    "G0 X10 Y10",
+    "G1 Z-1 F200",
+    "G1 X20 Y10 F2190",
+    "G0 Z5",
+    `; --- Profile "Outline"  T9 End Mill`,
+    "G0 X30 Y30",
+    "G1 Z-3 F1100",
+    "G1 X60 Y30 F600", // slower than its plunge; the F2190 above is not its feed
+    "G0 Z5",
+  ].join("\n");
+  const f = lintGCode(g, CTX).find((x) => x.code === "fast-plunge");
+  expect(f?.line).toBe(8);
+  expect(codes(g.replace("F600", "F2000"))).not.toContain("fast-plunge");
+});
+
+test("fast plunge: one slow stretch is not the toolpath's cutting feed", () => {
+  const g = [
+    `; --- Profile "Outline"  T9 End Mill`,
+    "G0 X30 Y30",
+    "G1 Z-3 F1100",
+    "G1 X60 Y30 F2190",
+    "G1 X61 Y31 F700", // eased round a corner
+  ].join("\n");
+  expect(codes(g)).not.toContain("fast-plunge");
+});
+
+test("fast plunge: a cut that is all arcs has a cutting feed too", () => {
+  const g = [`; --- Profile "Hole"  T9 End Mill`, "G0 X30 Y30", "G1 Z-3 F1100", "G2 X30 Y30 I5 J0 F600"].join("\n");
+  expect(codes(g)).toContain("fast-plunge");
+});
+
+test("fast plunge: coming down to the stock's top cuts nothing", () => {
+  // The way into a ramp: straight down to the surface, then sideways and down.
+  const g = [
+    `; --- Profile "Outline"  T9 End Mill`,
+    "G0 X30 Y30",
+    "G0 Z0.5",
+    "G1 Z0 F1100",
+    "G1 X40 Y30 Z-3 F900",
+    "G1 X60 Y30 F900",
+  ].join("\n");
+  expect(codes(g)).not.toContain("fast-plunge");
+  expect(codes(g.replace("G1 Z0 F1100", "G1 Z-0.5 F1100"))).toContain("fast-plunge");
+});
+
 // --- missing tool change -----------------------------------------------------
 test("missing tool change: manual marker with commented pause warns", () => {
   const g = [

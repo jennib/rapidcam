@@ -3876,6 +3876,10 @@ export const en = {
     "finger-joint-notch-narrower-than-tool": "\"{name}\": a finger joint has notches {width} mm wide, narrower than the ⌀{diameter} mm tool, so it cannot cut them. Use a smaller tool, or widen the fingers and gaps.",
     "finger-joint-corner-crowded": "Two finger joints meet at a corner, and border plus gap ({have} mm) is less than the material thickness ({need} mm), so fingers from the two joints run into each other there. Make Border Width at least {border} mm.",
     "unreachable-features-dead": "\"{name}\": no part of its geometry is reachable by the ⌀{diameter} mm tool — the toolpath will be empty.",
+    "unreachable-features-some": {
+      "one": "\"{name}\": {count} of the picked shapes is too small for the ⌀{diameter} mm tool and will not be cut. Give it its own toolpath, with a smaller bit or a drill.",
+      "other": "\"{name}\": {count} of the picked shapes are too small for the ⌀{diameter} mm tool and will not be cut. Give them their own toolpath, with a smaller bit or a drill."
+    },
     "unreachable-features-hairline": {
       "one": "\"{name}\": {count} feature region is a 'hairline' fit — the tool technically fits, but the clearance is too tight for clearing motion. Use a drill, a smaller tool, or enlarge the feature.",
       "other": "\"{name}\": {count} feature regions are 'hairline' fits — the tool technically fits, but the clearance is too tight for clearing motion. Use a drill, a smaller tool, or enlarge the feature."
