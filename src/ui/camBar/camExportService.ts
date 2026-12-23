@@ -19,7 +19,7 @@ import { laserToolpathPreview } from "../../cam/laser/laserGeometry";
 import { lintLaserJob } from "../../cam/laser/laserLinter";
 import { getLaserPost, laserPostOptions } from "../../cam/laserposts";
 import { isBinaryLaserPost, type LaserPost } from "../../cam/laserposts/base";
-import { buildLintContext, type LintFix, lintGCode, type PostReference } from "../../cam/lint";
+import { buildLintContext, type LintFinding, type LintFix, lintGCode, type PostReference } from "../../cam/lint";
 import {
   controllerShortName,
   grblPostFor,
@@ -86,6 +86,12 @@ export interface CamExportContext {
   onOpGenerated?: (opId: string, seconds: number) => void;
   /** Records an undo step; called before a pre-flight fix changes the document. */
   pushHistory?: () => void;
+  /**
+   * Set when `doc` is a cut-down copy of the drawing on screen (one part of it).
+   * Findings are marked on that drawing, no fix is offered, since it would change
+   * the copy, and the file is named for what it holds.
+   */
+  copyOf?: { drawing: CADDocument; scope: string };
 }
 
 // The machine's options live in ./gcodeOptions (see there for why); re-exported so existing
@@ -97,6 +103,11 @@ export class CamExportService {
 
   private get doc(): CADDocument {
     return this.ctx.doc;
+  }
+
+  /** The drawing on screen, where findings are marked. */
+  private get shown(): CADDocument {
+    return this.ctx.copyOf?.drawing ?? this.ctx.doc;
   }
 
   /**
@@ -355,8 +366,8 @@ export class CamExportService {
       estimatedRapidSeconds: preview.rapidSeconds,
       isExperimental: post.isExperimental,
       highlight: (ids) => {
-        this.doc.toolpathHighlightIds = ids ? new Set(ids) : null;
-        this.doc.emitViewChange();
+        this.shown.toolpathHighlightIds = ids ? new Set(ids) : null;
+        this.shown.emitViewChange();
       },
     });
     if (!proceed) return;
@@ -397,7 +408,7 @@ export class CamExportService {
         toast(t("nest.exportNoBinary"));
         return;
       }
-      await this.exportBinaryLaser(this.doc.operations, "all", { isAll: true });
+      await this.exportBinaryLaser(this.doc.operations, this.ctx.copyOf?.scope ?? "all", { isAll: true });
       return;
     }
     if (!(await this.confirmMissingFonts())) return;
@@ -436,7 +447,7 @@ export class CamExportService {
     // The export preview is the confirm-before-you-cut screen: a backplot, the
     // run-time estimate, the job summary, and the pre-flight findings in one place,
     // with Export / Cancel. It replaces the plain pre-flight confirm on this path.
-    const name = this.exportName(isRotary ? "all-rotary" : "all");
+    const name = this.exportName(this.ctx.copyOf?.scope ?? (isRotary ? "all-rotary" : "all"));
     const foot = stockFootprint(this.doc);
     // Rounded (not the raw values): a rotary job's wrapped dimension is
     // Math.PI * diameter, an irrational number that otherwise printed its full
@@ -484,12 +495,16 @@ export class CamExportService {
       estimateOpts: estimateOptsFromPrefs(this.doc),
       // Same canvas highlight the per-op path gives its findings (see preflight).
       highlight: (ids) => {
-        this.doc.toolpathHighlightIds = ids ? new Set(ids) : null;
-        this.doc.emitViewChange();
+        this.shown.toolpathHighlightIds = ids ? new Set(ids) : null;
+        this.shown.emitViewChange();
       },
-      onFix: (f) => {
-        fixing.fix = f.fix ?? null;
-      },
+      ...(this.ctx.copyOf
+        ? {}
+        : {
+            onFix: (f: LintFinding) => {
+              fixing.fix = f.fix ?? null;
+            },
+          }),
       ...(head
         ? {
             controller: {
@@ -521,6 +536,7 @@ export class CamExportService {
     track("gcode_generated", {
       operation_count: this.doc.operations.length,
       ...(isRotary ? { rotary: true } : {}),
+      ...(this.ctx.copyOf ? { one_part: true } : {}),
     });
     this.download(gcode, name);
     maybeShowSharePrompt();

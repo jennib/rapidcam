@@ -9,6 +9,7 @@ import {
   singleBlockOf,
   getRectanglePolygon,
 } from "../core/transform";
+import { pickAdded, picks } from "../generators/addedShapes";
 import type { DocSnapshot } from "../model/document";
 import type { Tool, ToolContext, ToolPointerEvent, ToolOverlay } from "./tool";
 import type { TransformBox, TransformHandle } from "../view/overlay";
@@ -132,7 +133,7 @@ export class RotateTool implements Tool {
     if (hitEntId) {
       const ent = ctx.doc.entities.find((x) => x.id === hitEntId)!;
       const group = ctx.doc.selectionGroupOf(ent.id);
-      const memberIds = ctx.doc.selectionMemberIds(ent.id);
+      const memberIds = picks(ctx.doc, ent.id);
 
       if (e.shiftKey) {
         if (group) {
@@ -232,6 +233,7 @@ export class RotateTool implements Tool {
           }
         }
       }
+      pickAdded(ctx.doc);
     } else if (this.mode === "dragRotate") {
       ctx.setHint(null);
       ctx.doc.emitChange();

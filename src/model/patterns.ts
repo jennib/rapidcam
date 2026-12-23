@@ -225,3 +225,20 @@ export function computeSourceSnapshot(
   }
   return h;
 }
+
+/**
+ * Before a pattern goes away with its copies left standing: name those copies in
+ * every operation that was following it. An operation is given one of them and
+ * finds the rest through the pattern (cam/patternExpand.ts), so without this the
+ * rest stop being cut, and nothing says so.
+ */
+export function keepPatternTargets(
+  operations: readonly { entityIds: string[]; followPattern?: boolean }[],
+  pat: PatternDef,
+): void {
+  const members = [...pat.sourceIds, ...pat.instanceIds.flat()];
+  for (const op of operations) {
+    if (op.followPattern === false || !members.some((m) => op.entityIds.includes(m))) continue;
+    op.entityIds = [...new Set([...op.entityIds, ...members])];
+  }
+}

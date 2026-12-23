@@ -46,6 +46,7 @@ function ctxFor(doc: CADDocument, over: Partial<CommandContext> = {}): CommandCo
     deleteSelection: () => {},
     fitView: () => {},
     fitSelection: () => {},
+    cutPart: () => {},
     previewSink: () => {},
     ...over,
   };
@@ -122,6 +123,8 @@ describe("the layouts and the table agree", () => {
       "insert-block",
       "trace-image",
       "toggle-construction",
+      "select-part",
+      "cut-part",
       "node-insert",
       "node-delete",
       "node-corner",

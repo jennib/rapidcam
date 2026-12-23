@@ -98,6 +98,7 @@ function ctxFor(doc: CADDocument, rec: { pushes: number }): CommandContext {
     },
     fitView: () => {},
     fitSelection: () => {},
+    cutPart: () => {},
     previewSink: () => {},
   } as CommandContext;
 }
@@ -161,9 +162,18 @@ describe("every command that edits the document is undoable", () => {
     // the block it contains, which is the same fixture choice that makes
     // edit-block / remove-from-block / explode-block reachable. Listing them
     // keeps "the sweep is clean" from being read as "every command is covered".
+    // `select-part` and `cut-part` need a pointer on a part; neither edits.
     const { skipped } = sweep();
     expect(skipped.sort()).toEqual(
-      ["insert-block", "make-block", "node-insert", "regenerate-patterns", "trace-image"].sort(),
+      [
+        "cut-part",
+        "insert-block",
+        "make-block",
+        "node-insert",
+        "regenerate-patterns",
+        "select-part",
+        "trace-image",
+      ].sort(),
     );
   });
 });

@@ -89,6 +89,8 @@ export interface DesignTreeOptions {
    * shared editing command so the tree behaves identically to the menus/keyboard.
    */
   onGroup?: () => void;
+  /** Ask which part of a row to cut again on its own, and on what piece. */
+  onCutPart?: (row: PartRow) => void;
 }
 
 const TYPE_ICONS: Record<string, string> = {
@@ -111,6 +113,7 @@ export class DesignTreePanel {
   private readonly pushHistory: () => void;
   private readonly onDeleteSelection: () => void;
   private readonly onGroup?: () => void;
+  private readonly onCutPart?: (row: PartRow) => void;
   /** Right-click menu shared by group-folder and entity rows. */
   private readonly menu = new ContextMenu();
 
@@ -168,6 +171,7 @@ export class DesignTreePanel {
     this.pushHistory = opts.pushHistory;
     this.onDeleteSelection = opts.onDeleteSelection;
     this.onGroup = opts.onGroup;
+    this.onCutPart = opts.onCutPart;
 
     this.panelEl = document.createElement("div");
     this.panelEl.className = "design-tree-panel";
@@ -619,6 +623,9 @@ export class DesignTreePanel {
             grain(null, t("parts.grainNone")),
             "sep",
           ] as const)
+        : []),
+      ...(this.onCutPart
+        ? [{ label: t("parts.cutAgain"), onClick: () => this.onCutPart?.(part) }]
         : []),
       { label: t("parts.engrave"), onClick: () => void engraveNames(this.doc, this.pushHistory) },
     ]);

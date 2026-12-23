@@ -174,6 +174,7 @@ describe("the right-click commands", () => {
       deleteSelection: () => {},
       fitView: () => {},
       fitSelection: () => {},
+      cutPart: () => {},
       previewSink: () => {},
     } as CommandContext;
     return { ctx, pushes: () => pushes, flashes };

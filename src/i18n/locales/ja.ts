@@ -323,6 +323,8 @@ export const ja: TranslationDictionary = {
     "nest-parts": "パーツを板材にネスティング…",
     "copy-cut-list": "カットリストをコピー",
     "engrave-part-names": "パーツ名を彫刻",
+    "select-part": "このパーツを選択",
+    "cut-part": "このパーツだけもう一度カット…",
     "trace-image": "輪郭をトレース…",
     "linear-pattern": "直線状パターン…",
     "circular-pattern": "円形パターン…",
@@ -3148,6 +3150,31 @@ export const ja: TranslationDictionary = {
     "labelsUpToDate": "彫刻する名前はすでに最新です。",
     "labelNoRoom": "彫刻する場所がありません: {names}。",
     "labelNoLetters": "使えるフォントに次の名前の文字がありません: {names}。名前を変えるか、その文字を含むフォントを追加してください。",
+    "cutAgain": "このパーツだけもう一度カット…",
+    "cutTitle": "パーツをもう一度カット: {name}",
+    "cutWhich": "どのパーツ",
+    "cutWhichHint": "同じ名前のパーツでも左右対称の場合があります。選んだパーツは図面上に示されます。",
+    "cutNth": "{count} 個中 {n} 個目",
+    "cutNthSheet": "{count} 個中 {n} 個目 (シート {sheet})",
+    "cutRoom": "パーツの周りの余白 ({unit})",
+    "cutRoomHint": "外周を切るために必要な余白です。",
+    "cutPiece": "{w} × {h} {unit} (X × Y) 以上、厚さ {thickness} {unit} の材料が必要です。",
+    "cutGrainX": "木目は左右方向 (X 方向) です。",
+    "cutGrainY": "木目は前後方向 (Y 方向) です。",
+    "cutGrainAngle": "木目は X から {angle}° の方向です。",
+    "cutZero": "原点はこの材料の上です: X {x}、Y {y}。",
+    "cutNoToolpath": "このパーツを切るツールパスがまだありません。",
+    "cutNoPairs": "両面加工とインレイのパーツは、まだ単独でカットできません。",
+    "cutBadRoom": "パーツの周りの余白を入力してください。",
+    "strandedHint": {
+      "one": "これらを使うツールパスは、今の位置でそのまま切ります。移動するか削除してください。",
+      "other": "これらを使うツールパスは、今の位置でそのまま切ります。移動するか削除してください。"
+    },
+    "strandedShow": "図面で表示",
+    "stranded": {
+      "one": "追加した図形 {count} 個がパーツから外れています。",
+      "other": "追加した図形 {count} 個がパーツから外れています。"
+    },
     "colMaterial": "材料"
   },
   "generatorNotes": {

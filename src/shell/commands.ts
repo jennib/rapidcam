@@ -64,7 +64,8 @@ import {
 import { isReversibleEntity, reverseSelected } from "../tools/reverseCommand";
 import { openBlockLibraryDialog } from "../ui/blockLibraryDialog";
 import { openGeneratorDialog } from "../ui/generatorDialog";
-import { copyCutList } from "../ui/cutList";
+import { copyCutList, partRows } from "../ui/cutList";
+import { type PartInfo, type PartRow, partAt } from "../cam/parts";
 import { engraveNames } from "../ui/partLabelsAction";
 import { featureGeneratorName, generatorName } from "../ui/generatorLabels";
 import { openImageTraceDialog } from "../ui/imageTraceDialog";
@@ -151,6 +152,9 @@ export interface CommandContext {
    * The dialog preview ghost, which the renderer owns. `hiddenIds` names the
    * entities the ghost stands in for; they are hidden while it is up.
    */
+  /** Ask which of these to cut again on its own, and on what piece. */
+  cutPart(row: PartRow, part: PartInfo): void;
+
   previewSink(shapes: PreviewShape[] | null, hiddenIds?: ReadonlySet<string>): void;
 }
 
@@ -388,6 +392,18 @@ const selectedBlocks = (ctx: CommandContext): GroupDef[] => {
 };
 
 // --- the table ---------------------------------------------------------------
+
+/** The part under the pointer, looked up once for each time the menu opens. */
+const partsUnder = new WeakMap<CommandContext, ReturnType<typeof partAt>>();
+function partUnder(ctx: CommandContext): ReturnType<typeof partAt> {
+  if (!ctx.pointerWorld) return null;
+  let at = partsUnder.get(ctx);
+  if (at === undefined) {
+    at = partAt(partRows(ctx.doc), ctx.pointerWorld);
+    partsUnder.set(ctx, at);
+  }
+  return at;
+}
 
 export const EDIT_COMMANDS: EditCommand[] = [
   {
@@ -903,6 +919,35 @@ export const EDIT_COMMANDS: EditCommand[] = [
     run: (ctx) => void engraveNames(ctx.doc, () => ctx.pushHistory()),
   },
   {
+    // For the right-click menu: one panel out of a cabinet, whose click takes all of it.
+    id: "select-part",
+    label: "Select This Part",
+    visible: (ctx) => {
+      const at = partUnder(ctx);
+      if (!at) return false;
+      const its = new Set(at.part.entityIds);
+      return its.size > 1 && !(ctx.doc.selected.length === its.size && ctx.doc.selected.every((e) => its.has(e.id)));
+    },
+    run: (ctx) => {
+      const at = partUnder(ctx);
+      if (!at) return;
+      const its = new Set(at.part.entityIds);
+      for (const e of ctx.doc.entities) e.selected = its.has(e.id);
+      ctx.doc.emitChange();
+    },
+  },
+  {
+    // Also on the rows of the Parts list in the Design Tree.
+    id: "cut-part",
+    label: "Cut This Part Again…",
+    visible: (ctx) =>
+      !ctx.doc.isRotary && !ctx.doc.isTufting && ctx.doc.operations.length > 0 && partUnder(ctx) !== null,
+    run: (ctx) => {
+      const at = partUnder(ctx);
+      if (at) ctx.cutPart(at.row, at.part);
+    },
+  },
+  {
     id: "trace-image",
     label: "Trace Outline…",
     visible: (ctx) => ctx.doc.selected?.some((e) => e instanceof RasterImageEntity) ?? false,
@@ -1120,6 +1165,9 @@ export const CONTEXT_MENU_LAYOUT: LayoutEntry[] = [
   "insert-block",
   "trace-image",
   "toggle-construction",
+  SEP,
+  "select-part",
+  "cut-part",
   SEP,
   "node-insert",
   "node-delete",

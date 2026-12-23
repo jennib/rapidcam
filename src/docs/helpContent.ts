@@ -642,6 +642,27 @@ export const HELP_TOPICS: HelpTopic[] = [
         ],
       },
       {
+        heading: "Holes and cutouts you add to a part from Insert",
+        body: "Add a cable hole, a row of shelf-pin holes or a logo to a part made with Insert, and it belongs to that part. Click the cabinet and everything you added to its parts is selected with it, so moving, turning or copying takes it all along. Edit… rebuilds the parts and brings what you added with them.",
+        tips: [
+          "Click a hole itself to select only the hole, and move it on its part.",
+          "To select one side of a cabinet with its holes, right-click it and choose Select This Part.",
+          "When Edit… changes a part's size, what you added keeps its distance from the part's lower-left corner, as it lay when it was inserted. To hold a hole a set distance from another edge, dimension it to that edge.",
+          "If the part comes out too small for something you added, or is gone, a notice says so. That shape stays in the drawing and in its toolpaths, so move it or delete it before you cut.",
+          "A shape you drew yourself does not take along what is inside it. Drag a box round both, or use Select This Part.",
+        ],
+      },
+      {
+        heading: "Cutting one part again",
+        body: "When one part of a job comes out wrong, right-click it on the drawing or in the parts list and choose Cut this part again…. RapidCAM writes a program with only that part, for a piece of its own. Your drawing and its layout do not change.",
+        tips: [
+          "The dialog says how big a piece you need, which way its grain has to lie and where zero is. Zero is on that piece, not on the sheet the part was nested on.",
+          "Parts with the same name can be mirror images of each other, such as the two sides of a cabinet. Pick which one; it is marked on the drawing.",
+          "The part lies on the piece the way it lies in the drawing.",
+          "Parts cut from both sides, and inlays, can't be cut on their own yet.",
+        ],
+      },
+      {
         heading: "Re-nesting a job onto smaller sheets",
         body: 'A file laid out for a 4 × 8 sheet is no use on a machine that can\'t take one. "Nest parts on sheets…" in the toolpath panel packs the same parts onto the sheet size you choose, using as many sheets as it takes. A part is a closed outline and everything inside it — its holes, pockets, engraving and drill points all move with it, and the toolpaths that cut them follow without being redone. One Undo puts everything back.',
         tips: [

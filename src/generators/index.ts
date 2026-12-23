@@ -26,6 +26,7 @@ import { uniqueId } from "../model/ids";
 import { evalExpr } from "../core/expr";
 import { varMap } from "../model/variables";
 import { buildSuggestedOps } from "./suggestOps";
+import { drawnOutline, noteAdded } from "./addedShapes";
 import { keepPartPlacements, layoutParts } from "./keepPlacement";
 import { nameSketchParts, type PartNamer } from "./partNames";
 import {
@@ -671,6 +672,9 @@ export function regenerateFeature(
   } catch {
     before = null;
   }
+  // Read off before either is put anywhere: where a part went is told by these.
+  const drewLast = before?.entities.map(drawnOutline) ?? [];
+  const drewNow = sketch.entities.map(drawnOutline);
 
   // Re-apply the feature's stored placement so it rebuilds where it sits — but a
   // stock-placed feature re-derives its position from the CURRENT blank on every
@@ -705,6 +709,9 @@ export function regenerateFeature(
       again = insertPlacement(doc, gen, sketch, group.id);
     }
   }
+  // Holes and cutouts someone put on the parts.
+  const lastAt = new Map(now.map((e, i) => [e?.id, drewLast[i]] as const));
+  const added = noteAdded(doc, group, (id) => lastAt.get(id));
   nameSketchParts(gen, sketch, opts.partName);
   prepareEntities(doc, sketch, again?.moves ?? sketch.entities.map(() => seat));
 
@@ -749,7 +756,7 @@ export function regenerateFeature(
       }
     }
   }
-  const { pairs, added, removedIds } = matchEntities(
+  const { pairs, added: extra, removedIds } = matchEntities(
     group.entityIds,
     byId,
     sketch.entities,
@@ -767,7 +774,7 @@ export function regenerateFeature(
       p.fresh.grain = was && own && p.fresh.grain ? (p.fresh.grain === "length" ? "width" : "length") : was;
     doc.replaceInstanceEntity(p.oldId, p.fresh);
   }
-  for (const e of added) doc.add(e);
+  for (const e of extra) doc.add(e);
 
   // The group record must reflect the new membership BEFORE the batched
   // removal: pruneReferences trims groups to live ids (dropping the feature if
@@ -779,6 +786,8 @@ export function regenerateFeature(
   // Ids are final now. The next solve hands these to the app, which asks
   // whether they crowd anything (see CADDocument.outgrownParts).
   for (const part of outgrown) doc.outgrownParts.push(part.map((i) => sketch.entities[i].id));
+  const nowAt = new Map(sketch.entities.map((e, i) => [e.id, drewNow[i]] as const));
+  doc.addedToCheck.push(...added.follow((id) => nowAt.get(id)));
 
   upsertVariables(doc, sketch);
   if (before) followSuggestedOps(doc, group.entityIds, before, sketch);

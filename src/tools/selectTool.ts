@@ -19,6 +19,7 @@ import {
   translateBlock,
 } from "../core/transform";
 import { clone, dist, sub, type Vec2 } from "../core/vec2";
+import { pickAdded, picks } from "../generators/addedShapes";
 import { noteFeatureTranslation } from "../generators/index";
 import { t } from "../i18n";
 import { editBlockStatus, enterBlockEdit, exitBlockEdit } from "../model/blockLibrary";
@@ -406,7 +407,7 @@ export class SelectTool implements Tool {
     if (hitEntId) {
       const ent = ctx.doc.entities.find((x) => x.id === hitEntId)!;
       const group = ctx.doc.selectionGroupOf(ent.id);
-      const memberIds = ctx.doc.selectionMemberIds(ent.id);
+      const memberIds = picks(ctx.doc, ent.id);
 
       if (e.shiftKey) {
         if (group) {
@@ -992,6 +993,7 @@ export class SelectTool implements Tool {
         }
       }
     }
+    pickAdded(ctx.doc);
     ctx.doc.emitChange();
   }
 
@@ -1018,7 +1020,7 @@ export class SelectTool implements Tool {
         const ent = ctx.doc.entities.find((x) => x.id === this.pickedEntId);
         if (ent) {
           ent.selected = true;
-          for (const id of ctx.doc.selectionMemberIds(ent.id)) {
+          for (const id of picks(ctx.doc, ent.id)) {
             const ge = ctx.doc.entities.find((x) => x.id === id);
             if (ge) ge.selected = true;
           }
@@ -1245,6 +1247,7 @@ export class SelectTool implements Tool {
     for (const ent of ctx.doc.entities) {
       if (toSelect.has(ent.id)) ent.selected = true;
     }
+    pickAdded(ctx.doc);
     ctx.doc.emitChange();
   }
 

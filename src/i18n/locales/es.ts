@@ -336,6 +336,8 @@ export const es: TranslationDictionary = {
     "nest-parts": "Anidar piezas en tableros…",
     "copy-cut-list": "Copiar lista de corte",
     "engrave-part-names": "Grabar nombres de las piezas",
+    "select-part": "Seleccionar esta pieza",
+    "cut-part": "Cortar esta pieza otra vez…",
     "trace-image": "Vectorizar contorno…",
     "linear-pattern": "Patrón lineal…",
     "circular-pattern": "Patrón circular…",
@@ -3227,6 +3229,31 @@ export const es: TranslationDictionary = {
     "labelsUpToDate": "Los nombres grabados ya están al día.",
     "labelNoRoom": "No hay sitio para grabar: {names}.",
     "labelNoLetters": "Las fuentes disponibles no tienen letras para: {names}. Cámbiales el nombre o añade una fuente que las tenga.",
+    "cutAgain": "Cortar esta pieza otra vez…",
+    "cutTitle": "Cortar una pieza otra vez: {name}",
+    "cutWhich": "Cuál",
+    "cutWhichHint": "Las piezas con el mismo nombre pueden ser simétricas entre sí. La que elijas queda marcada en el dibujo.",
+    "cutNth": "{n} de {count}",
+    "cutNthSheet": "{n} de {count}, en la plancha {sheet}",
+    "cutRoom": "Espacio alrededor de la pieza ({unit})",
+    "cutRoomHint": "Sitio para que el corte la rodee.",
+    "cutPiece": "Necesitas un trozo de al menos {w} × {h} {unit} (X × Y) y {thickness} {unit} de grosor.",
+    "cutGrainX": "La veta va de izquierda a derecha, a lo largo de X.",
+    "cutGrainY": "La veta va de delante hacia atrás, a lo largo de Y.",
+    "cutGrainAngle": "La veta va a {angle}° respecto a X.",
+    "cutZero": "El cero está en este trozo: X {x}, Y {y}.",
+    "cutNoToolpath": "Ninguna trayectoria corta esta pieza todavía.",
+    "cutNoPairs": "Las piezas de dos caras y las incrustaciones todavía no se pueden cortar por separado.",
+    "cutBadRoom": "Escribe el espacio alrededor de la pieza.",
+    "strandedHint": {
+      "one": "Una trayectoria que la use la sigue cortando donde está ahora. Muévela o bórrala.",
+      "other": "Las trayectorias que las usan las siguen cortando donde están ahora. Muévelas o bórralas."
+    },
+    "strandedShow": "Mostrar en el dibujo",
+    "stranded": {
+      "one": "{count} forma que añadiste ya no está sobre su pieza.",
+      "other": "{count} formas que añadiste ya no están sobre su pieza."
+    },
     "colMaterial": "Material"
   },
   "generatorNotes": {

@@ -25,6 +25,7 @@
  * be a panel cut across the grain. This way there is nothing to turn.
  */
 
+import { pointInPolygon } from "../core/polygon";
 import type { Vec2 } from "../core/vec2";
 import { generatedPartName, type PartNamer } from "../generators/partNames";
 import { renameBlockDefinition } from "../model/blockLibrary";
@@ -286,6 +287,22 @@ export function listParts(doc: CADDocument, say?: PartNamer): PartRow[] {
     }
   }
   return rows.map(({ inside: _, ...row }) => row);
+}
+
+/** The part whose board `p` is on; the inner one when one is drawn in another's opening. */
+export function partAt(
+  rows: readonly PartRow[],
+  p: Vec2,
+): { row: PartRow; part: PartInfo } | null {
+  let best: { row: PartRow; part: PartInfo; size: number } | null = null;
+  for (const row of rows) {
+    for (const part of row.parts) {
+      const size = part.length * part.width;
+      if (best && size >= best.size) continue;
+      if (part.outline.some((ring) => pointInPolygon(p, ring))) best = { row, part, size };
+    }
+  }
+  return best && { row: best.row, part: best.part };
 }
 
 /**

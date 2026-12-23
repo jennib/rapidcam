@@ -41,7 +41,8 @@ import {
 import { varMap } from "../model/variables";
 import { buildBlockModel } from "./blockModel";
 import { determinedVariables, matrixRank, solveLinearSystem } from "./linalg";
-import { turnFirst } from "./turnFirst";
+import { generatedToHold, settleHolding } from "./holdGenerated";
+import { remember, turnFirst } from "./turnFirst";
 
 export interface SolveResult {
   hasConstraints: boolean;
@@ -232,8 +233,22 @@ function worstCenterGap(doc: CADDocument, byId: Map<string, Entity>): number {
  * that already has its angles, and must not jump.
  */
 export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
-  if (!pins) turnFirst(doc, () => settle(doc));
-  return settle(doc, pins);
+  // A part a generator drew keeps its shape: what was added to it moves instead.
+  const holding = (): SolveResult | null => {
+    const dragged = new Set([...(pins?.keys() ?? [])].map((k) => k.slice(0, k.indexOf(":"))));
+    return settleHolding(doc, generatedToHold(doc, dragged), (held) => settle(doc, pins, held));
+  };
+  if (pins) return holding() ?? settle(doc, pins);
+  turnFirst(doc, () => {
+    if (!holding()) settle(doc);
+  });
+  if (!holding()) return settle(doc);
+  // Counted with nothing held: a part held for a moment has not lost its
+  // freedoms. The drawing is settled, so whatever this moves is rounding.
+  const settled = remember(doc);
+  const res = settle(doc);
+  settled();
+  return res;
 }
 
 /**
@@ -262,14 +277,14 @@ export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
  * `doc.constraints.some(...)` for the privilege — this is not on the hot path
  * for anything that does not use the feature.
  */
-function settle(doc: CADDocument, pins?: PinMap): SolveResult {
-  let res = solvePass(doc, pins);
+function settle(doc: CADDocument, pins?: PinMap, held?: ReadonlySet<string>): SolveResult {
+  let res = solvePass(doc, pins, held);
   if (!doc.constraints.some((c) => c.type === "center")) return res;
 
   const byId = new Map<string, Entity>(doc.entities.map((e) => [e.id, e]));
   let gap = worstCenterGap(doc, byId);
   for (let pass = 1; pass < MAX_CENTER_PASSES && gap > CONVERGED_TOL; pass++) {
-    res = solvePass(doc, pins);
+    res = solvePass(doc, pins, held);
     const next = worstCenterGap(doc, byId);
     // Stop when a pass stops helping, not only when it succeeds. A mover that
     // CANNOT reach its reference centre — pinned elsewhere, or fought by another
@@ -282,7 +297,7 @@ function settle(doc: CADDocument, pins?: PinMap): SolveResult {
   return res;
 }
 
-function solvePass(doc: CADDocument, pins?: PinMap): SolveResult {
+function solvePass(doc: CADDocument, pins?: PinMap, held?: ReadonlySet<string>): SolveResult {
   const byId = new Map<string, Entity>(doc.entities.map((e) => [e.id, e]));
   const geo: Geo = docGeo(doc);
   // Binding targets are constant during a solve (they depend only on variables,
@@ -329,6 +344,11 @@ function solvePass(doc: CADDocument, pins?: PinMap): SolveResult {
       for (const p of ent.dofPoints()) fixed.add(`${id}:${p.key}`);
       for (const s of ent.dofScalars()) fixed.add(scalarKey(id, s.key));
     }
+  }
+  for (const id of held ?? []) {
+    const ent = byId.get(id);
+    for (const p of ent?.dofPoints() ?? []) fixed.add(`${id}:${p.key}`);
+    for (const s of ent?.dofScalars() ?? []) fixed.add(scalarKey(id, s.key));
   }
   // WCS origin is always fixed regardless of constraints.
   const originEnt = byId.get(ORIGIN_ENTITY_ID);

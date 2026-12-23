@@ -23,6 +23,7 @@ import {
 } from "../../model/document";
 import { ORIGIN_ENTITY_ID } from "../../model/ids";
 import { constraintEntityIds } from "../../model/constraints";
+import { keepPatternTargets } from "../../model/patterns";
 import { type CAMOperation, regionRefBaseId } from "../types";
 import type { SheetLayout } from "./nestDoc";
 
@@ -98,21 +99,19 @@ function narrowOp(op: CAMOperation, present: (id: string) => boolean): CAMOperat
 }
 
 /**
- * Sheet `k` (0-based) as a document of its own. Geometry belongs to the sheet
- * its bounding-box centre lies on — a part's holes and engravings sit inside
- * its outline, so they always land with it.
+ * The document narrowed to the shapes in `keep`, on a blank of `rect`: a copy,
+ * with the operations that still have something to cut.
  */
-export function sheetDocument(doc: CADDocument, k: number): CADDocument {
-  const rect = sheetRects(doc)[k];
+function narrowedDocument(
+  doc: CADDocument,
+  keep: (copy: CADDocument) => Iterable<string>,
+  rect: StockRect,
+): CADDocument {
   const copy = new Doc({ ...doc.canvas }, doc.displayUnit);
   copy.restore(doc.snapshot());
-  const keep = new Set<string>([ORIGIN_ENTITY_ID]);
-  for (const e of copy.entities) {
-    const b = e.bounds();
-    if (inRect({ x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2 }, rect)) keep.add(e.id);
-  }
-  const present = (id: string) => keep.has(id);
-  copy.entities = copy.entities.filter((e) => keep.has(e.id));
+  const kept = new Set<string>([ORIGIN_ENTITY_ID, ...keep(copy)]);
+  const present = (id: string) => kept.has(id);
+  copy.entities = copy.entities.filter((e) => kept.has(e.id));
   copy.constraints = copy.constraints.filter((c) => constraintEntityIds(c).every(present));
   copy.dimensions = copy.dimensions.filter(
     (d) =>
@@ -120,10 +119,59 @@ export function sheetDocument(doc: CADDocument, k: number): CADDocument {
       d.entities.every((id) => present(id.split("#")[0])),
   );
   for (const g of copy.groups) g.entityIds = g.entityIds.filter(present);
+  // An operation may be named one hole of a pattern and find this one through it.
+  for (const pat of copy.patterns) keepPatternTargets(copy.operations, pat);
+  copy.patterns = copy.patterns.filter((p) =>
+    [...p.sourceIds, ...p.instanceIds.flat()].every(present),
+  );
   copy.operations = copy.operations
     .map((op) => narrowOp(op, present))
     .filter((op): op is CAMOperation => op !== null);
   copy.stockRect = { ...rect };
   copy.nestSheets = null;
   return copy;
+}
+
+/**
+ * Sheet `k` (0-based) as a document of its own. Geometry belongs to the sheet
+ * its bounding-box centre lies on — a part's holes and engravings sit inside
+ * its outline, so they always land with it.
+ */
+export function sheetDocument(doc: CADDocument, k: number): CADDocument {
+  const rect = sheetRects(doc)[k];
+  const onSheet = (copy: CADDocument) =>
+    copy.entities.filter((e) => {
+      const b = e.bounds();
+      return inRect({ x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2 }, rect);
+    });
+  return narrowedDocument(doc, (copy) => onSheet(copy).map((e) => e.id), rect);
+}
+
+/**
+ * One part as a document of its own, on a piece just big enough for it: the
+ * extent of its outline as it lies in the drawing, with `room` all round. To cut
+ * a part again when it came out wrong, whatever the rest of the job is nested on.
+ */
+export function partDocument(
+  doc: CADDocument,
+  part: { entityIds: readonly string[]; outline: readonly (readonly Vec2[])[] },
+  room: number,
+): CADDocument {
+  return narrowedDocument(doc, () => part.entityIds, partPiece(part, room));
+}
+
+/** The piece {@link partDocument} cuts a part from, in drawing coordinates. */
+export function partPiece(
+  part: { outline: readonly (readonly Vec2[])[] },
+  room: number,
+): StockRect {
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const ring of part.outline)
+    for (const p of ring) {
+      x0 = Math.min(x0, p.x);
+      y0 = Math.min(y0, p.y);
+      x1 = Math.max(x1, p.x);
+      y1 = Math.max(y1, p.y);
+    }
+  return { x: x0 - room, y: y0 - room, width: x1 - x0 + 2 * room, height: y1 - y0 + 2 * room };
 }

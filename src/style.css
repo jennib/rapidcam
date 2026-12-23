@@ -110,7 +110,7 @@
 .app-busy,
 .error-notice,
 .update-notice,
-.renest-notice,
+.renest-notices,
 .toast,
 .floating-view-btn {
   zoom: var(--ui-scale);
@@ -3277,11 +3277,19 @@ button.cbtn.solve {
 
 /* "Parts grew — nest again?" (ui/renestNotice.ts). The update notice's shape and
    place: news with an answer, not an error. Above it if both are up. */
-.renest-notice {
+.renest-notices {
   position: fixed;
   right: 16px;
   bottom: 40px;
   z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.renest-notice {
+  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -3294,7 +3302,7 @@ button.cbtn.solve {
   font-size: 13px;
   max-width: min(520px, calc(100vw - 32px));
 }
-.update-notice ~ .renest-notice {
+.update-notice ~ .renest-notices {
   bottom: 100px;
 }
 .renest-notice-hint {

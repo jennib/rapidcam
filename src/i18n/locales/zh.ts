@@ -321,6 +321,8 @@ export const zh: TranslationDictionary = {
     "nest-parts": "将零件排版到板材…",
     "copy-cut-list": "复制下料清单",
     "engrave-part-names": "雕刻零件名称",
+    "select-part": "选择此零件",
+    "cut-part": "重新切割此零件…",
     "trace-image": "描摹轮廓…",
     "linear-pattern": "线性阵列…",
     "circular-pattern": "环形阵列…",
@@ -3146,6 +3148,31 @@ export const zh: TranslationDictionary = {
     "labelsUpToDate": "雕刻的名称已是最新。",
     "labelNoRoom": "没有位置可雕刻：{names}。",
     "labelNoLetters": "现有字体缺少以下名称的文字：{names}。请重命名，或添加包含这些文字的字体。",
+    "cutAgain": "重新切割此零件…",
+    "cutTitle": "重新切割一个零件：{name}",
+    "cutWhich": "哪一个",
+    "cutWhichHint": "同名零件可能互为镜像。您选中的零件会在图纸上标出。",
+    "cutNth": "第 {n} 个，共 {count} 个",
+    "cutNthSheet": "第 {n} 个，共 {count} 个，在第 {sheet} 张板上",
+    "cutRoom": "零件周围的余量 ({unit})",
+    "cutRoomHint": "留出沿外轮廓切割的空间。",
+    "cutPiece": "需要一块至少 {w} × {h} {unit} (X × Y)、厚 {thickness} {unit} 的材料。",
+    "cutGrainX": "木纹为左右方向，沿 X 轴。",
+    "cutGrainY": "木纹为前后方向，沿 Y 轴。",
+    "cutGrainAngle": "木纹与 X 轴成 {angle}°。",
+    "cutZero": "零点在这块材料上：X {x}，Y {y}。",
+    "cutNoToolpath": "还没有刀路切割此零件。",
+    "cutNoPairs": "双面零件和镶嵌零件暂时无法单独切割。",
+    "cutBadRoom": "请输入零件周围的余量。",
+    "strandedHint": {
+      "one": "使用它们的刀路仍会在当前位置切割。请移动或删除它们。",
+      "other": "使用它们的刀路仍会在当前位置切割。请移动或删除它们。"
+    },
+    "strandedShow": "在图纸上显示",
+    "stranded": {
+      "one": "您添加的 {count} 个图形已不在其零件上。",
+      "other": "您添加的 {count} 个图形已不在其零件上。"
+    },
     "colMaterial": "材料"
   },
   "generatorNotes": {

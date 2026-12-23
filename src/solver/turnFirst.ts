@@ -127,7 +127,10 @@ export function turnFirst(doc: CADDocument, settle: () => void): void {
   const asked = unmetAngles(doc);
   if (asked.length === 0) return;
 
-  const ids = linkedTo(doc, asked);
+  const ids = linkedTo(
+    doc,
+    asked.flatMap((a) => a.lines.map((ref) => ref.split(SEGMENT_SEP)[0])),
+  );
   const undo = remember(doc);
   const corners = cornersOf(new Bodies(doc));
 
@@ -223,13 +226,13 @@ function unmetAngles(doc: CADDocument): Asked[] {
   return sources.flatMap((s) => askedNow(doc, s) ?? []);
 }
 
-const refsOf = (c: Constraint | Dimension): string[] => [
+export const refsOf = (c: Constraint | Dimension): string[] => [
   ...(c.entities ?? []).map((ref) => ref.split(SEGMENT_SEP)[0]),
   ...(c.points ?? []).map((p) => p.entityId),
 ];
 
-/** Every shape some chain of constraints and dimensions leads to from `asked`. */
-function linkedTo(doc: CADDocument, asked: Asked[]): Set<string> {
+/** Every shape some chain of constraints and dimensions leads to from `from`. */
+export function linkedTo(doc: CADDocument, from: readonly string[]): Set<string> {
   const still = new Set(doc.constraints.flatMap((c) => (c.type === "fixed" ? c.entities : [])));
   still.add(ORIGIN_ENTITY_ID);
   const links: string[][] = [
@@ -245,7 +248,7 @@ function linkedTo(doc: CADDocument, asked: Asked[]): Set<string> {
       else at.set(id, [link]);
     }
   // A Set grows under its own iterator, so this walks what it finds.
-  const ids = new Set(asked.flatMap((a) => a.lines.map((ref) => ref.split(SEGMENT_SEP)[0])));
+  const ids = new Set(from);
   for (const id of ids)
     if (!still.has(id)) for (const link of at.get(id) ?? []) for (const x of link) ids.add(x);
   for (const id of still) ids.delete(id);
@@ -253,7 +256,7 @@ function linkedTo(doc: CADDocument, asked: Asked[]): Set<string> {
 }
 
 /** Whether everything that touches `ids` is satisfied, as the solver judges it. */
-function satisfied(doc: CADDocument, ids: Set<string>): boolean {
+export function satisfied(doc: CADDocument, ids: Set<string>): boolean {
   const geo = docGeo(doc);
   const vars = varMap(doc.variables, builtinContext(doc));
   const met = (r: number[]) => r.every((v) => Math.abs(v) < MET);
@@ -266,7 +269,7 @@ function satisfied(doc: CADDocument, ids: Set<string>): boolean {
 }
 
 /** Note where everything is; the function returned puts it back. */
-function remember(doc: CADDocument): () => void {
+export function remember(doc: CADDocument): () => void {
   const shapes = doc.entities.map((ent) => ({
     ent,
     points: [...ent.dofPoints(), ...ent.dragOnlyPoints()],

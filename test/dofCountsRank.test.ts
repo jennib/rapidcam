@@ -106,6 +106,7 @@ describe("the figure the app publishes", () => {
       publishPatternStaleness: () => {},
       publishDetachedDimensions: () => {},
       partsOutgrown: () => {},
+      shapesStranded: () => {},
       requestRender: () => {},
       pushHistory: () => {},
     };
