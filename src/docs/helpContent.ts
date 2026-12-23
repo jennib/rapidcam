@@ -209,6 +209,12 @@ export const HELP_TOPICS: HelpTopic[] = [
       "center",
       "join",
       "explode",
+      "trace",
+      "photo",
+      "picture",
+      "image",
+      "outline",
+      "tool insert",
       "measure",
       "dimension",
       "block",
@@ -256,6 +262,17 @@ export const HELP_TOPICS: HelpTopic[] = [
           title: "Closed Contours for Pockets & Profiles",
           text: "When creating a Pocket or Profile Outside toolpath, ensure your vector contour is fully closed (endpoints connected). RapidCAM's Join command (Ctrl+J) automatically detects endpoint tolerances and welds open chains.",
         },
+      },
+      {
+        heading: "Tracing a Picture",
+        body: "Drop a picture on the window, or use File → Import → Import Image…, and RapidCAM asks what it is for. Trace its outlines turns the shapes in it into closed lines you can pocket or cut out: a drawer insert from a photo of your tools, a logo, a sketch. Only the lines are added, not the picture. The other answer carves its shading as a relief, or engraves it on a laser.",
+        tips: [
+          "Picture width is the real width of everything in the photo, edge to edge. Lay the tools on a board you have measured, take the photo from straight above, crop it to the board, and type the board's width.",
+          "Clearance adds room all round each outline, so the object drops into its pocket. Holes get smaller by the same amount, and outlines that then overlap become one.",
+          "The subject is darker than the background is set for you from the edge of the picture. Change it if the outline comes out round the frame instead of the object.",
+          "Move Threshold until the line sits on the edge of the object. Shadows count as dark, so even light gives the best outline.",
+          "To trace a picture that is already in the drawing, select it and click Trace Outline / Silhouette… in Properties.",
+        ],
       },
       {
         heading: "Parts from the Insert Menu",
@@ -692,7 +709,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Carving a greyscale image",
-        body: "The same operation carves an image instead of a mesh: brightness becomes depth, with black cut to full depth and white left at the surface. Import a picture with File → Import Image…, place it, and add a 3-D Relief toolpath over it.",
+        body: "The same operation carves an image instead of a mesh: brightness becomes depth, with black cut to full depth and white left at the surface. Import a picture with File → Import → Import Image…, choose Carve it as a relief, place it, and add a 3-D Relief toolpath over it.",
         tips: [
           "Tone curve (gamma, 1 = linear) reshapes how mid-greys map to depth, which is the main control over how a photograph reads once carved.",
           "Invert (carve the light areas) swaps which end of the range is cut — the difference between a relief and the mould that would cast it.",

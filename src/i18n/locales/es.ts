@@ -2054,17 +2054,32 @@ export const es: TranslationDictionary = {
       "other": "Se añadieron {count} rellenos de tufting, uno por hilo, cada uno en su capa."
     }
   },
+  "pictureUse": {
+    "title": "¿Para qué es esta imagen?",
+    "intro": "{name} puede convertirse en líneas para cortar o en una superficie.",
+    "trace": "Calcar sus contornos",
+    "traceNote": "Convierte sus formas en líneas para vaciar o recortar. Para una bandeja de herramientas, un logotipo o un boceto.",
+    "carve": "Tallarla como relieve",
+    "carveNote": "Las zonas oscuras se cortan más hondo y las claras quedan altas. Para un retrato o un mapa de profundidad.",
+    "engrave": "Grabar su sombreado",
+    "engraveNote": "Las zonas oscuras se queman más y el blanco no se toca. Para una foto o una ilustración."
+  },
   "imageTrace": {
     "wholeFrame": "Este contorno abarca el rectángulo de la imagen — el umbral seleccionó todos los píxeles.",
     "notLoaded": "Los píxeles de la imagen no están cargados.",
     "noteModel": "Extrae un contorno vectorial 2D cerrado a lo largo del perímetro del modelo de relieve 3D, listo para un corte de perfil 2.5D.",
-    "noteImage": "Convierte los límites de la imagen o el umbral de luminancia en polilíneas vectoriales 2D para corte de perfil o grabado.",
+    "noteImage": "Busca el borde entre lo claro y lo oscuro y lo dibuja como líneas cerradas, listas para vaciar o recortar.",
     "mode": "Modo",
     "modeOuter": "Solo silueta exterior (Corte)",
     "modeAll": "Todos los contornos (Perímetro + Huecos)",
     "smoothing": "Suavizado",
     "ignoreSpecks": "Ignorar motas menores de",
     "invertDark": "Invertir (Sujeto oscuro)",
+    "darkSubject": "El motivo es más oscuro que el fondo",
+    "clearance": "Holgura",
+    "clearanceHint": "espacio extra alrededor, para que el objeto encaje",
+    "pictureWidth": "Ancho de la imagen",
+    "pictureHeight": "tamaño real de la imagen completa; {h} de alto",
     "alsoCutOut": "Crear también corte de perfil con puentes de sujeción",
     "options": "Opciones",
     "warning": "Advertencia · {warn}",
@@ -2079,8 +2094,8 @@ export const es: TranslationDictionary = {
       "other": "Colocados {count} contornos vectoriales cerrados y corte de perfil pasante exterior con puentes de sujeción."
     },
     "placed": {
-      "one": "Colocado {count} contorno vectorial cerrado. ¡Listo para corte de perfil exterior!",
-      "other": "Colocados {count} contornos vectoriales cerrados. ¡Listo para corte de perfil exterior!"
+      "one": "Colocado y seleccionado {count} contorno cerrado. Ahora añade una trayectoria: Vaciado para rebajar la forma, Perfil (exterior) para recortarla.",
+      "other": "Colocados y seleccionados {count} contornos cerrados. Ahora añade una trayectoria: Vaciado para rebajar las formas, Perfil (exterior) para recortarlas."
     },
     "titleImage": "Vectorizar contorno de imagen",
     "titleModel": "Vectorizar silueta / contorno de modelo",

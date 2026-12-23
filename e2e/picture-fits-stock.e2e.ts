@@ -44,7 +44,8 @@ async function dropPicture(page: Page): Promise<void> {
         new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt }),
       );
   });
-  // The tone-adjust dialog: take the defaults.
+  // What it is for: its shading. Then the tone-adjust dialog: take the defaults.
+  await page.locator("#picture-use-backdrop [data-use=tone]").click();
   await page.locator(".tp-dialog .tp-apply-btn").first().click();
 }
 
@@ -135,6 +136,7 @@ async function dropPictureAndReadDialog(
         new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt }),
       );
   });
+  await page.locator("#picture-use-backdrop [data-use=tone]").click();
   const dialog = page.locator("#iad-backdrop");
   await expect(dialog).toBeVisible();
   return {
@@ -154,4 +156,60 @@ test("the picture dialog talks about carving on a router and burning on a laser"
   const laser = await dropPictureAndReadDialog(page, "laser");
   expect(laser.title).toBe("Adjust Image for Engraving");
   expect(laser.note).toMatch(/burn/i);
+});
+
+/**
+ * The other answer: a photo of a tool becomes a pocket outline. Driven here because the
+ * unit test fakes the decoding, and a real PNG's pixels are what the subject is read from.
+ */
+test("a dropped photo of a dark tool traces to its outline, at the size typed plus clearance", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto(APP_URL);
+  await page
+    .locator(".welcome-card")
+    .filter({ hasText: /New Project/i })
+    .click();
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+  await waitForApp(page);
+  await page.evaluate(async () => {
+    const c = document.createElement("canvas");
+    c.width = 200;
+    c.height = 150;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#e8e0d0";
+    g.fillRect(0, 0, 200, 150);
+    g.fillStyle = "#333";
+    g.fillRect(60, 60, 80, 30);
+    const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b as Blob), "image/png"));
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], "tool.png", { type: "image/png" }));
+    for (const t of ["dragenter", "dragover", "drop"])
+      document.body.dispatchEvent(
+        new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: dt }),
+      );
+  });
+  await page.locator("#picture-use-backdrop [data-use=trace]").click();
+  const dialog = page.locator("#trace-dialog-backdrop");
+  await expect(dialog).toContainText("1 closed loop");
+  await dialog.getByLabel(/Picture width/).fill("100");
+  await dialog.getByLabel(/Clearance/).fill("1");
+  await dialog.getByLabel(/Clearance/).press("Enter");
+  await expect(dialog).toHaveCount(0);
+
+  const made = await page.evaluate(() => {
+    const doc = (window as any).__app.doc;
+    return doc.entities
+      .filter((e: any) => e.id !== "__origin__")
+      .map((e: any) => {
+        const b = e.bounds();
+        return { type: e.type, sel: e.selected, w: b.max.x - b.min.x, h: b.max.y - b.min.y };
+      });
+  });
+  expect(made).toHaveLength(1);
+  expect(made[0]).toMatchObject({ type: "polyline", sel: true });
+  // 80 x 30 of a 200 px picture that is 100 mm wide, and 1 mm more on every side.
+  expect(made[0].w).toBeCloseTo(42, 1);
+  expect(made[0].h).toBeCloseTo(17, 1);
 });

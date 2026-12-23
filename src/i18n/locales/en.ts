@@ -2040,17 +2040,32 @@ export const en = {
       "other": "Added {count} Tuft fills, one per yarn, each on its own layer."
     }
   },
+  "pictureUse": {
+    "title": "What is this picture for?",
+    "intro": "{name} can become lines to cut along, or a surface.",
+    "trace": "Trace its outlines",
+    "traceNote": "Turns the shapes in it into lines to pocket or cut out. For a tool insert, a logo or a sketch.",
+    "carve": "Carve it as a relief",
+    "carveNote": "Dark areas are cut deeper, light areas stay high. For a portrait or a depth map.",
+    "engrave": "Engrave its shading",
+    "engraveNote": "Dark areas burn stronger, white is left alone. For a photo or artwork."
+  },
   "imageTrace": {
     "wholeFrame": "This outline is the image's own rectangle — the threshold selected every pixel.",
     "notLoaded": "Image pixels are not loaded.",
     "noteModel": "Extracts a smooth closed 2D vector outline along the perimeter of the 3D relief model, ready for a 2.5D Profile Cutout.",
-    "noteImage": "Converts the image boundaries or luminance threshold into 2D vector polylines for profile cutting or engraving.",
+    "noteImage": "Finds the edge between light and dark and draws it as closed lines, ready to pocket or cut out.",
     "mode": "Mode",
     "modeOuter": "Outer Silhouette Only (Cutout)",
     "modeAll": "All Contours (Perimeter + Holes)",
     "smoothing": "Smoothing",
     "ignoreSpecks": "Ignore specks under",
     "invertDark": "Invert (Dark Subject)",
+    "darkSubject": "The subject is darker than the background",
+    "clearance": "Clearance",
+    "clearanceHint": "extra room all round, so the object fits",
+    "pictureWidth": "Picture width",
+    "pictureHeight": "real size of the whole picture; {h} high",
     "alsoCutOut": "Also cut it out (Profile, outside, tabbed)",
     "options": "Options",
     "warning": "Warning · {warn}",
@@ -2065,8 +2080,8 @@ export const en = {
       "other": "Placed {count} closed vector outlines and a through Profile (outside) cutout with hold-down tabs."
     },
     "placed": {
-      "one": "Placed {count} closed vector outline. Ready for Profile (outside) cutout!",
-      "other": "Placed {count} closed vector outlines. Ready for Profile (outside) cutout!"
+      "one": "Placed {count} closed outline and selected it. Add Toolpath next: Pocket to recess the shape, Profile (outside) to cut it out.",
+      "other": "Placed {count} closed outlines and selected them. Add Toolpath next: Pocket to recess the shapes, Profile (outside) to cut them out."
     },
     "titleImage": "Trace Image Outline",
     "titleModel": "Trace Model Silhouette / Outline",

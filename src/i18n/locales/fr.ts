@@ -2046,17 +2046,32 @@ export const fr: TranslationDictionary = {
       "other": "{count} remplissages tufting ajoutés, un par fil, chacun sur son calque."
     }
   },
+  "pictureUse": {
+    "title": "À quoi sert cette image ?",
+    "intro": "{name} peut devenir des lignes à découper ou une surface.",
+    "trace": "Tracer ses contours",
+    "traceNote": "Transforme ses formes en lignes à creuser ou à découper. Pour un rangement d'outils, un logo ou un croquis.",
+    "carve": "La sculpter en relief",
+    "carveNote": "Les zones foncées sont creusées plus profond, les claires restent hautes. Pour un portrait ou une carte de profondeur.",
+    "engrave": "Graver ses nuances",
+    "engraveNote": "Les zones foncées sont brûlées plus fort, le blanc reste intact. Pour une photo ou une illustration."
+  },
   "imageTrace": {
     "wholeFrame": "Ce contour est le rectangle de l'image elle-même — le seuil a sélectionné tous les pixels.",
     "notLoaded": "Les pixels de l'image ne sont pas chargés.",
     "noteModel": "Extrait un contour vectoriel 2D fermé et lisse le long du périmètre du modèle en relief, prêt pour une découpe de profil 2,5D.",
-    "noteImage": "Convertit les bords de l'image ou un seuil de luminance en polylignes vectorielles 2D pour la découpe de profil ou la gravure.",
+    "noteImage": "Trouve la limite entre le clair et le foncé et la dessine en lignes fermées, prêtes pour une poche ou une découpe.",
     "mode": "Mode",
     "modeOuter": "Silhouette extérieure seulement (découpe)",
     "modeAll": "Tous les contours (périmètre + trous)",
     "smoothing": "Lissage",
     "ignoreSpecks": "Ignorer les taches de moins de",
     "invertDark": "Inverser (sujet sombre)",
+    "darkSubject": "Le sujet est plus foncé que le fond",
+    "clearance": "Jeu",
+    "clearanceHint": "place en plus tout autour, pour que l'objet entre",
+    "pictureWidth": "Largeur de l'image",
+    "pictureHeight": "taille réelle de l'image entière ; {h} de haut",
     "alsoCutOut": "La découper aussi (contour extérieur, avec attaches)",
     "options": "Options",
     "warning": "Attention · {warn}",
@@ -2071,8 +2086,8 @@ export const fr: TranslationDictionary = {
       "other": "{count} contours vectoriels fermés placés, avec une découpe Contour (extérieur) traversante et des attaches."
     },
     "placed": {
-      "one": "{count} contour vectoriel fermé placé. Prêt pour une découpe Contour (extérieur) !",
-      "other": "{count} contours vectoriels fermés placés. Prêts pour une découpe Contour (extérieur) !"
+      "one": "{count} contour fermé placé et sélectionné. Ajoutez ensuite une trajectoire : Poche pour creuser la forme, Contour (extérieur) pour la découper.",
+      "other": "{count} contours fermés placés et sélectionnés. Ajoutez ensuite une trajectoire : Poche pour creuser les formes, Contour (extérieur) pour les découper."
     },
     "titleImage": "Vectoriser le contour de l'image",
     "titleModel": "Vectoriser la silhouette du modèle 3D",

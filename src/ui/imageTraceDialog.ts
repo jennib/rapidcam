@@ -21,13 +21,15 @@
 
 import {
   defaultSmoothingTolMM,
+  isDarkSubject,
+  subjectThreshold,
   suggestThreshold,
   type TracedLoop,
   traceImageOutline,
 } from "../cam/imageTrace";
 import type { CAMOperation } from "../cam/types";
 import { getImageEntry } from "../core/imageManager";
-import { formatLength, formatLengthWithUnit } from "../core/units";
+import { formatLength, formatLengthWithUnit, parseLength } from "../core/units";
 import { loadLibrary } from "../cam/toolLibrary";
 import { assignToolNumbers, buildOp } from "../generators/suggestOps";
 import { t, tPlural } from "../i18n";
@@ -37,7 +39,14 @@ import { registerModal } from "./modal";
 import { toast } from "./toast";
 
 export interface ImageTraceDialogOptions {
+  /** The picture to trace. With `importing` it is not in the document, and stays out. */
   entity: RasterImageEntity;
+  /**
+   * The picture was just imported to be traced: only its outlines are placed. Its
+   * width can be set here, because there is no picture on the canvas to resize and
+   * an outline of a real object is only useful at its real size.
+   */
+  importing?: boolean;
   doc: CADDocument;
   /**
    * The host's undo checkpoint. History lives on ProjectManager, not on the
@@ -61,7 +70,7 @@ function coverageWarn(loops: TracedLoop[], widthMM: number, heightMM: number): s
 }
 
 export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
-  const { entity, doc, pushHistory, onTraced } = opts;
+  const { entity, doc, pushHistory, onTraced, importing = false } = opts;
   const imgEntry = getImageEntry(entity.imageId);
   if (!imgEntry) {
     toast(t("imageTrace.notLoaded"), 4000);
@@ -71,9 +80,14 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
   document.getElementById("trace-dialog-backdrop")?.remove();
 
   const isHeightfield = Boolean(imgEntry.heightfield);
-  let threshold = isHeightfield ? 1 : suggestThreshold(imgEntry.gray, false);
   let mode: "outer" | "all" = "outer";
-  let invert = false;
+  // A tool on a board or a drawing on paper is dark on light; assuming the reverse
+  // traced the picture's own frame. Heights have no such ground to read.
+  let invert = !isHeightfield && isDarkSubject(imgEntry.gray, imgEntry.width, imgEntry.height);
+  const autoThreshold = (): number =>
+    isHeightfield ? suggestThreshold(imgEntry.gray, true) : subjectThreshold(imgEntry.gray, invert);
+  let threshold = autoThreshold();
+  let clearanceMM = 0;
   // Both defaults are sized against the PIXEL, because both are answers about
   // the pixel grid: a tolerance under half a cell cannot remove a single stair
   // step, and a speck smaller than a few cells is sampling noise, not a feature.
@@ -83,9 +97,10 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
   // work, and imports nothing from core/units — the exact shape that sweep
   // exists to stop recurring.
   const du = doc.displayUnit;
-  const pitchMM = defaultSmoothingTolMM(entity.widthMM, imgEntry.width);
-  let smoothTolMM = pitchMM;
-  let minAreaMM2 = pitchMM * pitchMM * (isHeightfield ? 4 : 16);
+  // Held in pixels and turned into lengths on use, so they follow a new picture width.
+  const pitchMM = (): number => defaultSmoothingTolMM(entity.widthMM, imgEntry.width);
+  let smoothCells = 1;
+  let speckCells = isHeightfield ? 2 : 4;
 
   const backdrop = document.createElement("div");
   backdrop.id = "trace-dialog-backdrop";
@@ -93,6 +108,8 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
 
   let unregister: () => void = () => {};
   const close = () => {
+    if (pending !== null) clearTimeout(pending);
+    pending = null;
     unregister();
     backdrop.remove();
   };
@@ -159,6 +176,84 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
     return wrap;
   };
 
+  // 0. Size and clearance: the two lengths that decide whether the object fits.
+  const lengthRow = (
+    label: string,
+    key: string,
+    value: () => number,
+    set: (mm: number) => void,
+    ok: (mm: number) => boolean,
+    gloss: () => string,
+  ): (() => void) => {
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "display:flex; align-items:center; gap:8px; flex:1;";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.dataset.trace = key;
+    input.style.cssText = "width:80px; flex:none;";
+    input.setAttribute("aria-label", label);
+    const hint = document.createElement("span");
+    hint.style.cssText = "font-size:12px; opacity:0.75;";
+    const show = (): void => {
+      input.value = formatLength(value(), du);
+      hint.textContent = gloss();
+    };
+    // Reads the box if it was edited. Enter places without the field losing focus, so
+    // `change` alone would trace the old number.
+    const commit = (): void => {
+      if (input.value === formatLength(value(), du)) return;
+      const mm = parseLength(input.value, du);
+      if (mm !== null && Number.isFinite(mm) && ok(mm)) {
+        set(mm);
+        updateTrace();
+      }
+      show();
+    };
+    input.addEventListener("change", commit);
+    show();
+    wrap.append(input, hint);
+    makeRow(label, wrap);
+    return commit;
+  };
+  const commits: (() => void)[] = [];
+  if (importing) {
+    commits.push(
+      lengthRow(
+        `${t("imageTrace.pictureWidth")} (${du})`,
+        "width",
+        () => entity.widthMM,
+        (mm) => {
+          // About its middle, which is the middle of the stock.
+          const k = mm / entity.widthMM;
+          entity.position = {
+            x: entity.position.x + (entity.widthMM * (1 - k)) / 2,
+            y: entity.position.y + (entity.heightMM * (1 - k)) / 2,
+          };
+          entity.widthMM = mm;
+          entity.heightMM *= k;
+          smShow();
+          nsShow();
+        },
+        (mm) => mm > 0,
+        () => t("imageTrace.pictureHeight", { h: formatLengthWithUnit(entity.heightMM, du) }),
+      ),
+    );
+  }
+  if (!isHeightfield) {
+    commits.push(
+      lengthRow(
+        `${t("imageTrace.clearance")} (${du})`,
+        "clearance",
+        () => clearanceMM,
+        (mm) => {
+          clearanceMM = mm;
+        },
+        (mm) => mm >= 0,
+        () => t("imageTrace.clearanceHint"),
+      ),
+    );
+  }
+
   // 1. Threshold slider
   const thWrap = document.createElement("div");
   thWrap.style.cssText = "display:flex; align-items:center; gap:8px; flex:1;";
@@ -180,7 +275,7 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
   autoBtn.textContent = t("imageTrace.autoBtn");
   autoBtn.title = t("imageTrace.autoBtnTip");
   autoBtn.addEventListener("click", () => {
-    threshold = suggestThreshold(imgEntry.gray, isHeightfield);
+    threshold = autoThreshold();
     thInput.value = String(threshold);
     thVal.textContent = String(threshold);
     updateTrace();
@@ -197,8 +292,16 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
   // 2. Mode select
   const modeSel = document.createElement("select");
   modeSel.style.flex = "1";
-  modeSel.appendChild(new Option(t("imageTrace.modeOuter"), "outer"));
-  modeSel.appendChild(new Option(t("imageTrace.modeAll"), "all"));
+  // Built rather than `new Option()`, which not every DOM has.
+  for (const [value, label] of [
+    ["outer", t("imageTrace.modeOuter")],
+    ["all", t("imageTrace.modeAll")],
+  ]) {
+    const o = document.createElement("option");
+    o.value = value;
+    o.textContent = label;
+    modeSel.appendChild(o);
+  }
   modeSel.value = mode;
   modeSel.addEventListener("change", () => {
     mode = modeSel.value as "outer" | "all";
@@ -223,11 +326,14 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
   const smVal = document.createElement("span");
   smVal.style.cssText =
     "min-width:52px; text-align:right; font-family:var(--font-mono, monospace);";
-  smVal.textContent = formatLengthWithUnit(smoothTolMM, du);
+  const smShow = (): void => {
+    smVal.textContent = formatLengthWithUnit(smoothCells * pitchMM(), du);
+  };
+  smShow();
 
   smInput.addEventListener("input", () => {
-    smoothTolMM = (parseInt(smInput.value, 10) / 100) * pitchMM;
-    smVal.textContent = formatLengthWithUnit(smoothTolMM, du);
+    smoothCells = parseInt(smInput.value, 10) / 100;
+    smShow();
     scheduleTrace();
   });
   smWrap.append(smInput, smVal);
@@ -241,19 +347,18 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
   nsInput.type = "range";
   nsInput.min = "0";
   nsInput.max = "30";
-  nsInput.value = String(isHeightfield ? 2 : 4);
+  nsInput.value = String(speckCells);
   nsInput.style.flex = "1";
   const nsVal = document.createElement("span");
   nsVal.style.cssText =
     "min-width:52px; text-align:right; font-family:var(--font-mono, monospace);";
   const nsShow = (): void => {
-    const cells = parseInt(nsInput.value, 10);
-    nsVal.textContent = cells === 0 ? "off" : formatLengthWithUnit(cells * pitchMM, du);
+    nsVal.textContent =
+      speckCells === 0 ? "off" : formatLengthWithUnit(speckCells * pitchMM(), du);
   };
   nsShow();
   nsInput.addEventListener("input", () => {
-    const cells = parseInt(nsInput.value, 10);
-    minAreaMM2 = (cells * pitchMM) ** 2;
+    speckCells = parseInt(nsInput.value, 10);
     nsShow();
     scheduleTrace();
   });
@@ -262,7 +367,7 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
 
   // 4. Invert checkbox
   const invRow = document.createElement("div");
-  invRow.style.cssText = "display:flex; align-items:center; gap:16px; margin-top:4px;";
+  invRow.style.cssText = "display:flex; flex-direction:column; gap:6px; flex:1; margin-top:4px;";
   const invLabel = document.createElement("label");
   invLabel.style.cssText =
     "display:flex; align-items:center; gap:6px; font-size:12px; cursor:pointer;";
@@ -273,7 +378,7 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
     invert = invCb.checked;
     updateTrace();
   });
-  invLabel.append(invCb, document.createTextNode(t("imageTrace.invertDark")));
+  invLabel.append(invCb, document.createTextNode(t(isHeightfield ? "imageTrace.invertDark" : "imageTrace.darkSubject")));
   invRow.appendChild(invLabel);
 
   // 5. The cutout toolpath.
@@ -336,6 +441,8 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
   };
 
   const updateTrace = (): void => {
+    if (pending !== null) clearTimeout(pending);
+    pending = null;
     currentLoops = traceImageOutline(
       imgEntry.gray,
       imgEntry.width,
@@ -352,8 +459,9 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
         threshold,
         invert,
         mode,
-        smoothTolMM,
-        minAreaMM2,
+        smoothTolMM: smoothCells * pitchMM(),
+        minAreaMM2: (speckCells * pitchMM()) ** 2,
+        clearanceMM,
       },
     );
 
@@ -368,19 +476,22 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
       statsEl.style.color = "var(--warn, #e6a23c)";
     } else {
       let extent = "";
-      for (const l of currentLoops) {
-        if (!l.isOuter) continue;
-        const xs = l.points.map((p) => p.x);
-        const ys = l.points.map((p) => p.y);
+      // All of them together: with three tools in the photo, the first one's size
+      // read as the size of the lot.
+      const pts = currentLoops.filter((l) => l.isOuter).flatMap((l) => l.points);
+      if (pts.length > 0) {
+        const xs = pts.map((p) => p.x);
+        const ys = pts.map((p) => p.y);
         // Eyeballing precision (1dp mm, 2dp in) rather than formatLength's
         // padding: this is a sanity check on a traced outline, so a plain
         // "305.0 × 210.0 mm" must not become "305.00 × 210.00". The same
         // call importScaleDialog's preview makes, for the same reason.
         const p = du === "in" ? 2 : 1;
-        const w = Math.max(...xs) - Math.min(...xs);
-        const h = Math.max(...ys) - Math.min(...ys);
+        const span = (v: number[]): number =>
+          v.reduce((m, n) => Math.max(m, n), -Infinity) - v.reduce((m, n) => Math.min(m, n), Infinity);
+        const w = span(xs);
+        const h = span(ys);
         extent = ` · ${formatLength(w, du, p)} × ${formatLength(h, du, p)} ${du}`;
-        break;
       }
       statsEl.textContent =
         tPlural("imageTrace.loops", currentLoops.length) +
@@ -466,6 +577,8 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
   place.className = "btn tp-apply-btn";
   place.textContent = t("imageTrace.tracePlace");
   place.addEventListener("click", () => {
+    for (const commit of commits) commit();
+    if (pending !== null) updateTrace();
     if (currentLoops.length === 0) {
       toast(t("imageTrace.nothingToPlace"), 3000);
       return;
@@ -519,7 +632,10 @@ export function openImageTraceDialog(opts: ImageTraceDialogOptions): void {
   dialog.appendChild(ftr);
 
   backdrop.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && document.activeElement !== cancel) place.click();
+    if (e.key !== "Enter" || document.activeElement === cancel) return;
+    // Enter on a focused button would click it as well, after the dialog is gone.
+    e.preventDefault();
+    place.click();
   });
 
   updateTrace();
