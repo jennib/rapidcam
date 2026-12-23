@@ -644,7 +644,7 @@ constraint references geometry through `points` (array of point refs) and/or
 | `pointOnLine` | `points[1]` + `entities[1]` line | point lies on the (infinite) line |
 | `pointOnCircle` | `points[1]` + `entities[1]` circle | point lies on the circle |
 | `pointOnArc` | `points[1]` + `entities[1]` arc | point lies on the arc's circle |
-| `tangent` | `entities[2]` | line↔circle/arc, or circle/arc↔circle/arc tangency |
+| `tangent` | `entities[2]`, optional `points[2]` | line↔circle/arc, or circle/arc↔circle/arc tangency. Where a line meets an **arc's end**, also name the shared corner: `points` = [the line's `a`/`b`, the arc's `start`/`end`], beside a `coincident` on the same two points. Without it the arc can swing well off square before the constraint notices |
 | `symmetric` | `points[2]` + `entities[1]` line | two points mirror across the line |
 | `collinear` | `entities[2]` lines | both lie on the same infinite line |
 | `midpoint` | `points[1]` + `entities[1]` line, **or** `points[3]` | point at line midpoint, or `points[0]` = midpoint of `points[1]`–`points[2]` |

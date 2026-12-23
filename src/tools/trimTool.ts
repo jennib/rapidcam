@@ -199,10 +199,10 @@ function segmentAt(line: LineEntity, clickT: number, ixs: LineIx[]): { a: Vec2; 
 }
 
 function removeCoincidentAt(doc: CADDocument, entityId: string, key: string): void {
-  doc.constraints = doc.constraints.filter(
-    (c) =>
-      c.type !== "coincident" || !c.points.some((p) => p.entityId === entityId && p.key === key),
-  );
+  const here = (p: { entityId: string; key: string }) => p.entityId === entityId && p.key === key;
+  doc.constraints = doc.constraints.filter((c) => c.type !== "coincident" || !c.points.some(here));
+  // One that held a tangent at this corner is an ordinary tangent now.
+  for (const c of doc.constraints) if (c.type === "tangent" && c.points.some(here)) c.points = [];
 }
 
 function applyLineTrim(line: LineEntity, clickT: number, ixs: LineIx[], doc: CADDocument): void {

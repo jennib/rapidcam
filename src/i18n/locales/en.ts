@@ -493,6 +493,7 @@ export const en = {
     "driveHint": "Click to drive this with a variable or formula (e.g. width/2)",
     "formulaInputTip": "Enter a number, or a formula over variables (e.g. width/2) to drive it",
     "positionConflicts": "That position conflicts with the constraints holding this point, so nothing was changed",
+    "sizeConflicts": "That size conflicts with the constraints or dimensions on this shape, so nothing was changed",
     "textLabel": "Text",
     "alignLeft": "Left",
     "alignCentre": "Centre",

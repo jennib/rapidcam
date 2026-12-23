@@ -236,6 +236,8 @@ export function constraintResiduals(c: Constraint, geo: Geo): number[] {
     case "tangent": {
       const l = lineGeom(geo, c.entities[0]) ?? lineGeom(geo, c.entities[1]);
       if (l) {
+        const corner = tangentCorner(c, geo);
+        if (corner) return [dot(sub(corner.end, corner.arc.center), unitDir(l))];
         const circ = asCircle(geo, c.entities[1]) ?? asCircle(geo, c.entities[0]);
         if (circ) return [Math.abs(signedLineDistance(l, circ.center)) - circ.radius];
         const arc = asArc(geo, c.entities[1]) ?? asArc(geo, c.entities[0]);
@@ -256,7 +258,10 @@ export function constraintResiduals(c: Constraint, geo: Geo): number[] {
       const radialRes = len(sub(p, arc.center)) - arc.radius;
       const angle = Math.atan2(p.y - arc.center.y, p.x - arc.center.x);
       if (angleInArc(angle, arc.startAngle, arc.endAngle)) {
-        return [radialRes];
+        // Still two equations: one fewer inside the sweep than outside moved every
+        // later row up by one as the point crossed the arc's end, mid-solve, and
+        // the solver stopped short there.
+        return [radialRes, 0];
       }
       const clamped = clampAngleToArc(angle, arc.startAngle, arc.endAngle);
       const angularRes = arc.radius * arcAngleDiff(angle, clamped);
@@ -395,6 +400,23 @@ export function unreadableConstraintTypes(list: readonly { type?: string }[]): s
   return [...bad].sort();
 }
 
+/**
+ * The arc, and its end, of a tangent that names the corner it holds:
+ * `points` = [the line's end, the arc's end], which a coincident keeps together.
+ *
+ * Where a line meets an arc's END, "the centre is one radius from the line" does
+ * not hold the angle: the distance is r·cos(φ), flat at φ = 0, so a cap can swing
+ * a long way before the equation notices. How far the radius to that corner is
+ * from square is r·sin(φ), as steep there as it can be. A reader that ignores
+ * `points` still gets ordinary tangency, which is true of the same shape.
+ */
+function tangentCorner(c: Constraint, geo: Geo): { arc: ArcEntity; end: Vec2 } | null {
+  if (c.type !== "tangent" || c.points?.length !== 2) return null;
+  const ref = c.points.find((p) => p.key === "start" || p.key === "end");
+  const arc = ref && asArc(geo, ref.entityId);
+  return arc && c.entities.includes(arc.id) ? { arc, end: arc.getPoint(ref.key) } : null;
+}
+
 /** Signed angle (radians, range −π..π) from l1's direction to l2's direction. */
 export function measureAngleBetweenLines(l1: LineGeom, l2: LineGeom): number {
   const u1 = unitDir(l1),
@@ -448,7 +470,7 @@ function circularTangencyResidual(
  * unambiguous contact direction to check.
  */
 export function tangentContactOutsideArcSweep(c: Constraint, geo: Geo): boolean {
-  if (c.type !== "tangent") return false;
+  if (c.type !== "tangent" || tangentCorner(c, geo)) return false;
   const l = lineGeom(geo, c.entities[0]) ?? lineGeom(geo, c.entities[1]);
   const arc = asArc(geo, c.entities[0]) ?? asArc(geo, c.entities[1]);
   if (!l || !arc) return false;
@@ -598,6 +620,17 @@ export function constraintAnchors(c: Constraint, geo: Geo): Vec2[] {
     case "collinear":
     case "tangent":
     case "angle": {
+      const corner = tangentCorner(c, geo);
+      if (corner) {
+        // One badge beside its corner. A slot has four of these, and the usual
+        // pair each would pile them on the two centres.
+        const { arc, end } = corner;
+        anchors.push({
+          x: end.x * 0.7 + arc.center.x * 0.3,
+          y: end.y * 0.7 + arc.center.y * 0.3,
+        });
+        break;
+      }
       for (const eid of c.entities) {
         const lg = lineGeom(geo, eid);
         if (lg) {

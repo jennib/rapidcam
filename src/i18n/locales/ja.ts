@@ -491,6 +491,7 @@ export const ja: TranslationDictionary = {
     "driveHint": "変数や数式で駆動するにはクリック（例: width/2）",
     "formulaInputTip": "数値、または変数を使った数式（例: width/2）を入力して駆動します",
     "positionConflicts": "その位置はこの点を固定している拘束と競合するため、何も変更しませんでした",
+    "sizeConflicts": "そのサイズはこの図形の拘束または寸法と競合するため、何も変更しませんでした",
     "textLabel": "テキスト",
     "alignLeft": "左",
     "alignCentre": "中央",

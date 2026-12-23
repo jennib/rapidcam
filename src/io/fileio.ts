@@ -15,6 +15,7 @@ import type { CADDocument, DocSnapshot } from "../model/document";
 import { DEFAULT_FIT_ALLOWANCE, DEFAULT_STOCK_THICKNESS, hasNullField } from "../model/document";
 import { RasterImageEntity, TextEntity } from "../model/entities";
 import { reconcileLoadedPatterns } from "../model/patternEngine";
+import { upgradeSlotConstraints } from "../model/slotUpgrade";
 import { showError } from "../ui/errorNotice";
 import { pruneRecentPayloads, saveRecentPayload } from "./recentsStore";
 
@@ -515,7 +516,11 @@ export function applyFile(doc: CADDocument, fileIn: RcamFile): void {
     // A null where a number belongs is dropped HERE, at the boundary where
     // untrusted data enters, rather than in restore (see entitiesWithNullFields).
     entities: (file.entities ?? []).filter((e) => !hasNullField(e)) as DocSnapshot["entities"],
-    constraints: (file.constraints ?? []) as DocSnapshot["constraints"],
+    // A slot from before its caps were held tangent is given that (model/slotUpgrade.ts).
+    constraints: upgradeSlotConstraints(
+      (file.constraints ?? []) as DocSnapshot["constraints"],
+      (file.entities ?? []).filter((e) => !hasNullField(e)) as DocSnapshot["entities"],
+    ),
     dimensions: (file.dimensions ?? []) as DocSnapshot["dimensions"],
     variables: file.variables as DocSnapshot["variables"],
     bindings: file.bindings as DocSnapshot["bindings"],

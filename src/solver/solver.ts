@@ -451,6 +451,8 @@ function solvePass(doc: CADDocument, pins?: PinMap): SolveResult {
     if (list) list.push(idx);
     else entVarIdx.set(entId, [idx]);
   };
+  // The other half of each point: y's index under x's, and x's under y's.
+  const mate = new Map<number, number>();
   const anchorVars: Variable[] = [];
   // Anchor j pulls on variable index anchorVarIdx[j] — needed to file each anchor
   // into the right subsystem.
@@ -470,6 +472,7 @@ function solvePass(doc: CADDocument, pins?: PinMap): SolveResult {
       noteVar(ent.id, vars.length + 1);
       const ix = vars.length;
       vars.push(vx, vy);
+      mate.set(ix, ix + 1).set(ix + 1, ix);
       // Always anchor non-pinned DOFs to prefer minimal-change solutions in
       // under-constrained systems (e.g. editing a dimension without dragging).
       if (!pinnedComponents.has(`${ent.id}:${p.key}:x`)) {
@@ -524,6 +527,7 @@ function solvePass(doc: CADDocument, pins?: PinMap): SolveResult {
       },
     };
     vars.push(vtx, vty, vth);
+    mate.set(ix, ix + 1).set(ix + 1, ix);
     // Every entity in the SUBTREE, and every group id in it: a nested block is
     // part of this rigid body, so a constraint on one of its members — or a
     // dimension anchored to the nested block itself — must land in this
@@ -797,6 +801,8 @@ function solvePass(doc: CADDocument, pins?: PinMap): SolveResult {
     let fx = evalCR(x);
     let cost = sumSq(fx);
     let lambda = 1e-3;
+    const at = new Map(idx.map((v, i) => [v, i] as const));
+    const mateOf = idx.map((v) => at.get(mate.get(v) ?? -1));
 
     for (let iter = 0; iter < MAX_ITER && cost > COST_TOL; iter++) {
       const J = jacobian(evalCR, x, fx);
@@ -838,9 +844,16 @@ function solvePass(doc: CADDocument, pins?: PinMap): SolveResult {
 
       let improved = false;
       for (let t = 0; t < LAMBDA_TRIES; t++) {
-        const damped = A.map((row, i) =>
-          row.map((v, j) => (i === j ? v * (1 + lambda) + 1e-9 : v)),
-        );
+        // Each variable is damped by its own weight in the equations, except that
+        // a point's x and y share one. Weighted apart, a step depended on how the
+        // sketch lay to the axes, and what the constraints left free was spent on
+        // turning it: a 50 mm line at 29° dimensioned to 40 came out at 19°, and
+        // to 5 it did not solve at all (test/solverTurnsNothing.test.ts).
+        const damped = A.map((row, i) => {
+          const m = mateOf[i];
+          const weight = m === undefined ? row[i] : (row[i] + A[m][m]) / 2;
+          return row.map((v, j) => (i === j ? v + lambda * weight + 1e-9 : v));
+        });
         const dx = solveLinearSystem(
           damped,
           g.map((v) => -v),
