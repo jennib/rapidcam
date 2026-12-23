@@ -11,8 +11,8 @@ import { StorageKeys } from "../core/storageKeys";
 import type { Unit } from "../core/units";
 import { reconcileLoadedFeatures } from "../generators";
 import { frozenBlockFields } from "../model/blockLibrary";
-import type { CADDocument, DocSnapshot } from "../model/document";
-import { DEFAULT_FIT_ALLOWANCE, DEFAULT_STOCK_THICKNESS, hasNullField } from "../model/document";
+import type { Board, CADDocument, DocSnapshot } from "../model/document";
+import { cloneBoard, DEFAULT_FIT_ALLOWANCE, DEFAULT_STOCK_THICKNESS, hasNullField } from "../model/document";
 import { RasterImageEntity, TextEntity } from "../model/entities";
 import { reconcileLoadedPatterns } from "../model/patternEngine";
 import { upgradeSlotConstraints } from "../model/slotUpgrade";
@@ -37,6 +37,8 @@ export interface RcamFile {
   stockRect?: { x: number; y: number; width: number; height: number } | null;
   /** Sheets of a re-nested job beyond the first. Omitted = one sheet. */
   nestSheets?: { count: number; gap: number };
+  /** Boards beside the stock, each with its own thickness. Omitted = none. */
+  boards?: Board[];
   origin?: { x: string; y: string; z: string };
   /** Machine kind ("mill" | "laser"). Omitted/absent in old files = "mill". */
   machineKind?: string;
@@ -325,6 +327,7 @@ export function serializeDoc(doc: CADDocument, name: string, opts?: SerializeDoc
     ...(doc.counter !== 1 ? { counter: doc.counter } : {}),
     ...(doc.stockRect ? { stockRect: { ...doc.stockRect } } : {}),
     ...(doc.nestSheets ? { nestSheets: { ...doc.nestSheets } } : {}),
+    ...(doc.boards.length > 0 ? { boards: doc.boards.map(cloneBoard) } : {}),
     origin: { x: doc.origin.x, y: doc.origin.y, z: doc.origin.z },
     ...(doc.machineKind !== "mill" ? { machineKind: doc.machineKind } : {}),
     ...(doc.endPosition ? { endPosition: { ...doc.endPosition } } : {}),
@@ -456,6 +459,39 @@ export function damagedNumbers(file: RcamFile): DamagedNumber[] {
   if (file.fitAllowance !== undefined && !isNumber(file.fitAllowance)) {
     out.push({ where: "stock", field: "fit allowance" });
   }
+  for (const b of Array.isArray(file.boards) ? file.boards : []) {
+    if (!(isNumber(b?.thickness) && b.thickness > 0)) {
+      out.push({ where: String(b?.id ?? "board"), field: "thickness" });
+    }
+  }
+  return out;
+}
+
+/**
+ * The boards a file lists, with anything that is not a board left out: parts on
+ * one that is dropped lie on no sheet, and an export says so. A thickness that is
+ * not a number becomes the default, and is reported ({@link damagedNumbers}).
+ */
+function readBoards(boards: unknown): Board[] {
+  const seen = new Set<string>();
+  const out: Board[] = [];
+  for (const b of Array.isArray(boards) ? (boards as Partial<Board>[]) : []) {
+    const size = [b?.x, b?.y, b?.width, b?.height];
+    if (!size.every(isNumber) || !(b.width! > 0 && b.height! > 0)) continue;
+    if (typeof b.id !== "string" || !/^[A-Za-z_]\w*$/.test(b.id) || seen.has(b.id)) continue;
+    seen.add(b.id);
+    const many = b.sheets && isNumber(b.sheets.count) && isNumber(b.sheets.gap) && b.sheets.count > 1;
+    out.push({
+      id: b.id,
+      thickness: isNumber(b.thickness) && b.thickness > 0 ? b.thickness : DEFAULT_STOCK_THICKNESS,
+      x: b.x!,
+      y: b.y!,
+      width: b.width!,
+      height: b.height!,
+      ...(many ? { sheets: { count: b.sheets!.count, gap: b.sheets!.gap } } : {}),
+      ...(isMaterialId(b.material) ? { material: b.material } : {}),
+    });
+  }
   return out;
 }
 
@@ -550,6 +586,7 @@ export function applyFile(doc: CADDocument, fileIn: RcamFile): void {
     counter: file.counter,
     stockRect: file.stockRect ?? null,
     nestSheets: file.nestSheets ?? null,
+    boards: readBoards(file.boards),
     origin: file.origin as DocSnapshot["origin"],
     machineKind: file.machineKind as DocSnapshot["machineKind"],
     endPosition: file.endPosition ?? null,

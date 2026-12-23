@@ -46,7 +46,7 @@ export function getTreeDragPayload(): TreeDragPayload | null {
 
 import { type Constraint, lineRefEntityId, SEGMENT_SEP } from "../model/constraints";
 import type { Dimension } from "../model/dimensions";
-import { type CADDocument, ORIGIN_ENTITY_ID, STOCK_ENTITY_ID } from "../model/document";
+import { type Board, type CADDocument, ORIGIN_ENTITY_ID, STOCK_ENTITY_ID } from "../model/document";
 import {
   type ArcEntity,
   type CircleEntity,
@@ -62,7 +62,8 @@ import {
   type TextEntity,
 } from "../model/entities";
 import { CONSTRAINT_ICONS } from "./constraintIcons";
-import { ContextMenu } from "./contextMenu";
+import { boardName } from "./boardNames";
+import { ContextMenu, type ContextMenuEntry } from "./contextMenu";
 import { promptDialog } from "./modal";
 import { STATE_ICONS } from "./stateIcons";
 import type { SolveStatusLabel } from "./statusBar";
@@ -91,6 +92,8 @@ export interface DesignTreeOptions {
   onGroup?: () => void;
   /** Ask which part of a row to cut again on its own, and on what piece. */
   onCutPart?: (row: PartRow) => void;
+  /** Put a part on another board; "new" asks how thick. */
+  onPutOnBoard?: (row: PartRow, board: Board | null | "new") => void;
 }
 
 const TYPE_ICONS: Record<string, string> = {
@@ -114,6 +117,7 @@ export class DesignTreePanel {
   private readonly onDeleteSelection: () => void;
   private readonly onGroup?: () => void;
   private readonly onCutPart?: (row: PartRow) => void;
+  private readonly onPutOnBoard?: (row: PartRow, board: Board | null | "new") => void;
   /** Right-click menu shared by group-folder and entity rows. */
   private readonly menu = new ContextMenu();
 
@@ -172,6 +176,7 @@ export class DesignTreePanel {
     this.onDeleteSelection = opts.onDeleteSelection;
     this.onGroup = opts.onGroup;
     this.onCutPart = opts.onCutPart;
+    this.onPutOnBoard = opts.onPutOnBoard;
 
     this.panelEl = document.createElement("div");
     this.panelEl.className = "design-tree-panel";
@@ -552,7 +557,11 @@ export class DesignTreePanel {
     const plain = (mm: number): string => String(Number(formatLength(mm, unit)));
     const size = document.createElement("span");
     size.className = "tree-part-size";
-    size.textContent = `${plain(part.length)} × ${plain(part.width)}`;
+    // How thick, once the parts are not all as thick.
+    const thick = this.doc.boards.length > 0 ? (part.board?.thickness ?? this.doc.stockThickness) : null;
+    size.textContent = [part.length, part.width, ...(thick === null ? [] : [thick])]
+      .map(plain)
+      .join(" × ");
     label.appendChild(size);
     label.title = `${partRowName(part)}: ${size.textContent} ${unit}\n${t("designTree.selectRenameTip")}`;
 
@@ -608,6 +617,23 @@ export class DesignTreePanel {
     return btn;
   }
 
+  /** The boards it could be cut from, the one it is on ticked. */
+  private boardEntries(part: PartRow): ContextMenuEntry[] {
+    const put = this.onPutOnBoard;
+    if (!put || this.doc.isRotary || this.doc.isTufting) return [];
+    const on = part.parts.some((p) => p.offSheet) ? undefined : part.board;
+    const others = this.doc.boards;
+    const entry = (board: Board | null) => ({
+      label: `${on === board ? "✓ " : "   "}${t("boards.cutFrom", { board: boardName(this.doc, board) })}`,
+      onClick: () => put(part, board),
+    });
+    return [
+      "sep",
+      ...(others.length > 0 || on === undefined ? [entry(null), ...others.map(entry)] : []),
+      { label: t("boards.putOnNew"), onClick: () => put(part, "new") },
+    ];
+  }
+
   private partMenu(ev: MouseEvent, part: PartRow): void {
     ev.preventDefault();
     ev.stopPropagation();
@@ -628,6 +654,7 @@ export class DesignTreePanel {
         ? [{ label: t("parts.cutAgain"), onClick: () => this.onCutPart?.(part) }]
         : []),
       { label: t("parts.engrave"), onClick: () => void engraveNames(this.doc, this.pushHistory) },
+      ...this.boardEntries(part),
     ]);
   }
 

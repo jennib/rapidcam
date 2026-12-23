@@ -30,6 +30,20 @@ export function kitchenSinkDoc(): CADDocument {
   // A re-nested job: sheets beyond the first, so the field meets the schema.
   doc.stockRect = { x: 0, y: 0, width: 200, height: 200 };
   doc.nestSheets = { count: 2, gap: 50 };
+  // Two boards beside the stock: one with everything it can hold, one with the least.
+  doc.boards = [
+    {
+      id: "board2",
+      thickness: 6,
+      x: 0,
+      y: 250,
+      width: 200,
+      height: 100,
+      sheets: { count: 2, gap: 50 },
+      material: "softwood",
+    },
+    { id: "board3", thickness: 3, x: 0, y: 400, width: 200, height: 100 },
+  ];
   // Not the default, so the field is written and meets the schema.
   doc.fitAllowance = 0.15;
   // Set, so the field is written and meets the schema's enum.

@@ -9,28 +9,20 @@
  * The heavy lifting is in cam/nest/; this file is the form and the run.
  */
 
-import {
-  defaultSpacing,
-  applyNest,
-  nestItemsOf,
-  partsMovedRigidly,
-  scanParts,
-} from "../cam/nest/nestDoc";
+import { defaultSpacing, nestItemsOf, partsMovedRigidly, scanParts } from "../cam/nest/nestDoc";
+import { applyBoardNests, type PlacedGroup, partsByBoard } from "../cam/nest/nestBoards";
 import { grainTurns, type SheetGrain } from "../cam/parts";
 import { type NestResult, nestParts, verifyNest } from "../cam/nest/nestEngine";
-import { layoutFor, setNestSheets } from "../cam/nest/nestSheets";
 import { getBed } from "../core/prefs";
 import { StorageKeys } from "../core/storageKeys";
 import { formatLength, parseLength } from "../core/units";
 import { regenerateStockPlacedFeatures } from "../generators/index";
 import { t, tPlural } from "../i18n";
 import { type CADDocument, stockBox } from "../model/document";
+import { boardName } from "./boardNames";
 import { busyOff, busyOn, nextPaint } from "./busy";
 import { registerModal } from "./modal";
 import { toast } from "./toast";
-
-/** Clear space between sheets on the canvas, mm. Just enough to read them apart. */
-const SHEET_GAP = 50;
 
 export interface RenestDeps {
   doc: CADDocument;
@@ -178,6 +170,7 @@ export function openRenestDialog(deps: RenestDeps): void {
   const marginIn = textInput(formatLength(saved.margin ?? 10, unit));
   // The parts that say which way their grain runs lie along the sheet's.
   const grained = grainTurns(doc, scan, "x").turns.size;
+  const groups = partsByBoard(doc, scan);
   const sheetGrain = document.createElement("select");
   sheetGrain.style.cssText = "padding:4px 6px;";
   for (const [value, label] of [
@@ -237,7 +230,11 @@ export function openRenestDialog(deps: RenestDeps): void {
   body.append(
     field(t("nest.sheetPreset"), preset),
     field(t("nest.sheetW", { unit }), wIn),
-    field(t("nest.sheetH", { unit }), hIn),
+    field(
+      t("nest.sheetH", { unit }),
+      hIn,
+      doc.boards.length > 0 ? t("nest.boardsKeepSize") : undefined,
+    ),
     field(
       t("nest.spacing", { unit }),
       gapIn,
@@ -308,45 +305,70 @@ export function openRenestDialog(deps: RenestDeps): void {
         useHoles: holes.input.checked,
       } satisfies Saved),
     );
-    const opts = {
-      sheetW,
-      sheetH,
-      spacing,
-      margin,
-      rotations: [0, 90, 180, 270],
-      useHoles: holes.input.checked,
-    };
     goBtn.disabled = true;
     busyOn(t("nest.working"));
     await nextPaint();
     try {
       const keep = !allGrained && grain.input.checked;
-      const along: GrainRule =
-        sheetGrain.value === "none"
-          ? { turns: new Map(), skewed: new Set() }
-          : grainTurns(doc, scan, sheetGrain.value as SheetGrain);
-      const limits = new Map<string, readonly number[]>(along.turns);
-      if (keep) for (const p of scan.parts) if (!limits.has(p.id)) limits.set(p.id, [0, 180]);
-      const items = nestItemsOf(scan, doc, limits);
-      const res = nestParts(items, opts);
-      if (res.placements.length === 0) {
+      const placed: PlacedGroup[] = [];
+      /** What to say about the parts a board has no room for. */
+      const leftOver: string[] = [];
+      for (const group of groups) {
+        const { board } = group;
+        if (group.scan.parts.length === 0) continue;
+        // The size typed is the stock's. Another board is the size it is.
+        const size = board ? { sheetW: board.width, sheetH: board.height } : { sheetW, sheetH };
+        const opts = {
+          ...size,
+          spacing,
+          margin,
+          rotations: [0, 90, 180, 270],
+          useHoles: holes.input.checked,
+        };
+        const along: GrainRule =
+          sheetGrain.value === "none"
+            ? { turns: new Map(), skewed: new Set() }
+            : grainTurns(
+                doc,
+                group.scan,
+                board
+                  ? board.height > board.width
+                    ? "y"
+                    : "x"
+                  : (sheetGrain.value as SheetGrain),
+              );
+        const limits = new Map<string, readonly number[]>(along.turns);
+        if (keep) for (const p of group.scan.parts) if (!limits.has(p.id)) limits.set(p.id, [0, 180]);
+        const items = nestItemsOf(group.scan, doc, limits);
+        const res = nestParts(items, opts);
+        const notes = leftOverNotes(res, keep, along);
+        if (board && notes.length > 0) {
+          // Set aside, a part would be off its board, and so off its thickness.
+          leftOver.push(t("nest.boardLeft", { board: boardName(doc, board) }), ...notes);
+          continue;
+        }
         // "No part fits" is untrue when they would, turned: say what stopped them.
-        status.textContent =
-          res.fitsTurned.length > 0 || along.skewed.size > 0
-            ? leftOverNotes(res, keep, along).join(" ")
-            : t("nest.noneFit");
-        return;
+        if (res.placements.length === 0) {
+          leftOver.push(
+            ...(res.fitsTurned.length > 0 || along.skewed.size > 0 ? notes : [t("nest.noneFit")]),
+          );
+          continue;
+        }
+        leftOver.push(...notes);
+        // The engine's own guarantee, checked again with exact geometry before
+        // anything moves. A failure here is a bug, and cutting it would be scrap.
+        if (verifyNest(items, res.placements, opts).length > 0) {
+          status.textContent = t("nest.verifyFailed");
+          return;
+        }
+        placed.push({ ...group, ...size, placements: res.placements, sheets: res.sheets });
       }
-      // The engine's own guarantee, checked again with exact geometry before
-      // anything moves. A failure here is a bug, and cutting it would be scrap.
-      if (verifyNest(items, res.placements, opts).length > 0) {
-        status.textContent = t("nest.verifyFailed");
+      if (placed.length === 0) {
+        status.textContent = leftOver.join(" ");
         return;
       }
       deps.pushHistory();
-      const layout = layoutFor({ x: stock.x, y: stock.y }, sheetW, sheetH, SHEET_GAP);
-      const report = applyNest(doc, scan, res.placements, layout);
-      setNestSheets(doc, layout, res.sheets);
+      const report = applyBoardNests(doc, placed);
       // A clamp grips the stock's edge, and that has just moved.
       regenerateStockPlacedFeatures(doc);
       deps.solve();
@@ -356,15 +378,15 @@ export function openRenestDialog(deps: RenestDeps): void {
         return;
       }
       doc.emitChange();
-      const notes: string[] = [
-        tPlural("nest.done", res.placements.length, {
-          sheets: tPlural("nest.sheets", res.sheets),
-          w: formatLength(sheetW, unit),
-          h: formatLength(sheetH, unit),
+      const notes: string[] = placed.map((g) =>
+        tPlural("nest.done", g.placements.length, {
+          sheets: tPlural("nest.sheets", g.sheets),
+          w: formatLength(g.sheetW, unit),
+          h: formatLength(g.sheetH, unit),
           unit,
         }),
-      ];
-      notes.push(...leftOverNotes(res, keep, along));
+      );
+      notes.push(...leftOver);
       const removed = report.removedConstraints + report.removedDimensions;
       if (removed > 0) notes.push(tPlural("nest.removedLinks", removed));
       if (report.removedPatterns > 0)

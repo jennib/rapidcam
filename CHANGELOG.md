@@ -13,6 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **More than one board.** A job can now use boards of different thicknesses, such as a drawer with 12 mm sides and a 6 mm bottom. In the Finger-Joint Box and the Sliding-Lid Box, set **Bottom** to "Its own thickness": the grooves are cut to fit it, and the bottom is drawn on a 6 mm board of its own, above the stock. To add a board yourself, use **Add a board** in Project Settings. To move a part, right-click it in the parts list. Each board gets its own program, cut to its own thickness, and **Nest parts on sheets** keeps every part on its board. The cut list, the 3D preview and **Send to machine** all know which board is which. Not yet cut on a real machine.
+
 - **What you add to a part stays with it.** Put a cable hole or a row of shelf-pin holes in a cabinet from Insert, and it moves, turns and copies with the cabinet, and **Edit…** brings it along when a part changes size or place. Before, the holes stayed where they were and were drilled into whatever lay there. If a part comes out too small for something you added, a notice says so and shows it to you. Right-click a part and choose **Select This Part** to take one panel with everything in it.
 
 - **Cut one part again.** Right-click a part, on the drawing or in the parts list, and choose **Cut this part again…**. You get a program with only that part, zeroed on a piece of its own, and the dialog says how big a piece to put on the machine, which way its grain runs and where zero is. The drawing and its nest are left alone. Not yet cut on a real machine.
@@ -28,6 +30,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Cut tabs off on a last lap.** A new box under **Tabs** in a Profile toolpath. The tabs hold the part through every pass, as before. Then the tool goes round once more at full depth without lifting, like a finishing pass, and cuts each tab away as it reaches it, so there is nothing to chisel off or sand. A tab taller than the stepdown is cut in slices, back and forth along the tab, none deeper than the stepdown. With a finishing pass on, the finishing lap is the one that cuts the tabs, so there is no extra lap. The part comes loose on that lap, and the dialog says so under the box: hold it down some other way first (screws, double-sided tape or a vacuum table). The 3D preview shows the outline cut clean through. Pre-flight now knows nothing holds that part afterwards, so machining inside it after the cut-out is an error rather than a warning. The two-sided flip check does the same: it warns that the part comes loose before the flip. Checked by reading the posted program back: no tab left and no cut deeper than the stepdown, for stepdowns from 0.75 to 3 mm and tabs from 1 to 4 mm tall, with and without a finishing pass, on a circle, on two parts that share a cut line, and with "Skip edges on the stock edge". Not yet cut on a real machine.
 
 ### Fixed
+
+- **Cut this part again cuts the part as it is drawn.** For a part whose size follows the stock by a formula, such as a spoilboard set to `stock_width - 40`, the program was made for the part redrawn to the size of its own small piece.
+
+- **Exporting some of the toolpaths of a nested job.** With parts nested on several sheets, exporting one toolpath or the ticked ones wrote a single program for the whole layout, so the parts of every sheet after the first were cut beside the sheet on the machine. You now get a program for each sheet, as Generate G-code always gave. Send to machine asks which sheet to send, where it used to refuse.
+
+- **Parts off the sheets are no longer left out without a word.** If a shape with a toolpath lies on no sheet, the export says so and shows it to you first.
 
 - **Nested copies made with a pattern are all cut.** A toolpath on a pattern cuts every copy. Nest breaks up a pattern whose copies are separate parts, and the toolpath then cut only the first one, and nothing said so. The same happened when you deleted the shape a pattern was made from. The copies now stay in the toolpath. If you nested a job like this before, check that its toolpaths still list every part.
 

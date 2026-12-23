@@ -943,6 +943,33 @@ button.cbtn.solve {
   margin-bottom: 4px;
 }
 
+.board-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+.board-list-title {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.board-row[open] {
+  border-left: 2px solid var(--border);
+  padding-left: 8px;
+}
+/* Margins, not the fold's own gap: browsers wrap what is in a <details>. */
+.board-row > summary ~ * {
+  margin-top: 6px;
+}
+.board-row .settings-field-group > span {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+.board-remove,
+.board-list-add {
+  align-self: flex-start;
+}
+
 .settings-field-group {
   display: flex;
   flex-direction: column;
@@ -1630,7 +1657,8 @@ button.cbtn.solve {
   cursor: pointer;
 }
 
-.webgl-focus-select {
+.webgl-focus-select,
+.webgl-sheet-select {
   position: absolute;
   top: 10px;
   right: 10px;
@@ -1705,6 +1733,7 @@ button.cbtn.solve {
    offsets is back out of the flow and back on top of its neighbours. */
 .webgl-topright .floating-view-btn,
 .webgl-topright .webgl-focus-select,
+.webgl-topright .webgl-sheet-select,
 .webgl-topright .webgl-board-note {
   position: static;
   top: auto;

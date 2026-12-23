@@ -2452,7 +2452,8 @@ export const ja: TranslationDictionary = {
     "flipMillOnly": "両面加工は、平面（回転なし）のフライス加工の用途のためのものです。",
     "nothingToTile": "タイル分割するツールパスがありません — 先に追加してください。",
     "stitchNoPluginPost": "縫い合わせのタイル分割は GRBL のプログラムを書き出します。このジョブを分割するには、マシン設定で組み込みのコントローラーを選んでください。",
-    "stitchMillOnly": "縫い合わせのタイル分割は、平面（回転なし）のフライス加工の用途のためのものです。"
+    "stitchMillOnly": "縫い合わせのタイル分割は、平面（回転なし）のフライス加工の用途のためのものです。",
+    "stitchOneSheet": "タイル分割は板材が 1 枚のジョブで使えます。このジョブには複数の板材があります。"
   },
   "export": {
     "generating": "ツールパスを生成しています…",
@@ -2601,6 +2602,38 @@ export const ja: TranslationDictionary = {
     "loading": "フォントの一覧を読み込んでいます…",
     "loadFailed": "フォントの一覧を読み込めませんでした — 接続を確認してください。フォントの URL を直接指定する方法は使えます。"
   },
+  "boards": {
+    "title": "その他の板",
+    "titleTip": "引き出しの 6 mm 底板のように、厚さの違うパーツに使います。板ごとに専用の板材が素材の上側に描かれ、プログラムも別になります。",
+    "add": "板を追加",
+    "name": "{thickness} {unit} の板",
+    "stock": "素材 {thickness} {unit}",
+    "nameTip": "数式では {id} がこの板の厚さです",
+    "typeSame": "素材と同じ",
+    "typeTip": "この板のプログラムの送り速度を決めます",
+    "remove": "この板を削除",
+    "removeHasParts": {
+      "one": "この板の上に {count} 個の図形があります。先に別の板へ移すか削除してください。",
+      "other": "この板の上に {count} 個の図形があります。先に別の板へ移すか削除してください。"
+    },
+    "removeRead": "数式がこの板の厚さ {id} を使っています。先に数式を変更してください。",
+    "cutFrom": "切り出す板: {board}",
+    "putOnNew": "新しい板から切り出す…",
+    "newTitle": "新しい板",
+    "newThickness": "厚さはいくつですか? ({unit})",
+    "badThickness": "厚さを入力してください。",
+    "moved": {
+      "one": "{count} 個のパーツを移動しました。切り出す板: {board}。",
+      "other": "{count} 個のパーツを移動しました。切り出す板: {board}。"
+    },
+    "alreadyThere": "すでにこの板から切り出します: {board}。",
+    "tooBig": {
+      "one": "{count} 個のパーツがその板より大きいです。プロジェクト設定で板を大きくしてください。",
+      "other": "{count} 個のパーツがその板より大きいです。プロジェクト設定で板を大きくしてください。"
+    },
+    "bent": "移動するとパーツの拘束によって形が崩れるため、元の位置に戻しました。図面とつながっている拘束を外してからもう一度お試しください。",
+    "dialogNote": "底板は素材の上側に描かれる別の板に置かれます: {board}。プログラムも別になります。"
+  },
   "nest": {
     "title": "パーツを板材に再ネスティング",
     "button": "パーツを板材にネスティング…",
@@ -2706,7 +2739,17 @@ export const ja: TranslationDictionary = {
       "one": "{count} 個の板材プログラムを {file} に出力しました。",
       "other": "{count} 個のプログラムを {file} に出力しました（板材ごとに 1 つ）。"
     },
-    "sendOneSheet": "このジョブは複数の板材にネスティングされています。G コード生成では板材ごとに 1 つのプログラムを書き出します。1 枚ずつ送信してください。"
+    "boardsKeepSize": "これは素材のサイズです。その他の板はプロジェクト設定のサイズのままです。",
+    "boardLeft": "この板では何も移動していません: {board}。",
+    "offSheetsTitle": "板材の外にあります",
+    "offSheets": {
+      "one": "ツールパスのある {count} 個の図形がどの板材にも載っていないため、どのプログラムでもカットされません。図面上に印を付けました。カットするには板材の上に移動してください。",
+      "other": "ツールパスのある {count} 個の図形がどの板材にも載っていないため、どのプログラムでもカットされません。図面上に印を付けました。カットするには板材の上に移動してください。"
+    },
+    "offSheetsGo": "除外して続行",
+    "sheetLabelThick": "板材 {n} / {of}、{thickness} {unit}",
+    "sendWhichTitle": "どの板材を送信しますか?",
+    "sendWhich": "板材ごとに別のプログラムです。先にその板材を機械に置いてください。"
   },
   "fingerJoint": {
     "title": "フィンガージョイント",
@@ -2867,10 +2910,16 @@ export const ja: TranslationDictionary = {
         "height": "高さ (Z)",
         "sizeMode": "寸法の基準",
         "thickness": "材料の厚さ",
+        "bottomBoard": "底板",
+        "bottomThickness": "底板の厚さ",
         "fingerWidth": "指の幅",
         "jointClearance": "継ぎ手の隙間"
       },
       "choices": {
+        "bottomBoard": {
+          "0": "側板と同じ",
+          "1": "別の厚さ"
+        },
         "sizeMode": {
           "0": "外寸",
           "1": "内寸"
@@ -2989,12 +3038,18 @@ export const ja: TranslationDictionary = {
         "height": "高さ",
         "sizeMode": "寸法の基準",
         "thickness": "材料の厚さ",
+        "bottomBoard": "底板",
+        "bottomThickness": "底板の厚さ",
         "fingerW": "指組みの幅",
         "jointClearance": "継ぎ手の隙間",
         "lidClearance": "蓋の隙間",
         "thumbPull": "つまみの形式"
       },
       "choices": {
+        "bottomBoard": {
+          "0": "側板と同じ",
+          "1": "別の厚さ"
+        },
         "sizeMode": {
           "0": "外寸",
           "1": "内寸"
@@ -3243,6 +3298,7 @@ export const ja: TranslationDictionary = {
     },
     "nothingToCut": "{name} — 切削するものがないため、何も描画されません。",
     "scopeTip": "選んだツールパスまでの素材を表示",
+    "sheetTip": "表示する板材",
     "allToolpaths": "すべてのツールパス",
     "resume": "再開",
     "pause": "一時停止",
