@@ -147,6 +147,26 @@ class Unions {
   }
 }
 
+const onEdge = (p: Vec2, a: Vec2, b: Vec2): boolean => {
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const len2 = dx * dx + dy * dy;
+  const k = len2 > 0 ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2)) : 0;
+  return Math.hypot(p.x - a.x - k * dx, p.y - a.y - k * dy) < 1e-4;
+};
+
+/**
+ * Whether the loop `inner` starts inside `outer`, going by its first corner that
+ * is not on `outer`'s own edge. A groove along the end of a panel shares that
+ * edge, and a corner on it is inside or outside by rounding: turn the panel and
+ * the groove became a part by itself, for the next nest to move elsewhere.
+ */
+function startsInside(inner: readonly Vec2[], outer: Vec2[]): boolean {
+  const off = inner.find((p) => !outer.some((a, i) => onEdge(p, a, outer[(i + 1) % outer.length])));
+  // Every corner on the edge: a strip right across it, or the same shape twice.
+  const middle = { x: (inner[0].x + inner[2 % inner.length].x) / 2, y: (inner[0].y + inner[2 % inner.length].y) / 2 };
+  return pointInPolygon(off ?? middle, outer);
+}
+
 /** Convex hull (monotone chain), counter-clockwise. */
 function hull(points: Vec2[]): Vec2[] {
   const pts = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
@@ -187,7 +207,9 @@ function isSheetOutline(
   doc: CADDocument,
   info: LoopInfo,
   children: LoopInfo[],
-  cutIds: Set<string>,
+  cutIds: ReadonlySet<string>,
+  /** Those cut along their line. Letters carved in a plate, or pockets in it, are not parts on a sheet. */
+  profiled: ReadonlySet<string>,
   generated: ReadonlySet<EntityId>,
   /** What a profile toolpath cuts round the outside of. */
   cutOut: ReadonlySet<EntityId>,
@@ -212,7 +234,7 @@ function isSheetOutline(
   )
     return insideCutOut || !children.every((c) => c.loop.ids.every((id) => round.has(id)));
   const uncut = !info.loop.ids.some((id) => cutIds.has(id));
-  return uncut && children.filter((c) => c.loop.ids.some((id) => cutIds.has(id))).length >= 2;
+  return uncut && children.filter((c) => c.loop.ids.some((id) => profiled.has(id))).length >= 2;
 }
 
 /**
@@ -232,24 +254,22 @@ export function scanParts(doc: CADDocument, only?: ReadonlySet<EntityId>): PartS
   // Parent = the smallest larger loop that contains this one. Sorted by area,
   // so the first match walking back up the list is the smallest.
   for (let i = 0; i < loops.length; i++) {
-    const probe = loops[i].loop.verts[0];
     const c = loops[i].box;
     const own = corners(c);
     for (let j = i - 1; j >= 0; j--) {
       const b = loops[j].box;
       // Most pairs are nowhere near each other, and the list of parts asks on every change.
       if (c.x0 > b.x1 || c.x1 < b.x0 || c.y0 > b.y1 || c.y1 < b.y0) continue;
-      const inBox = probe.x >= b.x0 && probe.x <= b.x1 && probe.y >= b.y0 && probe.y <= b.y1;
-      if (
-        runsThrough(corners(b), own) ||
-        (inBox && pointInPolygon(probe, loops[j].loop.verts))
-      ) {
+      if (runsThrough(corners(b), own) || startsInside(loops[i].loop.verts, loops[j].loop.verts)) {
         loops[i].parent = j;
         break;
       }
     }
   }
   const cutIds = new Set(doc.operations.flatMap((op) => op.entityIds));
+  const profiled = new Set(
+    doc.operations.filter((op) => op.type === "profile").flatMap((op) => op.entityIds),
+  );
   const cutOut = new Set(
     doc.operations
       .filter((op) => op.type === "profile" && op.side === "outside")
@@ -275,7 +295,7 @@ export function scanParts(doc: CADDocument, only?: ReadonlySet<EntityId>): PartS
   for (let i = 0; i < loops.length; i++) {
     // The only outline there is: a sheet with nothing on it is the part.
     if (loops[i].parent !== -1 || loops.length === 1) continue;
-    if (!isSheetOutline(doc, loops[i], childrenOf(i), cutIds, generated, cutOut, round)) continue;
+    if (!isSheetOutline(doc, loops[i], childrenOf(i), cutIds, profiled, generated, cutOut, round)) continue;
     for (const id of loops[i].loop.ids) sheetOutline.add(id);
     for (const l of childrenOf(i)) l.parent = -1;
     loops[i].parent = -2; // gone
@@ -406,10 +426,18 @@ export function scanParts(doc: CADDocument, only?: ReadonlySet<EntityId>): PartS
  * The parts as the engine sees them. A part carrying a pattern may only take
  * the turns that pattern's definition can follow ({@link patternTurns}): any
  * other would leave copies that regenerate somewhere else.
+ *
+ * `limits` narrows some parts further: the turns that lay their grain along the
+ * sheet's (cam/parts.ts `grainTurns`). A part may end up with none, and then it
+ * is not placed.
  */
-export function nestItemsOf(scan: PartScan, doc: CADDocument): NestItem[] {
+export function nestItemsOf(
+  scan: PartScan,
+  doc: CADDocument,
+  limits: ReadonlyMap<string, readonly number[]> = new Map(),
+): NestItem[] {
   const partOf = partIndex(scan);
-  const turns = new Map<string, number[]>();
+  const turns = new Map<string, number[]>([...limits].map(([id, a]) => [id, [...a]]));
   for (const pat of doc.patterns) {
     const owners = new Set(patternEntityIds(pat).map((id) => partOf.get(id)));
     if (owners.size !== 1) continue; // spread over parts: dissolved by applyNest, not a constraint

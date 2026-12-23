@@ -16,6 +16,13 @@
  * called what at least half of them agree on ({@link commonName}), so replacing
  * one line does not lose the name and labelling one line does not become it. A
  * part that is a block is called what the block is called.
+ *
+ * ## Grain
+ *
+ * Kept in the same place for the same reason, and said of the part itself:
+ * along its length, or along its width. An angle on the drawing would have to be
+ * turned by everything that turns a part, the solver included, and a miss would
+ * be a panel cut across the grain. This way there is nothing to turn.
  */
 
 import type { Vec2 } from "../core/vec2";
@@ -23,8 +30,16 @@ import { generatedPartName, type PartNamer } from "../generators/partNames";
 import { renameBlockDefinition } from "../model/blockLibrary";
 import { blockSubtreeEntityIds } from "../model/blockTree";
 import type { CADDocument, GroupDef } from "../model/document";
-import { commonName, type Entity, type EntityId } from "../model/entities";
-import { type DocPart, scanParts } from "./nest/nestDoc";
+import {
+  commonGrain,
+  commonName,
+  type Entity,
+  type EntityId,
+  type PartGrain,
+  RectEntity,
+  SAME_SIZE_MM,
+} from "../model/entities";
+import { type DocPart, type PartScan, scanParts } from "./nest/nestDoc";
 import { signedArea } from "./offset";
 
 export interface PartInfo {
@@ -36,6 +51,13 @@ export interface PartInfo {
   /** The smallest board it comes out of, longer side first, mm. */
   length: number;
   width: number;
+  /** Which of the two its grain runs along, or null when it does not matter. */
+  grain: PartGrain | null;
+  /** The way its length runs on the drawing, radians. */
+  angle: number;
+  /** Its outer edge as points, one ring per outline, and the openings in it. */
+  outline: Vec2[][];
+  holes: Vec2[][];
 }
 
 /** Parts that are the same: one line of a cut list. */
@@ -47,11 +69,11 @@ export interface PartRow {
   number: number;
   length: number;
   width: number;
+  grain: PartGrain | null;
+  /** Whether a grain can be given at all: not on a disc, which has no length. */
+  directed: boolean;
   parts: PartInfo[];
 }
-
-/** Two sizes this close are one size (mm). A solve leaves far less than this. */
-const SIZE_TOL = 0.02;
 
 /** Below this share of the outline, no direction is "the way its edges run". */
 const MAIN_EDGE_SHARE = 0.2;
@@ -108,13 +130,42 @@ function extentAlong(verts: readonly Vec2[], angle: number): [number, number] {
   return [u1 - u0, v1 - v0];
 }
 
+/** The board a part is cut from: its size along its own edges, and which way it lies. */
+export interface BoardFrame {
+  /** Longer side first, mm. */
+  length: number;
+  width: number;
+  /** The way the longer side runs, radians. */
+  angle: number;
+  /**
+   * False for a disc, a gear, anything with no longer side and no straight edge
+   * to go by: "along its length" would mean nothing on it.
+   */
+  directed: boolean;
+}
+
+const QUARTER = Math.PI / 2;
+
+/** Whether the line at `a` runs nearer across the line at `b` than along it. */
+const runsAcross = (a: number, b: number): boolean =>
+  Math.abs(Math.sin(a - b)) > Math.abs(Math.cos(a - b)) + 1e-9;
+
 /**
- * The board a part is cut from: its size along its own edges, so turning it on
- * the sheet does not change it. Longer side first.
+ * Measured along the part's own edges, so turning it on the sheet changes the
+ * angle and nothing else.
+ *
+ * A square has no longer side, and a square part still has a grain. Its length
+ * is then the way its first edge was drawn, which turns with it. A rectangle is
+ * kept upright however it is turned, so for that shape it is left to right, and
+ * a quarter-turn swaps the grain instead (core/transform.ts).
  */
-function boardSize(part: DocPart, byId: ReadonlyMap<EntityId, Entity>): [number, number] {
+export function boardFrame(
+  part: Pick<DocPart, "outline" | "outlineIds">,
+  byId: ReadonlyMap<EntityId, Entity>,
+): BoardFrame {
   const verts = part.outline.flat();
-  const angle = part.outline.length === 1 ? (mainDirection(verts) ?? 0) : 0;
+  const main = part.outline.length === 1 ? mainDirection(verts) : null;
+  let angle = main ?? 0;
   let size = extentAlong(verts, angle);
   if (angle === 0) {
     // The points stand on the curve and the straight lines between them cut its
@@ -125,7 +176,20 @@ function boardSize(part: DocPart, byId: ReadonlyMap<EntityId, Entity>): [number,
     });
     size = extentAlong([...verts, ...boxes], 0);
   }
-  return size[0] >= size[1] ? size : [size[1], size[0]];
+  const square = Math.abs(size[0] - size[1]) < SAME_SIZE_MM;
+  let turned = size[1] > size[0];
+  if (square) {
+    const first = byId.get(part.outlineIds[0]);
+    const [p, q] = first && !(first instanceof RectEntity) ? first.dofPoints() : [];
+    turned = !!p && !!q && runsAcross(Math.atan2(q.pos.y - p.pos.y, q.pos.x - p.pos.x), angle);
+  }
+  if (turned) angle += QUARTER;
+  return {
+    length: Math.max(...size),
+    width: Math.min(...size),
+    angle,
+    directed: main !== null || !square,
+  };
 }
 
 /** The block that IS this part: it holds the outline, not just something inside it. */
@@ -188,7 +252,8 @@ export function listParts(doc: CADDocument, say?: PartNamer): PartRow[] {
   const rows: (PartRow & { inside: ReturnType<typeof cutOuts> })[] = [];
   let unnamed = 0;
   for (const part of parts) {
-    const [length, width] = boardSize(part, byId);
+    const { length, width, angle, directed } = boardFrame(part, byId);
+    const grain = directed ? (grainOf(part, byId) ?? null) : null;
     const name = nameOf(doc, part, byId, say);
     const inside = cutOuts(part);
     const info: PartInfo = {
@@ -197,21 +262,27 @@ export function listParts(doc: CADDocument, say?: PartNamer): PartRow[] {
       name,
       length,
       width,
+      grain,
+      angle,
+      outline: part.outline,
+      holes: part.shape.holes,
     };
     const row = rows.find(
       (r) =>
         r.name === name &&
-        Math.abs(r.length - length) < SIZE_TOL &&
-        Math.abs(r.width - width) < SIZE_TOL &&
+        r.grain === grain &&
+        Math.abs(r.length - length) < SAME_SIZE_MM &&
+        Math.abs(r.width - width) < SAME_SIZE_MM &&
         // A name says they are the same part. Without one, the shapes have to.
         (name !== null ||
           (r.inside.count === inside.count &&
-            Math.abs(r.inside.area - inside.area) < Math.max(length * SIZE_TOL, 0.1))),
+            Math.abs(r.inside.area - inside.area) < Math.max(length * SAME_SIZE_MM, 0.1))),
     );
     if (row) row.parts.push(info);
     else {
       const number = name === null ? ++unnamed : 0;
-      rows.push({ key: part.outlineIds[0], name, number, length, width, parts: [info], inside });
+      const key = part.outlineIds[0];
+      rows.push({ key, name, number, length, width, grain, directed, parts: [info], inside });
     }
   }
   return rows.map(({ inside: _, ...row }) => row);
@@ -243,4 +314,89 @@ export function nameParts(
     for (const e of outline) if (!e.name || e.name === was) e.name = next;
     if (next && commonName(outline) !== next) for (const e of outline) e.name = next;
   }
+}
+
+function grainOf(
+  part: Pick<DocPart, "outlineIds">,
+  byId: ReadonlyMap<EntityId, Entity>,
+): PartGrain | undefined {
+  return commonGrain(part.outlineIds.map((id) => byId.get(id)).filter((e): e is Entity => !!e));
+}
+
+/** The way a part's grain runs on the drawing, radians. Null when it has none. */
+export function grainAngle(
+  part: Pick<DocPart, "outline" | "outlineIds">,
+  byId: ReadonlyMap<EntityId, Entity>,
+): number | null {
+  const grain = grainOf(part, byId);
+  if (!grain) return null;
+  const { angle, directed } = boardFrame(part, byId);
+  if (!directed) return null;
+  return grain === "length" ? angle : angle + QUARTER;
+}
+
+/**
+ * Say which way the grain runs on these parts, or null for no matter. Mutates
+ * `doc`; the caller owns history and the change event.
+ *
+ * A shape inside a linked block is drawn from the block's definition, so the
+ * definition is told too, and with it every other copy: that is what a linked
+ * block is.
+ */
+export function setPartGrain(
+  doc: CADDocument,
+  parts: readonly Pick<PartInfo, "outlineIds">[],
+  grain: PartGrain | null,
+): void {
+  const byId = new Map(doc.entities.map((e) => [e.id, e] as const));
+  const set = (id: EntityId): void => {
+    const e = byId.get(id);
+    if (e) e.grain = grain ?? undefined;
+  };
+  for (const id of parts.flatMap((p) => p.outlineIds)) {
+    set(id);
+    const g = doc.groups.find((x) => x.definitionId && x.entityIds.includes(id));
+    if (!g) continue;
+    // Member i of every copy is entity i of the definition (rematerializeInstances).
+    const i = g.entityIds.indexOf(id);
+    const def = doc.blockDefinitions.find((d) => d.id === g.definitionId)?.entities[i];
+    if (def) {
+      if (grain) def.grain = grain;
+      else delete def.grain;
+    }
+    for (const copy of doc.groups) if (copy.definitionId === g.definitionId) set(copy.entityIds[i]);
+  }
+}
+
+/** The way a sheet's grain runs on the canvas: left to right, or bottom to top. */
+export type SheetGrain = "x" | "y";
+
+/** How far off square a part may lie and still count as lying along the sheet, radians. */
+const SKEW_TOL = (0.5 * Math.PI) / 180;
+
+/**
+ * The turns that lay each part's grain along the sheet's, degrees: two, end for
+ * end. Parts with no grain are not listed. One drawn at an angle has none that
+ * would do, since Nest only makes quarter-turns: it is `skewed`, and stays put
+ * rather than come out with its grain running off at a slant.
+ */
+export function grainTurns(
+  doc: CADDocument,
+  scan: Pick<PartScan, "parts">,
+  sheet: SheetGrain,
+): { turns: Map<string, number[]>; skewed: Set<string> } {
+  const byId = new Map(doc.entities.map((e) => [e.id, e] as const));
+  const turns = new Map<string, number[]>();
+  const skewed = new Set<string>();
+  const want = sheet === "x" ? 0 : QUARTER;
+  for (const part of scan.parts) {
+    const at = grainAngle(part, byId);
+    if (at === null) continue;
+    const turn = [0, 90].find(
+      (a) => Math.abs(Math.sin(at + (a * Math.PI) / 180 - want)) < Math.sin(SKEW_TOL),
+    );
+    if (turn === undefined) skewed.add(part.id);
+    turns.set(part.id, turn === undefined ? [] : [turn, turn + 180]);
+  }
+  return { turns, skewed };
 }

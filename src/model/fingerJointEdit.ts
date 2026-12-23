@@ -9,7 +9,7 @@
 
 import { dist, type Vec2 } from "../core/vec2";
 import type { CADDocument } from "./document";
-import { type Entity, PolylineEntity, RECT_EDGE_KEYS, RectEntity } from "./entities";
+import { carryPartTags, type Entity, PolylineEntity, RECT_EDGE_KEYS, RectEntity } from "./entities";
 import {
   type FingerJointDef,
   type FingerJointEdgeRef,
@@ -202,7 +202,7 @@ export function bakeJoints(
     const poly = new PolylineEntity(pts, true, e.id);
     poly.layerId = e.layerId;
     poly.isConstruction = e.isConstruction;
-    poly.name = e.name;
+    carryPartTags(e, poly);
     poly.visible = e.visible;
     poly.locked = e.locked;
     poly.selected = e.selected;

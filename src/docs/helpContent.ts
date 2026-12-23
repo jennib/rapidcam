@@ -629,11 +629,25 @@ export const HELP_TOPICS: HelpTopic[] = [
         ],
       },
       {
+        heading: "Grain direction, and names on the parts",
+        body: "The small board at the end of a row in the parts list shows which way that part's grain runs. Click it to go from none, to along the length, to along the width. The drawing shows each part's name with an arrow along its grain, and Nest lines the arrow up with the grain of the sheet.",
+        tips: [
+          "Grain belongs to the part, not to the sheet. Turn, copy or mirror the part and it stays right.",
+          "A shelf cabinet from Insert comes with its grain set: up the sides, and side to side on the shelves, top and bottom.",
+          "A round part has no length, so it has no grain to set.",
+          "The names and arrows on the drawing are only there to read. Hide them with View ▸ Part names.",
+          "Engrave part names (under the parts, or in the Edit menu) puts each name on its part as text, clear of the pockets and holes, and adds one shallow toolpath that runs before the parts are cut out. On a mill a V-bit draws one line round each letter, 0.4 mm deep. On a laser it is a light Score line: check the power on scrap.",
+          "The names are cut into the face that is up on the machine. Move, resize or delete them like any text. Click Engrave part names again after a change: labels that are still right stay where you put them, and the others are brought up to date.",
+          "A part with no name is called Part 1, Part 2 and so on, in the list as well as on the wood. A part too small for its name is left without, and the message says which.",
+        ],
+      },
+      {
         heading: "Re-nesting a job onto smaller sheets",
         body: 'A file laid out for a 4 × 8 sheet is no use on a machine that can\'t take one. "Nest parts on sheets…" in the toolpath panel packs the same parts onto the sheet size you choose, using as many sheets as it takes. A part is a closed outline and everything inside it — its holes, pockets, engraving and drill points all move with it, and the toolpaths that cut them follow without being redone. One Undo puts everything back.',
         tips: [
           "Gap between parts is the kerf: an outside profile takes a full bit diameter beside every edge (plus any finish allowance), so neighbours closer than that lose their edge to the cut. The gap starts at that width, read from your profile toolpaths; with no profile toolpath yet it assumes a ¼\" bit. The same pre-flight check that flags parts nested too tight checks the result.",
           "Parts are packed by their real outlines, not their bounding boxes, so an L or a curved part can tuck into another's corner. They turn in quarter turns; tick Keep grain direction to allow only half turns.",
+          "Parts with a grain direction (set in the parts list) are laid along the grain of the sheet, whichever way they were drawn. Grain of the sheet starts as the sheet's long side, which is how plywood and boards are usually sold; change it for one that runs the other way. A part drawn at an angle can't be lined up, since nesting only makes quarter turns, so it is left off the sheets and the message says so.",
           "Put small parts inside cut-outs uses the waste inside large openings. It is off by default because the order then matters: cut the inner parts before the opening around them, or they come loose with the slug.",
           'Sheets sit side by side on the canvas, each labelled. Generate G-code writes one program per sheet into a zip, each zeroed on its own sheet\'s corner and checked against its own blank. Send to machine refuses a multi-sheet job: export, then run the sheets one at a time.',
           "The old sheet's outline (a rectangle the size of a standard panel or of the stock around the parts) is recognised and left where it is. A part you added with Insert is never taken for one, even when it is the whole board; if its size came from the stock, nesting fixes it at the size it was. Clamps are not nested: one from Insert moves to the new sheet's edge, and one you drew stays where it is. Anything outside every part stays where it is too, and a part that doesn't fit is set aside, off the sheets; the summary after nesting says how many of each.",

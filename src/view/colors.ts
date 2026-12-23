@@ -72,6 +72,9 @@ export const COLORS = {
   dimensionText: "#d6f7f5",
   dimensionTextRef: "#9fb6b5",
 
+  // A part's name and grain arrow: about the drawing, and not part of it.
+  partNote: "#8b909c",
+
   toolpathHighlight: "#f59e42",
   regionFill: "rgba(245,158,66,0.22)",
   regionFillHover: "rgba(245,158,66,0.42)",
@@ -98,6 +101,7 @@ export const COLORS = {
 export const TOKEN_MIRRORS: Partial<Record<keyof typeof COLORS, string>> = {
   background: "--bg",
   gridLabel: "--canvas-dim",
+  partNote: "--canvas-dim",
   entityConstruction: "--canvas-dim",
   selectionRectBorder: "--accent",
   toolpathHighlight: "--tp-color",

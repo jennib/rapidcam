@@ -378,7 +378,7 @@ export function allParams(doc: CADDocument, gen: Generator): ParamSpec[] {
  * starts blocking toolpaths. A name collision across kinds gets its own layer
  * instead, which is visible in the layers panel rather than silent.
  */
-function ensureLayer(doc: CADDocument, hint: LayerHint): string {
+export function ensureLayer(doc: CADDocument, hint: LayerHint): string {
   const wantFixture = hint.fixture === true;
   const existing = doc.layers.find(
     (l) => l.name === hint.name && (l.fixture === true) === wantFixture,
@@ -756,7 +756,17 @@ export function regenerateFeature(
     sketch.entityKeys,
     feature.keyIds ?? {},
   );
-  for (const p of pairs) doc.replaceInstanceEntity(p.oldId, p.fresh);
+  // Which side is the longer can change with the size: a shelf narrower than it
+  // is deep has its grain along its width. So the generator's own follows the
+  // rebuild, and one turned across it by hand is still across it.
+  const drew = new Map(before?.entities.map((e, i) => [now[i]?.id, e.grain]));
+  for (const p of pairs) {
+    const was = byId.get(p.oldId)?.grain;
+    const own = drew.get(p.oldId);
+    if (was !== own)
+      p.fresh.grain = was && own && p.fresh.grain ? (p.fresh.grain === "length" ? "width" : "length") : was;
+    doc.replaceInstanceEntity(p.oldId, p.fresh);
+  }
   for (const e of added) doc.add(e);
 
   // The group record must reflect the new membership BEFORE the batched

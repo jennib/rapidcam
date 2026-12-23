@@ -150,6 +150,8 @@ export const zh: TranslationDictionary = {
     "fitViewTip": "缩放以使整个设计显示在屏幕上",
     "zoomSelectionTip": "缩放到所选图形",
     "dimensionsTip": "显示或隐藏设计上的尺寸标注",
+    "partNotes": "零件名称",
+    "partNotesTip": "显示或隐藏图纸上每个零件的名称和纹理箭头",
     "toolpathsTip": "显示或隐藏刀具将走的路径",
     "toolSwathTip": "按刀具宽度绘制每条刀路,可看到它切除的整条带状区域(簇绒时为一排纱线的宽度)。仅影响显示,程序不变。",
     "rotaryWrapHintTip": "旋转加工:角度刻度,显示平面图卷到圆柱上后落在何处",
@@ -318,6 +320,7 @@ export const zh: TranslationDictionary = {
     "insert-block": "插入块…",
     "nest-parts": "将零件排版到板材…",
     "copy-cut-list": "复制下料清单",
+    "engrave-part-names": "雕刻零件名称",
     "trace-image": "描摹轮廓…",
     "linear-pattern": "线性阵列…",
     "circular-pattern": "环形阵列…",
@@ -2618,6 +2621,23 @@ export const zh: TranslationDictionary = {
     "marginHint": "每块板材四周的空白，用于压板和不平整的出厂边。",
     "keepGrain": "保持纹理方向",
     "keepGrainHint": "零件可以旋转 180°，但绝不旋转 90°，使纹理保持绘制时的方向。",
+    "sheetGrain": "板材纹理",
+    "grainAcross": "从左到右",
+    "grainUp": "从下到上",
+    "grainNone": "无纹理",
+    "sheetGrainHint": {
+      "one": "{count} 个零件有纹理方向，将沿板材纹理放置。",
+      "other": "{count} 个零件有纹理方向，将沿板材纹理放置。"
+    },
+    "keepGrainRestHint": "用于未设置纹理方向的零件：可以旋转 180°，但绝不旋转 90°。",
+    "leftOverOwnGrain": {
+      "one": "{count} 个零件只有在纹理与板材纹理交叉时才能放下，因此已放在板材外面。请更改板材或零件的纹理，或使用更大的板材。",
+      "other": "{count} 个零件只有在纹理与板材纹理交叉时才能放下，因此已放在板材外面。请更改板材或零件的纹理，或使用更大的板材。"
+    },
+    "leftOverSkewed": {
+      "one": "{count} 个零件有纹理方向，但画成了斜的，无法与板材对齐，因此已放在板材外面。请将其转正后重新排版。",
+      "other": "{count} 个零件有纹理方向，但画成了斜的，无法与板材对齐，因此已放在板材外面。请将其转正后重新排版。"
+    },
     "useHoles": "把小零件放进开口里",
     "useHolesHint": "利用大开口内部的废料。请先切内部零件，再切围住它们的开口。",
     "go": "排版",
@@ -3108,6 +3128,24 @@ export const zh: TranslationDictionary = {
     "colLength": "长度 ({unit})",
     "colWidth": "宽度 ({unit})",
     "colThickness": "厚度 ({unit})",
+    "colGrain": "纹理沿",
+    "grainLength": "长度",
+    "grainWidth": "宽度",
+    "grainAlongLength": "纹理沿长度方向",
+    "grainAlongWidth": "纹理沿宽度方向",
+    "grainNone": "无纹理方向",
+    "grainNoneTip": "无纹理方向。点击设为沿长度方向",
+    "grainLengthTip": "纹理沿长度方向。点击改为沿宽度方向",
+    "grainWidthTip": "纹理沿宽度方向。点击取消纹理方向",
+    "engrave": "雕刻零件名称",
+    "engraveTip": "把每个零件的名称作为文字加到零件上，并添加一条在切下零件之前执行的浅雕刀路",
+    "labelled": {
+      "one": "已添加或更新 {count} 个名称，并附有雕刻刀路。",
+      "other": "已添加或更新 {count} 个名称，并附有雕刻刀路。"
+    },
+    "labelsUpToDate": "雕刻的名称已是最新。",
+    "labelNoRoom": "没有位置可雕刻：{names}。",
+    "labelNoLetters": "现有字体缺少以下名称的文字：{names}。请重命名，或添加包含这些文字的字体。",
     "colMaterial": "材料"
   },
   "generatorNotes": {

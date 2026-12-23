@@ -155,6 +155,8 @@ export const de: TranslationDictionary = {
     "fitViewTip": "So zoomen, dass das ganze Design auf den Bildschirm passt",
     "zoomSelectionTip": "Auf die ausgewählten Formen zoomen",
     "dimensionsTip": "Die Bemaßungen im Design ein- oder ausblenden",
+    "partNotes": "Teilenamen",
+    "partNotesTip": "Name und Faserpfeil jedes Teils in der Zeichnung ein- oder ausblenden",
     "toolpathsTip": "Die Wege, denen das Werkzeug folgt, ein- oder ausblenden",
     "toolSwathTip": "Jede Werkzeugbahn so breit wie das Werkzeug zeichnen, damit man den ganzen Streifen sieht, den es abträgt (beim Tufting: die Breite einer Garnreihe). Nur Anzeige: das Programm ändert sich nicht.",
     "rotaryWrapHintTip": "Rundachsen-Aufträge: Winkelmarken, die zeigen, wo die flache Zeichnung nach dem Aufwickeln auf den Zylinder liegt",
@@ -331,6 +333,7 @@ export const de: TranslationDictionary = {
     "insert-block": "Block einfügen…",
     "nest-parts": "Teile auf Platten verschachteln…",
     "copy-cut-list": "Zuschnittliste kopieren",
+    "engrave-part-names": "Teilenamen gravieren",
     "trace-image": "Kontur nachzeichnen…",
     "linear-pattern": "Lineares Muster…",
     "circular-pattern": "Kreismuster…",
@@ -2695,6 +2698,23 @@ export const de: TranslationDictionary = {
     "marginHint": "Freier Rand um jede Platte, für Spannpratzen und unsaubere Werkskanten.",
     "keepGrain": "Faserrichtung beibehalten",
     "keepGrainHint": "Teile dürfen um 180° drehen, aber nie um 90°, damit die Faser wie gezeichnet läuft.",
+    "sheetGrain": "Faser der Platte",
+    "grainAcross": "Von links nach rechts",
+    "grainUp": "Von unten nach oben",
+    "grainNone": "Keine Faser",
+    "sheetGrainHint": {
+      "one": "{count} Teil hat eine Faserrichtung und wird danach ausgerichtet.",
+      "other": "{count} Teile haben eine Faserrichtung und werden danach ausgerichtet."
+    },
+    "keepGrainRestHint": "Für die Teile ohne festgelegte Faserrichtung: Sie dürfen um 180° drehen, aber nie um 90°.",
+    "leftOverOwnGrain": {
+      "one": "{count} Teil passt nur mit seiner Faser quer zur Plattenfaser, daher liegt es jetzt neben den Platten. Ändern Sie die Faser der Platte oder des Teils, oder nehmen Sie eine größere Platte.",
+      "other": "{count} Teile passen nur mit ihrer Faser quer zur Plattenfaser, daher liegen sie jetzt neben den Platten. Ändern Sie die Faser der Platte oder der Teile, oder nehmen Sie eine größere Platte."
+    },
+    "leftOverSkewed": {
+      "one": "{count} Teil hat eine Faserrichtung, ist aber schräg gezeichnet und lässt sich nicht an der Platte ausrichten, daher liegt es neben den Platten. Drehen Sie es gerade und verschachteln Sie erneut.",
+      "other": "{count} Teile haben eine Faserrichtung, sind aber schräg gezeichnet und lassen sich nicht an der Platte ausrichten, daher liegen sie neben den Platten. Drehen Sie sie gerade und verschachteln Sie erneut."
+    },
     "useHoles": "Kleine Teile in Ausschnitte setzen",
     "useHolesHint": "Nutzt den Verschnitt in großen Öffnungen. Die inneren Teile vor der Öffnung um sie herum schneiden.",
     "go": "Verschachteln",
@@ -3188,6 +3208,24 @@ export const de: TranslationDictionary = {
     "colLength": "Länge ({unit})",
     "colWidth": "Breite ({unit})",
     "colThickness": "Dicke ({unit})",
+    "colGrain": "Faser entlang",
+    "grainLength": "Länge",
+    "grainWidth": "Breite",
+    "grainAlongLength": "Faser entlang der Länge",
+    "grainAlongWidth": "Faser entlang der Breite",
+    "grainNone": "Keine Faserrichtung",
+    "grainNoneTip": "Keine Faserrichtung. Klicken für Faser entlang der Länge",
+    "grainLengthTip": "Faser läuft entlang der Länge. Klicken für entlang der Breite",
+    "grainWidthTip": "Faser läuft entlang der Breite. Klicken für keine Faserrichtung",
+    "engrave": "Teilenamen gravieren",
+    "engraveTip": "Setzt den Namen jedes Teils als Text auf das Teil, mit einem flachen Werkzeugweg, der sie graviert, bevor die Teile ausgeschnitten werden",
+    "labelled": {
+      "one": "{count} Name hinzugefügt oder aktualisiert, mit einem Werkzeugweg zum Gravieren.",
+      "other": "{count} Namen hinzugefügt oder aktualisiert, mit einem Werkzeugweg zum Gravieren."
+    },
+    "labelsUpToDate": "Die gravierten Namen sind bereits aktuell.",
+    "labelNoRoom": "Kein Platz zum Gravieren: {names}.",
+    "labelNoLetters": "Die Schriften hier haben keine Buchstaben für: {names}. Benennen Sie sie um oder fügen Sie eine passende Schrift hinzu.",
     "colMaterial": "Material"
   },
   "generatorNotes": {

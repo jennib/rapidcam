@@ -26,6 +26,8 @@ function openMenu(): HTMLElement {
     is3DVisible: () => false,
     onToggleDimensions: () => {},
     areDimensionsVisible: () => true,
+    onTogglePartNotes: () => {},
+    arePartNotesVisible: () => true,
     onToggleToolpaths: () => {},
     areToolpathsVisible: () => true,
     onToggleSwath: () => {},

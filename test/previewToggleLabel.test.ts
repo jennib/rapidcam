@@ -32,6 +32,8 @@ function openMenu(is3DVisible: boolean): HTMLElement {
     is3DVisible: () => is3DVisible,
     onToggleDimensions: () => {},
     areDimensionsVisible: () => true,
+    onTogglePartNotes: () => {},
+    arePartNotesVisible: () => true,
     onToggleToolpaths: () => {},
     areToolpathsVisible: () => true,
     onToggleSwath: () => {},

@@ -138,7 +138,7 @@ import { showShortcutOverlay } from "./ui/shortcutOverlay";
 import { StartHint } from "./ui/startHint";
 import { StatusBar, solveStatusLabel } from "./ui/statusBar";
 import { openStlExportDialog } from "./ui/stlExportDialog";
-import { featureGeneratorName } from "./ui/generatorLabels";
+import { featureGeneratorName, partNameText } from "./ui/generatorLabels";
 import { toast } from "./ui/toast";
 import { ToolPalette } from "./ui/toolPalette";
 import { TopBar } from "./ui/topBar";
@@ -151,6 +151,7 @@ import type {
   PreviewShape,
   StitchPreview,
 } from "./view/overlay";
+import { partNotes } from "./view/partNotes";
 import { Renderer } from "./view/renderer";
 import { Viewport } from "./view/viewport";
 import { WheelGesture } from "./view/wheelGesture";
@@ -196,6 +197,7 @@ export class App {
   private compareHides: HTMLElement[] = [];
   /** Pending recompute of an on-screen compare after a document edit. */
   private compareRefreshTimer: number | null = null;
+  private partNotesTimer: number | null = null;
   /**
    * Optional because it is built after the ProjectManager that can ask it to
    * repaint — anything that clears the unsaved marker before the chrome exists
@@ -584,6 +586,12 @@ export class App {
           this.requestRender();
         },
         areDimensionsVisible: () => this.renderer.showDimensions,
+        onTogglePartNotes: () => {
+          this.renderer.showPartNotes = !this.renderer.showPartNotes;
+          this.refreshPartNotes();
+          this.requestRender();
+        },
+        arePartNotesVisible: () => this.renderer.showPartNotes,
         onToggleToolpaths: () => {
           this.renderer.showToolpathBackplot = !this.renderer.showToolpathBackplot;
           this.requestRender();
@@ -723,6 +731,7 @@ export class App {
 
     this.doc.onChange(this.requestRender);
     this.doc.onChange(() => this.schedulePreviewUpdate());
+    this.doc.onChange(() => this.schedulePartNotes());
     this.doc.onChange(() => this.scheduleCompareRefresh());
 
     this.bindSplitDivider(dom.canvasHost, dom.splitDivider);
@@ -2334,6 +2343,23 @@ export class App {
     if (!c) return;
     this.compareBar?.show(c.otherName, c.diff, this.navigableRows().length, c.view.show);
     this.compareList?.show(c.rows, c.otherName);
+  }
+
+  /**
+   * The names and grain arrows on the parts. Debounced: finding the parts reads
+   * every outline, and `doc.onChange` fires on every frame of a drag.
+   */
+  private schedulePartNotes(): void {
+    if (this.partNotesTimer !== null) window.clearTimeout(this.partNotesTimer);
+    this.partNotesTimer = window.setTimeout(() => {
+      this.partNotesTimer = null;
+      this.refreshPartNotes();
+      this.requestRender();
+    }, 150);
+  }
+
+  private refreshPartNotes(): void {
+    this.renderer.partNotes = this.renderer.showPartNotes ? partNotes(this.doc, partNameText) : [];
   }
 
   /**

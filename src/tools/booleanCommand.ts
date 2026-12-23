@@ -32,7 +32,7 @@ import {
 import type { Vec2 } from "../core/vec2";
 import { t } from "../i18n";
 import type { CADDocument } from "../model/document";
-import { commonName, type Entity, PolylineEntity } from "../model/entities";
+import { carryPartTags, commonPartTags, type Entity, PolylineEntity } from "../model/entities";
 
 export type BooleanOp = "union" | "subtract" | "intersect";
 
@@ -120,15 +120,17 @@ export function booleanSelected(doc: CADDocument, op: BooleanOp): BooleanOutcome
   const sources: Entity[] = [...doc.selected];
   // One shape out of several is still the part it started as: the first with a
   // name, or for a subtraction the one being cut into.
-  const nameOf = (l: RegionLoop) => commonName(sources.filter((e) => l.ids.includes(e.id)));
-  const names = (op === "subtract" ? loops.slice(0, 1) : loops).map(nameOf);
-  const name = rings.length === 1 ? names.find((n) => n) : undefined;
+  const tagsOf = (l: RegionLoop) => commonPartTags(sources.filter((e) => l.ids.includes(e.id)));
+  const kept = rings.length === 1 ? (op === "subtract" ? loops.slice(0, 1) : loops) : [];
+  const tags = kept.map(tagsOf);
+  const name = tags.find((x) => x.name)?.name;
+  const grain = tags.find((x) => x.grain)?.grain;
   for (const e of doc.entities) e.selected = false;
 
   for (const ring of rings) {
     const e = new PolylineEntity(ring, true);
     e.layerId = doc.activeLayerId;
-    e.name = name;
+    carryPartTags({ name, grain }, e);
     e.selected = true;
     doc.add(e);
   }

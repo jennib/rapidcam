@@ -15,6 +15,8 @@ import {
   RECT_EDGE_KEYS,
   RectEntity,
   TextEntity,
+  carryPartTags,
+  SAME_SIZE_MM,
 } from "../model/entities";
 import { dist, type Vec2 } from "./vec2";
 import { formatAngle } from "./units";
@@ -322,6 +324,11 @@ export function applyRotate(
           maxY = Math.max(e.p0.y, e.p1.y);
         e.p0 = { x: minX, y: minY };
         e.p1 = { x: maxX, y: maxY };
+        // A square has no longer side to go by, and this one is still drawn from
+        // its lower-left corner: its length is always left to right (cam/parts.ts).
+        const odd = Math.abs(Math.round(angle / (Math.PI / 2))) % 2 === 1;
+        if (e.grain && odd && Math.abs(maxX - minX - (maxY - minY)) < SAME_SIZE_MM)
+          e.grain = e.grain === "length" ? "width" : "length";
       } else {
         // Convert rotated rectangle into a PolylineEntity.
         // outlinePoints so a rounded rectangle rotates into a rounded polyline
@@ -350,9 +357,9 @@ export function applyRotate(
         poly.selected = e.selected;
         poly.isConstruction = e.isConstruction;
         // It is the same shape, still: on its layer, hidden or locked, and called
-        // what it was called.
+        // what it was called, with its grain where it was.
         poly.layerId = e.layerId;
-        poly.name = e.name;
+        carryPartTags(e, poly);
         poly.visible = e.visible;
         poly.locked = e.locked;
         if (e.fixtureHeight !== undefined) poly.fixtureHeight = e.fixtureHeight;

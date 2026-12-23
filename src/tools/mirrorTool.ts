@@ -28,6 +28,7 @@ import {
   RectEntity,
   TextEntity,
   RasterImageEntity,
+  carryPartTags,
 } from "../model/entities";
 import { reverseNodes } from "../model/polyBezier";
 import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
@@ -49,7 +50,7 @@ function reflectAngle(theta: number, axisAngle: number): number {
 /** Reflected copy of `ent` across the A→B axis, or null if unsupported. Exported for tests. */
 export function mirrorEntity(ent: Entity, A: Vec2, B: Vec2): Entity | null {
   const e = reflected(ent, A, B);
-  if (e) e.name = ent.name;
+  if (e) carryPartTags(ent, e);
   return e;
 }
 

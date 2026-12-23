@@ -370,6 +370,8 @@ import {
   RectEntity,
   type SnapPoint,
   TextEntity,
+  isPartGrain,
+  type PartGrain,
 } from "./entities";
 
 import { ORIGIN_ENTITY_ID } from "./ids";
@@ -999,6 +1001,8 @@ export interface EntitySnapshotCommon {
   layerId?: string;
   /** Design-tree custom name. Absent = derive a description from the geometry. */
   name?: string;
+  /** On a part's outline: which way its wood grain runs (see Entity). */
+  grain?: PartGrain;
   /** Omitted when visible (the default); only a hidden entity writes `false`. */
   visible?: boolean;
   /** Omitted when unlocked (the default); only a locked entity writes `true`. */
@@ -1138,6 +1142,7 @@ function entityCommon(e: Entity): EntitySnapshotCommon {
     isConstruction: e.isConstruction,
     layerId: e.layerId,
     ...(e.name ? { name: e.name } : {}),
+    ...(e.grain ? { grain: e.grain } : {}),
     ...(e.visible ? {} : { visible: false }),
     ...(e.locked ? { locked: true } : {}),
     ...(e.fixtureHeight !== undefined ? { fixtureHeight: e.fixtureHeight } : {}),
@@ -1483,6 +1488,8 @@ export function entityFromSnapshot(es: EntitySnapshot, freshId?: string): Entity
   e.isConstruction = es.isConstruction ?? false;
   e.layerId = es.layerId ?? DEFAULT_LAYER_ID;
   e.name = es.name || undefined;
+  // Not schema-validated on open: anything else means nobody said.
+  e.grain = isPartGrain(es.grain) ? es.grain : undefined;
   e.visible = es.visible !== false;
   e.locked = es.locked === true;
   e.fixtureHeight =

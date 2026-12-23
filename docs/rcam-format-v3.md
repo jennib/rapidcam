@@ -393,6 +393,13 @@ Each entity is an object tagged by `type`. Common optional fields:
   On the shape that draws a part's outline it is also the part's name, in the
   Parts list and the cut list. When several lines draw the outline, put the same
   name on each of them.
+- `grain` — `"length"` or `"width"`: which way the wood grain runs, on the shape
+  that draws a part's outline. It is relative to the part, not the sheet:
+  `"length"` is along the part's longer side however the part is turned. On a
+  square, the length is the way its first edge is drawn (left to right for a
+  `rectangle`). When several lines draw the outline, put it on each of them. Nest
+  lays the part so this runs along the sheet's grain. Omit it when it doesn't
+  matter; it has no effect on toolpaths.
 - `visible` (default true) — `false` hides the entity on the canvas; it stops
   being pickable and snappable, and it **is excluded from CAM output**, exactly
   as geometry on a hidden layer is. If it isn't on screen, it isn't in the

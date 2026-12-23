@@ -157,6 +157,8 @@ export const es: TranslationDictionary = {
     "fitViewTip": "Ajustar el zoom para que todo el diseño quepa en pantalla",
     "zoomSelectionTip": "Acercar el zoom a las formas seleccionadas",
     "dimensionsTip": "Mostrar u ocultar las medidas dibujadas en el diseño",
+    "partNotes": "Nombres de las piezas",
+    "partNotesTip": "Mostrar u ocultar el nombre y la flecha de veta de cada pieza en el dibujo",
     "toolpathsTip": "Mostrar u ocultar los recorridos que seguirá la herramienta",
     "toolSwathTip": "Dibuja cada trayectoria tan ancha como la herramienta, para ver toda la franja que corta (en tufting, el ancho de una fila de hilo). Solo visual: el programa no cambia.",
     "rotaryWrapHintTip": "Trabajos rotativos: marcas de ángulo que muestran dónde queda el dibujo plano al envolverlo en el cilindro",
@@ -333,6 +335,7 @@ export const es: TranslationDictionary = {
     "insert-block": "Insertar bloque…",
     "nest-parts": "Anidar piezas en tableros…",
     "copy-cut-list": "Copiar lista de corte",
+    "engrave-part-names": "Grabar nombres de las piezas",
     "trace-image": "Vectorizar contorno…",
     "linear-pattern": "Patrón lineal…",
     "circular-pattern": "Patrón circular…",
@@ -2696,6 +2699,23 @@ export const es: TranslationDictionary = {
     "marginHint": "Borde libre alrededor de cada tablero, para las mordazas y los cantos de fábrica irregulares.",
     "keepGrain": "Mantener la dirección de la veta",
     "keepGrainHint": "Las piezas pueden girar 180° pero nunca 90°, así la veta va como se dibujó.",
+    "sheetGrain": "Veta del tablero",
+    "grainAcross": "De izquierda a derecha",
+    "grainUp": "De abajo arriba",
+    "grainNone": "Sin veta",
+    "sheetGrainHint": {
+      "one": "{count} pieza tiene dirección de veta y se colocará siguiéndola.",
+      "other": "{count} piezas tienen dirección de veta y se colocarán siguiéndola."
+    },
+    "keepGrainRestHint": "Para las piezas sin dirección de veta: pueden girar 180° pero nunca 90°.",
+    "leftOverOwnGrain": {
+      "one": "{count} pieza solo cabe con su veta cruzada a la del tablero, así que se dejó fuera de los tableros. Cambia la veta del tablero o de la pieza, o usa un tablero más grande.",
+      "other": "{count} piezas solo caben con su veta cruzada a la del tablero, así que se dejaron fuera de los tableros. Cambia la veta del tablero o de las piezas, o usa un tablero más grande."
+    },
+    "leftOverSkewed": {
+      "one": "{count} pieza tiene dirección de veta pero está dibujada en ángulo, así que no se puede alinear con el tablero y se dejó fuera. Enderézala y vuelve a anidar.",
+      "other": "{count} piezas tienen dirección de veta pero están dibujadas en ángulo, así que no se pueden alinear con el tablero y se dejaron fuera. Enderézalas y vuelve a anidar."
+    },
     "useHoles": "Meter piezas pequeñas en los huecos",
     "useHolesHint": "Aprovecha el material dentro de las aberturas grandes. Corta las piezas interiores antes que la abertura que las rodea.",
     "go": "Anidar piezas",
@@ -3189,6 +3209,24 @@ export const es: TranslationDictionary = {
     "colLength": "Largo ({unit})",
     "colWidth": "Ancho ({unit})",
     "colThickness": "Grosor ({unit})",
+    "colGrain": "Veta a lo",
+    "grainLength": "Largo",
+    "grainWidth": "Ancho",
+    "grainAlongLength": "Veta a lo largo",
+    "grainAlongWidth": "Veta a lo ancho",
+    "grainNone": "Sin dirección de veta",
+    "grainNoneTip": "Sin dirección de veta. Haz clic para ponerla a lo largo",
+    "grainLengthTip": "La veta va a lo largo. Haz clic para ponerla a lo ancho",
+    "grainWidthTip": "La veta va a lo ancho. Haz clic para quitar la dirección de veta",
+    "engrave": "Grabar nombres de las piezas",
+    "engraveTip": "Añade el nombre de cada pieza como texto sobre ella, y una trayectoria poco profunda que los graba antes de recortar las piezas",
+    "labelled": {
+      "one": "{count} nombre añadido o actualizado, con una trayectoria para grabarlo.",
+      "other": "{count} nombres añadidos o actualizados, con una trayectoria para grabarlos."
+    },
+    "labelsUpToDate": "Los nombres grabados ya están al día.",
+    "labelNoRoom": "No hay sitio para grabar: {names}.",
+    "labelNoLetters": "Las fuentes disponibles no tienen letras para: {names}. Cámbiales el nombre o añade una fuente que las tenga.",
     "colMaterial": "Material"
   },
   "generatorNotes": {

@@ -44,6 +44,7 @@ import {
   PolylineEntity,
   type RectEntity,
   TextEntity,
+  carryPartTags,
 } from "../model/entities";
 import { nodeKey } from "../model/polyBezier";
 
@@ -277,7 +278,7 @@ export function explodeSelected(doc: CADDocument): ExplodeOutcome {
     for (const part of parts) {
       part.layerId = e.layerId;
       part.isConstruction = e.isConstruction;
-      part.name = e.name;
+      carryPartTags(e, part);
       part.selected = true;
     }
     toRemove.push(e.id);

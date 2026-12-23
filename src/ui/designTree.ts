@@ -25,8 +25,9 @@ import {
   saveBlock,
 } from "../model/blockLibrary";
 import { blockSubtreeEntityIds, childGroupsOf } from "../model/blockTree";
-import { nameParts, type PartRow } from "../cam/parts";
+import { nameParts, type PartRow, setPartGrain } from "../cam/parts";
 import { copyCutList, partRowName, partRows } from "./cutList";
+import { engraveNames, renameEngraved } from "./partLabelsAction";
 import { describeDimension } from "./dimensionLabels";
 import { constraintLabel } from "./modelLabels";
 
@@ -52,6 +53,7 @@ import {
   type EllipseEntity,
   type Entity,
   type LineEntity,
+  type PartGrain,
   type PointEntity,
   type PolyBezierEntity,
   PolylineEntity,
@@ -506,7 +508,12 @@ export class DesignTreePanel {
     copy.textContent = t("parts.copyCutList");
     copy.title = t("parts.copyCutListTip");
     copy.addEventListener("click", () => void copyCutList(this.doc));
-    folder.childrenEl.appendChild(copy);
+    const engrave = document.createElement("button");
+    engrave.className = "tree-cut-list-btn";
+    engrave.textContent = t("parts.engrave");
+    engrave.title = t("parts.engraveTip");
+    engrave.addEventListener("click", () => void engraveNames(this.doc, this.pushHistory));
+    folder.childrenEl.append(copy, engrave);
     return folder.nodeEl;
   }
 
@@ -552,6 +559,7 @@ export class DesignTreePanel {
       (name) => {
         this.pushHistory();
         nameParts(this.doc, part.parts, name);
+        renameEngraved(this.doc);
         this.doc.emitChange();
       },
       part.name ? undefined : partRowName(part),
@@ -564,7 +572,56 @@ export class DesignTreePanel {
     row.addEventListener("mouseenter", () => this.onHoverEntity(part.parts[0].outlineIds[0]));
     row.addEventListener("mouseleave", () => this.onHoverEntity(null));
     row.appendChild(label);
+    if (part.directed) row.appendChild(this.grainButton(part));
+    row.addEventListener("contextmenu", (ev) => this.partMenu(ev, part));
     return row;
+  }
+
+  private setGrain(part: PartRow, grain: PartGrain | null): void {
+    this.keepScroll = true;
+    this.pushHistory();
+    setPartGrain(this.doc, part.parts, grain);
+    this.doc.emitChange();
+  }
+
+  /** The part's board in small, longer side across, with its grain drawn on it. */
+  private grainButton(part: PartRow): HTMLElement {
+    const btn = document.createElement("button");
+    btn.className = "tree-grain-btn";
+    btn.classList.toggle("set", part.grain !== null);
+    const lines = { length: "M3 5h10M3 8h10", width: "M5 3v7M8 3v7M11 3v7" };
+    btn.innerHTML = `<svg viewBox="0 0 16 13" fill="none" stroke="currentColor" aria-hidden="true"><path d="M1.5 1.5h13v10h-13z"/>${
+      part.grain ? `<path d="${lines[part.grain]}"/>` : ""
+    }</svg>`;
+    const tip = { length: "parts.grainLengthTip", width: "parts.grainWidthTip" };
+    btn.title = t(part.grain ? tip[part.grain] : "parts.grainNoneTip");
+    btn.setAttribute("aria-label", `${partRowName(part)}: ${btn.title}`);
+    const next = { length: "width", width: null } as const;
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      this.setGrain(part, part.grain ? next[part.grain] : "length");
+    });
+    return btn;
+  }
+
+  private partMenu(ev: MouseEvent, part: PartRow): void {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const grain = (value: PartGrain | null, label: string) => ({
+      label: `${part.grain === value ? "✓ " : "   "}${label}`,
+      onClick: () => this.setGrain(part, value),
+    });
+    this.menu.show(ev.clientX, ev.clientY, [
+      ...(part.directed
+        ? ([
+            grain("length", t("parts.grainAlongLength")),
+            grain("width", t("parts.grainAlongWidth")),
+            grain(null, t("parts.grainNone")),
+            "sep",
+          ] as const)
+        : []),
+      { label: t("parts.engrave"), onClick: () => void engraveNames(this.doc, this.pushHistory) },
+    ]);
   }
 
   private folderNode(opts: {
