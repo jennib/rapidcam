@@ -328,6 +328,8 @@ export const fr: TranslationDictionary = {
     "nest-parts": "Imbriquer les pièces sur des panneaux…",
     "copy-cut-list": "Copier la liste de débit",
     "engrave-part-names": "Graver les noms des pièces",
+    "select-part": "Sélectionner cette pièce",
+    "cut-part": "Recouper cette pièce…",
     "trace-image": "Tracer le contour…",
     "linear-pattern": "Répétition linéaire…",
     "circular-pattern": "Répétition circulaire…",
@@ -3219,6 +3221,31 @@ export const fr: TranslationDictionary = {
     "labelsUpToDate": "Les noms gravés sont déjà à jour.",
     "labelNoRoom": "Pas la place de graver : {names}.",
     "labelNoLetters": "Les polices disponibles n'ont pas les lettres pour : {names}. Renommez-les ou ajoutez une police qui les a.",
+    "cutAgain": "Recouper cette pièce…",
+    "cutTitle": "Recouper une pièce : {name}",
+    "cutWhich": "Laquelle",
+    "cutWhichHint": "Des pièces de même nom peuvent être symétriques l'une de l'autre. Celle que vous choisissez est marquée sur le dessin.",
+    "cutNth": "{n} sur {count}",
+    "cutNthSheet": "{n} sur {count}, sur le panneau {sheet}",
+    "cutRoom": "Espace autour de la pièce ({unit})",
+    "cutRoomHint": "De la place pour que la coupe en fasse le tour.",
+    "cutPiece": "Il vous faut un morceau d'au moins {w} × {h} {unit} (X × Y), épais de {thickness} {unit}.",
+    "cutGrainX": "Le fil va de gauche à droite, le long de X.",
+    "cutGrainY": "Le fil va de l'avant vers l'arrière, le long de Y.",
+    "cutGrainAngle": "Le fil est à {angle}° de X.",
+    "cutZero": "Le zéro est sur ce morceau : X {x}, Y {y}.",
+    "cutNoToolpath": "Aucune trajectoire ne coupe encore cette pièce.",
+    "cutNoPairs": "Les pièces à deux faces et les incrustations ne peuvent pas encore être coupées seules.",
+    "cutBadRoom": "Saisissez l'espace autour de la pièce.",
+    "strandedHint": {
+      "one": "Une trajectoire qui l'utilise la coupe toujours là où elle est. Déplacez-la ou supprimez-la.",
+      "other": "Les trajectoires qui les utilisent les coupent toujours là où elles sont. Déplacez-les ou supprimez-les."
+    },
+    "strandedShow": "Montrer sur le dessin",
+    "stranded": {
+      "one": "{count} forme que vous avez ajoutée n'est plus sur sa pièce.",
+      "other": "{count} formes que vous avez ajoutées ne sont plus sur leur pièce."
+    },
     "colMaterial": "Matériau"
   },
   "generatorNotes": {

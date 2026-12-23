@@ -13,6 +13,7 @@ import {
   variantName,
   variantUrl,
 } from "../core/webFonts";
+import { addedTo, pickAdded } from "../generators/addedShapes";
 import { findGenerator } from "../generators/index";
 import { onLocaleChange, t, tPlural } from "../i18n";
 import { findBinding } from "../model/bindings";
@@ -288,6 +289,19 @@ export class PropertiesBar {
       const g = this.doc.groupOf(e.id);
       if (g) groupsInvolved.set(g.id, g);
       else looseSelected = true;
+    }
+    // A generated thing picked together with what was added to its parts is still
+    // that one thing: its Edit… button must not go away because it has a hole in it.
+    if (looseSelected || groupsInvolved.size > 1) {
+      for (const group of groupsInvolved.values()) {
+        if (!group.entityIds.every((id) => selectedIds.has(id))) continue;
+        const its = new Set([...group.entityIds, ...addedTo(this.doc, group)]);
+        if (its.size === group.entityIds.length || !selected.every((e) => its.has(e.id))) continue;
+        groupsInvolved.clear();
+        groupsInvolved.set(group.id, group);
+        looseSelected = false;
+        break;
+      }
     }
     let summarySection: HTMLElement | null = null;
     if (groupsInvolved.size === 1 && !looseSelected) {
@@ -2547,6 +2561,7 @@ export class PropertiesBar {
       selectBtn.title = t("properties.selectGroupAllTip");
       selectBtn.addEventListener("click", () => {
         for (const e of this.doc.entities) e.selected = group.entityIds.includes(e.id);
+        pickAdded(this.doc);
         this.doc.emitChange();
       });
       btnRow.appendChild(selectBtn);

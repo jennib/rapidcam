@@ -334,6 +334,8 @@ export const de: TranslationDictionary = {
     "nest-parts": "Teile auf Platten verschachteln…",
     "copy-cut-list": "Zuschnittliste kopieren",
     "engrave-part-names": "Teilenamen gravieren",
+    "select-part": "Dieses Teil auswählen",
+    "cut-part": "Dieses Teil noch einmal schneiden…",
     "trace-image": "Kontur nachzeichnen…",
     "linear-pattern": "Lineares Muster…",
     "circular-pattern": "Kreismuster…",
@@ -3226,6 +3228,31 @@ export const de: TranslationDictionary = {
     "labelsUpToDate": "Die gravierten Namen sind bereits aktuell.",
     "labelNoRoom": "Kein Platz zum Gravieren: {names}.",
     "labelNoLetters": "Die Schriften hier haben keine Buchstaben für: {names}. Benennen Sie sie um oder fügen Sie eine passende Schrift hinzu.",
+    "cutAgain": "Dieses Teil noch einmal schneiden…",
+    "cutTitle": "Ein Teil noch einmal schneiden: {name}",
+    "cutWhich": "Welches",
+    "cutWhichHint": "Teile mit gleichem Namen können spiegelbildlich sein. Das gewählte ist in der Zeichnung markiert.",
+    "cutNth": "{n} von {count}",
+    "cutNthSheet": "{n} von {count}, auf Platte {sheet}",
+    "cutRoom": "Platz um das Teil ({unit})",
+    "cutRoomHint": "Platz, damit der Schnitt außen herum passt.",
+    "cutPiece": "Sie brauchen ein Stück von mindestens {w} × {h} {unit} (X × Y), {thickness} {unit} dick.",
+    "cutGrainX": "Die Maserung läuft von links nach rechts, entlang X.",
+    "cutGrainY": "Die Maserung läuft von vorne nach hinten, entlang Y.",
+    "cutGrainAngle": "Die Maserung läuft im Winkel von {angle}° zu X.",
+    "cutZero": "Der Nullpunkt liegt auf diesem Stück: X {x}, Y {y}.",
+    "cutNoToolpath": "Noch kein Werkzeugweg schneidet dieses Teil.",
+    "cutNoPairs": "Zweiseitige Teile und Inlays lassen sich noch nicht einzeln schneiden.",
+    "cutBadRoom": "Geben Sie den Platz um das Teil ein.",
+    "strandedHint": {
+      "one": "Ein Werkzeugweg, der sie verwendet, schneidet sie weiterhin dort, wo sie jetzt liegt. Verschieben oder löschen Sie sie.",
+      "other": "Werkzeugwege, die sie verwenden, schneiden sie weiterhin dort, wo sie jetzt liegen. Verschieben oder löschen Sie sie."
+    },
+    "strandedShow": "In der Zeichnung zeigen",
+    "stranded": {
+      "one": "{count} von Ihnen hinzugefügte Form liegt nicht mehr auf ihrem Teil.",
+      "other": "{count} von Ihnen hinzugefügte Formen liegen nicht mehr auf ihrem Teil."
+    },
     "colMaterial": "Material"
   },
   "generatorNotes": {

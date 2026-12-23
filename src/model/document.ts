@@ -771,7 +771,7 @@ import {
 } from "./constraints";
 import { type Dimension, dimensionHitDistance } from "./dimensions";
 import { uniqueId } from "./ids";
-import { clonePatternDef, type PatternDef } from "./patterns";
+import { clonePatternDef, keepPatternTargets, type PatternDef } from "./patterns";
 import { cloneFingerJoint, type FingerJointDef } from "./fingerJoint";
 import { upgradeFeatureParams } from "./featureUpgrade";
 import { syncFingerJoints, type JointSyncProblem } from "./fingerJointSync";
@@ -1837,6 +1837,15 @@ export class CADDocument {
    */
   outgrownParts: string[][] = [];
   /**
+   * Transient, never saved: shapes someone added to a generated part that has
+   * just been rebuilt, and the outline each was on; null when that part is gone
+   * or could not be followed. After the next solve (which may move one, to meet
+   * a dimension) the app names those that are no longer on their part: they are
+   * still in their toolpaths, and would cut whatever lies there now
+   * (generators/addedShapes.ts).
+   */
+  addedToCheck: { id: string; on: string | null }[] = [];
+  /**
    * The material as a first-class {@link Stock} — a derived view. Size comes from
    * `stockRect` when set, else the whole `canvas`; thickness from `stockThickness`;
    * `cylinder` for a rotary rod (its unrolled surface is the canvas, so
@@ -2261,6 +2270,7 @@ export class CADDocument {
     // to machine refused it as multi-sheet.
     this.nestSheets = null;
     this.outgrownParts = [];
+    this.addedToCheck = [];
     this.blockDefinitions = [];
     this.editingBlockPath = [];
     // Document settings, back to a fresh document's. The New Project dialog
@@ -2331,7 +2341,11 @@ export class CADDocument {
     // surviving PatternDef objects in place (rather than replacing them) so a
     // reference held across a removal — e.g. during pattern regeneration — stays
     // live.
-    this.patterns = this.patterns.filter((p) => p.sourceIds.every((id) => ids.has(id)));
+    this.patterns = this.patterns.filter((p) => {
+      if (p.sourceIds.every((id) => ids.has(id))) return true;
+      keepPatternTargets(this.operations, p);
+      return false;
+    });
     // A joint whose SHAPE is gone goes with it, and its partner's edge is plain
     // again. (A shape that is still here but lost the EDGE keeps the joint, which
     // reports itself broken — it is never re-pointed at another edge.)
@@ -3070,6 +3084,7 @@ export class CADDocument {
     // Undo puts back a document from before the rebuild: nothing it reported
     // has happened there.
     this.outgrownParts = [];
+    this.addedToCheck = [];
     if (s.origin) this.origin = { ...s.origin };
     this.machineKind = s.machineKind ?? "mill";
     this.endPosition = s.endPosition ? { x: s.endPosition.x, y: s.endPosition.y } : null;

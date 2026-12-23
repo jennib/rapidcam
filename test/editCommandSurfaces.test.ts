@@ -55,6 +55,7 @@ function testContext(doc = new CADDocument({ width: 200, height: 200 })): Comman
     deleteSelection: () => {},
     fitView: () => {},
     fitSelection: () => {},
+    cutPart: () => {},
     previewSink: () => {},
   };
   return ctx;

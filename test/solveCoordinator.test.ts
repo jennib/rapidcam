@@ -29,6 +29,7 @@ function recordingSinks() {
     staleness: [] as { ids: Set<string>; count: number; blocked: number }[],
     detached: [] as number[],
     outgrown: [] as string[][][],
+    stranded: [] as string[][],
     renders: 0,
     historyPushes: 0,
   };
@@ -39,6 +40,7 @@ function recordingSinks() {
     publishPatternStaleness: (ids, count, blocked) => calls.staleness.push({ ids, count, blocked }),
     publishDetachedDimensions: (count) => calls.detached.push(count),
     partsOutgrown: (parts) => calls.outgrown.push(parts),
+    shapesStranded: (ids) => calls.stranded.push(ids),
     requestRender: () => {
       calls.renders++;
     },

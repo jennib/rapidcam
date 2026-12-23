@@ -46,6 +46,7 @@ import {
   onGeneratorReady,
   pluginGenerators,
 } from "./generators/index";
+import { picks } from "./generators/addedShapes";
 import { pluginManager, pluginUpdates } from "./plugins/index";
 import { pluginIdOf } from "./plugins/definition";
 import { commandTargets, findPluginCommand, pluginCommands } from "./plugins/selectionCommands";
@@ -110,7 +111,9 @@ import { AlignBar } from "./ui/alignBar";
 import { busyOff, busyOn } from "./ui/busy";
 import { CamBar } from "./ui/camBar";
 import { openRenestDialog } from "./ui/nestDialog";
-import { showRenestNotice } from "./ui/renestNotice";
+import type { PartInfo, PartRow } from "./cam/parts";
+import { openCutPartDialog } from "./ui/cutPartDialog";
+import { showRenestNotice, showStrandedNotice } from "./ui/renestNotice";
 import { crowdedParts } from "./cam/nest/outgrown";
 import type { DialogBox } from "./ui/camBar/dialog/dialogDom";
 import { CompareBar, type DiffToggleKey } from "./ui/compareBar";
@@ -415,6 +418,7 @@ export class App {
       pushHistory: this.project.pushHistory,
       onDeleteSelection: () => void this.deleteSelected(),
       onGroup: () => runCommand(command("make-block"), this.commandContext()),
+      onCutPart: (row) => this.openCutPart(row),
     });
     new ToolPalette(dom.palette, this.tools, () => this.designTree.toggle());
     const openMachineSettings = (): void =>
@@ -1461,6 +1465,15 @@ export class App {
     });
   }
 
+  private openCutPart(row: PartRow, part?: PartInfo): void {
+    openCutPartDialog({
+      doc: this.doc,
+      row,
+      part,
+      projectName: () => this.project.currentFileName,
+    });
+  }
+
   private commandContext(pointerWorld?: Vec2): CommandContext {
     return {
       doc: this.doc,
@@ -1476,6 +1489,7 @@ export class App {
       deleteSelection: () => void this.deleteSelected(),
       fitView: () => this.fitView(),
       fitSelection: () => this.fitSelection(),
+      cutPart: (row, part) => this.openCutPart(row, part),
       previewSink: this.generatorPreviewSink,
     };
   }
@@ -1501,6 +1515,13 @@ export class App {
         const crowded = crowdedParts(this.doc, parts);
         if (crowded.length > 0) showRenestNotice(this.doc, crowded, () => this.openRenest());
       },
+      shapesStranded: (ids) =>
+        showStrandedNotice(this.doc, ids, () => {
+          const its = new Set(ids);
+          for (const e of this.doc.entities) e.selected = its.has(e.id);
+          this.doc.emitChange();
+          this.fitSelection();
+        }),
       requestRender: () => this.requestRender(),
       pushHistory: () => this.project.pushHistory(),
     };
@@ -2563,7 +2584,7 @@ export class App {
         this.doc.clearSelection();
         const group = this.doc.selectionGroupOf(ent.id);
         if (group) {
-          for (const id of this.doc.selectionMemberIds(ent.id)) {
+          for (const id of picks(this.doc, ent.id)) {
             const ge = this.doc.entities.find((x) => x.id === id);
             if (ge) ge.selected = true;
           }

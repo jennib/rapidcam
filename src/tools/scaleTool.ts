@@ -12,6 +12,7 @@ import {
 } from "../core/transform";
 import { dist, type Vec2 } from "../core/vec2";
 import { t } from "../i18n";
+import { pickAdded, picks } from "../generators/addedShapes";
 import type { DocSnapshot } from "../model/document";
 import type { TransformBox, TransformHandle } from "../view/overlay";
 import { ICONS } from "./icons";
@@ -142,7 +143,7 @@ export class ScaleTool implements Tool {
     if (hitEntId) {
       const ent = ctx.doc.entities.find((x) => x.id === hitEntId)!;
       const group = ctx.doc.selectionGroupOf(ent.id);
-      const memberIds = ctx.doc.selectionMemberIds(ent.id);
+      const memberIds = picks(ctx.doc, ent.id);
 
       if (e.shiftKey) {
         if (group) {
@@ -261,6 +262,7 @@ export class ScaleTool implements Tool {
           }
         }
       }
+      pickAdded(ctx.doc);
     } else if (this.mode === "dragScale") {
       ctx.doc.emitChange();
     }

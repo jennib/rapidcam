@@ -17,6 +17,7 @@
  */
 
 import { track } from "../analytics";
+import { strandedShapes } from "../generators/addedShapes";
 import { regenerateStaleFeatures, regenerateStockPlacedFeatures } from "../generators/index";
 import { builtinContext, type CADDocument, docGeo } from "../model/document";
 import { detachedDimensions } from "../model/dimensions";
@@ -100,6 +101,12 @@ export interface SolveSinks {
    * whether they crowd anything and offers to nest again.
    */
   partsOutgrown(parts: string[][]): void;
+
+  /**
+   * Shapes added to a generated part that a rebuild left on nothing (see
+   * CADDocument.addedToCheck). Called once, after the solve that follows it.
+   */
+  shapesStranded(ids: string[]): void;
 
   requestRender(): void;
 
@@ -212,6 +219,11 @@ export class SolveCoordinator {
       const parts = this.doc.outgrownParts;
       this.doc.outgrownParts = [];
       this.sinks.partsOutgrown(parts);
+    }
+    if (!pins && this.doc.addedToCheck.length > 0) {
+      const ids = strandedShapes(this.doc, this.doc.addedToCheck);
+      this.doc.addedToCheck = [];
+      if (ids.length > 0) this.sinks.shapesStranded(ids);
     }
   }
 

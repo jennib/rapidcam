@@ -52,7 +52,7 @@ import { pointInPolygon, runsThrough } from "../../core/polygon";
 import { constraintEntityIds } from "../../model/constraints";
 import { builtinContext, type CADDocument, type GroupDef } from "../../model/document";
 import { patternStepKeys, patternTurns, turnPattern } from "../../model/patternEngine";
-import type { PatternDef } from "../../model/patterns";
+import { keepPatternTargets, type PatternDef } from "../../model/patterns";
 import type { Dimension } from "../../model/dimensions";
 import { CircleEntity, type Entity, type EntityId } from "../../model/entities";
 import { blockSubtreeEntityIds } from "../../model/blockTree";
@@ -630,6 +630,7 @@ export function applyNest(
   const patternPlans = new Map<string, { pat: PatternDef; keys: string[] }[]>();
   let removedPatterns = 0;
   const dissolve = (pat: PatternDef) => {
+    keepPatternTargets(doc.operations, pat);
     doc.patterns = doc.patterns.filter((p) => p.id !== pat.id);
     removedPatterns++;
   };

@@ -95,6 +95,7 @@ function ctxFor(doc: CADDocument): CommandContext {
     deleteSelection: () => {},
     fitView: () => {},
     fitSelection: () => {},
+    cutPart: () => {},
     previewSink: () => {},
   };
 }

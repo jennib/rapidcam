@@ -322,6 +322,8 @@ export const en = {
     "nest-parts": "Nest Parts on Sheets…",
     "copy-cut-list": "Copy Cut List",
     "engrave-part-names": "Engrave Part Names",
+    "select-part": "Select This Part",
+    "cut-part": "Cut This Part Again…",
     "trace-image": "Trace Outline…",
     "linear-pattern": "Linear Pattern…",
     "circular-pattern": "Circular Pattern…",
@@ -3213,6 +3215,31 @@ export const en = {
     "labelsUpToDate": "The engraved names are already up to date.",
     "labelNoRoom": "No room to engrave: {names}.",
     "labelNoLetters": "The fonts here have no letters for: {names}. Rename them, or add a font that does.",
+    "cutAgain": "Cut this part again…",
+    "cutTitle": "Cut one part again: {name}",
+    "cutWhich": "Which one",
+    "cutWhichHint": "Parts with the same name can be mirror images. The one you pick is marked on the drawing.",
+    "cutNth": "{n} of {count}",
+    "cutNthSheet": "{n} of {count}, on sheet {sheet}",
+    "cutRoom": "Space around the part ({unit})",
+    "cutRoomHint": "Room for the cut to go round it.",
+    "cutPiece": "You need a piece at least {w} × {h} {unit} (X × Y), {thickness} {unit} thick.",
+    "cutGrainX": "Its grain runs left to right, along X.",
+    "cutGrainY": "Its grain runs front to back, along Y.",
+    "cutGrainAngle": "Its grain runs at {angle}° from X.",
+    "cutZero": "Zero is on this piece: X {x}, Y {y}.",
+    "cutNoToolpath": "No toolpath cuts this part yet.",
+    "cutNoPairs": "Two-sided and inlay parts can't be cut on their own yet.",
+    "cutBadRoom": "Enter the space around the part.",
+    "strandedHint": {
+      "one": "A toolpath that uses it still cuts it where it is now. Move it or delete it.",
+      "other": "Any toolpath that uses them still cuts them where they are now. Move or delete them."
+    },
+    "strandedShow": "Show on drawing",
+    "stranded": {
+      "one": "{count} shape you added is no longer on its part.",
+      "other": "{count} shapes you added are no longer on their part."
+    },
     "colMaterial": "Material"
   },
   "generatorNotes": {

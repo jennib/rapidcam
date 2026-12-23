@@ -33,6 +33,19 @@ export const cors = {
 };
 
 export async function stubHub(page: Page, saved: { puts: unknown[] }): Promise<void> {
+  // A design list refused with a 401 makes the app renew its token, at the real
+  // sign-in server unless it is answered here: how long the row under test took
+  // to appear was then up to the network. The seeded token cannot be renewed.
+  await page.route("**/auth/v1/oauth/token", (route) =>
+    route.request().method() === "OPTIONS"
+      ? route.fulfill({ status: 204, headers: cors })
+      : route.fulfill({
+          status: 400,
+          headers: cors,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "invalid_grant" }),
+        }),
+  );
   await page.route(`${HUB}/api/**`, async (route) => {
     const req = route.request();
     const url = new URL(req.url());

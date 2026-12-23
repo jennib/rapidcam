@@ -37,28 +37,68 @@ export function showRenestNotice(
   openNest: () => void,
   why: "outgrown" | "inserted" = "outgrown",
 ): void {
-  document.querySelector(".renest-notice")?.remove();
+  const inserted = why === "inserted";
+  showNotice(doc, crowded.flat(), {
+    kind: "crowded-notice",
+    title: tPlural(inserted ? "nest.offStock" : "nest.outgrown", crowded.length),
+    hint: t(inserted ? "nest.offStockHint" : "nest.outgrownHint"),
+    action: t(inserted ? "nest.nestParts" : "nest.again"),
+    run: openNest,
+  });
+}
+
+/**
+ * Holes and cutouts someone added that a rebuild could not leave on their part:
+ * it came out smaller, or is gone (generators/addedShapes.ts).
+ */
+export function showStrandedNotice(
+  doc: CADDocument,
+  ids: readonly string[],
+  show: () => void,
+): void {
+  showNotice(doc, ids, {
+    kind: "stranded-notice",
+    title: tPlural("parts.stranded", ids.length),
+    hint: tPlural("parts.strandedHint", ids.length),
+    action: t("parts.strandedShow"),
+    run: show,
+  });
+}
+
+function showNotice(
+  doc: CADDocument,
+  ids: readonly string[],
+  say: { kind: string; title: string; hint: string; action: string; run: () => void },
+): void {
+  document.querySelector(`.${say.kind}`)?.remove();
+  // Both kinds can follow from one change, so they stack instead of covering each other.
+  let stack = document.querySelector(".renest-notices");
+  if (!stack) {
+    stack = document.createElement("div");
+    stack.className = "renest-notices";
+    document.body.appendChild(stack);
+  }
 
   const box = document.createElement("div");
-  box.className = "renest-notice";
+  box.className = `renest-notice ${say.kind}`;
   box.setAttribute("role", "status");
 
   const text = document.createElement("div");
   text.className = "renest-notice-text";
   const title = document.createElement("div");
-  title.textContent = tPlural(why === "inserted" ? "nest.offStock" : "nest.outgrown", crowded.length);
+  title.textContent = say.title;
   const hint = document.createElement("div");
   hint.className = "renest-notice-hint";
-  hint.textContent = t(why === "inserted" ? "nest.offStockHint" : "nest.outgrownHint");
+  hint.textContent = say.hint;
   text.append(title, hint);
 
-  const ids = crowded.flat();
   const was = footprint(doc, ids);
   let off: (() => void) | null = null;
   const close = () => {
     off?.();
     off = null;
     box.remove();
+    if (stack?.childElementCount === 0) stack.remove();
   };
   off = doc.onChange(() => {
     if (footprint(doc, ids) !== was) close();
@@ -67,10 +107,10 @@ export function showRenestNotice(
   const go = document.createElement("button");
   go.type = "button";
   go.className = "renest-notice-go";
-  go.textContent = t(why === "inserted" ? "nest.nestParts" : "nest.again");
+  go.textContent = say.action;
   go.addEventListener("click", () => {
     close();
-    openNest();
+    say.run();
   });
 
   const later = document.createElement("button");
@@ -80,5 +120,5 @@ export function showRenestNotice(
   later.addEventListener("click", close);
 
   box.append(text, go, later);
-  document.body.appendChild(box);
+  stack.appendChild(box);
 }
