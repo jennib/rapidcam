@@ -17,19 +17,31 @@ import { findGenerator } from "../generators/index";
 import { onLocaleChange, t, tPlural } from "../i18n";
 import { findBinding } from "../model/bindings";
 import { enterBlockEdit, finishBlockEdit } from "../model/blockLibrary";
-import { type Constraint, makeConstraint, type PointRef } from "../model/constraints";
-import { type Dimension, type DimensionType, makeDimension } from "../model/dimensions";
+import {
+  type Constraint,
+  constraintEntityIds,
+  lineRefEntityId,
+  makeConstraint,
+  type PointRef,
+} from "../model/constraints";
+import {
+  type Dimension,
+  dimensionMeasure,
+  type DimensionType,
+  makeDimension,
+} from "../model/dimensions";
 import {
   builtinContext,
   type CADDocument,
   type DocSnapshot,
   type GroupDef,
+  docGeo,
   ORIGIN_ENTITY_ID,
 } from "../model/document";
 import {
-  type ArcEntity,
+  ArcEntity,
   type BezierEntity,
-  type CircleEntity,
+  CircleEntity,
   CORNER_TYPES,
   type CornerType,
   type EllipseEntity,
@@ -99,6 +111,12 @@ const MIXED_CORNER_TYPE = "";
 /** Whether a host’s solve callback handed back a verdict rather than nothing. */
 function isSolveResult(v: unknown): v is SolveResult {
   return typeof v === "object" && v !== null && "converged" in v;
+}
+
+/** What stands in for "keep what was typed" while a sketch solves. Never saved. */
+interface Hold {
+  constraints?: Constraint[];
+  dimensions?: Dimension[];
 }
 
 export class PropertiesBar {
@@ -1007,11 +1025,23 @@ export class PropertiesBar {
       const lit = len.isLength ? len.read(raw) : /^-?\d*\.?\d+$/.test(raw) ? parseFloat(raw) : null;
       if (lit !== null) {
         // literal → clear binding + set value
-        this.applyEdit(() => {
+        const edit = () => {
           if (existing) this.doc.bindings = this.doc.bindings.filter((x) => x !== existing);
           applyLiteral(lit);
           onAfterCommit?.(lit, undefined);
-        });
+        };
+        if (scalarKey !== "r" || !this.isTied(entityId)) {
+          this.applyEdit(edit);
+          return;
+        }
+        const held = this.applyHeldEdit(
+          [{ edit, hold: () => this.holdRadius(entityId) }],
+          "sizeConflicts",
+        );
+        if (!held) {
+          reset();
+          this.flashInput(inp);
+        }
         return;
       }
       const ev = evalExpr(raw, varMap(this.doc.variables, builtinContext(this.doc)));
@@ -1193,14 +1223,38 @@ export class PropertiesBar {
         };
         // A visible dimension already says where the point goes, and its own
         // solve moves the geometry; only a bare coordinate needs the point held.
-        const hold = existing && !existing.hidden ? undefined : opts.holdPoint;
-        if (hold) {
-          if (!this.applyHeldPointEdit(hold, commitLiteral)) {
-            reset();
-            this.flashInput(inp);
-          }
-        } else {
-          this.applyEdit(commitLiteral);
+        const free = !existing || existing.hidden;
+        const id = byEntities?.[0] ?? points[0]?.entityId;
+        let held = true;
+        if (free && opts.holdPoint) held = this.applyHeldPointEdit(opts.holdPoint, commitLiteral);
+        else if (free && id && this.isTied(id)) {
+          const size = makeDimension(dimType, {
+            ...(byEntities ? { entities: byEntities } : { points }),
+            value: v,
+            offset: 0,
+            driving: true,
+            hidden: true,
+          });
+          held = this.applyHeldEdit(
+            [
+              // As on a loose shape, wherever the rest of the sketch lets it stand.
+              { edit: commitLiteral, reached: () => this.measures(size, v) },
+              // Where it does not, the solver takes the shape to the size from
+              // where it was, as it would for a dimension.
+              {
+                edit: () => {
+                  this.doc.dimensions = this.doc.dimensions.filter((x) => x.id !== existing?.id);
+                  if (dimType === "angle-x") this.turnMostOfTheWay(size);
+                },
+                hold: () => ({ dimensions: [size] }),
+              },
+            ],
+            "sizeConflicts",
+          );
+        } else this.applyEdit(commitLiteral);
+        if (!held) {
+          reset();
+          this.flashInput(inp);
         }
         return;
       }
@@ -1308,24 +1362,106 @@ export class PropertiesBar {
    * Returns false when the position was refused and the document is unchanged.
    */
   private applyHeldPointEdit(ref: PointRef, mutate: () => void): boolean {
-    const before = this.doc.snapshot();
-    mutate();
+    return this.applyHeldEdit(
+      [{ edit: mutate, hold: () => this.holdPoint(ref) }],
+      "positionConflicts",
+    );
+  }
+
+  /** Where `ref` is now, as a hold. */
+  private holdPoint(ref: PointRef): Hold {
     let at: { x: number; y: number } | null = null;
     try {
       at = this.doc.entities.find((e) => e.id === ref.entityId)?.getPoint(ref.key) ?? null;
     } catch {
       // A stale key reads nothing; there is no point to hold, so edit it plainly.
     }
-    const hold = at ? makeConstraint("fixedPoint", { points: [ref], params: [at.x, at.y] }) : null;
-    if (hold) this.doc.constraints.push(hold);
-    const res = this.solve();
-    if (hold) this.doc.constraints = this.doc.constraints.filter((c) => c !== hold);
+    return at
+      ? { constraints: [makeConstraint("fixedPoint", { points: [ref], params: [at.x, at.y] })] }
+      : {};
+  }
 
-    if (isSolveResult(res) && !solveConverged(res)) {
+  /** The radius a circle or arc has now, as a hold. */
+  private holdRadius(entityId: EntityId): Hold {
+    const e = this.doc.entities.find((x) => x.id === entityId);
+    if (!(e instanceof CircleEntity || e instanceof ArcEntity)) return {};
+    return {
+      dimensions: [
+        makeDimension("radius", { entities: [entityId], value: e.radius, offset: 0, driving: true }),
+      ],
+    };
+  }
+
+  /**
+   * Whether a constraint or a driving dimension has a say in this shape. Not
+   * inside a rigid block: the solver drops what is internal to one, a hold too.
+   */
+  private isTied(id: EntityId): boolean {
+    if (this.doc.groups.some((g) => g.rigid && g.entityIds.includes(id))) return false;
+    return (
+      this.doc.constraints.some((c) => constraintEntityIds(c).includes(id)) ||
+      this.doc.dimensions.some(
+        (d) =>
+          d.driving &&
+          (d.entities.map(lineRefEntityId).includes(id) || d.points.some((p) => p.entityId === id)),
+      )
+    );
+  }
+
+  /**
+   * Bring a sketch to within 30° of the direction `dim` asks for, in steps of no
+   * more than that. Asked for 200° in one solve, a slot met it with a cap turned
+   * inside out: each step of a solve is a straight line, and a turn is not.
+   */
+  private turnMostOfTheWay(dim: Dimension): void {
+    const from = dimensionMeasure(dim, docGeo(this.doc));
+    if (from === null) return;
+    const turn = ((((dim.value - from + 180) % 360) + 360) % 360) - 180;
+    const steps = Math.ceil(Math.abs(turn) / 30);
+    for (let k = 1; k < steps; k++) {
+      const part = { ...dim, value: from + (turn * k) / steps };
+      this.doc.dimensions.push(part);
+      this.solve();
+      this.doc.dimensions = this.doc.dimensions.filter((d) => d !== part);
+    }
+  }
+
+  /** Whether `dim` reads `value` off the sketch as it stands. */
+  private measures(dim: Dimension, value: number): boolean {
+    const now = dimensionMeasure(dim, docGeo(this.doc));
+    return now !== null && Math.abs(now - value) < 1e-3;
+  }
+
+  /**
+   * Make an edit and hold what was typed for the length of the solve, as
+   * {@link applyHeldPointEdit} says and for its reason: a slot's side typed to 40
+   * came out 47.4, halfway back to the caps it is joined to.
+   *
+   * `attempts` are tried in order, each on the document as it was; the first that
+   * solves, and gets where it was going, is kept. When none does, nothing changes
+   * and `refused` says so.
+   */
+  private applyHeldEdit(
+    attempts: { edit: () => void; hold?: () => Hold; reached?: () => boolean }[],
+    refused: "positionConflicts" | "sizeConflicts",
+  ): boolean {
+    const before = this.doc.snapshot();
+    const fits = attempts.some(({ edit, hold, reached }, i) => {
+      if (i > 0) this.doc.restore(before);
+      edit();
+      const { constraints = [], dimensions = [] } = hold?.() ?? {};
+      this.doc.constraints.push(...constraints);
+      this.doc.dimensions.push(...dimensions);
+      const res = this.solve();
+      this.doc.constraints = this.doc.constraints.filter((c) => !constraints.includes(c));
+      this.doc.dimensions = this.doc.dimensions.filter((d) => !dimensions.includes(d));
+      return (!isSolveResult(res) || solveConverged(res)) && (reached?.() ?? true);
+    });
+    if (!fits) {
       this.doc.restore(before);
       this.solve();
       this.doc.emitChange();
-      toast(t("properties.positionConflicts"));
+      toast(t(`properties.${refused}`));
       return false;
     }
     this.pushHistory(before);

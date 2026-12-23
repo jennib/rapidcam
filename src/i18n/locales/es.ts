@@ -507,6 +507,7 @@ export const es: TranslationDictionary = {
     "driveHint": "Clic para controlar esto con una variable o fórmula (ej. ancho/2)",
     "formulaInputTip": "Introduce un número o fórmula sobre variables (ej. ancho/2)",
     "positionConflicts": "Esa posición entra en conflicto con las restricciones que sujetan este punto, así que no se cambió nada",
+    "sizeConflicts": "Esa medida entra en conflicto con las restricciones o cotas de esta forma, así que no se cambió nada",
     "textLabel": "Texto",
     "alignLeft": "Izquierda",
     "alignCentre": "Centro",

@@ -215,7 +215,22 @@ export class SlotTool implements Tool {
     coin(arc2.id, "start", lineBot.id, "b"); // C2 bottom
 
     ctx.doc.addConstraint(makeConstraint("equal", { entities: [arc1.id, arc2.id] }));
-    ctx.doc.addConstraint(makeConstraint("parallel", { entities: [lineTop.id, lineBot.id] }));
+    // Each cap square to each side where they meet: half circles, and sides that
+    // stay parallel. Without it a size put on the slot bent it (model/slotUpgrade.ts).
+    const tangent = (line: LineEntity, key: string, arc: ArcEntity, end: string) =>
+      ctx.doc.addConstraint(
+        makeConstraint("tangent", {
+          entities: [line.id, arc.id],
+          points: [
+            { entityId: line.id, key },
+            { entityId: arc.id, key: end },
+          ],
+        }),
+      );
+    tangent(lineTop, "a", arc1, "start");
+    tangent(lineTop, "b", arc2, "end");
+    tangent(lineBot, "a", arc1, "end");
+    tangent(lineBot, "b", arc2, "start");
 
     // Snap centres to existing geometry
     const c1Snap = this.c1Snap;
