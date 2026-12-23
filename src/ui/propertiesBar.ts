@@ -3,7 +3,7 @@ import type { TextAlign } from "../core/fontManager";
 import { listFonts } from "../core/fontManager";
 import { regularPolygonPoints } from "../core/geom";
 import { getImageEntry } from "../core/imageManager";
-import { selectionBounds } from "../core/transform";
+import { applyRotate, selectionBounds } from "../core/transform";
 import { formatAngle, formatLength, parseAngle, parseLength } from "../core/units";
 import {
   addFontFromUrl,
@@ -47,7 +47,7 @@ import {
   type EllipseEntity,
   type Entity,
   type EntityId,
-  type LineEntity,
+  LineEntity,
   type PointEntity,
   type PolyBezierEntity,
   PolylineEntity,
@@ -118,6 +118,22 @@ interface Hold {
   constraints?: Constraint[];
   dimensions?: Dimension[];
 }
+
+/** One way to make an edit: what it changes, what it holds, and when it counts. */
+interface HeldAttempt {
+  edit: () => void;
+  hold?: () => Hold;
+  reached?: () => boolean;
+}
+
+/** Constraints that fix one shape's direction by another's. */
+const TIES_DIRECTION = new Set<Constraint["type"]>([
+  "parallel",
+  "perpendicular",
+  "tangent",
+  "collinear",
+  "angle",
+]);
 
 export class PropertiesBar {
   /** Font catalogue for the Style row — one fetch for the whole app, not per render. */
@@ -1236,19 +1252,22 @@ export class PropertiesBar {
             hidden: true,
           });
           held = this.applyHeldEdit(
-            [
-              // As on a loose shape, wherever the rest of the sketch lets it stand.
-              { edit: commitLiteral, reached: () => this.measures(size, v) },
-              // Where it does not, the solver takes the shape to the size from
-              // where it was, as it would for a dimension.
-              {
-                edit: () => {
-                  this.doc.dimensions = this.doc.dimensions.filter((x) => x.id !== existing?.id);
-                  if (dimType === "angle-x") this.turnMostOfTheWay(size);
-                },
-                hold: () => ({ dimensions: [size] }),
-              },
-            ],
+            dimType === "angle-x"
+              ? this.turnAttempts(id, size)
+              : [
+                  // As on a loose shape, wherever the rest of the sketch lets it stand.
+                  { edit: commitLiteral, reached: () => this.measures(size, v) },
+                  // Where it does not, the solver takes the shape to the size from
+                  // where it was, as it would for a dimension.
+                  {
+                    edit: () => {
+                      this.doc.dimensions = this.doc.dimensions.filter(
+                        (x) => x.id !== existing?.id,
+                      );
+                    },
+                    hold: () => ({ dimensions: [size] }),
+                  },
+                ],
             "sizeConflicts",
           );
         } else this.applyEdit(commitLiteral);
@@ -1409,21 +1428,74 @@ export class PropertiesBar {
   }
 
   /**
-   * Bring a sketch to within 30° of the direction `dim` asks for, in steps of no
-   * more than that. Asked for 200° in one solve, a slot met it with a cap turned
-   * inside out: each step of a solve is a straight line, and a turn is not.
+   * Ways to turn a line to the direction `angle` asks for, for
+   * {@link applyHeldEdit}. The line and every shape whose direction is tied to it
+   * are turned as one rigid piece, and what the solver then does is only to bring
+   * the rest of the sketch along.
+   *
+   * Left to the solver, a turn is paid for in size: each step of a solve is a
+   * straight line, so a slot asked for 200° arrived there twice as long.
    */
-  private turnMostOfTheWay(dim: Dimension): void {
-    const from = dimensionMeasure(dim, docGeo(this.doc));
-    if (from === null) return;
-    const turn = ((((dim.value - from + 180) % 360) + 360) % 360) - 180;
-    const steps = Math.ceil(Math.abs(turn) / 30);
-    for (let k = 1; k < steps; k++) {
-      const part = { ...dim, value: from + (turn * k) / steps };
-      this.doc.dimensions.push(part);
-      this.solve();
-      this.doc.dimensions = this.doc.dimensions.filter((d) => d !== part);
-    }
+  private turnAttempts(id: EntityId, angle: Dimension): HeldAttempt[] {
+    const ids = this.turnsWith(id);
+    const sizes = () =>
+      this.doc.entities.flatMap((e) => {
+        if (!ids.has(e.id)) return [];
+        if (e instanceof LineEntity) return [e.length];
+        return e instanceof ArcEntity || e instanceof CircleEntity ? [e.radius] : [];
+      });
+    const before = sizes();
+    const kept = () => sizes().every((v, i) => Math.abs(v - before[i]) < 1e-3);
+    const turnAbout = (end: "a" | "b") => () => {
+      const line = this.doc.entities.find((e) => e.id === id);
+      const from = dimensionMeasure(angle, docGeo(this.doc));
+      if (!(line instanceof LineEntity) || from === null) return;
+      this.doc.dimensions = this.doc.dimensions.filter(
+        (d) => !(d.hidden && d.type === "angle-x" && d.entities[0] === id),
+      );
+      const members = this.doc.entities.filter((e) => ids.has(e.id));
+      const { x, y } = line[end];
+      applyRotate(members, x, y, ((angle.value - from) * Math.PI) / 180, () => {});
+    };
+    const reached = () => this.pointsAlong(angle) && kept();
+    return [
+      // About A, as a loose line turns; about B where something else holds A off it.
+      { edit: turnAbout("a"), reached },
+      { edit: turnAbout("b"), reached },
+      // Tied to more than its own piece: the direction is held, the sizes give.
+      { edit: turnAbout("a"), hold: () => ({ dimensions: [angle] }) },
+    ];
+  }
+
+  /** The shapes that turn when `id` does: those tied to it by direction. */
+  private turnsWith(id: EntityId): Set<EntityId> {
+    const ties = [
+      ...this.doc.constraints
+        .filter((c) => TIES_DIRECTION.has(c.type))
+        .map((c) => constraintEntityIds(c)),
+      ...this.doc.dimensions
+        .filter((d) => d.driving && d.type === "angle")
+        .map((d) => d.entities.map(lineRefEntityId)),
+    ];
+    const turnable = new Set(
+      this.doc.entities
+        .filter(
+          (e) => e instanceof LineEntity || e instanceof ArcEntity || e instanceof CircleEntity,
+        )
+        .map((e) => e.id),
+    );
+    // A Set grows under its own iterator, so this walks what it finds.
+    const ids = new Set([id]);
+    for (const at of ids)
+      for (const tie of ties)
+        if (tie.includes(at)) for (const x of tie) if (turnable.has(x)) ids.add(x);
+    return ids;
+  }
+
+  /** Whether the line `angle` is about points the way it asks, whole turns aside. */
+  private pointsAlong(angle: Dimension): boolean {
+    const now = dimensionMeasure(angle, docGeo(this.doc));
+    return now !== null && 1 - Math.cos(((now - angle.value) * Math.PI) / 180) < 1e-10;
   }
 
   /** Whether `dim` reads `value` off the sketch as it stands. */
@@ -1442,7 +1514,7 @@ export class PropertiesBar {
    * and `refused` says so.
    */
   private applyHeldEdit(
-    attempts: { edit: () => void; hold?: () => Hold; reached?: () => boolean }[],
+    attempts: HeldAttempt[],
     refused: "positionConflicts" | "sizeConflicts",
   ): boolean {
     const before = this.doc.snapshot();
