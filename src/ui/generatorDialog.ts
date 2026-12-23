@@ -668,6 +668,8 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
       if (read === null) {
         flashInvalid(inp);
         inp.focus();
+        // The red outline is gone in a second and says nothing about why.
+        toast(t("generator.cantRead", { text: inp.value.trim(), label: paramLabel(gen.id, spec) }), 7000);
         return null;
       }
       params[spec.name] = read.mm;

@@ -1,15 +1,42 @@
 /**
  * Recursive descent expression evaluator for parametric dimension formulas.
  * Supports: + - * / ^ (right-assoc), unary -, parentheses, numeric literals, variable names.
- * Numbers are dimensionless (internal mm). Variable names must be valid JS identifiers.
+ * Bare numbers are dimensionless (internal mm); a number may carry a length unit, `3mm` or
+ * `1/4in`. Variable names must be valid JS identifiers.
  */
 
+import { parseLength } from "./units";
+
 export type VarMap = ReadonlyMap<string, number>;
+
+/** A number with a unit after it: `3mm`, `0.5 in`, `1/4"`, `3 1/4in`. Group 1 is what precedes it. */
+const WITH_UNIT =
+  /(^|[^\w.])((?:\d+\s+)?\d+\/\d+|\d+\.?\d*|\.\d+)\s*(millimet(?:er|re)s?|mm|inch(?:es)?|in|"|″|'')(?!\w)/gi;
+
+/**
+ * Turn each number that carries a unit into plain millimetres, which is what
+ * every bare number in a formula already is. A lone `3mm` was always understood
+ * and `200 - 3mm` was not, so the one place a unit is worth writing (an inch
+ * project, where `3` means 3 mm and does not say so) was the one place it was
+ * refused.
+ *
+ * The number goes with its fraction: `1/4"` is a quarter inch, as it is on its own.
+ */
+export function unitsToMM(expr: string): string {
+  return expr.replace(WITH_UNIT, (_all, before: string, num: string, unit: string) => {
+    const mm = parseLength(`${num}${unit}`, "mm");
+    // Never seen: the pattern only matches what parseLength reads. Left as typed,
+    // the parser refuses it; made into something else, it would cut wrong.
+    return mm === null ? _all : `${before}(${mm})`;
+  });
+}
+
+const clean = (expr: string) => unitsToMM(expr.trim().replace(/(\d+),(\d+)/g, "$1.$2"));
 
 /** Evaluate an expression string against a variable map. Returns null on any error. */
 export function evalExpr(expr: string, vars: VarMap): number | null {
   try {
-    const s = expr.trim().replace(/(\d+),(\d+)/g, "$1.$2");
+    const s = clean(expr);
     const p = new Parser(s, vars);
     const v = p.parseExpr();
     if (!p.done()) return null;
@@ -25,7 +52,7 @@ export function evalExpr(expr: string, vars: VarMap): number | null {
  */
 export function validateExpr(expr: string, vars: VarMap): string | null {
   try {
-    const s = expr.trim().replace(/(\d+),(\d+)/g, "$1.$2");
+    const s = clean(expr);
     const p = new Parser(s, vars);
     p.parseExpr();
     if (!p.done()) return "Unexpected characters after expression";

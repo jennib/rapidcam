@@ -1081,6 +1081,7 @@ export const en = {
     "exprValue": "= {value}",
     "fromProject": "= {value} (Project Settings)",
     "lostGeometry": "\"{name}\" lost its geometry — reassign or delete it.",
+    "cantRead": "Can't read \"{text}\" for {label}. Type a size, such as 200 or 8in, or a formula, such as stock * 2.",
     "toolNotInLibrary": "No tool in your library fits, so these toolpaths use a bit of the generator's size: {list}. Add a tool that fits to your library, or pick one in the toolpath.",
     "laserNoKerf": "No kerf width, so the beam's own width loosens every joint. Cut a test square, measure how much smaller than drawn it came out, and type that here.",
     "laserNoKerfToolpath": "The toolpath that cuts this has no kerf width, so the beam's own width loosens every joint. Set Kerf width in that toolpath.",
@@ -2707,20 +2708,20 @@ export const en = {
       "other": "{count} sheets"
     },
     "leftOver": {
-      "one": "{count} part is bigger than the sheet and was left where it was.",
-      "other": "{count} parts are bigger than the sheet and were left where they were."
+      "one": "{count} part is bigger than the sheet and was left off the sheets.",
+      "other": "{count} parts are bigger than the sheet and were left off the sheets."
     },
     "removedLinks": {
       "one": "Removed {count} constraint or dimension that tied parts together.",
       "other": "Removed {count} constraints and dimensions that tied parts together."
     },
     "leftOverGrain": {
-      "one": "{count} part fits the sheet only turned a quarter, which Keep grain direction forbids, so it was left where it was. Untick Keep grain direction to let it turn.",
-      "other": "{count} parts fit the sheet only turned a quarter, which Keep grain direction forbids, so they were left where they were. Untick Keep grain direction to let them turn."
+      "one": "{count} part fits the sheet only turned a quarter, which Keep grain direction forbids, so it was left off the sheets. Untick Keep grain direction and nest again to let it turn.",
+      "other": "{count} parts fit the sheet only turned a quarter, which Keep grain direction forbids, so they were left off the sheets. Untick Keep grain direction and nest again to let them turn."
     },
     "leftOverPattern": {
-      "one": "{count} part fits the sheet only turned a quarter, and a pattern on it (gap-spaced or hexagonal) can't turn with it, so it was left where it was.",
-      "other": "{count} parts fit the sheet only turned a quarter, and a pattern on them (gap-spaced or hexagonal) can't turn with them, so they were left where they were."
+      "one": "{count} part fits the sheet only turned a quarter, and a pattern on it (gap-spaced or hexagonal) can't turn with it, so it was left off the sheets.",
+      "other": "{count} parts fit the sheet only turned a quarter, and a pattern on them (gap-spaced or hexagonal) can't turn with them, so they were left off the sheets."
     },
     "removedPatterns": {
       "one": "{count} pattern could not move with its parts, so its copies are now plain shapes. Nothing was deleted.",
@@ -3678,6 +3679,14 @@ export const en = {
     "profile-outside-hole": {
       "one": "\"{name}\": {count} picked shape sits inside {names}. An outside profile cuts around it and leaves it as a loose plug, and the cutter machines away part of the {names} next to it. To cut it as a hole, use Profile (inside) in a toolpath of its own, apart from the outline.",
       "other": "\"{name}\": {count} picked shapes sit inside {names}. An outside profile cuts around each of them and leaves them as loose plugs, and the cutter machines away part of the {names} next to them. To cut them as holes, use Profile (inside) in a toolpath of their own, apart from the outline."
+    },
+    "outline-gap": {
+      "one": "\"{name}\": {count} outline looks closed but has a gap of {gap}mm in it. The cutter follows it as an open line, which has no inside or outside, so the cut can land inside the part. Drag one end onto the other to close the gap.",
+      "other": "\"{name}\": {count} outlines look closed but have gaps of up to {gap}mm in them. The cutter follows them as open lines, which have no inside or outside, so the cut can land inside the part. Drag one end onto the other to close the gap."
+    },
+    "outline-gap-skipped": {
+      "one": "\"{name}\": {count} outline looks closed but has a gap of {gap}mm in it. This toolpath only cuts closed shapes, so it is left out. Drag one end onto the other to close the gap.",
+      "other": "\"{name}\": {count} outlines look closed but have gaps of up to {gap}mm in them. This toolpath only cuts closed shapes, so they are left out. Drag one end onto the other to close the gap."
     },
     "profile-gap-nearly-shared": {
       "one": "\"{name}\": {count} pair of parts is {gaps} apart. That is more than the {cut}mm this cut needs but less than two cuts, so the cutter goes down the strip between them twice, overlapping itself, and each pass eats into the other part's tabs. Set the gap to {cut}mm: the parts then share one cut line and use less sheet.",

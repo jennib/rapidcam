@@ -465,15 +465,73 @@ export interface ApplyReport {
 const pointKey = (id: string, key: string) => `${id}\u0000${key}`;
 
 /**
- * Move the parts to their placements. Mutates `doc`; the caller owns history
- * and the solve. Does NOT touch the stock — see {@link setNestSheets}.
+ * Where the parts the nest could not place go: in a row above the sheets, turned
+ * no way, when they would otherwise be lying on one.
+ *
+ * Left where they were, they lay under the parts nested on top of them. Each
+ * sheet's program then cut them too, through its own parts, and nesting again
+ * (which the message suggests, without grain lock) read two overlapping outlines
+ * as one part and stacked them for good.
+ *
+ * A part already clear of every sheet has done no harm and stays put.
  */
-export function applyNest(
+function setAside(
   doc: CADDocument,
   scan: PartScan,
   placements: readonly NestPlacement[],
   layout: SheetLayout,
+): NestPlacement[] {
+  const placed = new Set(placements.map((pl) => pl.id));
+  const left = scan.parts.filter((p) => !placed.has(p.id));
+  if (left.length === 0 || placements.length === 0) return [];
+  const byId = new Map(doc.entities.map((e) => [e.id, e] as const));
+  const boundsOf = (ids: readonly EntityId[]) =>
+    boxOf(
+      ids.flatMap((id) => {
+        const b = byId.get(id)?.bounds();
+        return b ? [b.min, b.max] : [];
+      }),
+    );
+  const sheets = 1 + Math.max(...placements.map((pl) => pl.sheet));
+  const x1 = sheetOrigin(layout, sheets - 1).x + layout.sheetW;
+  const y1 = layout.origin.y + layout.sheetH;
+  const onSheet = (b: LoopInfo["box"]) =>
+    b.x0 < x1 && b.x1 > layout.origin.x && b.y0 < y1 && b.y1 > layout.origin.y;
+
+  const boxes = left.map((p) => ({ id: p.id, box: boundsOf(p.entityIds) }));
+  const staying = boxes.filter(({ box }) => !onSheet(box)).map(({ box }) => box);
+  // Clear of whatever else stays where it is, too.
+  for (const id of [...scan.loose, ...scan.sheetOutline]) staying.push(boundsOf([id]));
+  const y = Math.max(y1, ...staying.map((b) => b.y1).filter(Number.isFinite)) + layout.gap;
+  let x = layout.origin.x;
+  const out: NestPlacement[] = [];
+  for (const { id, box } of boxes) {
+    if (!onSheet(box)) continue;
+    // Relative to sheet 1's corner, as every placement is.
+    out.push({
+      id,
+      sheet: 0,
+      angle: 0,
+      x: x - box.x0 - layout.origin.x,
+      y: y - box.y0 - layout.origin.y,
+    });
+    x += box.x1 - box.x0 + layout.gap;
+  }
+  return out;
+}
+
+/**
+ * Move the parts to their placements, and any that got none off the sheets
+ * ({@link setAside}). Mutates `doc`; the caller owns history and the solve. Does
+ * NOT touch the stock — see {@link setNestSheets}.
+ */
+export function applyNest(
+  doc: CADDocument,
+  scan: PartScan,
+  nested: readonly NestPlacement[],
+  layout: SheetLayout,
 ): ApplyReport {
+  const placements = [...nested, ...setAside(doc, scan, nested, layout)];
   const partOf = partIndex(scan);
   const moving = new Set(placements.map((pl) => pl.id));
   /** The part every id belongs to, or null when ids span parts / reach outside a moving part. */

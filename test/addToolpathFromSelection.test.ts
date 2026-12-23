@@ -262,6 +262,28 @@ describe("what keeps the usual start", () => {
     expect(typeOf(openAddToolpath(doc))).toBe("profile-outside");
   });
 
+  test("an outline drawn as separate lines: Profile (outside), not on the line", () => {
+    const doc = new CADDocument({ width: 300, height: 200 }, "mm");
+    const c = [
+      { x: 40, y: 40 },
+      { x: 140, y: 40 },
+      { x: 140, y: 120 },
+      { x: 40, y: 120 },
+    ];
+    const sides = c.map((a, i) => doc.add(new LineEntity(a, c[(i + 1) % 4])));
+    select(...sides);
+    expect(typeOf(openAddToolpath(doc))).toBe("profile-outside");
+  });
+
+  test("lines that close nothing still start on the line", () => {
+    const doc = new CADDocument({ width: 300, height: 200 }, "mm");
+    select(
+      doc.add(new LineEntity({ x: 40, y: 40 }, { x: 140, y: 40 })),
+      doc.add(new LineEntity({ x: 140, y: 40 }, { x: 140, y: 120 })),
+    );
+    expect(typeOf(openAddToolpath(doc))).toBe("profile-on");
+  });
+
   test("nothing selected: Profile (outside)", () => {
     const { doc } = plateDoc();
     doc.add(new CircleEntity({ x: 50, y: 60 }, 2.5));
@@ -310,6 +332,23 @@ describe("selectionStart (the rule on its own)", () => {
     expect(selectionStart(doc, [inner], loadLibrary())).not.toBeNull(); // control: one level is a hole
     doc.add(new RectEntity({ x: 30, y: 30 }, { x: 120, y: 90 }));
     expect(selectionStart(doc, [inner], loadLibrary())).toBeNull();
+  });
+
+  test("a hole inside its counterbore circle is still a hole", () => {
+    const { doc, plate } = plateDoc();
+    const hole = doc.add(new CircleEntity({ x: 60, y: 60 }, 3.3));
+    const bore = doc.add(new CircleEntity({ x: 60, y: 60 }, 6));
+    expect(enclosingLoops(
+      collectClosedLoops(doc.entities).find((L) => L.ids.includes(hole.id))!,
+      collectClosedLoops(doc.entities),
+    )).toHaveLength(2); // control: the plate and the counterbore are both round it
+    expect(selectionStart(doc, [hole], loadLibrary())?.combo).toBe("profile-inside");
+    // Both at once is two depths: no single start is right.
+    expect(selectionStart(doc, [hole, bore], loadLibrary())).toBeNull();
+    // An off-centre circle is not a counterbore, it is a shape with a hole in it.
+    bore.center = { x: 61, y: 60 };
+    expect(selectionStart(doc, [hole], loadLibrary())).toBeNull();
+    expect(plate).toBeTruthy();
   });
 
   test("half a hole is not a hole: two of a square's four lines selected", () => {

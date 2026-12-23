@@ -1,5 +1,5 @@
 import type { CAMOperation } from "../cam/types";
-import { evalExpr, type VarMap } from "../core/expr";
+import { evalExpr, unitsToMM, type VarMap } from "../core/expr";
 import type { Unit } from "../core/units";
 import { parseLength } from "../core/units";
 import type { Dimension } from "./dimensions";
@@ -158,10 +158,12 @@ export function varMap(variables: Variable[], ctx?: number | StockContext): Map<
 function referencedVars(expr: string, names: Set<string>): string[] {
   const out: string[] = [];
   const re = /[a-zA-Z_][a-zA-Z0-9_]*/g;
-  let m = re.exec(expr);
+  // The `in` of `3in` is a unit, not the variable someone called `in`.
+  const text = unitsToMM(expr);
+  let m = re.exec(text);
   while (m !== null) {
     if (names.has(m[0])) out.push(m[0]);
-    m = re.exec(expr);
+    m = re.exec(text);
   }
   return out;
 }

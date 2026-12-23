@@ -1095,6 +1095,7 @@ export const es: TranslationDictionary = {
     "exprValue": "= {value}",
     "fromProject": "= {value} (Ajustes del proyecto)",
     "lostGeometry": "\"{name}\" perdió su geometría — vuelve a asignarla o elimínala.",
+    "cantRead": "No se entiende «{text}» en {label}. Escribe una medida, como 200 u 8in, o una fórmula, como stock * 2.",
     "toolNotInLibrary": "Ninguna herramienta de tu biblioteca encaja, así que estas trayectorias usan una fresa del tamaño del generador: {list}. Añade a tu biblioteca una herramienta que encaje o elige una en la trayectoria.",
     "laserNoKerf": "Sin anchura de corte, el propio ancho del haz afloja todas las uniones. Corta un cuadrado de prueba, mide cuánto más pequeño ha salido que lo dibujado y escribe ese valor aquí.",
     "laserNoKerfToolpath": "La trayectoria que corta esta pieza no tiene anchura de corte, así que el propio ancho del haz afloja todas las uniones. Indica la anchura de corte en esa trayectoria.",
@@ -2721,20 +2722,20 @@ export const es: TranslationDictionary = {
       "other": "{count} tableros"
     },
     "leftOver": {
-      "one": "{count} pieza es más grande que el tablero y se dejó donde estaba.",
-      "other": "{count} piezas son más grandes que el tablero y se dejaron donde estaban."
+      "one": "{count} pieza es más grande que el tablero y se dejó fuera de los tableros.",
+      "other": "{count} piezas son más grandes que el tablero y se dejaron fuera de los tableros."
     },
     "removedLinks": {
       "one": "Se quitó {count} restricción o cota que unía piezas entre sí.",
       "other": "Se quitaron {count} restricciones y cotas que unían piezas entre sí."
     },
     "leftOverGrain": {
-      "one": "{count} pieza solo cabe en el tablero girada 90°, y «Mantener la dirección de la veta» lo impide, así que se dejó donde estaba. Desmarca «Mantener la dirección de la veta» para que pueda girar.",
-      "other": "{count} piezas solo caben en el tablero giradas 90°, y «Mantener la dirección de la veta» lo impide, así que se dejaron donde estaban. Desmarca «Mantener la dirección de la veta» para que puedan girar."
+      "one": "{count} pieza solo cabe en el tablero girada 90°, y «Mantener la dirección de la veta» lo impide, así que se dejó fuera de los tableros. Desmarca «Mantener la dirección de la veta» y vuelve a anidar para que pueda girar.",
+      "other": "{count} piezas solo caben en el tablero giradas 90°, y «Mantener la dirección de la veta» lo impide, así que se dejaron fuera de los tableros. Desmarca «Mantener la dirección de la veta» y vuelve a anidar para que puedan girar."
     },
     "leftOverPattern": {
-      "one": "{count} pieza solo cabe en el tablero girada 90°, y un patrón que lleva (por separación o hexagonal) no puede girar con ella, así que se dejó donde estaba.",
-      "other": "{count} piezas solo caben en el tablero giradas 90°, y un patrón que llevan (por separación o hexagonal) no puede girar con ellas, así que se dejaron donde estaban."
+      "one": "{count} pieza solo cabe en el tablero girada 90°, y un patrón que lleva (por separación o hexagonal) no puede girar con ella, así que se dejó fuera de los tableros.",
+      "other": "{count} piezas solo caben en el tablero giradas 90°, y un patrón que llevan (por separación o hexagonal) no puede girar con ellas, así que se dejaron fuera de los tableros."
     },
     "removedPatterns": {
       "one": "{count} patrón no pudo moverse con sus piezas, así que sus copias son ahora formas sueltas. No se borró nada.",
@@ -3692,6 +3693,14 @@ export const es: TranslationDictionary = {
     "profile-outside-hole": {
       "one": "\"{name}\": {count} forma elegida está dentro de {names}. Un perfil exterior corta alrededor de ella y la deja como un tapón suelto, y la fresa mecaniza parte de {names} junto a ella. Para cortarla como agujero, usa Perfil (interior) en una trayectoria propia, aparte del contorno.",
       "other": "\"{name}\": {count} formas elegidas están dentro de {names}. Un perfil exterior corta alrededor de cada una y las deja como tapones sueltos, y la fresa mecaniza parte de {names} junto a ellas. Para cortarlas como agujeros, usa Perfil (interior) en una trayectoria propia, aparte del contorno."
+    },
+    "outline-gap": {
+      "one": "\"{name}\": {count} contorno parece cerrado pero tiene un hueco de {gap} mm. La fresa lo sigue como una línea abierta, que no tiene interior ni exterior, así que el corte puede caer dentro de la pieza. Arrastra un extremo sobre el otro para cerrar el hueco.",
+      "other": "\"{name}\": {count} contornos parecen cerrados pero tienen huecos de hasta {gap} mm. La fresa los sigue como líneas abiertas, que no tienen interior ni exterior, así que el corte puede caer dentro de la pieza. Arrastra un extremo sobre el otro para cerrar el hueco."
+    },
+    "outline-gap-skipped": {
+      "one": "\"{name}\": {count} contorno parece cerrado pero tiene un hueco de {gap} mm. Esta trayectoria solo corta formas cerradas, así que queda fuera. Arrastra un extremo sobre el otro para cerrar el hueco.",
+      "other": "\"{name}\": {count} contornos parecen cerrados pero tienen huecos de hasta {gap} mm. Esta trayectoria solo corta formas cerradas, así que quedan fuera. Arrastra un extremo sobre el otro para cerrar el hueco."
     },
     "profile-gap-nearly-shared": {
       "one": "«{name}»: {count} par de piezas está separado {gaps}. Es más de los {cut} mm que necesita este corte, pero menos que dos cortes: la fresa pasa dos veces por la franja entre ellas, solapándose, y cada pasada se come parte de las pestañas de la otra pieza. Ajuste la separación a {cut} mm: así las piezas comparten una sola línea de corte y usan menos tablero.",

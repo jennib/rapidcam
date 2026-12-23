@@ -8,7 +8,11 @@
  *
  * The rules are Suggest Toolpaths' own (`drawingSuggest.ts`), so the two cannot
  * disagree about what a hole is: a closed shape with exactly one outline around
- * it. A selection of nothing but holes starts as
+ * it. One case is added here: a hole in the middle of a counterbore has two
+ * outlines around it, the part's and the counterbore's own circle, and is a hole
+ * all the same. (Suggest Toolpaths still leaves that one to the user, because it
+ * would have to guess how deep the counterbore goes.) A selection of nothing but
+ * holes starts as
  *
  *  - **Drill**, when every hole is a circle of one size no bigger than
  *    {@link DRILL_MAX_MM} and the job or library has a drill of that size. The
@@ -23,7 +27,7 @@
  * drawing, and only the user knows which they meant.
  */
 
-import { collectClosedLoops } from "../../../cam/loops";
+import { collectClosedLoops, type RegionLoop } from "../../../cam/loops";
 import { offsetPolygons } from "../../../cam/offset";
 import { DRILL_TOLERANCE_MM, libraryInJob, pickLibraryTool } from "../../../cam/toolPick";
 import type { ToolDef } from "../../../cam/types";
@@ -31,12 +35,33 @@ import { DRILL_MAX_MM, enclosingLoops } from "../../../generators/drawingSuggest
 import type { CADDocument } from "../../../model/document";
 import { CircleEntity, type Entity } from "../../../model/entities";
 
+/** Two circles whose centres are this close are one hole's, mm. */
+const SAME_CENTRE_MM = 0.01;
+
 export interface SelectionStart {
   combo: "drill" | "profile-inside";
   /** For Drill: the job's or library's drill of the holes' size. */
   drill?: ToolDef;
   /** Whether a cutter of diameter `d` (mm) gets into every selected hole. */
   fits: (d: number) => boolean;
+}
+
+/**
+ * Whether `outer` is the counterbore or countersink circle of the round hole
+ * `hole`: a circle about the same centre. Not when it is selected too: the two
+ * go to different depths, so one toolpath cannot be right for both.
+ */
+function isCounterbore(
+  outer: RegionLoop,
+  hole: RegionLoop,
+  doc: CADDocument,
+  picked: ReadonlySet<string>,
+): boolean {
+  if (outer.ids.length !== 1 || hole.ids.length !== 1 || picked.has(outer.ids[0])) return false;
+  const a = doc.entities.find((e) => e.id === outer.ids[0]);
+  const b = doc.entities.find((e) => e.id === hole.ids[0]);
+  if (!(a instanceof CircleEntity) || !(b instanceof CircleEntity)) return false;
+  return Math.hypot(a.center.x - b.center.x, a.center.y - b.center.y) < SAME_CENTRE_MM;
 }
 
 export function selectionStart(
@@ -59,7 +84,7 @@ export function selectionStart(
   if (chosen.some((L) => L.ids.some((id) => !picked.has(id)))) return null;
 
   for (const L of chosen) {
-    const around = enclosingLoops(L, loops);
+    const around = enclosingLoops(L, loops).filter((M) => !isCounterbore(M, L, doc, picked));
     if (around.length !== 1 || around[0].sub !== undefined) return null;
   }
 

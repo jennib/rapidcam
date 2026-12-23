@@ -62,6 +62,7 @@ import type { TransformBox, TransformHandle } from "../view/overlay";
 import type { Viewport } from "../view/viewport";
 import { ICONS } from "./icons";
 import { constraintsForSnap } from "./lineTool";
+import { TOOL_SHORTCUTS } from "./shortcuts";
 import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
 const CONSTRAINT_KEYS: Record<string, ConstraintType> = {
@@ -1131,10 +1132,21 @@ export class SelectTool implements Tool {
     if (!hasSelection) return;
     const type = CONSTRAINT_KEYS[e.key.toLowerCase()];
     if (!type) return;
+    const result = buildConstraintsFor(type, ctx.doc);
+    if (!result.ok) {
+      // The selection can't take this constraint, so the key means what it means
+      // with nothing selected: C is Circle, P is Polyline. Shapes stay selected
+      // after a pattern or a trace, which is exactly when the next shape is
+      // wanted, and the key used to do nothing at all. A letter with no tool
+      // behind it (or with Select's own, already active) says why instead.
+      const tool = TOOL_SHORTCUTS[e.key.toLowerCase()];
+      if (tool && tool !== this.id) return;
+      e.preventDefault();
+      ctx.notify(result.error);
+      return;
+    }
     // Consume the key so app.ts doesn't switch tools (e.g. v→select, p→polyline, c→circle).
     e.preventDefault();
-    const result = buildConstraintsFor(type, ctx.doc);
-    if (!result.ok) return;
     ctx.pushHistory();
     for (const c of result.constraints) ctx.doc.addConstraint(c);
     ctx.doc.clearSelection();

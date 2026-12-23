@@ -69,6 +69,7 @@ import { importDxf } from "./dxfImport";
 import {
   type DxfDiagnostic,
   diagnoseImportedEntities,
+  joinImportedCorners,
   repairImportedEntities,
   summarizeDiagnostics,
   summarizeRepairs,
@@ -1552,6 +1553,11 @@ export class ProjectManager {
       }
     }
 
+    // Hold the outlines together: a dimension on one line must take its
+    // neighbours along, not open the corner.
+    this.doc.constraints.push(...joinImportedCorners(survivors));
+    this.doc.emitChange();
+
     // Group the surviving imported geometry so it moves as one unit.
     if (survivors.length >= 2) {
       this.doc.groups.push({
@@ -1655,6 +1661,8 @@ export class ProjectManager {
       e.selected = true;
       this.doc.entities.push(e);
     }
+    // As for a DXF: a path with an arc in it arrives in pieces.
+    this.doc.constraints.push(...joinImportedCorners(entities));
 
     if (entities.length >= 2) {
       const group = {

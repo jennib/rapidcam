@@ -1087,6 +1087,7 @@ export const fr: TranslationDictionary = {
     "exprValue": "= {value}",
     "fromProject": "= {value} (Paramètres du projet)",
     "lostGeometry": "« {name} » a perdu sa géométrie — réassignez-la ou supprimez-la.",
+    "cantRead": "« {text} » n'est pas lisible pour {label}. Saisissez une dimension, comme 200 ou 8in, ou une formule, comme stock * 2.",
     "toolNotInLibrary": "Aucun outil de votre bibliothèque ne convient, donc ces parcours utilisent une fraise à la taille du générateur : {list}. Ajoutez un outil qui convient à votre bibliothèque, ou choisissez-en un dans le parcours.",
     "laserNoKerf": "Sans largeur de saignée, la largeur du faisceau donne du jeu à chaque assemblage. Découpez un carré d'essai, mesurez de combien il est plus petit que le dessin et saisissez cette valeur ici.",
     "laserNoKerfToolpath": "Le parcours qui découpe cette pièce n'a pas de largeur de saignée : la largeur du faisceau donne donc du jeu à chaque assemblage. Réglez la largeur de saignée dans ce parcours.",
@@ -2713,20 +2714,20 @@ export const fr: TranslationDictionary = {
       "other": "{count} panneaux"
     },
     "leftOver": {
-      "one": "{count} pièce est plus grande que le panneau et a été laissée en place.",
-      "other": "{count} pièces sont plus grandes que le panneau et ont été laissées en place."
+      "one": "{count} pièce est plus grande que le panneau et a été laissée hors des panneaux.",
+      "other": "{count} pièces sont plus grandes que le panneau et ont été laissées hors des panneaux."
     },
     "removedLinks": {
       "one": "{count} contrainte ou cote reliant des pièces entre elles a été supprimée.",
       "other": "{count} contraintes et cotes reliant des pièces entre elles ont été supprimées."
     },
     "leftOverGrain": {
-      "one": "{count} pièce ne tient sur le panneau que tournée de 90°, ce que « Conserver le sens du fil » interdit : elle a été laissée en place. Décochez « Conserver le sens du fil » pour qu'elle puisse tourner.",
-      "other": "{count} pièces ne tiennent sur le panneau que tournées de 90°, ce que « Conserver le sens du fil » interdit : elles ont été laissées en place. Décochez « Conserver le sens du fil » pour qu'elles puissent tourner."
+      "one": "{count} pièce ne tient sur le panneau que tournée de 90°, ce que « Conserver le sens du fil » interdit : elle a été laissée hors des panneaux. Décochez « Conserver le sens du fil » et relancez l'imbrication pour qu'elle puisse tourner.",
+      "other": "{count} pièces ne tiennent sur le panneau que tournées de 90°, ce que « Conserver le sens du fil » interdit : elles ont été laissées hors des panneaux. Décochez « Conserver le sens du fil » et relancez l'imbrication pour qu'elles puissent tourner."
     },
     "leftOverPattern": {
-      "one": "{count} pièce ne tient sur le panneau que tournée de 90°, et un motif qu'elle porte (espacé par écart ou hexagonal) ne peut pas tourner avec elle : elle a été laissée en place.",
-      "other": "{count} pièces ne tiennent sur le panneau que tournées de 90°, et un motif qu'elles portent (espacé par écart ou hexagonal) ne peut pas tourner avec elles : elles ont été laissées en place."
+      "one": "{count} pièce ne tient sur le panneau que tournée de 90°, et un motif qu'elle porte (espacé par écart ou hexagonal) ne peut pas tourner avec elle : elle a été laissée hors des panneaux.",
+      "other": "{count} pièces ne tiennent sur le panneau que tournées de 90°, et un motif qu'elles portent (espacé par écart ou hexagonal) ne peut pas tourner avec elles : elles ont été laissées hors des panneaux."
     },
     "removedPatterns": {
       "one": "{count} motif n'a pas pu suivre ses pièces : ses copies sont désormais des formes simples. Rien n'a été supprimé.",
@@ -3684,6 +3685,14 @@ export const fr: TranslationDictionary = {
     "profile-outside-hole": {
       "one": "« {name} » : {count} forme choisie se trouve à l'intérieur de {names}. Un contour extérieur passe autour d'elle et la laisse comme un bouchon libre, et la fraise usine une partie de {names} à côté. Pour la couper comme un trou, utilisez Contour (intérieur) dans une trajectoire à part, séparée du contour extérieur.",
       "other": "« {name} » : {count} formes choisies se trouvent à l'intérieur de {names}. Un contour extérieur passe autour de chacune et les laisse comme des bouchons libres, et la fraise usine une partie de {names} à côté. Pour les couper comme des trous, utilisez Contour (intérieur) dans une trajectoire à part, séparée du contour extérieur."
+    },
+    "outline-gap": {
+      "one": "« {name} » : {count} contour semble fermé mais présente un écart de {gap} mm. La fraise le suit comme une ligne ouverte, qui n'a ni intérieur ni extérieur, donc la coupe peut tomber à l'intérieur de la pièce. Faites glisser une extrémité sur l'autre pour fermer l'écart.",
+      "other": "« {name} » : {count} contours semblent fermés mais présentent des écarts allant jusqu'à {gap} mm. La fraise les suit comme des lignes ouvertes, qui n'ont ni intérieur ni extérieur, donc la coupe peut tomber à l'intérieur de la pièce. Faites glisser une extrémité sur l'autre pour fermer l'écart."
+    },
+    "outline-gap-skipped": {
+      "one": "« {name} » : {count} contour semble fermé mais présente un écart de {gap} mm. Ce parcours ne coupe que des formes fermées, il est donc laissé de côté. Faites glisser une extrémité sur l'autre pour fermer l'écart.",
+      "other": "« {name} » : {count} contours semblent fermés mais présentent des écarts allant jusqu'à {gap} mm. Ce parcours ne coupe que des formes fermées, ils sont donc laissés de côté. Faites glisser une extrémité sur l'autre pour fermer l'écart."
     },
     "profile-gap-nearly-shared": {
       "one": "« {name} » : {count} paire de pièces est espacée de {gaps}. C'est plus que les {cut} mm nécessaires à cette coupe, mais moins que deux coupes : la fraise passe deux fois dans la bande entre elles, en se chevauchant, et chaque passage entame les attaches de l'autre pièce. Réglez l'écart à {cut} mm : les pièces partagent alors une seule ligne de coupe et utilisent moins de panneau.",
