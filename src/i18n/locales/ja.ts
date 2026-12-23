@@ -2305,7 +2305,8 @@ export const ja: TranslationDictionary = {
     "selectToDelete": "削除するものを選んでください",
     "selectToJoin": "結合する線、円弧、曲線を 2 つ以上選んでください。",
     "selectToExplode": "分解するものを選んでください。",
-    "selectToReverse": "反転する線、円弧、曲線、ポリラインを選んでください。",
+    "selectToReverse": "反転する線、曲線、ポリラインを選んでください。",
+    "reversedNotArcs": "{done}。円弧は常に反時計回りなので、そのまま残しました。",
     "reversed": {
       "other": "{count} 個のオブジェクトを反転しました"
     },
@@ -3352,7 +3353,8 @@ export const ja: TranslationDictionary = {
     "rectStart": "二隅をクリック、またはドラッグ（Alt = 中心から、Ctrl = スナップなし）。",
     "rectSecond": "対角の隅をクリック、またはドラッグ（Alt = 中心合わせ、Ctrl = スナップなし）。",
     "rectZero": "角が一点にスナップされました — 拡大するか、スナップを切り替えてください。",
-    "reverseSelect": "反転する線、円弧、曲線、ポリラインを選んでください。",
+    "reverseSelect": "反転する線、曲線、ポリラインを選んでください。",
+    "reverseArc": "円弧は常に反時計回りなので、反転できません。",
     "splineFirst": "曲線が通るべき点をクリックするか、正確な X/Y を入力してください",
     "splineNext": "次の点をクリック · Enter で完了 · 最初の点をクリックで閉じる",
     "trimmedPolyline": "トリムしました — 曲線はポリラインになりました。",

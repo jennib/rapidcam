@@ -257,6 +257,14 @@ describe("a slot saved before this", () => {
 });
 
 describe("Reverse on a joined line", () => {
+  it("a whole slot: its sides turn round, its caps are left, and it stays a slot", () => {
+    const doc = slot(28);
+    for (const e of [...parts(doc).sides, ...parts(doc).caps]) e.selected = true;
+    expect(reverseSelected(doc)).toMatchObject({ reversed: 2, arcsLeft: 2 });
+    expect(solve(doc).converged).toBe(true);
+    expectSlot(doc, 50, 6, 28 - 180);
+  });
+
   it("keeps the outline in one piece", () => {
     const doc = slot(28);
     const side = parts(doc).sides[0];

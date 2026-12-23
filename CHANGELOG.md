@@ -37,6 +37,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **C, P, E and H work again with shapes selected.** If the selected shapes can't take the constraint, the key switches to its tool. V and K say what they need.
 
+- **Reverse no longer changes an arc's shape.** Reversing a quarter circle turned it into the other three quarters. Arcs always run counter-clockwise, so Reverse now leaves them as they are and says so, and still reverses everything else you selected.
+
 - **Units inside a formula.** `200 - 3mm` and `w - 1/4in` now work. When an Insert dialog can't read a value, it says which one.
 
 - **A tab at the very start of a profile lap was drilled through.** When the point where a lap starts and ends fell inside a tab, every pass below the tab's top plunged to full depth there (or dropped to it at the end of the lap), leaving a cutter-sized hole through that tab. It takes a lap that starts inside a tab, which wide, overlapping tabs do. None of the bundled examples hit it: their programs are unchanged. A lap that starts or ends on a tab now goes in and comes out at the tab's top.

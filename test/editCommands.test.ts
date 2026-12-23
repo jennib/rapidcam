@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { rotateBlock } from "../src/core/transform";
 import { validateBlockTree } from "../src/model/blockTree";
 import { CADDocument } from "../src/model/document";
-import { LineEntity } from "../src/model/entities";
+import { ArcEntity, LineEntity } from "../src/model/entities";
 import { Clipboard } from "../src/shell/clipboard";
 import {
   CONTEXT_MENU_LAYOUT,
@@ -532,5 +532,32 @@ describe("labels", () => {
 
     doc.selected[0].isConstruction = true;
     expect(labelFor(command("toggle-construction"), ctx)).toBe("Make Normal");
+  });
+});
+
+describe("Reverse says why an arc did not turn round", () => {
+  const messages = (withLine: boolean): string[] => {
+    const doc = docWithSelection(withLine ? 1 : 0);
+    doc.add(new ArcEntity({ x: 50, y: 50 }, 20, 0, Math.PI / 2)).selected = true;
+    const said: string[] = [];
+    const ctx = ctxFor(doc, { flash: (m) => said.push(m) });
+    const reverse = command("reverse");
+    // Hidden or greyed, the row could never explain itself.
+    expect(reverse.visible?.(ctx)).toBe(true);
+    expect(reverse.enabled?.(ctx)).toBe(true);
+    runCommand(reverse, ctx);
+    return said;
+  };
+
+  test("an arc on its own", () => {
+    expect(messages(false)).toEqual([
+      "Arcs always run counter-clockwise, so they can't be reversed.",
+    ]);
+  });
+
+  test("an arc selected with a line", () => {
+    expect(messages(true)).toEqual([
+      "Reversed 1 object. Arcs always run counter-clockwise, so they were left as they are.",
+    ]);
   });
 });

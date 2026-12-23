@@ -2364,7 +2364,8 @@ export const de: TranslationDictionary = {
     "selectToDelete": "Wählen Sie etwas zum Löschen aus",
     "selectToJoin": "Wählen Sie zwei oder mehr Linien, Bögen oder Kurven zum Verbinden aus.",
     "selectToExplode": "Wählen Sie etwas zum Auflösen aus.",
-    "selectToReverse": "Wählen Sie eine Linie, einen Bogen, eine Kurve oder eine Polylinie zum Umkehren aus.",
+    "selectToReverse": "Wählen Sie eine Linie, eine Kurve oder eine Polylinie zum Umkehren aus.",
+    "reversedNotArcs": "{done}. Bögen verlaufen immer gegen den Uhrzeigersinn und bleiben unverändert.",
     "reversed": {
       "one": "{count} Objekt umgekehrt",
       "other": "{count} Objekte umgekehrt"
@@ -3433,7 +3434,8 @@ export const de: TranslationDictionary = {
     "rectStart": "Zwei Ecken anklicken oder ziehen (Alt = vom Mittelpunkt aus, Strg = ohne Fang).",
     "rectSecond": "Die gegenüberliegende Ecke anklicken oder ziehen (Alt = zentriert, Strg = ohne Fang).",
     "rectZero": "Ecken zusammengerastet — hineinzoomen oder den Fang umschalten.",
-    "reverseSelect": "Wählen Sie eine Linie, einen Bogen, eine Kurve oder eine Polylinie zum Umkehren aus.",
+    "reverseSelect": "Wählen Sie eine Linie, eine Kurve oder eine Polylinie zum Umkehren aus.",
+    "reverseArc": "Bögen verlaufen immer gegen den Uhrzeigersinn und können nicht umgekehrt werden.",
     "splineFirst": "Die Punkte anklicken, durch die die Kurve verlaufen muss, oder einen exakten X/Y-Wert eingeben",
     "splineNext": "Den nächsten Punkt anklicken · Enter beendet · zum Schließen auf den ersten Punkt klicken",
     "trimmedPolyline": "Gestutzt — die Kurve ist jetzt eine Polylinie.",
