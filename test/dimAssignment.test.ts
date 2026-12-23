@@ -91,6 +91,40 @@ describe("parseDimAssignment", () => {
   });
 });
 
+describe("a zero right after the decimal point", () => {
+  test("name=value keeps it", () => {
+    expect(parseDimAssignment("length=3.05", "mm", vars)).toMatchObject({
+      expr: "3.05",
+      value: 3.05,
+    });
+  });
+
+  for (const how of ["Enter", "clicking away"]) {
+    test(`the canvas editor keeps it, on ${how}`, () => {
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      const values: number[] = [];
+      new DimEditor().open({
+        dim: makeDimension("distance", { value: 25.05, offset: 10 }),
+        container: host,
+        screenPos: { x: 0, y: 0 },
+        displayUnit: "mm",
+        vars,
+        onCommit: (v) => {
+          values.push(v);
+          return true;
+        },
+      });
+      // Nothing typed: the editor opens on 25.05 and must hand back 25.05.
+      const input = host.querySelector("input.dim-edit") as HTMLInputElement;
+      input.dispatchEvent(
+        how === "Enter" ? new KeyboardEvent("keydown", { key: "Enter" }) : new Event("blur"),
+      );
+      expect(values).toEqual([25.05]);
+    });
+  }
+});
+
 describe("DimEditor with name=value", () => {
   let container: HTMLElement;
   let errors: string[];

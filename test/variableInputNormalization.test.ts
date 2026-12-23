@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseLength } from "../src/core/units";
+import { parseLength, tidyNumbers } from "../src/core/units";
 import { evalExpr } from "../src/core/expr";
 
 describe("Variable and length input normalization", () => {
@@ -16,17 +16,19 @@ describe("Variable and length input normalization", () => {
   });
 
   it("normalizes leading zeroes and commas", () => {
-    const normalizeExpr = (val: string): string => {
-      let s = val.trim();
-      s = s.replace(/(\d+),(\d+)/g, "$1.$2");
-      s = s.replace(/\b0+(?=[1-9])/g, "");
-      return s;
-    };
+    expect(tidyNumbers("0922,5")).toBe("922.5");
+    expect(tidyNumbers("0922.5")).toBe("922.5");
+    expect(tidyNumbers("922,5")).toBe("922.5");
+    expect(tidyNumbers("050")).toBe("50");
+    expect(tidyNumbers("-007")).toBe("-7");
+    expect(tidyNumbers("w*010 + 05")).toBe("w*10 + 5");
+  });
 
-    expect(normalizeExpr("0922,5")).toBe("922.5");
-    expect(normalizeExpr("0922.5")).toBe("922.5");
-    expect(normalizeExpr("922,5")).toBe("922.5");
-    expect(normalizeExpr("050")).toBe("50");
-    expect(normalizeExpr("0.5")).toBe("0.5");
+  it("keeps a zero that is part of the number", () => {
+    // 3.05 became 3.5: a word boundary also sits between the point and the zero.
+    for (const s of ["0.5", "3.05", "10.005", "0.05", ".05", "100", "w * 1.05", "w_01", "0"])
+      expect(tidyNumbers(s)).toBe(s);
+    expect(tidyNumbers("3,05")).toBe("3.05");
+    expect(tidyNumbers("03.05")).toBe("3.05");
   });
 });

@@ -4,7 +4,7 @@ import { listFonts } from "../core/fontManager";
 import { regularPolygonPoints } from "../core/geom";
 import { getImageEntry } from "../core/imageManager";
 import { applyRotate, selectionBounds } from "../core/transform";
-import { formatAngle, formatLength, parseAngle, parseLength } from "../core/units";
+import { formatLength, parseLength } from "../core/units";
 import {
   addFontFromUrl,
   type FontCatalogue,
@@ -26,6 +26,7 @@ import {
 } from "../model/constraints";
 import {
   type Dimension,
+  dimensionAccepts,
   dimensionMeasure,
   type DimensionType,
   makeDimension,
@@ -63,6 +64,7 @@ import { type SolveResult, solveConverged } from "../solver/solver";
 import type { PreviewShape } from "../view/overlay";
 import { ContextMenu, type ContextMenuEntry } from "./contextMenu";
 import { type NewDimVariable, parseDimAssignment } from "./dimAssignment";
+import { formatDimensionValue, parseDimensionValue } from "./dimensionValue";
 import { dimLabel } from "./dimensionLabels";
 import { openGeneratorDialog } from "./generatorDialog";
 import { featureGeneratorName } from "./generatorLabels";
@@ -603,9 +605,7 @@ export class PropertiesBar {
     inp.value =
       !isAngle && dim.expr
         ? dim.expr
-        : isAngle
-          ? formatAngle(dim.value)
-          : formatLength(dim.value, this.doc.displayUnit);
+        : formatDimensionValue(dim.type, dim.value, this.doc.displayUnit);
     // Flag a driving dimension whose formula no longer evaluates (a deleted variable) —
     // it silently keeps its last value otherwise, which would post a wrong toolpath.
     const broken =
@@ -637,6 +637,7 @@ export class PropertiesBar {
             raw,
             this.doc.displayUnit,
             varMap(this.doc.variables, builtinContext(this.doc)),
+            dim.type,
           );
       if (assignment) {
         if (!assignment.ok) {
@@ -647,21 +648,13 @@ export class PropertiesBar {
         if (!this.commitDimValue(dim, value, name, { name, expr })) this.flashInput(inp);
         return;
       }
-      let v: number | null = null;
+      let v = parseDimensionValue(dim.type, raw, this.doc.displayUnit);
       let expr: string | undefined;
-      if (isAngle) {
-        v = parseAngle(raw);
-      } else {
-        v = parseLength(raw, this.doc.displayUnit);
-        if (v === null) {
-          const ev = evalExpr(raw, varMap(this.doc.variables, builtinContext(this.doc)));
-          if (ev !== null) {
-            v = ev;
-            expr = raw;
-          }
-        }
+      if (v === null && !isAngle) {
+        v = evalExpr(raw, varMap(this.doc.variables, builtinContext(this.doc)));
+        if (v !== null) expr = raw;
       }
-      if (v === null || v <= 0) {
+      if (v === null || !dimensionAccepts(dim.type, v)) {
         this.flashInput(inp);
         return;
       }

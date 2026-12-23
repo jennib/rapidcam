@@ -89,6 +89,14 @@ describe("the variables bar", () => {
     expect(doc.variables.map((v) => v.name).sort()).toEqual(["h", "width"]);
   });
 
+  it("keeps a zero right after the decimal point in a value", async () => {
+    const inp = rowFor("50"); // the value box of `w`
+    inp!.value = "3.05";
+    inp!.dispatchEvent(new Event("blur"));
+    await tick();
+    expect(doc.variables.find((v) => v.name === "w")?.expr).toBe("3.05");
+  });
+
   it("refuses a duplicate name, says so, and puts the old name back", () => {
     const inp = rowFor("w");
     inp!.value = "h";

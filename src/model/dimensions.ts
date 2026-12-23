@@ -134,6 +134,14 @@ export type DimensionType =
  */
 export const DEGREE_DIMENSION_TYPES: readonly DimensionType[] = ["angle-x", "arc-sweep"];
 
+/**
+ * Whether a dimension of this type can hold `value`. A direction can be zero or
+ * negative; a size, a sweep and the angle between two lines cannot.
+ */
+export function dimensionAccepts(type: DimensionType, value: number): boolean {
+  return type === "angle-x" || value > 0;
+}
+
 export type LinearDimType = "distance" | "horizontal" | "vertical" | "line-distance";
 
 export interface Dimension {

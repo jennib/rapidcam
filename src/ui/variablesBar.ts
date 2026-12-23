@@ -1,6 +1,6 @@
 import { builtinContext, type CADDocument } from "../model/document";
 import { makeVariable, isValidName, isDuplicateName, varMap } from "../model/variables";
-import { parseLength } from "../core/units";
+import { parseLength, tidyNumbers } from "../core/units";
 import { evalExpr } from "../core/expr";
 import { confirmDialog } from "./modal";
 import { onLocaleChange, t } from "../i18n";
@@ -197,11 +197,7 @@ export class VariablesBar {
 
       // Commit value change on blur/enter
       const commitVal = () => {
-        let newExpr = valInput.value.trim();
-        // Replace commas used as decimal separators, e.g. "922,5" -> "922.5" or "0922,5" -> "0922.5"
-        newExpr = newExpr.replace(/(\d+),(\d+)/g, "$1.$2");
-        // Strip unnecessary leading zeroes before a non-zero number, e.g. "0922.5" -> "922.5"
-        newExpr = newExpr.replace(/\b0+(?=[1-9])/g, "");
+        const newExpr = tidyNumbers(valInput.value.trim());
         if (newExpr === v.expr) return;
         setTimeout(() => {
           this.pushHistory();

@@ -11,11 +11,12 @@
  * "length=100" also asks the caller to create that variable; see dimAssignment.ts.
  */
 
-import { type Unit, parseLength, parseAngle, formatLength, formatAngle } from "../core/units";
-import type { Dimension } from "../model/dimensions";
+import { tidyNumbers, type Unit } from "../core/units";
+import { type Dimension, dimensionAccepts } from "../model/dimensions";
 import { evalExpr, validateExpr, type VarMap } from "../core/expr";
 import { t } from "../i18n";
 import { type NewDimVariable, parseDimAssignment } from "./dimAssignment";
+import { formatDimensionValue, parseDimensionValue } from "./dimensionValue";
 
 /** Return true to close the editor; false to flash red and keep it open. */
 export type CommitFn = (value: number, expr?: string, newVariable?: NewDimVariable) => boolean;
@@ -74,9 +75,7 @@ export class DimEditor {
     input.value =
       dim.type !== "angle" && dim.expr
         ? dim.expr
-        : dim.type === "angle"
-          ? formatAngle(dim.value)
-          : formatLength(dim.value, displayUnit);
+        : formatDimensionValue(dim.type, dim.value, displayUnit);
 
     input.style.left = `${screenPos.x - 36}px`;
     input.style.top = `${screenPos.y - 11}px`;
@@ -115,15 +114,14 @@ export class DimEditor {
 
     const commit = () => {
       if (this.el !== input) return; // guard against double-commit on blur after close
-      let raw = input.value.trim().replace(/(\d+),(\d+)/g, "$1.$2");
-      raw = raw.replace(/\b0+(?=[1-9])/g, "");
+      const raw = tidyNumbers(input.value.trim());
 
       if (dim.type === "angle") {
         if (raw.includes("=")) {
           reject(t("appMsgs.dimVarAngle"));
           return;
         }
-        const v = parseAngle(raw);
+        const v = parseDimensionValue(dim.type, raw, displayUnit);
         if (v === null || v <= 0) {
           reject(raw ? "Enter an angle greater than zero" : "Enter an angle");
           return;
@@ -136,7 +134,7 @@ export class DimEditor {
         return;
       }
 
-      const assignment = parseDimAssignment(raw, displayUnit, vars);
+      const assignment = parseDimAssignment(raw, displayUnit, vars, dim.type);
       if (assignment) {
         if (!assignment.ok) {
           reject(assignment.error);
@@ -151,11 +149,11 @@ export class DimEditor {
         return;
       }
 
-      // Try parseLength first — converts display-unit numbers correctly
+      // Try a plain number first — converts display-unit lengths correctly
       // (e.g. "24" in an inches project → 609.6 mm, not 24 mm).
-      const lenVal = parseLength(raw, displayUnit);
-      if (lenVal !== null && lenVal > 0) {
-        if (!onCommit(lenVal, undefined)) {
+      const typed = parseDimensionValue(dim.type, raw, displayUnit);
+      if (typed !== null && dimensionAccepts(dim.type, typed)) {
+        if (!onCommit(typed, undefined)) {
           reject(solverRefused());
           return;
         }
@@ -166,7 +164,7 @@ export class DimEditor {
       // Fall back to expression evaluator for variable references / arithmetic
       // (e.g. "width * 2"). Variable values are already in internal mm units.
       const exprVal = evalExpr(raw, vars);
-      if (exprVal === null || exprVal <= 0) {
+      if (exprVal === null || !dimensionAccepts(dim.type, exprVal)) {
         reject(explain(raw));
         return;
       }
