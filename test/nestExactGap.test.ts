@@ -183,6 +183,21 @@ describe("parts are never nearer than the gap", () => {
       });
 });
 
+test("no part is left with room to move down or left", () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const items = mixedParts(24, random(seed));
+    const opts = { sheetW: 700, sheetH: 900, spacing: 6, margin: 10, rotations: [0, 90, 180, 270] };
+    const { placements } = nestParts(items, opts);
+    expect(verifyNest(items, placements, opts, 1e-6)).toEqual([]);
+    for (const pl of placements)
+      for (const axis of ["x", "y"] as const) {
+        const nudged = placements.map((q) => (q === pl ? { ...q, [axis]: q[axis] - 0.01 } : q));
+        const problems = verifyNest(items, nudged, opts, 1e-6);
+        expect(problems.length, `seed ${seed}: ${pl.id} along ${axis}`).toBeGreaterThan(0);
+      }
+  }
+});
+
 test("verifyNest sees two corners a hundredth too near, and a part lying on another", () => {
   const square = (id: string, s: number): NestItem => ({
     id,

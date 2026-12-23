@@ -34,7 +34,7 @@
 
 import type { Vec2 } from "../../core/vec2";
 import { intersectPolygonSets, offsetPolygons, signedArea } from "../offset";
-import { ringGap, slideToGap } from "../ringGap";
+import { ringGap, SlidingRings, slideToGap } from "../ringGap";
 
 /** A part's material: one outer ring and any cut-outs, in its own frame (mm). */
 export interface NestShape {
@@ -452,8 +452,17 @@ function compact(
   const margin = Math.max(0, opts.margin);
   const parts = placements.map((pl) => {
     const shape = placeShape(byId.get(pl.id)!.shape, pl);
-    return { pl, rings: [shape.outer, ...shape.holes], box: bboxOf([shape.outer]) };
+    return {
+      pl,
+      rings: new SlidingRings([shape.outer, ...shape.holes]),
+      box: bboxOf([shape.outer]),
+      /** When it last moved, along each axis: which slide that was. */
+      moved: { x: 0, y: 0 },
+      /** What stopped it last, along each axis, and when. No `by`: the margin. */
+      rest: {} as { [axis in "x" | "y"]?: { by: { moved: { x: number; y: number } } | null; at: number } },
+    };
   });
+  let slide = 0;
   for (let round = 0; round < MAX_SLIDE_ROUNDS; round++) {
     let moved = 0;
     for (const axis of ["y", "x"] as const) {
@@ -461,7 +470,14 @@ function compact(
       const [side0, side1] = axis === "x" ? (["y0", "y1"] as const) : (["x0", "x1"] as const);
       const order = [...parts].sort((a, b) => a.pl.sheet - b.pl.sheet || a.box[lo] - b.box[lo]);
       for (const P of order) {
+        slide++;
+        // Still against what stopped it, if neither has moved since.
+        const rest = P.rest[axis];
+        if (rest && P.moved[axis === "x" ? "y" : "x"] <= rest.at) {
+          if (!rest.by || Math.max(rest.by.moved.x, rest.by.moved.y) <= rest.at) continue;
+        }
         let t = P.box[lo] - margin;
+        let by: (typeof parts)[number] | null = null;
         const ahead = parts
           .filter(
             (Q) =>
@@ -476,12 +492,16 @@ function compact(
         for (const Q of ahead) {
           if (!(t > MIN_SLIDE)) break;
           if (P.box[lo] - Q.box[hi] - gap >= t) break;
-          t = slideToGap(P.rings, Q.rings, axis, gap, t);
+          const free = slideToGap(P.rings, Q.rings, axis, gap, t);
+          if (free < t) by = Q;
+          t = free;
         }
+        P.rest[axis] = { by, at: slide };
         if (!(t > MIN_SLIDE)) continue;
+        P.moved[axis] = slide;
         moved = Math.max(moved, t);
         P.pl[axis] -= t;
-        P.rings = P.rings.map((r) => r.map((p) => ({ ...p, [axis]: p[axis] - t })));
+        P.rings.at[axis] -= t;
         P.box = { ...P.box, [lo]: P.box[lo] - t, [hi]: P.box[hi] - t };
       }
     }
