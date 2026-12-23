@@ -159,20 +159,77 @@ describe("typed into Properties", () => {
     expect(doc.dimensions).toHaveLength(0);
   });
 
-  it("a side's Angle turns the whole slot", () => {
+  // A slot 50 long and 6 wide is that at any angle. Turned by the solver alone it
+  // came out 200° round, twice as long.
+  it.each([30, 90, 200, -100, 380])("a side's Angle of %d° turns the slot, sizes and all", (deg) => {
     const doc = slot(0);
-    typeSize(doc, parts(doc).sides[0], "Angle", "30");
-    for (const s of parts(doc).sides) expect(direction(s)).toBeCloseTo(30, 1);
-    for (const c of parts(doc).caps) expect(sweep(c)).toBeCloseTo(180, 1);
+    const side = parts(doc).sides[0];
+    const a = { ...side.a };
+    const { history } = typeSize(doc, side, "Angle", String(deg));
+    expect(document.body.textContent).not.toContain("conflicts");
+    expect(history).toHaveLength(1);
+    for (const s of parts(doc).sides) {
+      expect(s.length).toBeCloseTo(50, 3);
+      expect(Math.cos(((direction(s) - deg) * Math.PI) / 180)).toBeCloseTo(1, 8);
+    }
+    for (const c of parts(doc).caps) {
+      expect(c.radius).toBeCloseTo(3, 3);
+      expect(sweep(c)).toBeCloseTo(180, 2);
+    }
+    expect(side.a.x).toBeCloseTo(a.x, 3);
+    expect(side.a.y).toBeCloseTo(a.y, 3);
+    expect(doc.dimensions).toHaveLength(0);
   });
 
-  it.each([200, -100, 380])("an Angle of %d° is a direction like any other", (deg) => {
+  it("an Angle with the far end locked turns the slot about that end", () => {
     const doc = slot(0);
-    typeSize(doc, parts(doc).sides[0], "Angle", String(deg));
-    expect(document.body.textContent).not.toContain("conflicts");
-    for (const s of parts(doc).sides)
-      expect(Math.cos(((direction(s) - deg) * Math.PI) / 180)).toBeCloseTo(1, 5);
-    for (const c of parts(doc).caps) expect(sweep(c)).toBeCloseTo(180, 1);
+    const side = parts(doc).sides[0];
+    const b = { ...side.b };
+    doc.addConstraint(
+      makeConstraint("fixedPoint", { points: [{ entityId: side.id, key: "b" }], params: [b.x, b.y] }),
+    );
+    typeSize(doc, side, "Angle", "120");
+    const live = doc.entities.find((e) => e.id === side.id) as LineEntity;
+    expect(live.b.x).toBeCloseTo(b.x, 3);
+    expect(live.b.y).toBeCloseTo(b.y, 3);
+    expect(direction(live)).toBeCloseTo(120, 3);
+    expect(live.length).toBeCloseTo(50, 2);
+  });
+
+  it("an Angle on a line held level is refused, and nothing moves", () => {
+    const doc = slot(0);
+    const side = parts(doc).sides[0];
+    doc.addConstraint(makeConstraint("horizontal", { entities: [side.id] }));
+    const { history } = typeSize(doc, side, "Angle", "45");
+    expectSlot(doc, 50, 6, 0);
+    expect(history).toHaveLength(0);
+    expect(document.body.textContent).toContain("That size conflicts with");
+  });
+
+  it("an Angle on one edge of a plain joined outline turns that edge, not the outline", () => {
+    const doc = new CADDocument({ width: 400, height: 400 }, "mm");
+    const at = [
+      { x: 100, y: 100 },
+      { x: 160, y: 100 },
+      { x: 160, y: 140 },
+      { x: 100, y: 140 },
+    ];
+    const edges = at.map((p, i) => doc.add(new LineEntity(p, at[(i + 1) % 4])) as LineEntity);
+    edges.forEach((e, i) => {
+      const points = [
+        { entityId: e.id, key: "b" },
+        { entityId: edges[(i + 1) % 4].id, key: "a" },
+      ];
+      doc.addConstraint(makeConstraint("coincident", { points }));
+    });
+    typeSize(doc, edges[0], "Angle", "20");
+    const live = edges.map((e) => doc.entities.find((x) => x.id === e.id) as LineEntity);
+    expect(direction(live[0])).toBeCloseTo(20, 3);
+    expect(Math.abs(direction(live[2]))).toBeCloseTo(180, 0); // the far edge stays where it was
+    live.forEach((e, i) => {
+      expect(e.b.x).toBeCloseTo(live[(i + 1) % 4].a.x, 3);
+      expect(e.b.y).toBeCloseTo(live[(i + 1) % 4].a.y, 3);
+    });
   });
 
   it("with one end locked, it shortens from the other", () => {
