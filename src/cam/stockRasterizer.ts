@@ -64,7 +64,7 @@ import { reliefEncodingFor, reliefToolSupported } from "./reliefEncoding";
 import { clipReliefField } from "./reliefBoundary";
 import { reliefRest, restCentreRegions } from "./rest";
 import { steepSplit } from "./steep";
-import { jointKeepOut } from "./jointTabs";
+import { jointKeepOut, outlineKeepOut } from "./jointTabs";
 import {
   pathLengths,
   placeTabRegions,
@@ -724,7 +724,7 @@ function rasterizeOp(
       for (const { verts, ids } of loops) {
         if (op.type === "pocket")
           rasPocketPolygon(verts, islands, op, data, gridW, gridH, stockT, sweep);
-        else rasProfilePolygon(verts, op, data, gridW, gridH, stockT, sweep);
+        else rasProfilePolygon(verts, op, data, gridW, gridH, stockT, sweep, outlineKeepOut(verts, stockT));
 
         for (const id of ids) lineSegIds.add(id);
       }

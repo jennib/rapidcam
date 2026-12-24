@@ -70,12 +70,18 @@ export interface TabKeepOut {
   a: Vec2;
   b: Vec2;
   reach: number;
+  /**
+   * A slot running in from the edge (a cross-lap), not a comb along one: `a` is
+   * its mouth, `b` its floor, `reach` half its width. No face of it can carry a
+   * tab, where a comb's finger ends can.
+   */
+  slot?: true;
 }
 
 /** Sample spacing (mm) when finding where along a straight run a tab is clear of a joint. */
 const CLEAR_STEP = 0.25;
 
-function distToSeg(p: Vec2, a: Vec2, b: Vec2): number {
+export function distToSeg(p: Vec2, a: Vec2, b: Vec2): number {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const l2 = dx * dx + dy * dy;
@@ -111,12 +117,13 @@ interface CentreSpan {
  *     tabs go on the OUTERMOST straight runs of the combs — finger ends and
  *     borders, the faces that end up flush with the outside of the box — and
  *     never down in a slot, whose floor a finger has to seat against.
- *  3. Any straight run at all; failing that, even spacing as before.
+ *  3. Anywhere outside a slot that another board slides into (a cross-lap).
+ *  4. Any straight run at all; failing that, even spacing as before.
  *
  * Tabs that a tier has no room for are left out rather than run together: ten
  * tabs on one short clear edge would leave that whole edge uncut.
  *
- * Every tab placed by tiers 1–3 lies wholly on ONE straight edge of the path,
+ * Every tab placed by tiers 1–4 lies wholly on ONE straight edge of the path,
  * so none straddles a corner.
  */
 export function placeTabRegions(
@@ -135,39 +142,46 @@ export function placeTabRegions(
   // The toolpath runs a tool radius off the drawn line and the comb reaches
   // `reach` either side of it; a further radius keeps the tab's standing part
   // clear of the joint's first corner.
-  const clear = (p: Vec2): boolean =>
-    keepOut.every((k) => distToSeg(p, k.a, k.b) > k.reach + toolDiameter);
+  const isClear = (p: Vec2, of: readonly TabKeepOut[]): boolean =>
+    of.every((k) => distToSeg(p, k.a, k.b) > k.reach + toolDiameter);
 
-  // Tier 1: the stretches of each straight edge clear of every joint.
-  const free: CentreSpan[] = [];
-  // Tiers 2 and 3: whole straight edges long enough for a tab.
+  // Whole straight edges long enough for a tab.
   const runs: { span: CentreSpan; i: number }[] = [];
   for (let i = 0; i < n; i++) {
-    const s0 = cumLens[i];
-    const s1 = cumLens[i + 1];
-    const len = s1 - s0;
-    if (len < tabWidth) continue;
-    runs.push({ span: { lo: s0 + half, hi: s1 - half }, i });
-    const p0 = path[i];
-    const p1 = path[(i + 1) % n];
-    const steps = Math.max(1, Math.ceil(len / CLEAR_STEP));
-    let runStart = -1;
-    for (let k = 0; k <= steps; k++) {
-      const t = k / steps;
-      const ok = clear({ x: p0.x + t * (p1.x - p0.x), y: p0.y + t * (p1.y - p0.y) });
-      if (ok && runStart < 0) runStart = k;
-      if ((!ok || k === steps) && runStart >= 0) {
-        const last = ok ? k : k - 1;
-        const lo = s0 + (runStart / steps) * len + half;
-        const hi = s0 + (last / steps) * len - half;
-        if (hi >= lo) free.push({ lo, hi });
-        runStart = -1;
+    if (cumLens[i + 1] - cumLens[i] < tabWidth) continue;
+    runs.push({ span: { lo: cumLens[i] + half, hi: cumLens[i + 1] - half }, i });
+  }
+  /** The stretches of each straight edge where a whole tab is clear of all of `of`. */
+  const clearOf = (of: readonly TabKeepOut[]): CentreSpan[] => {
+    const free: CentreSpan[] = [];
+    for (const { i } of runs) {
+      const s0 = cumLens[i];
+      const len = cumLens[i + 1] - s0;
+      const p0 = path[i];
+      const p1 = path[(i + 1) % n];
+      const steps = Math.max(1, Math.ceil(len / CLEAR_STEP));
+      let runStart = -1;
+      for (let k = 0; k <= steps; k++) {
+        const t = k / steps;
+        const ok = isClear({ x: p0.x + t * (p1.x - p0.x), y: p0.y + t * (p1.y - p0.y) }, of);
+        if (ok && runStart < 0) runStart = k;
+        if ((!ok || k === steps) && runStart >= 0) {
+          const last = ok ? k : k - 1;
+          const lo = s0 + (runStart / steps) * len + half;
+          const hi = s0 + (last / steps) * len - half;
+          if (hi >= lo) free.push({ lo, hi });
+          runStart = -1;
+        }
       }
     }
-  }
+    return free;
+  };
 
-  let spans = free;
-  if (spans.length === 0) spans = outermostRuns(path, runs, keepOut, toolDiameter);
+  const slots = keepOut.filter((k) => k.slot);
+  const combs = keepOut.filter((k) => !k.slot);
+  let spans = clearOf(keepOut);
+  if (spans.length === 0) spans = outermostRuns(path, runs, combs, toolDiameter);
+  if (spans.length === 0 && slots.length > 0) spans = clearOf(slots);
   if (spans.length === 0) spans = runs.map((r) => r.span);
   if (spans.length === 0) return computeTabRegions(total, count, tabWidth);
 

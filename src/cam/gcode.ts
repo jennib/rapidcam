@@ -95,7 +95,7 @@ import {
   restRegions,
 } from "./rest";
 import { finishAllowance } from "./finishAllowance";
-import { jointKeepOut } from "./jointTabs";
+import { jointKeepOut, outlineKeepOut } from "./jointTabs";
 import {
   pathLengths,
   placeTabRegions,
@@ -2897,7 +2897,10 @@ function toolpathBody(
       else if (op.type === "chamfer") lines.push(...chamferPolygon(verts, op, ox, oy, zOff));
       else if (op.type === "vcarve")
         lines.push(...vcarveRegionGcode({ outer: verts, holes: [] }, op, ox, oy, zOff));
-      else lines.push(...profilePolygon(verts, op, ox, oy, zOff, doc.stockThickness));
+      else
+        lines.push(
+          ...profilePolygon(verts, op, ox, oy, zOff, doc.stockThickness, outlineKeepOut(verts, doc.stockThickness)),
+        );
       for (const id of ids) chainedIds.add(id);
     }
     // A profile beside an open line: outside runs the tool to the LEFT of the
