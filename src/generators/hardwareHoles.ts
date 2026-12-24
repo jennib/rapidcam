@@ -12,41 +12,23 @@
  * drawing, to dimension and to pick.
  *
  * Drawn about its middle, which is what stays put when a size or the spacing is
- * changed: a motor's screws move out from the shaft (see `placeOnPart.ts`).
+ * changed: a motor's screws move out from the shaft (see `placeOnPart.ts`). The
+ * cabinet's holes are measured from the part's edges instead: `cabinetHoles.ts`.
  */
 
-import { HARDWARE, hardwareHole, SCREWS } from "./hardware";
+import { CABINET_USE, cabinetHoles, isCabinetUse } from "./cabinetHoles";
+import { bitFor, HARDWARE, hardwareHole, SCREWS } from "./hardware";
 import type { Generator } from "./index";
 import type { Handle, Sketch } from "./sketch";
 
-/** What the holes are for. Persisted: append, never renumber. */
+/** What the holes are for, with `CABINET_USE`. Persisted: append, never renumber. */
 const USE = { own: 0, screw: 1, sunkScrew: 2, insert: 3, teeNut: 4 } as const;
 
 /** Persisted, as above. */
 const LAYOUT = { one: 0, rowX: 1, rowY: 2, grid: 3 } as const;
 
-/** End mills people have, widest first, mm. Nothing here is wider than an ordinary cut needs. */
-const BITS = [6, 5, 4, 3.175, 3, 2.5, 2, 1.5, 1];
-
-/**
- * The widest bit with room to go round inside a hole `d` across. Pre-flight calls
- * it a tight fit when the middle of the bit has less than a tenth of the bit's
- * width to move in.
- */
-const roomiest = (d: number): number => (d - 0.02) / 1.1;
-
 /** Hole, recess and recess depth for the use chosen, asked for in that order. */
-function sizes(s: Sketch): { hole: number; recess: number; recessDepth: number } {
-  const use = s.param("holeUse", USE.screw, {
-    choices: [
-      { value: USE.screw, label: "A screw to pass through" },
-      { value: USE.sunkScrew, label: "A screw with its head sunk in" },
-      { value: USE.insert, label: "A screw-in insert" },
-      { value: USE.teeNut, label: "A tee nut" },
-      { value: USE.own, label: "My own size" },
-    ],
-    label: "Holes are for",
-  });
+function sizes(s: Sketch, use: number): { hole: number; recess: number; recessDepth: number } {
   let hole = 6;
   let recess = 0;
   let recessDepth = 4;
@@ -108,10 +90,24 @@ export const hardwareHoles: Generator = {
   id: "hardware-holes",
   name: "Hardware Holes",
   description:
-    "Holes for screws, inserts and tee nuts, one or a pattern of them, on the part you have selected.",
+    "Holes for screws, inserts, tee nuts, cabinet hinges and shelf pins, on the part you have selected.",
   placement: "part",
   build(s) {
-    const { hole, recess, recessDepth } = sizes(s);
+    const use = s.param("holeUse", USE.screw, {
+      choices: [
+        { value: USE.screw, label: "A screw to pass through" },
+        { value: USE.sunkScrew, label: "A screw with its head sunk in" },
+        { value: USE.insert, label: "A screw-in insert" },
+        { value: USE.teeNut, label: "A tee nut" },
+        { value: CABINET_USE.cups, label: "Hinge cups, in a door" },
+        { value: CABINET_USE.plates, label: "Hinge plates, in a cabinet side" },
+        { value: CABINET_USE.pins, label: "Shelf pins" },
+        { value: USE.own, label: "My own size" },
+      ],
+      label: "Holes are for",
+    });
+    if (isCabinetUse(use)) return cabinetHoles(s, use);
+    const { hole, recess, recessDepth } = sizes(s, use);
 
     const layout = s.param("holeLayout", LAYOUT.one, {
       choices: [
@@ -153,8 +149,7 @@ export const hardwareHoles: Generator = {
     }
 
     // One bit for both: what has room in the hole has room in the recess.
-    const max = roomiest(hole);
-    const bit = { toolDiameter: BITS.find((d) => d <= max) ?? max, maxToolDiameter: max };
+    const bit = bitFor(hole);
     if (recesses.length > 0) {
       s.suggestOp({
         name: "Hardware Holes — Recesses",

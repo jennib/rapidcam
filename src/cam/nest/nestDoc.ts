@@ -208,7 +208,10 @@ function isSheetOutline(
   info: LoopInfo,
   children: LoopInfo[],
   cutIds: ReadonlySet<string>,
-  /** Those cut along their line. Letters carved in a plate, or pockets in it, are not parts on a sheet. */
+  /**
+   * Those cut along their line. Letters carved in a plate, or pockets in it, are not
+   * parts on a sheet; nor is what is cut on its inside, which is a hole in the plate.
+   */
   profiled: ReadonlySet<string>,
   generated: ReadonlySet<EntityId>,
   /** What a profile toolpath cuts round the outside of. */
@@ -268,7 +271,9 @@ export function scanParts(doc: CADDocument, only?: ReadonlySet<EntityId>): PartS
   }
   const cutIds = new Set(doc.operations.flatMap((op) => op.entityIds));
   const profiled = new Set(
-    doc.operations.filter((op) => op.type === "profile").flatMap((op) => op.entityIds),
+    doc.operations
+      .filter((op) => op.type === "profile" && op.side !== "inside")
+      .flatMap((op) => op.entityIds),
   );
   const cutOut = new Set(
     doc.operations

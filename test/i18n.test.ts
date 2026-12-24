@@ -1501,6 +1501,9 @@ describe("generator notes", () => {
       ["hardware-holes", { holeUse: 3 }],
       ["hardware-holes", { holeUse: 2, recessDiameter: 4 }],
       ["hardware-holes", { holeUse: 2, recessDepth: 400, holeLayout: 1, spacingX: 5 }],
+      ["hardware-holes", { holeUse: 5, hingeEdge: 0, cupDepth: 400, hingeSpacing: 5 }],
+      ["hardware-holes", { holeUse: 6 }],
+      ["hardware-holes", { holeUse: 7 }],
       ["spoilboard-grid", { tSlotWidth: 19 }],
       ["spoilboard-grid", { tSlotWidth: 19, tSlotLayout: 2, gridWidth: 600, gridHeight: 400 }],
     ];

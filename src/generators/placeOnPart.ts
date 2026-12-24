@@ -9,15 +9,21 @@
  * It moves as one piece. The rows of a grid are not parts to be nested or carried
  * one by one (see keepPlacement.ts), and what is held still when a rebuild makes
  * the grid wider is its middle: a bigger motor's screws move out from its shaft.
+ *
+ * Holes that belong to an edge (hinges, shelf pins) are drawn from the part's
+ * corner instead (`Sketch.laidFromCorner`) and go where they are drawn. That
+ * corner is held still, until the part itself has another size: then they are laid
+ * along its edges as those are now.
  */
 
-import { scanParts } from "../cam/nest/nestDoc";
+import { type DocPart, scanParts } from "../cam/nest/nestDoc";
+import { mainDirection } from "../cam/parts";
 import { applyRotate } from "../core/transform";
 import type { Vec2 } from "../core/vec2";
 import { type CADDocument, stockBox } from "../model/document";
 import { type Bounds, CircleEntity, type Entity, type EntityId } from "../model/entities";
 import { fitRigidMove, type RigidMove } from "./keepPlacement";
-import type { Pt } from "./sketch";
+import type { Pt, Sketch } from "./sketch";
 
 /** How much further out to look, at most, when the middle is taken: this many places each way. */
 const MAX_STEPS = 6;
@@ -36,13 +42,162 @@ const overlap = (a: Bounds, b: Bounds): boolean =>
  * The part the selection is in, by its shapes: the outline or anything inside it.
  * With nothing selected, the only part there is. Null when neither says which.
  */
-export function partToPutOn(
-  doc: CADDocument,
-): { outlineIds: EntityId[]; entityIds: EntityId[] } | null {
+export function partToPutOn(doc: CADDocument): DocPart | null {
   const { parts } = scanParts(doc);
   const picked = doc.selected;
   if (picked.length === 0) return parts.length === 1 ? parts[0] : null;
   return parts.find((p) => picked.every((e) => p.entityIds.includes(e.id))) ?? null;
+}
+
+/** The part most of these shapes are in. */
+function partHolding(doc: CADDocument, ids: readonly EntityId[]): DocPart | null {
+  const mine = new Set(ids);
+  const held = (p: DocPart): number => p.entityIds.filter((id) => mine.has(id)).length;
+  const best = scanParts(doc).parts.reduce<DocPart | null>(
+    (a, p) => (held(p) > (a ? held(a) : 0) ? p : a),
+    null,
+  );
+  return best && held(best) * 2 > ids.length ? best : null;
+}
+
+const turnBy = (p: Pt, angle: number): Pt => ({
+  x: p.x * Math.cos(angle) - p.y * Math.sin(angle),
+  y: p.x * Math.sin(angle) + p.y * Math.cos(angle),
+});
+
+/** How far off square an edge may be and still be measured from, in radians. */
+const SQUARE_TOL = 1e-3;
+
+/** A part's box, measured square to the holes on it: they may have been turned with it. */
+export interface PartFrame {
+  /** How far the holes are turned. */
+  angle: number;
+  /** The part's box once turned back by that. */
+  box: Bounds;
+  /** Whether the part's edges run along the box. A tilted part's do not. */
+  square: boolean;
+}
+
+function frameOf(doc: CADDocument, part: DocPart, angle: number): PartFrame {
+  const byId = new Map(doc.entities.map((e) => [e.id, e] as const));
+  const quarter = Math.PI / 2;
+  const offSquare = (a: number): number => Math.abs(a - Math.round(a / quarter) * quarter);
+  // On the square the shapes' own boxes are exact; the outline's points cut a curve's bulge off.
+  const points =
+    offSquare(angle) < 1e-9
+      ? part.outlineIds.flatMap((id) => {
+          const b = byId.get(id)!.bounds();
+          return [b.min, b.max];
+        })
+      : part.outline.flat();
+  const back = points.map((p) => turnBy(p, -angle));
+  const main = part.outline.length === 1 ? mainDirection(part.outline[0]) : null;
+  return {
+    angle,
+    box: unionOf(back.map((p) => ({ min: p, max: p }))),
+    square: main === null || offSquare(main - angle) < SQUARE_TOL,
+  };
+}
+
+/** The part a fresh insert goes on, square to the sheet. Null when none is meant. */
+export function frameToPutOn(doc: CADDocument): PartFrame | null {
+  const part = partToPutOn(doc);
+  return part && frameOf(doc, part, 0);
+}
+
+/** The blank, for holes with no part to be measured from. */
+export function stockFrame(doc: CADDocument): PartFrame {
+  const s = stockBox(doc);
+  return {
+    angle: 0,
+    box: { min: { x: s.x, y: s.y }, max: { x: s.x + s.width, y: s.y + s.height } },
+    square: true,
+  };
+}
+
+/** The part a feature's holes are on now, seen the way they are turned. Null when they are on none. */
+export function frameUnder(
+  doc: CADDocument,
+  now: readonly (Entity | undefined)[],
+  move: RigidMove | null,
+): PartFrame | null {
+  const part = partHolding(doc, now.flatMap((e) => (e ? [e.id] : [])));
+  return part && frameOf(doc, part, move?.angle ?? 0);
+}
+
+/** The move that takes `at`, in the frame, to where it is on the drawing. */
+function moveIn(frame: PartFrame, at: Pt): RigidMove {
+  const t = turnBy(at, frame.angle);
+  return { angle: frame.angle, tx: t.x, ty: t.y };
+}
+
+const middleOf = (b: Bounds): Pt => ({ x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2 });
+
+/** The size of part a sketch laid its holes out on. */
+const laidOn = (s: Sketch): string =>
+  s.params
+    .filter((p) => p.fromPart)
+    .map((p) => p.value.toFixed(2))
+    .join(" x ");
+
+/**
+ * Put `fresh`, a rebuild of holes last drawn as `last` and standing at `now`,
+ * where it belongs. Returns the one move that took it there, or null when each
+ * hole has gone back to where it was dragged on its own.
+ */
+export function putBackOnPart(
+  doc: CADDocument,
+  fresh: Sketch,
+  last: Sketch,
+  now: readonly (Entity | undefined)[],
+  seat: Pt,
+): RigidMove | null {
+  const asOne = movedAsOne(last.entities, now);
+  const go = (m: RigidMove): RigidMove => {
+    applyMove(fresh.entities, m);
+    return m;
+  };
+  // Holes for something else, which are not measured the way the old ones were.
+  if (fresh.laidFromCorner !== last.laidFromCorner) {
+    const frame = frameUnder(doc, now, asOne) ?? stockFrame(doc);
+    return go(moveIn(frame, fresh.laidFromCorner ? frame.box.min : middleOf(frame.box)));
+  }
+  if (!asOne) {
+    moveEach(fresh, last, now, seat);
+    return null;
+  }
+  if (fresh.laidFromCorner && laidOn(fresh) !== laidOn(last)) {
+    // The size differs, so it was measured, and `partParams` measures none that is not square.
+    const frame = frameUnder(doc, now, asOne);
+    if (frame) return go(moveIn(frame, frame.box.min));
+  }
+  return go(asOne);
+}
+
+/** Where holes measured from the part's corner go, on a fresh insert. */
+export function layOnPart(
+  doc: CADDocument,
+  entities: readonly Entity[],
+): { offset: Pt; onPart: false | "on" | "past" | "turned" } {
+  const part = frameToPutOn(doc);
+  const { box } = part ?? stockFrame(doc);
+  if (part && !part.square) {
+    // No edge to measure from. In the middle they are at least on the part, and the dialog says why.
+    const all = middleOf(unionOf(entities.map((e) => e.bounds())));
+    const middle = middleOf(box);
+    return { offset: { x: middle.x - all.x, y: middle.y - all.y }, onPart: "turned" };
+  }
+  const offset = { ...box.min };
+  const inside = entities.every((e) => {
+    const b = e.bounds();
+    return (
+      b.min.x + offset.x >= box.min.x - 1e-6 &&
+      b.min.y + offset.y >= box.min.y - 1e-6 &&
+      b.max.x + offset.x <= box.max.x + 1e-6 &&
+      b.max.y + offset.y <= box.max.y + 1e-6
+    );
+  });
+  return { offset, onPart: part ? (inside ? "on" : "past") : false };
 }
 
 export interface PutOnPart {

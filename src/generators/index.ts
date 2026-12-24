@@ -43,7 +43,15 @@ import { buildSuggestedOps, wholeRegions } from "./suggestOps";
 import { drawnOutline, noteAdded } from "./addedShapes";
 import { keepPartPlacements, type LayoutPart, layoutParts } from "./keepPlacement";
 import { nameSketchParts, type PartNamer } from "./partNames";
-import { applyMove, movedAsOne, moveEach, putOnPart } from "./placeOnPart";
+import {
+  frameToPutOn,
+  frameUnder,
+  layOnPart,
+  movedAsOne,
+  putBackOnPart,
+  putOnPart,
+  stockFrame,
+} from "./placeOnPart";
 import {
   featureBoxes,
   findSpot,
@@ -113,7 +121,9 @@ export interface Generator {
    * `"part"` means the output goes ON a part that is already drawn: holes in it.
    * It lands in the middle of the part the selection is in, moves and rebuilds as
    * one piece about its own middle, and its toolpaths run before the one that
-   * cuts the part free (see ./placeOnPart.ts).
+   * cuts the part free (see ./placeOnPart.ts). One that measures from the part's
+   * edges says so with `Sketch.laidFromCorner`. EVERY shape such a generator
+   * draws must be keyed: one kind of hole is never paired with another.
    */
   placement?: "centre" | "stock" | "part";
   /**
@@ -368,6 +378,10 @@ export function insertPlacement(
   if (stockPlaced(gen) || !b) {
     return { offset: still, moves: sketch.entities.map(() => still), fits: true };
   }
+  if (gen.placement === "part" && sketch.laidFromCorner) {
+    const { offset, onPart } = layOnPart(doc, sketch.entities);
+    return { offset, moves: sketch.entities.map(() => offset), fits: true, onPart };
+  }
   if (gen.placement === "part") {
     const { offset, onPart, fits } = putOnPart(doc, sketch.entities);
     // `fits` is about the stock, and the cure for it is to nest. These are not parts to nest.
@@ -545,7 +559,7 @@ export function allParams(doc: CADDocument, gen: Generator): ParamSpec[] {
   const ask = (params: Record<string, number>, depth: number): void => {
     const s = new Sketch({ params, stock: stockDatum(doc), displayUnit: doc.displayUnit });
     gen.build(s);
-    const fresh = s.params.filter((p) => !found.has(p.name));
+    const fresh = s.params.filter((p) => !p.fromPart && !found.has(p.name));
     for (const p of fresh) found.set(p.name, p);
     if (depth === 0) return;
     for (const p of fresh) {
@@ -644,6 +658,12 @@ function matchEntities(
   fresh: readonly Entity[],
   freshKeys: readonly (string | undefined)[] = [],
   keyIds: Readonly<Record<string, string>> = {},
+  /**
+   * Leave out the second pass. A hole that is gone and a recess that is new would
+   * pair up there, and the toolpath that cut the hole through would cut the
+   * recess through.
+   */
+  keyedOnly = false,
 ): { pairs: { oldId: string; fresh: Entity }[]; added: Entity[]; removedIds: string[] } {
   const pairs: { oldId: string; fresh: Entity }[] = [];
   const added: Entity[] = [];
@@ -668,7 +688,7 @@ function matchEntities(
   for (let i = 0; i < n; i++) {
     const oldEnt = i < remOld.length ? byId.get(remOld[i]) : undefined;
     const f = i < remFresh.length ? remFresh[i] : undefined;
-    if (oldEnt && f && oldEnt.type === f.type) {
+    if (!keyedOnly && oldEnt && f && oldEnt.type === f.type) {
       pairs.push({ oldId: oldEnt.id, fresh: f });
     } else {
       if (f) added.push(f);
@@ -685,6 +705,40 @@ function collectKeyIds(sketch: Sketch): Record<string, string> {
     if (k) out[k] = sketch.entities[i].id;
   });
   return out;
+}
+
+/**
+ * The size of the part a feature goes on: the one an insert would land on, or,
+ * for a `feature`, the one its holes are on now. The stock when an insert has no
+ * part to land on; nothing to say when a feature is on no part, or on one whose
+ * edges are not square to it, so that it keeps the size it has.
+ */
+export function partParams(
+  doc: CADDocument,
+  gen: Generator,
+  feature?: FeatureInstance,
+): Record<string, number> {
+  if (gen.placement !== "part") return {};
+  let frame = feature ? null : (frameToPutOn(doc) ?? stockFrame(doc));
+  if (feature) {
+    const { last, now } = asLastDrawn(doc, gen, feature);
+    frame = frameUnder(doc, now, movedAsOne(last.entities, now));
+  }
+  if (!frame || (feature && !frame.square)) return {};
+  const { min, max } = frame.box;
+  return { partWidth: max.x - min.x, partHeight: max.y - min.y };
+}
+
+/** A feature that is on a part, as it was last drawn, and the document's shape for each of its own. */
+function asLastDrawn(
+  doc: CADDocument,
+  gen: Generator,
+  feature: FeatureInstance,
+): { last: Sketch; now: (Entity | undefined)[] } {
+  const last = new Sketch({ params: { ...feature.params }, stock: stockDatum(doc), displayUnit: doc.displayUnit });
+  gen.build(last);
+  const byId = new Map(doc.entities.map((e) => [e.id, e] as const));
+  return { last, now: last.entityKeys.map((k) => byId.get(feature.keyIds?.[k ?? ""] ?? "")) };
 }
 
 /**
@@ -714,7 +768,7 @@ export function runGenerator(
   } = {},
 ): GeneratorResult {
   const sketch = new Sketch({
-    params,
+    params: { ...params, ...partParams(doc, gen) },
     flatten: opts.flatten,
     stock: stockDatum(doc),
     displayUnit: doc.displayUnit,
@@ -847,13 +901,8 @@ function sizedByStock(sketch: Sketch, exprs: Readonly<Record<string, string>> = 
 export function moveWithFeature(doc: CADDocument, feature: FeatureInstance, sketch: Sketch): boolean {
   const gen = findGenerator(feature.generatorId);
   if (gen?.placement !== "part") return false;
-  const last = new Sketch({ params: { ...feature.params }, stock: stockDatum(doc), displayUnit: doc.displayUnit });
-  gen.build(last);
-  const byId = new Map(doc.entities.map((e) => [e.id, e] as const));
-  const now = last.entityKeys.map((k) => byId.get(feature.keyIds?.[k ?? ""] ?? ""));
-  const move = movedAsOne(last.entities, now);
-  if (move) applyMove(sketch.entities, move);
-  else moveEach(sketch, last, now, feature.offset ?? { x: 0, y: 0 });
+  const { last, now } = asLastDrawn(doc, gen, feature);
+  putBackOnPart(doc, sketch, last, now, feature.offset ?? { x: 0, y: 0 });
   return true;
 }
 
@@ -885,7 +934,7 @@ export function regenerateFeature(
   const group = doc.groups.find((g) => g.id === feature.groupId);
   if (!group) return null;
 
-  const merged = { ...feature.params, ...newParams };
+  const merged = { ...feature.params, ...newParams, ...partParams(doc, gen, feature) };
   const sketch = new Sketch({
     params: merged,
     flatten: opts.flatten,
@@ -954,14 +1003,12 @@ export function regenerateFeature(
     }
   }
   const onPart = gen.placement === "part" && before !== null;
-  const asOne = onPart && before ? movedAsOne(before.entities, now) : null;
   // Holes and cutouts someone put on the parts.
   const lastAt = new Map(now.map((e, i) => [e?.id, drewLast[i]] as const));
   const added = noteAdded(doc, group, (id) => lastAt.get(id));
   nameSketchParts(gen, sketch, opts.partName);
   prepareEntities(doc, sketch, again?.moves ?? sketch.entities.map(() => (onPart ? { x: 0, y: 0 } : seat)));
-  if (asOne) applyMove(sketch.entities, asOne);
-  else if (onPart && before) moveEach(sketch, before, now, seat);
+  const asOne = onPart && before ? putBackOnPart(doc, sketch, before, now, seat) : null;
 
   /** Parts kept in place that came out bigger, as indices into sketch.entities. */
   let outgrown: number[][] = [];
@@ -1035,6 +1082,7 @@ export function regenerateFeature(
     sketch.entities,
     sketch.entityKeys,
     feature.keyIds ?? {},
+    onPart,
   );
   // Which side is the longer can change with the size: a shelf narrower than it
   // is deep has its grain along its width. So the generator's own follows the

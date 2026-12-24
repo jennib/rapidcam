@@ -1101,9 +1101,12 @@ export const en = {
     "fromProject": "= {value} (Project Settings)",
     "lostGeometry": "\"{name}\" lost its geometry — reassign or delete it.",
     "laserNoRecess": "A laser cannot stop part way down, so the recess gets no toolpath. The hole is still cut.",
+    "laserNoBlind": "A laser cannot stop part way down, so these holes get no toolpath.",
     "noPart": "No one part is selected, so these go in the middle of the stock. To put them on a part, cancel, select it, and insert again.",
+    "noPartEdge": "No one part is selected, so these are measured from the stock's edges. To put them on a part, cancel, select it, and insert again.",
+    "turnedPart": "This part stands at an angle, so there is no edge to measure from. Turn it square, then insert these again.",
     "pastPart": "These reach past the edge of the part.",
-    "newUncut": "The recess has no toolpath yet. Select its circles and choose Add Toolpath.",
+    "newUncut": "Some of these holes have no toolpath yet. Select their circles and choose Add Toolpath.",
     "cantRead": "Can't read \"{text}\" for {label}. Type a size, such as 200 or 8in, or a formula, such as stock * 2.",
     "toolNotInLibrary": "No tool in your library fits, so these toolpaths use a bit of the generator's size: {list}. Add a tool that fits to your library, or pick one in the toolpath.",
     "laserNoKerf": "No kerf width, so the beam's own width loosens every joint. Cut a test square, measure how much smaller than drawn it came out, and type that here.",
@@ -3186,7 +3189,7 @@ export const en = {
     },
     "hardware-holes": {
       "name": "Hardware Holes",
-      "description": "Holes for screws, inserts and tee nuts, one or a pattern of them, on the part you have selected.",
+      "description": "Holes for screws, inserts, tee nuts, cabinet hinges and shelf pins, on the part you have selected.",
       "params": {
         "holeUse": "Holes are for",
         "screw": "Screw",
@@ -3199,7 +3202,27 @@ export const en = {
         "countX": "Holes side to side",
         "spacingX": "Spacing side to side",
         "countY": "Holes front to back",
-        "spacingY": "Spacing front to back"
+        "spacingY": "Spacing front to back",
+        "fromStart": "First one, from the bottom or left",
+        "hingeEdge": "Hinges along",
+        "hingeCount": "Hinges",
+        "hingeSpacing": "Hinge to hinge",
+        "cupDiameter": "Cup Ø",
+        "cupDepth": "Cup depth",
+        "cupFromEdge": "Edge to the cup",
+        "cupFixing": "Fixing holes",
+        "fixingDiameter": "Fixing hole Ø",
+        "fixingApart": "Fixing holes apart",
+        "fixingBehind": "Fixing holes behind the cup's centre",
+        "plateFromEdge": "Front edge to the plate",
+        "plateFixing": "Plate held by",
+        "plateApart": "Plate's holes apart",
+        "holeDepth": "Hole depth",
+        "pinEdge": "Rows along",
+        "pin": "Shelf pin",
+        "pinFromEdge": "Edge to the row",
+        "pinSpacing": "Hole to hole",
+        "pinCount": "Holes in a row"
       },
       "choices": {
         "holeUse": {
@@ -3207,7 +3230,10 @@ export const en = {
           "1": "A screw to pass through",
           "2": "A screw with its head sunk in",
           "3": "A screw-in insert",
-          "4": "A tee nut"
+          "4": "A tee nut",
+          "5": "Hinge cups, in a door",
+          "6": "Hinge plates, in a cabinet side",
+          "7": "Shelf pins"
         },
         "screw": {
           "3": "M3, 3.4 mm hole",
@@ -3235,6 +3261,33 @@ export const en = {
           "1": "A row, side to side",
           "2": "A row, front to back",
           "3": "A grid"
+        },
+        "hingeEdge": {
+          "0": "Left",
+          "1": "Right",
+          "2": "Bottom",
+          "3": "Top"
+        },
+        "pinEdge": {
+          "0": "Left",
+          "1": "Right",
+          "2": "Bottom",
+          "3": "Top",
+          "4": "Left and right",
+          "5": "Bottom and top"
+        },
+        "pin": {
+          "1": "5 mm",
+          "2": "1/4 in"
+        },
+        "cupFixing": {
+          "0": "None",
+          "1": "Press-in, 8 mm holes",
+          "2": "Wood screws, 2.5 mm pilot holes"
+        },
+        "plateFixing": {
+          "1": "System screws, 5 mm holes",
+          "2": "Wood screws, 2.5 mm pilot holes"
         }
       }
     },
@@ -3406,6 +3459,11 @@ export const en = {
     "recessTooNarrow": "The recess is no wider than the hole, so it is left out.",
     "recessThrough": "The recess goes right through the board, so the head has nothing to pull on.",
     "holesOverlap": "The holes run into each other: space them wider apart.",
+    "hingeCup": "Cut the door with its back up. These are Blum's sizes, and hinges differ: check your hinge's sheet, above all for how far the cup is from the edge.",
+    "hingePlate": "Give the side the same Hinge to hinge as its door. If the door starts higher or lower than the side, the first one differs by that much. For a door set inside the cabinet, add its thickness to the distance from the front edge.",
+    "hingesTooClose": "The top and bottom hinges should be further apart than the door is wide.",
+    "pinDepth": "Pins differ: measure how far yours goes in, and type that as the depth.",
+    "holesComeOut": "At this depth the holes come out the other side of the board.",
     "spoilboardHolesInTrack": {
       "one": "{count} hole is left out where a T-track runs.",
       "other": "{count} holes are left out where a T-track runs."

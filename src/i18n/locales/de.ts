@@ -1113,9 +1113,12 @@ export const de: TranslationDictionary = {
     "fromProject": "= {value} (Projekteinstellungen)",
     "lostGeometry": "„{name}“ hat seine Geometrie verloren — weisen Sie sie neu zu oder löschen Sie sie.",
     "laserNoRecess": "Ein Laser kann nicht auf halber Tiefe anhalten, daher bekommt die Senkung keinen Werkzeugweg. Das Loch wird trotzdem geschnitten.",
+    "laserNoBlind": "Ein Laser kann nicht auf halber Tiefe anhalten, daher bekommen diese Löcher keinen Werkzeugweg.",
     "noPart": "Es ist kein einzelnes Teil ausgewählt, daher kommen die Löcher in die Mitte des Rohmaterials. Um sie auf ein Teil zu setzen, brechen Sie ab, wählen Sie es aus und fügen Sie erneut ein.",
+    "noPartEdge": "Es ist kein einzelnes Teil ausgewählt, daher wird von den Kanten des Rohmaterials gemessen. Um sie auf ein Teil zu setzen, brechen Sie ab, wählen Sie es aus und fügen Sie erneut ein.",
+    "turnedPart": "Dieses Teil steht schräg, daher gibt es keine Kante, von der gemessen werden kann. Richten Sie es gerade aus und fügen Sie die Löcher dann erneut ein.",
     "pastPart": "Die Löcher reichen über den Rand des Teils hinaus.",
-    "newUncut": "Die Senkung hat noch keinen Werkzeugweg. Wählen Sie ihre Kreise aus und fügen Sie einen Werkzeugweg hinzu.",
+    "newUncut": "Einige dieser Löcher haben noch keinen Werkzeugweg. Wählen Sie ihre Kreise aus und fügen Sie einen Werkzeugweg hinzu.",
     "cantRead": "„{text}“ ist für {label} nicht lesbar. Geben Sie eine Größe ein, z. B. 200 oder 8in, oder eine Formel, z. B. stock * 2.",
     "toolNotInLibrary": "Kein Werkzeug in Ihrer Bibliothek passt, daher verwenden diese Werkzeugwege einen Fräser in der Größe des Generators: {list}. Fügen Sie Ihrer Bibliothek ein passendes Werkzeug hinzu oder wählen Sie eines im Werkzeugweg.",
     "laserNoKerf": "Keine Schnittfugenbreite angegeben, daher macht die Breite des Strahls jede Verbindung locker. Schneiden Sie ein Testquadrat, messen Sie, wie viel kleiner als gezeichnet es geworden ist, und geben Sie diesen Wert hier ein.",
@@ -3199,7 +3202,7 @@ export const de: TranslationDictionary = {
     },
     "hardware-holes": {
       "name": "Löcher für Beschläge",
-      "description": "Löcher für Schrauben, Einschraubmuffen und Einschlagmuttern, einzeln oder als Muster, auf dem ausgewählten Teil.",
+      "description": "Löcher für Schrauben, Einschraubmuffen, Einschlagmuttern, Topfscharniere und Bodenträger, auf dem ausgewählten Teil.",
       "params": {
         "holeUse": "Löcher sind für",
         "screw": "Schraube",
@@ -3212,7 +3215,27 @@ export const de: TranslationDictionary = {
         "countX": "Löcher von Seite zu Seite",
         "spacingX": "Abstand von Seite zu Seite",
         "countY": "Löcher von vorne nach hinten",
-        "spacingY": "Abstand von vorne nach hinten"
+        "spacingY": "Abstand von vorne nach hinten",
+        "fromStart": "Erstes, von unten oder links",
+        "hingeEdge": "Scharniere entlang",
+        "hingeCount": "Scharniere",
+        "hingeSpacing": "Scharnier zu Scharnier",
+        "cupDiameter": "Topf-Ø",
+        "cupDepth": "Topftiefe",
+        "cupFromEdge": "Kante bis Topf",
+        "cupFixing": "Befestigungslöcher",
+        "fixingDiameter": "Befestigungsloch-Ø",
+        "fixingApart": "Abstand der Befestigungslöcher",
+        "fixingBehind": "Befestigungslöcher hinter der Topfmitte",
+        "plateFromEdge": "Vorderkante bis Montageplatte",
+        "plateFixing": "Platte gehalten von",
+        "plateApart": "Abstand der Plattenlöcher",
+        "holeDepth": "Lochtiefe",
+        "pinEdge": "Reihen entlang",
+        "pin": "Bodenträger",
+        "pinFromEdge": "Kante bis Lochreihe",
+        "pinSpacing": "Loch zu Loch",
+        "pinCount": "Löcher je Reihe"
       },
       "choices": {
         "holeUse": {
@@ -3220,7 +3243,10 @@ export const de: TranslationDictionary = {
           "1": "Eine Schraube, die hindurchgeht",
           "2": "Eine Schraube mit versenktem Kopf",
           "3": "Eine Einschraubmuffe",
-          "4": "Eine Einschlagmutter"
+          "4": "Eine Einschlagmutter",
+          "5": "Scharniertöpfe, in einer Tür",
+          "6": "Montageplatten, in einer Schrankseite",
+          "7": "Bodenträger"
         },
         "screw": {
           "3": "M3, Loch 3.4 mm",
@@ -3248,6 +3274,33 @@ export const de: TranslationDictionary = {
           "1": "Eine Reihe von Seite zu Seite",
           "2": "Eine Reihe von vorne nach hinten",
           "3": "Ein Raster"
+        },
+        "hingeEdge": {
+          "0": "Links",
+          "1": "Rechts",
+          "2": "Unten",
+          "3": "Oben"
+        },
+        "pinEdge": {
+          "0": "Links",
+          "1": "Rechts",
+          "2": "Unten",
+          "3": "Oben",
+          "4": "Links und rechts",
+          "5": "Unten und oben"
+        },
+        "pin": {
+          "1": "5 mm",
+          "2": "1/4 in"
+        },
+        "cupFixing": {
+          "0": "Keine",
+          "1": "Zum Einpressen, 8-mm-Löcher",
+          "2": "Holzschrauben, 2,5 mm vorgebohrt"
+        },
+        "plateFixing": {
+          "1": "Systemschrauben, 5-mm-Löcher",
+          "2": "Holzschrauben, 2,5 mm vorgebohrt"
         }
       }
     },
@@ -3419,6 +3472,11 @@ export const de: TranslationDictionary = {
     "recessTooNarrow": "Die Senkung ist nicht breiter als das Loch und wird daher weggelassen.",
     "recessThrough": "Die Senkung geht ganz durch die Platte, sodass der Kopf nirgends anliegt.",
     "holesOverlap": "Die Löcher gehen ineinander über: Vergrößern Sie den Abstand.",
+    "hingeCup": "Fräsen Sie die Tür mit der Rückseite nach oben. Dies sind die Maße von Blum, und Scharniere unterscheiden sich: Prüfen Sie das Datenblatt Ihres Scharniers, vor allem den Abstand des Topfs von der Kante.",
+    "hingePlate": "Geben Sie der Seite denselben Wert für Scharnier zu Scharnier wie ihrer Tür. Beginnt die Tür höher oder tiefer als die Seite, verschiebt sich das erste um genauso viel. Bei einer einliegenden Tür kommt ihre Dicke zum Abstand von der Vorderkante hinzu.",
+    "hingesTooClose": "Das obere und das untere Scharnier sollten weiter auseinanderliegen, als die Tür breit ist.",
+    "pinDepth": "Bodenträger unterscheiden sich: Messen Sie, wie tief Ihrer hineingeht, und geben Sie das als Tiefe ein.",
+    "holesComeOut": "Bei dieser Tiefe kommen die Löcher auf der anderen Seite der Platte heraus.",
     "spoilboardHolesInTrack": {
       "one": "{count} Loch entfällt, wo eine T-Nut verläuft.",
       "other": "{count} Löcher entfallen, wo eine T-Nut verläuft."
