@@ -105,6 +105,9 @@ const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   // Highest safe retract for the clamp-clearance lift (core/prefs.ts getClampCeiling).
   // New with that feature; nothing stored it before.
   "machineClampCeiling",
+  // Where zero starts on a new drawing (core/prefs.ts getDefaultOrigin). New; before it,
+  // New Project kept one inside defaultProjectSettings, which is still read.
+  "machineDefaultOrigin",
   // The tufting gun's settings (core/prefs.ts getTuftMachine). New with the
   // tufting machine type; nothing stored them before.
   "machineTufting",
