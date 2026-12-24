@@ -39,6 +39,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **The constraint bar shows only what fits.** It used to show every constraint all the time, nearly all of them greyed out. Now you see the ones that fit what you have selected, each with its name beside the icon, and hovering one says what it does. The Align buttons appear once there is something to centre.
+
 - **Properties gives a circle's diameter, not its radius**, as drawing one already does. A formula you wrote for a radius still says Radius and works as before.
 
 - **Circular Pattern starts at the middle of the part** the holes are in. Before, it started at the picked hole's own centre, which it then had to refuse.

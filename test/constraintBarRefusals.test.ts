@@ -12,16 +12,16 @@
  * nothing to stop it arriving here.
  *
  * The split between the two states is the CAD convention and is worth keeping
- * straight: a button is DISABLED when the selection is the wrong shape for it
- * (two circles cannot be perpendicular), and ENABLED-then-refused when the
- * geometry is right but the maths says no. Fusion draws the same line, because
- * whether a constraint over-defines a sketch is not knowable from the types of
- * the things selected.
+ * straight: a button is NOT SHOWN when the selection is the wrong shape for it
+ * (two circles cannot be perpendicular), and SHOWN-then-refused when the
+ * geometry is right but the maths says no: whether a constraint over-defines a
+ * sketch is not knowable from the types of the things selected.
  */
 import { beforeEach, describe, expect, it } from "vitest";
+import { AlignBar } from "../src/ui/alignBar";
 import { ConstraintBar } from "../src/ui/constraintBar";
 import { CADDocument } from "../src/model/document";
-import { CircleEntity, LineEntity } from "../src/model/entities";
+import { CircleEntity, LineEntity, PolylineEntity, RectEntity } from "../src/model/entities";
 import { solve } from "../src/solver/solver";
 
 function mount(doc: CADDocument) {
@@ -46,13 +46,18 @@ function mount(doc: CADDocument) {
     bar,
     host,
     button,
-    /** Labels of every button currently enabled. */
+    /** Labels of every button currently shown. */
     offered: () =>
       [...host.querySelectorAll<HTMLButtonElement>(".cbtn")]
-        .filter((b) => !b.disabled)
+        .filter((b) => !b.hidden && !b.disabled)
         .map((b) => b.getAttribute("aria-label")),
     // Built without an id unless the page already has one (index.html does).
     msg: () => host.querySelector(".cb-msg")?.textContent ?? "",
+    /** The line shown in place of buttons, or null when it is hidden. */
+    hint: () => {
+      const el = host.querySelector<HTMLElement>(".cb-hint");
+      return el && !el.hidden ? el.textContent : null;
+    },
     click: (label: string) => button(label)?.click(),
   };
 }
@@ -85,9 +90,60 @@ describe("what the bar offers depends on the selection", () => {
 
   it("offers nothing at all with an empty selection", () => {
     select(doc, []);
-    // No standing "select something first" hint either: a disabled button says
-    // it more quietly and in the right place.
     expect(ui.offered()).toEqual([]);
+    // With no buttons to look at, the bar has to say what it is for.
+    expect(ui.hint()).toBe("Select shapes, lines or points to see what fits them");
+  });
+
+  it("drops the hint as soon as there is a button to press", () => {
+    select(doc, [lineA]);
+    expect(ui.hint()).toBeNull();
+  });
+
+  it("shows each constraint's name, and says what it does", () => {
+    select(doc, [lineA]);
+    const h = ui.button("Horizontal");
+    expect(h?.textContent).toBe("Horizontal");
+    // Not "Select 1 line": the button is only there once that is done.
+    expect(h?.title).toBe("Horizontal — Keeps the line level, or the two points at the same height");
+    for (const b of ui.host.querySelectorAll<HTMLButtonElement>(".cbtn"))
+      expect(b.title).not.toMatch(/select \d|constraints\./i);
+  });
+
+  it("offers one edge of a polyline what a line can take", () => {
+    const poly = doc.add(
+      new PolylineEntity(
+        [
+          { x: 0, y: 0 },
+          { x: 50, y: 5 },
+          { x: 60, y: 60 },
+        ],
+        false,
+      ),
+    );
+    select(doc, []);
+    doc.selectedSegments = [{ entityId: poly.id, index: 0 }];
+    doc.emitChange();
+    expect(ui.offered()).toEqual(["Horizontal", "Vertical"]);
+  });
+
+  it("says so when something is selected and nothing fits it", () => {
+    const poly = doc.add(
+      new PolylineEntity(
+        [
+          { x: 0, y: 0 },
+          { x: 50, y: 5 },
+          { x: 60, y: 60 },
+          { x: 0, y: 70 },
+        ],
+        false,
+      ),
+    );
+    select(doc, []);
+    doc.selectedSegments = [0, 1, 2].map((index) => ({ entityId: poly.id, index }));
+    doc.emitChange();
+    expect(ui.offered()).toEqual([]);
+    expect(ui.hint()).toBe("No constraint fits this selection");
   });
 
   it("offers a single line only what one line can take", () => {
@@ -160,14 +216,35 @@ describe("the bar refuses out loud", () => {
     expect(ui.msg()).toMatch(/conflicts or over-constrains/i);
   });
 
-  it("keeps the button ENABLED for a refusal — the types were fine, the maths was not", () => {
-    // The convention worth not losing: disabled means "wrong shape of
-    // selection", not "would over-define". Fusion draws the same line, because
-    // whether a sketch is over-defined cannot be read off the entity types.
+  it("keeps the button SHOWN for a refusal — the types were fine, the maths was not", () => {
+    // The convention worth not losing: not shown means "wrong shape of
+    // selection", not "would over-define", because whether a sketch is
+    // over-defined cannot be read off the entity types.
     select(doc, [lineA, lineB]);
     ui.click("Parallel");
     select(doc, [lineA, lineB]);
-    expect(ui.button("Perpendicular")?.disabled).toBe(false);
+    expect(ui.offered()).toContain("Perpendicular");
     expect(ui.offered()).toContain("Parallel");
+  });
+});
+
+describe("the Align buttons", () => {
+  it("show only with something to centre and something to centre it in", () => {
+    document.body.innerHTML = "";
+    const doc = new CADDocument({ width: 220, height: 160 });
+    const plate = doc.add(new RectEntity({ x: 10, y: 10 }, { x: 110, y: 90 })).id;
+    const hole = doc.add(new CircleEntity({ x: 30, y: 30 }, 5)).id;
+    const host = document.createElement("div");
+    new AlignBar(host, doc, () => {});
+    const shown = () => [...host.children].filter((c) => !(c as HTMLElement).hidden).length;
+
+    expect(shown()).toBe(0);
+    select(doc, [hole]);
+    expect(shown()).toBe(0);
+    select(doc, [plate, hole]);
+    // The divider, the title and the three buttons.
+    expect(shown()).toBe(5);
+    // Compare hides and shows the strip itself, so that is not ours to touch.
+    expect(host.hidden).toBe(false);
   });
 });

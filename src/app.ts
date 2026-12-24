@@ -704,13 +704,10 @@ export class App {
     this.compareList = new CompareList(dom.comparelist, {
       onPick: (i) => this.goToChange(i),
     });
-    // Compare owns the subbar and the right panel for as long as it is on. The
-    // separator is a sibling of the two bars rather than a child of either, so
-    // it has to be hidden by hand or it floats alone in compare mode.
+    // Compare owns the subbar and the right panel for as long as it is on.
     this.compareHides = [
       dom.constraintbar,
       dom.alignbar,
-      ...(dom.constraintbar.parentElement?.querySelectorAll<HTMLElement>(".cb-sep") ?? []),
       ...(dom.comparelist.parentElement?.querySelectorAll<HTMLElement>(
         "#right-tabs, .rtab-content",
       ) ?? []),

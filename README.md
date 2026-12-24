@@ -56,7 +56,7 @@ https://github.com/user-attachments/assets/c4c5327a-c474-4d0b-95a6-56a732f8f3a5
 
 RapidCAM uses a **Levenberg-Marquardt** solver with Tikhonov regularisation. Non-pinned degrees of freedom are always anchored so that editing a driving dimension produces a minimal-movement solution (no unexpected rotations).
 
-**Available constraints** (applied from the constraint bar or automatically by tools):
+**Available constraints** (applied from the constraint bar, which shows the ones that fit the selection, or automatically by tools):
 
 - Coincident — two points share the same location
 - Horizontal / Vertical — line is axis-aligned
@@ -78,7 +78,7 @@ Line-type constraints (horizontal, vertical, parallel, perpendicular, collinear,
 
 ### Align / Center
 
-The **Align** toolbar (and the right-click menu) centres the selected item(s) inside a container in one click — **Center H**, **Center V**, or **Center** (both). Select the thing to move plus the shape to centre it in (a rectangle — including one drawn as four lines — a circle, or another block) and click. It's **fully live but one-way**: the mover re-centres as you edit it *and* follows the container if you move or resize it, while the container itself never moves. (Under the hood it's a directional `center` constraint; delete it to un-centre.)
+The **Align** toolbar (and the right-click menu) centres the selected item(s) inside a container in one click — **Center H**, **Center V**, or **Center** (both). The toolbar appears once the selection can be centred. Select the thing to move plus the shape to centre it in (a rectangle — including one drawn as four lines — a circle, or another block) and click. It's **fully live but one-way**: the mover re-centres as you edit it *and* follows the container if you move or resize it, while the container itself never moves. (Under the hood it's a directional `center` constraint; delete it to un-centre.)
 
 ### Smart alignment hints & snapping
 

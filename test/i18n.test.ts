@@ -641,21 +641,22 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     const firstAbBtn = abHost.querySelector("button.cbtn") as HTMLButtonElement;
 
     expect(cbLabel.textContent).toBe("Constraints");
-    expect(firstCbBtn.title).toContain("Coincident — Select 2 points");
+    expect(firstCbBtn.title).toContain("Coincident — Puts the two points in the same place");
     expect(abLabel.textContent).toBe("Align");
     expect(firstAbBtn.title).toBe("Center horizontally in the selected shape");
 
     // French
     setLocaleSetting("fr");
     expect(cbLabel.textContent).toBe("Contraintes");
-    expect(firstCbBtn.title).toContain("Coïncident — Sélectionnez 2 points");
+    expect(cbHost.querySelector(".cb-hint")?.textContent).toMatch(/^Sélectionnez des formes/);
+    expect(firstCbBtn.title).toContain("Coïncident — Place les deux points au même endroit");
     expect(abLabel.textContent).toBe("Aligner");
     expect(firstAbBtn.title).toBe("Centrer horizontalement dans la forme sélectionnée");
 
     // Chinese
     setLocaleSetting("zh-CN");
     expect(cbLabel.textContent).toBe("约束");
-    expect(firstCbBtn.title).toContain("重合 — 选择2个点");
+    expect(firstCbBtn.title).toContain("重合 — 把两个点放在同一位置");
     expect(abLabel.textContent).toBe("对齐");
     expect(firstAbBtn.title).toBe("在所选图形中水平居中");
   });
