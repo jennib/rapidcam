@@ -1106,6 +1106,7 @@ export const en = {
     "noPartEdge": "No one part is selected, so these are measured from the stock's edges. To put them on a part, cancel, select it, and insert again.",
     "turnedPart": "This part stands at an angle, so there is no edge to measure from. Turn it square, then insert these again.",
     "pastPart": "These reach past the edge of the part.",
+    "crowdsPart": "Some of these holes meet, or nearly meet, something already on this part.",
     "newUncut": "Some of these holes have no toolpath yet. Select their circles and choose Add Toolpath.",
     "cantRead": "Can't read \"{text}\" for {label}. Type a size, such as 200 or 8in, or a formula, such as stock * 2.",
     "toolNotInLibrary": "No tool in your library fits, so these toolpaths use a bit of the generator's size: {list}. Add a tool that fits to your library, or pick one in the toolpath.",
@@ -3943,6 +3944,7 @@ export const en = {
       "other": "{count} relief toolpaths ({names}) space the scan rows wider than the cutter, so adjacent passes never touch — the carve comes out as ridges of uncut stock at full height between them. Set the stepover from a target cusp height, or to {fraction}% of the bit diameter."
     },
     "relief-engagement": "{problems} — the bit can only cut its own radius deep. Reduce the finish stepdown, or add a rest pass with a smaller roughing tool to clear the stock the roughing pass could not reach.",
+    "holes-part-resized": "These holes were laid out along the edges of a {was} mm part, which is now {now} mm. Select one, choose Edit… and press Update to lay them out again, or Ungroup them if they are where you want them.",
     "hidden-geometry": {
       "one": "{count} hidden object is assigned to {toolpathWord} {names} and was NOT cut — hidden geometry is left out of the program. Show it in the Design Tree to cut it, or remove it from the toolpath to silence this.",
       "other": "{count} hidden objects are assigned to {toolpathWord} {names} and were NOT cut — hidden geometry is left out of the program. Show them in the Design Tree to cut them, or remove them from the toolpath to silence this."

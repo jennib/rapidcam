@@ -626,6 +626,7 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
       ...(put?.onPart === false
         ? [{ text: t(p.laidFromCorner ? "generator.noPartEdge" : "generator.noPart") }]
         : []),
+      ...(put?.crowds ? [{ text: t("generator.crowdsPart") }] : []),
       ...(put?.onPart === "turned" ? [{ text: t("generator.turnedPart") }] : []),
       ...(put?.onPart === "past" ? [{ text: t("generator.pastPart") }] : []),
     ]);

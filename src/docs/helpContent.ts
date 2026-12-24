@@ -308,7 +308,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "The sizes are Blum's: a 35 mm cup 13 mm deep, plates 37 mm from the front edge with holes 32 mm apart. Other makers' differ, and so does how far the cup is from the edge. Check the sheet that came with your hinges.",
           "For a door set inside the cabinet, add the door's thickness to the plate's distance from the front edge.",
           "Cut a door with its back up. A cup as deep as the board is thick comes out of the front, and the dialog says so.",
-          "Resize the door later and the holes stay where they were. Open Edit… and press Update, and they are laid along its edges again.",
+          "Resize the door later and the holes stay where they were, and the export check says so. Open Edit… and press Update, and they are laid along its edges again.",
         ],
       },
       {

@@ -21,7 +21,7 @@ import { mainDirection } from "../cam/parts";
 import { applyRotate } from "../core/transform";
 import type { Vec2 } from "../core/vec2";
 import { type CADDocument, stockBox } from "../model/document";
-import { type Bounds, CircleEntity, type Entity, type EntityId } from "../model/entities";
+import { type Bounds, CircleEntity, type Entity, type EntityId, RectEntity } from "../model/entities";
 import { fitRigidMove, type RigidMove } from "./keepPlacement";
 import type { Pt, Sketch } from "./sketch";
 
@@ -174,14 +174,31 @@ export function putBackOnPart(
   return go(asOne);
 }
 
-/** Where holes measured from the part's corner go, on a fresh insert. */
+/** Wood left between two holes that is likelier to break out than to stay, mm. */
+const THIN_WALL = 2;
+
+/** How much is left between a round hole at `c` and a hole or a rectangle that is there already. */
+function wallTo(c: Pt, r: number, e: Entity): number {
+  if (e instanceof CircleEntity) return Math.hypot(c.x - e.center.x, c.y - e.center.y) - r - e.radius;
+  const b = e.bounds();
+  const dx = Math.max(b.min.x - c.x, 0, c.x - b.max.x);
+  const dy = Math.max(b.min.y - c.y, 0, c.y - b.max.y);
+  return Math.hypot(dx, dy) - r;
+}
+
+/**
+ * Where holes measured from the part's corner go, on a fresh insert. They are not
+ * moved clear of what is there, as others are: 37 mm in is 37 mm in. `crowds` says
+ * when they meet it, or leave next to nothing between.
+ */
 export function layOnPart(
   doc: CADDocument,
   entities: readonly Entity[],
-): { offset: Pt; onPart: false | "on" | "past" | "turned" } {
-  const part = frameToPutOn(doc);
-  const { box } = part ?? stockFrame(doc);
-  if (part && !part.square) {
+): { offset: Pt; onPart: false | "on" | "past" | "turned"; crowds?: boolean } {
+  const part = partToPutOn(doc);
+  const frame = part && frameOf(doc, part, 0);
+  const { box } = frame ?? stockFrame(doc);
+  if (frame && !frame.square) {
     // No edge to measure from. In the middle they are at least on the part, and the dialog says why.
     const all = middleOf(unionOf(entities.map((e) => e.bounds())));
     const middle = middleOf(box);
@@ -197,7 +214,17 @@ export function layOnPart(
       b.max.y + offset.y <= box.max.y + 1e-6
     );
   });
-  return { offset, onPart: part ? (inside ? "on" : "past") : false };
+  if (!part) return { offset, onPart: false };
+  const own = new Set(part.entityIds.filter((id) => !part.outlineIds.includes(id)));
+  const there = doc.entities.filter(
+    (e) => own.has(e.id) && !e.isConstruction && (e instanceof CircleEntity || e instanceof RectEntity),
+  );
+  const crowds = entities.some((e) => {
+    if (!(e instanceof CircleEntity)) return false;
+    const c = { x: e.center.x + offset.x, y: e.center.y + offset.y };
+    return there.some((t) => wallTo(c, e.radius, t) < THIN_WALL);
+  });
+  return { offset, onPart: inside ? "on" : "past", crowds };
 }
 
 export interface PutOnPart {

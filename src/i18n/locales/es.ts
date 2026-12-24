@@ -1120,6 +1120,7 @@ export const es: TranslationDictionary = {
     "noPartEdge": "No hay una sola pieza seleccionada, así que se miden desde los bordes del material. Para ponerlos en una pieza, cancela, selecciónala y vuelve a insertar.",
     "turnedPart": "Esta pieza está inclinada, así que no hay un borde desde el que medir. Ponla recta y vuelve a insertarlos.",
     "pastPart": "Estos orificios sobrepasan el borde de la pieza.",
+    "crowdsPart": "Algunos de estos orificios tocan, o casi tocan, algo que ya está en esta pieza.",
     "newUncut": "Algunos de estos orificios aún no tienen trayectoria. Selecciona sus círculos y elige Añadir trayectoria.",
     "cantRead": "No se entiende «{text}» en {label}. Escribe una medida, como 200 u 8in, o una fórmula, como stock * 2.",
     "toolNotInLibrary": "Ninguna herramienta de tu biblioteca encaja, así que estas trayectorias usan una fresa del tamaño del generador: {list}. Añade a tu biblioteca una herramienta que encaje o elige una en la trayectoria.",
@@ -3957,6 +3958,7 @@ export const es: TranslationDictionary = {
       "other": "{count} trayectorias de relieve ({names}) separan las pasadas más que el diámetro de la herramienta, dejando crestas sin cortar a altura completa. Ajusta el paso lateral según una altura de cresta objetivo o al {fraction}% del diámetro de la fresa."
     },
     "relief-engagement": "{problems} — la fresa solo puede cortar la profundidad de su propio radio. Reduce el paso vertical de acabado o añade una pasada de remecanizado con una herramienta de desbaste menor.",
+    "holes-part-resized": "Estos orificios se colocaron a lo largo de los bordes de una pieza de {was} mm, que ahora mide {now} mm. Selecciona uno, elige Editar… y pulsa Actualizar para colocarlos de nuevo, o desagrúpalos si ya están donde quieres.",
     "hidden-geometry": {
       "one": "{count} objeto oculto está asignado a {toolpathWord} {names} y NO se cortó — la geometría oculta se excluye del programa. Muéstralo en el árbol de diseño o quítalo de la trayectoria.",
       "other": "{count} objetos ocultos están asignados a {toolpathWord} {names} y NO se cortaron — la geometría oculta se excluye del programa. Muéstralos en el árbol de diseño o quítalos de la trayectoria."

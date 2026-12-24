@@ -1112,6 +1112,7 @@ export const fr: TranslationDictionary = {
     "noPartEdge": "Aucune pièce unique n'est sélectionnée, donc ces trous sont mesurés depuis les bords du brut. Pour les mettre sur une pièce, annulez, sélectionnez-la et insérez à nouveau.",
     "turnedPart": "Cette pièce est de biais, il n'y a donc pas de bord d'où mesurer. Remettez-la d'équerre, puis insérez à nouveau.",
     "pastPart": "Ces trous dépassent du bord de la pièce.",
+    "crowdsPart": "Certains de ces trous touchent, ou touchent presque, un élément déjà présent sur cette pièce.",
     "newUncut": "Certains de ces trous n'ont pas encore de parcours. Sélectionnez leurs cercles et ajoutez un parcours.",
     "cantRead": "« {text} » n'est pas lisible pour {label}. Saisissez une dimension, comme 200 ou 8in, ou une formule, comme stock * 2.",
     "toolNotInLibrary": "Aucun outil de votre bibliothèque ne convient, donc ces parcours utilisent une fraise à la taille du générateur : {list}. Ajoutez un outil qui convient à votre bibliothèque, ou choisissez-en un dans le parcours.",
@@ -3949,6 +3950,7 @@ export const fr: TranslationDictionary = {
       "other": "{count} trajectoires de relief ({names}) espacent les lignes de balayage plus large que la fraise, donc les passes voisines ne se touchent jamais — le relief présente des crêtes de matière non coupée à pleine hauteur entre elles. Réglez le pas latéral à partir d'une hauteur de crête cible, ou à {fraction}% du diamètre de la fraise."
     },
     "relief-engagement": "{problems} — la fraise ne peut couper que sa propre profondeur en rayon. Réduisez la profondeur de passe de finition, ou ajoutez une passe de reprise avec un outil d'ébauche plus petit pour dégager la matière que l'ébauche n'a pas pu atteindre.",
+    "holes-part-resized": "Ces trous ont été placés le long des bords d'une pièce de {was} mm, qui mesure maintenant {now} mm. Sélectionnez-en un, choisissez Modifier… puis Mettre à jour pour les replacer, ou dissociez-les s'ils sont où vous les voulez.",
     "hidden-geometry": {
       "one": "{count} objet masqué est assigné à la {toolpathWord} {names} et n'a PAS été coupé — la géométrie masquée est exclue du programme. Affichez-le dans l'arborescence de conception pour le couper, ou retirez-le de la trajectoire pour faire disparaître cet avertissement.",
       "other": "{count} objets masqués sont assignés aux {toolpathWord} {names} et n'ont PAS été coupés — la géométrie masquée est exclue du programme. Affichez-les dans l'arborescence de conception pour les couper, ou retirez-les de la trajectoire pour faire disparaître cet avertissement."

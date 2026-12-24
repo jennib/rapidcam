@@ -379,8 +379,8 @@ export function insertPlacement(
     return { offset: still, moves: sketch.entities.map(() => still), fits: true };
   }
   if (gen.placement === "part" && sketch.laidFromCorner) {
-    const { offset, onPart } = layOnPart(doc, sketch.entities);
-    return { offset, moves: sketch.entities.map(() => offset), fits: true, onPart };
+    const { offset, onPart, crowds } = layOnPart(doc, sketch.entities);
+    return { offset, moves: sketch.entities.map(() => offset), fits: true, onPart, crowds };
   }
   if (gen.placement === "part") {
     const { offset, onPart, fits } = putOnPart(doc, sketch.entities);
@@ -727,6 +727,30 @@ export function partParams(
   if (!frame || (feature && !frame.square)) return {};
   const { min, max } = frame.box;
   return { partWidth: max.x - min.x, partHeight: max.y - min.y };
+}
+
+/** Holes laid out along the edges of a part that has another size by now, mm. */
+export interface OutgrownLayout {
+  feature: FeatureInstance;
+  was: { width: number; height: number };
+  now: { width: number; height: number };
+}
+
+/**
+ * The features whose holes were measured from the edges of a part that has been
+ * resized since. Nothing moves them until Edit… is updated, so they are not where
+ * their numbers say: 5 mm from a door's edge became 55 when it got 50 wider.
+ */
+export function outgrownLayouts(doc: CADDocument): OutgrownLayout[] {
+  return doc.features.flatMap((feature) => {
+    const { partWidth: width, partHeight: height } = feature.params;
+    const gen = findGenerator(feature.generatorId);
+    if (!gen || width === undefined || height === undefined) return [];
+    const { partWidth, partHeight } = partParams(doc, gen, feature);
+    if (partWidth === undefined || partHeight === undefined) return [];
+    if (Math.abs(partWidth - width) < 0.05 && Math.abs(partHeight - height) < 0.05) return [];
+    return [{ feature, was: { width, height }, now: { width: partWidth, height: partHeight } }];
+  });
 }
 
 /** A feature that is on a part, as it was last drawn, and the document's shape for each of its own. */

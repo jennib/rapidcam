@@ -1118,6 +1118,7 @@ export const de: TranslationDictionary = {
     "noPartEdge": "Es ist kein einzelnes Teil ausgewählt, daher wird von den Kanten des Rohmaterials gemessen. Um sie auf ein Teil zu setzen, brechen Sie ab, wählen Sie es aus und fügen Sie erneut ein.",
     "turnedPart": "Dieses Teil steht schräg, daher gibt es keine Kante, von der gemessen werden kann. Richten Sie es gerade aus und fügen Sie die Löcher dann erneut ein.",
     "pastPart": "Die Löcher reichen über den Rand des Teils hinaus.",
+    "crowdsPart": "Einige dieser Löcher treffen oder berühren fast etwas, das schon auf diesem Teil ist.",
     "newUncut": "Einige dieser Löcher haben noch keinen Werkzeugweg. Wählen Sie ihre Kreise aus und fügen Sie einen Werkzeugweg hinzu.",
     "cantRead": "„{text}“ ist für {label} nicht lesbar. Geben Sie eine Größe ein, z. B. 200 oder 8in, oder eine Formel, z. B. stock * 2.",
     "toolNotInLibrary": "Kein Werkzeug in Ihrer Bibliothek passt, daher verwenden diese Werkzeugwege einen Fräser in der Größe des Generators: {list}. Fügen Sie Ihrer Bibliothek ein passendes Werkzeug hinzu oder wählen Sie eines im Werkzeugweg.",
@@ -3956,6 +3957,7 @@ export const de: TranslationDictionary = {
       "other": "{count} Relief-Werkzeugwege ({names}) setzen die Abtastzeilen weiter auseinander, als der Fräser breit ist, sodass benachbarte Durchgänge sich nie berühren — die Gravur entsteht als Grate aus ungeschnittenem Material in voller Höhe dazwischen. Stellen Sie die Seitenzustellung anhand einer Ziel-Riefenhöhe ein oder auf {fraction} % des Fräserdurchmessers."
     },
     "relief-engagement": "{problems} — der Fräser kann nur seinen eigenen Radius tief schneiden. Verringern Sie die Tiefenzustellung des Schlichtens oder fügen Sie einen Restdurchgang mit einem kleineren Schruppwerkzeug hinzu, um das Material auszuräumen, das der Schruppdurchgang nicht erreichen konnte.",
+    "holes-part-resized": "Diese Löcher wurden entlang der Kanten eines Teils von {was} mm angeordnet, das jetzt {now} mm misst. Wählen Sie eines aus, klicken Sie auf Bearbeiten… und dann auf Aktualisieren, um sie neu anzuordnen, oder heben Sie die Gruppierung auf, wenn sie richtig liegen.",
     "hidden-geometry": {
       "one": "{toolpathWord} {names}: {count} verborgenes Objekt ist zugewiesen und wurde NICHT geschnitten — verborgene Geometrie wird aus dem Programm ausgelassen. Blenden Sie es im Entwurfsbaum ein, um es zu schneiden, oder entfernen Sie es aus dem Werkzeugweg, um diesen Hinweis zum Schweigen zu bringen.",
       "other": "{toolpathWord} {names}: {count} verborgene Objekte sind zugewiesen und wurden NICHT geschnitten — verborgene Geometrie wird aus dem Programm ausgelassen. Blenden Sie sie im Entwurfsbaum ein, um sie zu schneiden, oder entfernen Sie sie aus dem Werkzeugweg, um diesen Hinweis zum Schweigen zu bringen."

@@ -290,6 +290,40 @@ describe("Edit", () => {
   });
 });
 
+describe("the export check", () => {
+  const resized = (doc: CADDocument) =>
+    lintGCode(generateGCode(doc.operations, doc), buildLintContext(doc)).filter(
+      (f) => f.code === "holes-part-resized",
+    );
+
+  test("a door resized since its hinges were laid out is named, until they are laid out again", () => {
+    const { doc, board } = boardDoc();
+    const { feature } = insert(doc, { ...CUPS, hingeEdge: 1 });
+    expect(resized(doc)).toEqual([]);
+    resize(board, 50, 40, 500, 740);
+    expect(resized(doc).map((f) => f.message)).toEqual([
+      expect.stringContaining("400 × 700 mm part, which is now 450 × 700 mm"),
+    ]);
+    regenerateFeature(doc, feature.id, {});
+    expect(resized(doc)).toEqual([]);
+  });
+
+  test("not a door that was moved or turned with its hinges, and not a screw's holes", () => {
+    const { doc, board } = boardDoc(400, 700, "mm", 18, 0, 0);
+    const { group } = insert(doc, CUPS);
+    const mine = doc.entities.filter((e) => group.entityIds.includes(e.id));
+    applyRotate(mine, 0, 0, Math.PI / 2);
+    for (const e of mine) e.translate({ x: 700, y: 0 });
+    resize(board, 0, 0, 700, 400);
+    expect(resized(doc)).toEqual([]);
+
+    const screws = boardDoc();
+    insert(screws.doc, { holeUse: 1, screw: 5 });
+    resize(screws.board, 50, 40, 500, 740);
+    expect(resized(screws.doc)).toEqual([]);
+  });
+});
+
 describe("the dialog", () => {
   const open = (doc: CADDocument, editFeatureId?: string) => {
     vi.useFakeTimers();
@@ -372,6 +406,22 @@ describe("the dialog", () => {
     open(doc);
     type("Holes are for", "5");
     expect(text()).toContain("measured from the stock");
+  });
+
+  test("shelf pins among a hinge plate's holes, or over a dado, but not beside them", () => {
+    const { doc, board } = boardDoc(560, 720, "mm", 18, 0, 0);
+    insert(doc, { ...PLATES, fromStart: 110 });
+    doc.add(new RectEntity({ x: 0, y: 300 }, { x: 560, y: 318 }));
+    for (const e of doc.entities) e.selected = e.id === board.id;
+    open(doc);
+    type("Holes are for", "7");
+    type("Holes in a row", "2");
+    // Pins at 100 and 132; the plate's are at 94 and 126, all 5 across: 1 mm between.
+    expect(text()).toContain("nearly meet");
+    type("First one", "150");
+    expect(text()).not.toContain("nearly meet");
+    type("First one", "271");
+    expect(text()).toContain("nearly meet");
   });
 
   test("a part standing at an angle has no edge to measure from", () => {
