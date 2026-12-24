@@ -34,6 +34,9 @@ export interface Move {
   hasX: boolean;
   hasY: boolean;
   hasZ: boolean;
+  /** An arc's centre, from the position before the move. Set on G2/G3 only. */
+  i?: number;
+  j?: number;
   f: number; // active (modal) feed rate for this move
   /** G93 (inverse-time) active for this move — see {@link checkFastPlunge}: F is
    *  1/minutes-for-the-whole-move under G93, not mm/min, so it is NOT comparable
@@ -118,6 +121,8 @@ export function parseMoves(gcode: string, zTop: number): Move[] {
       sawCoord = false;
     // Per-line, never carried forward: G53 is non-modal.
     let machineFrame = false;
+    // The centre words belong to their own line too.
+    let i: number | undefined, j: number | undefined;
     // Work-frame position before this line, so a G53 line can be recorded without
     // its machine coordinates leaking into the position later lines are judged
     // against. See the restore below.
@@ -152,6 +157,12 @@ export function parseMoves(gcode: string, zTop: number): Move[] {
           hasZ = true;
           sawCoord = true;
           break;
+        case "I":
+          i = val;
+          break;
+        case "J":
+          j = val;
+          break;
         case "F":
           f = val;
           break;
@@ -175,6 +186,7 @@ export function parseMoves(gcode: string, zTop: number): Move[] {
         hasX,
         hasY,
         hasZ,
+        ...(motion === 2 || motion === 3 ? { i, j } : {}),
         f,
         invTime,
         machineFrame,

@@ -1141,6 +1141,15 @@ export const HELP_TOPICS: HelpTopic[] = [
         ],
       },
       {
+        heading: "At the machine: what to set up, and the setup sheet",
+        body: "The export preview says what to do before you press start. The picture shows the board, its clamps and the zero point. Under it: the stock and its size, where to set zero, each bit in the order it goes in and whether the program stops for you to change it, how deep the cut goes and how far into the board underneath, and how far the bit reaches past the edges of the stock. Print setup sheet puts the same on one page to take to the machine, with room for notes; your browser's print window can save it as a PDF.",
+        tips: [
+          "The bits, the depth and the reach are read from the finished program, not from the toolpath settings.",
+          "A bit the program does not stop for is shown as a warning. That happens when pausing for tool changes is turned off in Machine Settings.",
+          "RapidCAM cannot see your machine. The sheet tells you where zero should be, not where you put it.",
+        ],
+      },
+      {
         heading: "Arc Fitting (G2 / G3 Optimization)",
         body: "Instead of exporting thousands of tiny fragmented straight line segments (G1) that can cause controller stuttering, RapidCAM includes an intelligent Arc Fitting filter. It reconstructs smooth circular arcs (G2 clockwise / G3 counter-clockwise), reducing file size by up to 85% and producing glass-smooth cut contours.",
       },

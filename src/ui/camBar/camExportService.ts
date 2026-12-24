@@ -8,6 +8,7 @@ import { formatExportName, timeStamp } from "../../cam/exportName";
 import { buildSideB, opFace, partitionOps } from "../../cam/flip";
 import { type GCodeOptions, generateGCode } from "../../cam/gcode";
 import { formatThumbnailBlocks, insertThumbnailBlock } from "../../cam/gcodeThumbnail";
+import { jobFacts } from "../../cam/jobFacts";
 import { fitLineLength } from "../../cam/lineLength";
 import {
   generateFlipProgramsInWorker,
@@ -78,6 +79,7 @@ import { type SendTarget, showSenderDialog } from "../senderDialog";
 import { showSerialControlDialog } from "../serialControlDialog";
 import { controllerHead, requireExportGates } from "../machineSetupDialog";
 import { maybeShowSharePrompt } from "../sharePrompt";
+import { setupRows } from "../setupRows";
 import { toast } from "../toast";
 import { pluginManager } from "../../plugins";
 import { estimateOptsFromPrefs, gcodeOptionsFromPrefs } from "./gcodeOptions";
@@ -444,13 +446,46 @@ export class CamExportService {
       if (posted === null) return;
       gcode = posted;
     }
+    const name = this.exportName(this.ctx.copyOf?.scope ?? (isRotary ? "all-rotary" : "all"));
+    const checked = await this.review(gcode, this.doc.operations, name);
+    if (checked === null) return;
+    if ("again" in checked) {
+      await this.generate();
+      return;
+    }
+    gcode = checked.gcode;
+    track("gcode_generated", {
+      operation_count: this.doc.operations.length,
+      ...(isRotary ? { rotary: true } : {}),
+      ...(this.ctx.copyOf ? { one_part: true } : {}),
+    });
+    this.download(gcode, name);
+    maybeShowSharePrompt();
+  }
+
+  /**
+   * The confirm-before-you-cut window for one program: what the check found, what
+   * to set up at the machine, and the button that saves it. Every single program
+   * that is saved to a file passes through it.
+   *
+   * Resolves with the program as it goes out, null when the person stopped, or
+   * `again` when they changed the controller or took a fix: the job then has to be
+   * written again, and looked at again. It lists the toolpaths to write, because a
+   * fix can put a new toolpath in the place of the one that was asked for.
+   */
+  private async review(
+    posted: string,
+    ops: CAMOperation[],
+    name: string,
+  ): Promise<{ gcode: string } | { again: CAMOperation[] } | null> {
+    const isRotary = this.doc.isRotary;
+    const before = new Set(this.doc.operations.map((op) => op.id));
     // The drawing check reads the program before the thumbnail is added to it.
-    const drawingCheck = this.drawingCheckFor(gcode, isRotary);
-    gcode = await this.thumbnailed(gcode);
+    const drawingCheck = this.drawingCheckFor(posted, isRotary, ops);
+    const gcode = await this.thumbnailed(posted);
     // The export preview is the confirm-before-you-cut screen: a backplot, the
     // run-time estimate, the job summary, and the pre-flight findings in one place,
     // with Export / Cancel. It replaces the plain pre-flight confirm on this path.
-    const name = this.exportName(this.ctx.copyOf?.scope ?? (isRotary ? "all-rotary" : "all"));
     const foot = stockFootprint(this.doc);
     // Rounded (not the raw values): a rotary job's wrapped dimension is
     // Math.PI * diameter, an irrational number that otherwise printed its full
@@ -463,17 +498,15 @@ export class CamExportService {
       this.doc.isLaser || this.doc.isTufting
         ? `${fw} × ${fh}mm`
         : `${fw} × ${fh} × ${formatLength(this.doc.stockThickness, "mm")}mm`;
-    const findings = lintGCode(
-      gcode,
-      buildLintContext(this.doc, {
-        bed: getBed(),
-        clampCeiling: getClampCeiling(),
-        toolChangerAssumed: isToolChangerAssumed(),
-        motion: estimateOptsFromPrefs(this.doc).motion,
-        tufting: getTuftMachine(),
-        postReference: this.postRefs.get(gcode),
-      }),
-    );
+    const lintCtx = buildLintContext(this.doc, {
+      bed: getBed(),
+      clampCeiling: getClampCeiling(),
+      toolChangerAssumed: isToolChangerAssumed(),
+      motion: estimateOptsFromPrefs(this.doc).motion,
+      tufting: getTuftMachine(),
+      postReference: this.postRefs.get(gcode),
+    });
+    const findings = lintGCode(gcode, lintCtx);
     // A tufting program is drawn as the machine runs it, which for a rug tufted
     // from its back is mirrored — lettering in the preview reads backwards, and
     // without a word about it that looks like a bug.
@@ -490,12 +523,38 @@ export class CamExportService {
     const proceed = await openExportPreview({
       gcode,
       filename: name,
-      opCount: this.doc.operations.length,
+      opCount: ops.length,
       stockLabel,
       ...(tufting ? { summaryKey: "exportPreview.summaryTufting" } : {}),
       ...(mirrored ? { note: t("exportPreview.tuftMirroredNote") } : {}),
       findings,
       drawingCheck,
+      // A tufting gun is set up from its own settings, not from a board and bits.
+      ...(tufting
+        ? {}
+        : {
+            setup: {
+              project: this.projectName(),
+              // A post plugin's program is read through the GRBL program it was
+              // written from; the pre-flight holds the two to each other.
+              rows: setupRows(
+                this.doc,
+                ops,
+                this.doc.isLaser ? null : jobFacts(this.postRefs.get(gcode)?.grbl ?? gcode, lintCtx),
+              ),
+              ...(isRotary
+                ? {}
+                : {
+                    scene: {
+                      stock: {
+                        min: { x: lintCtx.bounds.xMin, y: lintCtx.bounds.yMin },
+                        max: { x: lintCtx.bounds.xMax, y: lintCtx.bounds.yMax },
+                      },
+                      clamps: (lintCtx.fixtures ?? []).map((f) => f.poly),
+                    },
+                  }),
+            },
+          }),
       estimateOpts: estimateOptsFromPrefs(this.doc),
       // Same canvas highlight the per-op path gives its findings (see preflight).
       highlight: (ids) => {
@@ -529,21 +588,14 @@ export class CamExportService {
     });
     if (switched.to !== null) {
       track("controller_changed", { where: "export_preview", head: head ?? "", to: switched.to });
-      await this.generate();
-      return;
+      return { again: ops };
     }
     if (fixing.fix) {
-      if (applyLintFix(this.doc, fixing.fix, "preview", this.ctx.pushHistory)) await this.generate();
-      return;
+      if (!applyLintFix(this.doc, fixing.fix, "preview", this.ctx.pushHistory)) return null;
+      const asked = new Set(ops.map((op) => op.id));
+      return { again: this.doc.operations.filter((op) => asked.has(op.id) || !before.has(op.id)) };
     }
-    if (!proceed) return;
-    track("gcode_generated", {
-      operation_count: this.doc.operations.length,
-      ...(isRotary ? { rotary: true } : {}),
-      ...(this.ctx.copyOf ? { one_part: true } : {}),
-    });
-    this.download(gcode, name);
-    maybeShowSharePrompt();
+    return proceed ? { gcode } : null;
   }
 
   /**
@@ -552,19 +604,27 @@ export class CamExportService {
    * program too large to check in the browser is not checked either; both say so
    * in the preview rather than passing silently.
    */
-  private drawingCheckFor(gcode: string, isRotary: boolean): DrawingCheckView | undefined {
+  private drawingCheckFor(
+    gcode: string,
+    isRotary: boolean,
+    ops: CAMOperation[],
+  ): DrawingCheckView | undefined {
     if (!getDrawingCheck()) return undefined;
     if (this.doc.isLaser || isRotary || this.doc.isTufting)
       return { notRunText: t("exportPreview.drawingCheckNotForJob") };
     const maxChars = 4_000_000;
     if (gcode.length > maxChars) return { notRunText: t("exportPreview.drawingCheckTooLarge") };
-    const summary = summarize(checkProgram(this.doc, gcode));
+    const subset = ops.length < this.doc.operations.length;
+    const summary = summarize(checkProgram(this.doc, gcode, ops));
     track("drawing_check", {
       judged: summary.judged,
       total: summary.total,
       findings: summary.findings.length,
       skipped: summary.skipped.length,
+      ...(subset ? { source: "subset" } : {}),
     });
+    // The what-if posts the whole job on each copy, so it is offered for the whole job.
+    if (subset) return { summary };
     const whatIf = (): WhatIfResult[] =>
       whatIfStock(this.doc, whatIfThicknesses(this.doc.stockThickness), (copy) =>
         generateGCode(copy.operations, copy, this.gcodeOpts()),
@@ -611,9 +671,15 @@ export class CamExportService {
     }
     const gcode = await this.generateProgram(ops);
     if (gcode === null) return;
-    if (!(await this.preflight(gcode, undefined, { doc: this.doc, ops }))) return;
+    const name = this.exportName(baseName);
+    const checked = await this.review(gcode, ops, name);
+    if (checked === null) return;
+    if ("again" in checked) {
+      await this.exportOps(checked.again, baseName, opts);
+      return;
+    }
     track("gcode_generated", { operation_count: ops.length, subset: true });
-    const file = this.download(await this.thumbnailed(gcode), this.exportName(baseName));
+    const file = this.download(checked.gcode, name);
     const what = opts.what ?? tPlural("export.nToolpaths", ops.length);
     toast(t("export.exported", { what: `${what}${this.depthSummary(ops)}`, file }));
     maybeShowSharePrompt();
@@ -641,13 +707,19 @@ export class CamExportService {
     if (code === null) return;
     const est = estimateGCodeTime(code, estimateOptsFromPrefs(this.doc));
     this.ctx.onOpGenerated?.(op.id, est.seconds);
-    if (!(await this.preflight(code, { est }, { doc: this.doc, ops: [op] }))) return;
     // Prefix with the toolpath's 1-based list position so two same-named ops
     // (e.g. several "Pocket"s) get distinct, order-matching filenames.
-    const file = this.download(
-      await this.thumbnailed(code),
-      this.exportName(`op${index + 1}-${op.name}`),
-    );
+    const name = this.exportName(`op${index + 1}-${op.name}`);
+    const checked = await this.review(code, [op], name);
+    if (checked === null) return;
+    if ("again" in checked) {
+      const [next, ...more] = checked.again;
+      // A fix that moved only some of the holes leaves two toolpaths to save.
+      if (more.length > 0) await this.exportOps(checked.again, `op${index + 1}-${op.name}`);
+      else if (next) await this.exportSingleOp(next, this.doc.operations.indexOf(next));
+      return;
+    }
+    const file = this.download(checked.gcode, name);
     toast(t("export.exported", { what: `"${op.name}"`, file }));
   }
 
