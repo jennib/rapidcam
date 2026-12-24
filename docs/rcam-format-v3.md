@@ -1042,6 +1042,11 @@ regenerated in place.
   their width past the table's edges, which leaves square ends for the track,
   and `0` when they stop there. A file with slots and no `tSlotEnds` was drawn
   before the choice and opens as `0`.
+- **`hardware-holes` goes on a part, not beside it.** `holeUse` is `1` for a
+  screw to pass through, `2` for one with its head sunk in, `3` for a screw-in
+  insert, `4` for a tee nut, `0` for sizes of your own; `screw` is the metric
+  size. `holeDiameter`, `recessDiameter` and `recessDepth` are looked up from
+  those when left out. It is drawn about its middle, so `offset` is where that is.
 - **`closed-box` is finger-jointed on every edge**, with no grooves: `lid` is `1`
   for a lid and `0` for an open top.
 - **`sizeMode` says what a box's `length`, `width` and `height` measure:** `0`

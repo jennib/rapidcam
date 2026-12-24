@@ -27,7 +27,7 @@
 import { collectClosedLoops, type RegionLoop } from "../cam/loops";
 import { offsetPolygons } from "../cam/offset";
 import { interiorPoint } from "../cam/regions";
-import { libraryInJob, pickLibraryTool } from "../cam/toolPick";
+import { DRILL_MAX_MM, libraryInJob, pickLibraryTool } from "../cam/toolPick";
 import { type CAMOperation, DEFAULTS, type ToolDef } from "../cam/types";
 import { pointInPolygon } from "../core/polygon";
 import type { CADDocument } from "../model/document";
@@ -41,14 +41,7 @@ import {
 import type { OpSuggestion } from "./sketch";
 import { assignToolNumbers, buildOp, orderInsideOut } from "./suggestOps";
 
-/**
- * The largest round hole a plain drill is asked to make. A drill bit is a
- * catalogue item at a few millimetres; past about a centimetre a round hole is
- * cut as an inside profile, the way a shop would cut it.
- *
- * A judgement, not a measurement. Change it here and the tests pin the rule.
- */
-export const DRILL_MAX_MM = 12;
+export { DRILL_MAX_MM };
 
 /**
  * The closed loops that enclose `L`: none for an outline, one for a hole in it,

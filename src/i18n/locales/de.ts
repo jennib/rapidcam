@@ -517,6 +517,7 @@ export const de: TranslationDictionary = {
     "diameter": "Durchmesser",
     "toPartEdges": "Bis zur Teilekante",
     "centreToPartEdges": "Mitte bis Teilekante",
+    "slotToSides": "Langlöcher bis zu ihren Seiten messen",
     "edgeLeft": "Links",
     "edgeRight": "Rechts",
     "edgeBottom": "Unten",
@@ -1111,6 +1112,10 @@ export const de: TranslationDictionary = {
     "exprValue": "= {value}",
     "fromProject": "= {value} (Projekteinstellungen)",
     "lostGeometry": "„{name}“ hat seine Geometrie verloren — weisen Sie sie neu zu oder löschen Sie sie.",
+    "laserNoRecess": "Ein Laser kann nicht auf halber Tiefe anhalten, daher bekommt die Senkung keinen Werkzeugweg. Das Loch wird trotzdem geschnitten.",
+    "noPart": "Es ist kein einzelnes Teil ausgewählt, daher kommen die Löcher in die Mitte des Rohmaterials. Um sie auf ein Teil zu setzen, brechen Sie ab, wählen Sie es aus und fügen Sie erneut ein.",
+    "pastPart": "Die Löcher reichen über den Rand des Teils hinaus.",
+    "newUncut": "Die Senkung hat noch keinen Werkzeugweg. Wählen Sie ihre Kreise aus und fügen Sie einen Werkzeugweg hinzu.",
     "cantRead": "„{text}“ ist für {label} nicht lesbar. Geben Sie eine Größe ein, z. B. 200 oder 8in, oder eine Formel, z. B. stock * 2.",
     "toolNotInLibrary": "Kein Werkzeug in Ihrer Bibliothek passt, daher verwenden diese Werkzeugwege einen Fräser in der Größe des Generators: {list}. Fügen Sie Ihrer Bibliothek ein passendes Werkzeug hinzu oder wählen Sie eines im Werkzeugweg.",
     "laserNoKerf": "Keine Schnittfugenbreite angegeben, daher macht die Breite des Strahls jede Verbindung locker. Schneiden Sie ein Testquadrat, messen Sie, wie viel kleiner als gezeichnet es geworden ist, und geben Sie diesen Wert hier ein.",
@@ -3192,6 +3197,60 @@ export const de: TranslationDictionary = {
         "slots": "Schlitze"
       }
     },
+    "hardware-holes": {
+      "name": "Löcher für Beschläge",
+      "description": "Löcher für Schrauben, Einschraubmuffen und Einschlagmuttern, einzeln oder als Muster, auf dem ausgewählten Teil.",
+      "params": {
+        "holeUse": "Löcher sind für",
+        "screw": "Schraube",
+        "insert": "Einschraubmuffe",
+        "teeNut": "Einschlagmutter",
+        "holeDiameter": "Loch Ø",
+        "recessDiameter": "Senkung Ø (0 = keine)",
+        "recessDepth": "Senktiefe",
+        "holeLayout": "Wie viele",
+        "countX": "Löcher von Seite zu Seite",
+        "spacingX": "Abstand von Seite zu Seite",
+        "countY": "Löcher von vorne nach hinten",
+        "spacingY": "Abstand von vorne nach hinten"
+      },
+      "choices": {
+        "holeUse": {
+          "0": "Mein eigenes Maß",
+          "1": "Eine Schraube, die hindurchgeht",
+          "2": "Eine Schraube mit versenktem Kopf",
+          "3": "Eine Einschraubmuffe",
+          "4": "Eine Einschlagmutter"
+        },
+        "screw": {
+          "3": "M3, Loch 3.4 mm",
+          "4": "M4, Loch 4.5 mm",
+          "5": "M5, Loch 5.5 mm",
+          "6": "M6, Loch 6.6 mm",
+          "8": "M8, Loch 9 mm"
+        },
+        "insert": {
+          "1": "M4-Einschraubmuffe, Loch 5.95 mm",
+          "2": "M6-Einschraubmuffe, Loch 9.13 mm",
+          "3": "M8-Einschraubmuffe, Loch 11.11 mm",
+          "4": "#10-Einschraubmuffe, Loch 9/32 in",
+          "5": "1/4-20-Einschraubmuffe, Loch 23/64 in",
+          "6": "5/16-18-Einschraubmuffe, Loch 7/16 in"
+        },
+        "teeNut": {
+          "7": "M6-Einschlagmutter, Loch 7.9 mm",
+          "8": "M8-Einschlagmutter, Loch 10.2 mm",
+          "9": "1/4-20-Einschlagmutter, Loch 5/16 in",
+          "10": "5/16-18-Einschlagmutter, Loch 3/8 in"
+        },
+        "holeLayout": {
+          "0": "Ein Loch",
+          "1": "Eine Reihe von Seite zu Seite",
+          "2": "Eine Reihe von vorne nach hinten",
+          "3": "Ein Raster"
+        }
+      }
+    },
     "spoilboard-grid": {
       "name": "Opferplatten- / Spannraster",
       "description": "Ein Raster für die Opferplatte der Maschine mit Durchgangsbohrungen für Gewindeeinsätze, Senkungen und T-Nut-Kanälen.",
@@ -3355,6 +3414,11 @@ export const de: TranslationDictionary = {
     "shelfOpenings": "Lichte Höhen von unten nach oben: {list}.",
     "shelfOverlap": "Zwei Böden liegen an derselben Stelle, oder einer stößt oben oder unten an.",
     "hardwareHole": "Die Löcher haben {hole}. Das ist je nach Hersteller verschieden: Prüfen Sie die Packung und wählen Sie Eigenes Maß, wenn Ihre ein anderes verlangt.",
+    "screwHead": "Die Senkung passt für eine Zylinderkopfschraube mit Innensechskant. Andere Köpfe weichen ab: Messen Sie Ihren nach.",
+    "hardwarePacket": "Das ist je nach Hersteller verschieden: Prüfen Sie die Packung und geben Sie das verlangte Loch ein, wenn es ein anderes ist.",
+    "recessTooNarrow": "Die Senkung ist nicht breiter als das Loch und wird daher weggelassen.",
+    "recessThrough": "Die Senkung geht ganz durch die Platte, sodass der Kopf nirgends anliegt.",
+    "holesOverlap": "Die Löcher gehen ineinander über: Vergrößern Sie den Abstand.",
     "spoilboardHolesInTrack": {
       "one": "{count} Loch entfällt, wo eine T-Nut verläuft.",
       "other": "{count} Löcher entfallen, wo eine T-Nut verläuft."

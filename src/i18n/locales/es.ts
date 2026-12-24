@@ -519,6 +519,7 @@ export const es: TranslationDictionary = {
     "diameter": "Diámetro",
     "toPartEdges": "Hasta los bordes",
     "centreToPartEdges": "Del centro a los bordes",
+    "slotToSides": "Medir las ranuras hasta sus lados",
     "edgeLeft": "Izquierda",
     "edgeRight": "Derecha",
     "edgeBottom": "Abajo",
@@ -1113,6 +1114,10 @@ export const es: TranslationDictionary = {
     "exprValue": "= {value}",
     "fromProject": "= {value} (Ajustes del proyecto)",
     "lostGeometry": "\"{name}\" perdió su geometría — vuelve a asignarla o elimínala.",
+    "laserNoRecess": "Un láser no puede parar a media profundidad, así que el avellanado no recibe trayectoria. El orificio sí se corta.",
+    "noPart": "No hay una sola pieza seleccionada, así que van al centro del material. Para ponerlos en una pieza, cancela, selecciónala e inserta de nuevo.",
+    "pastPart": "Estos orificios sobrepasan el borde de la pieza.",
+    "newUncut": "El avellanado aún no tiene trayectoria. Selecciona sus círculos y añade una trayectoria.",
     "cantRead": "No se entiende «{text}» en {label}. Escribe una medida, como 200 u 8in, o una fórmula, como stock * 2.",
     "toolNotInLibrary": "Ninguna herramienta de tu biblioteca encaja, así que estas trayectorias usan una fresa del tamaño del generador: {list}. Añade a tu biblioteca una herramienta que encaje o elige una en la trayectoria.",
     "laserNoKerf": "Sin anchura de corte, el propio ancho del haz afloja todas las uniones. Corta un cuadrado de prueba, mide cuánto más pequeño ha salido que lo dibujado y escribe ese valor aquí.",
@@ -3193,6 +3198,60 @@ export const es: TranslationDictionary = {
         "slots": "Ranuras"
       }
     },
+    "hardware-holes": {
+      "name": "Orificios para herrajes",
+      "description": "Orificios para tornillos, insertos y tuercas en T, uno o un patrón de ellos, en la pieza que tengas seleccionada.",
+      "params": {
+        "holeUse": "Los orificios son para",
+        "screw": "Tornillo",
+        "insert": "Inserto",
+        "teeNut": "Tuerca en T",
+        "holeDiameter": "Ø del orificio",
+        "recessDiameter": "Ø de avellanado (0 = ninguno)",
+        "recessDepth": "Profundidad de avellanado",
+        "holeLayout": "Cuántos",
+        "countX": "Orificios de lado a lado",
+        "spacingX": "Espaciado de lado a lado",
+        "countY": "Orificios de delante a atrás",
+        "spacingY": "Espaciado de delante a atrás"
+      },
+      "choices": {
+        "holeUse": {
+          "0": "Mi propia medida",
+          "1": "Un tornillo que lo atraviesa",
+          "2": "Un tornillo con la cabeza hundida",
+          "3": "Un inserto roscado",
+          "4": "Una tuerca en T"
+        },
+        "screw": {
+          "3": "M3, orificio de 3.4 mm",
+          "4": "M4, orificio de 4.5 mm",
+          "5": "M5, orificio de 5.5 mm",
+          "6": "M6, orificio de 6.6 mm",
+          "8": "M8, orificio de 9 mm"
+        },
+        "insert": {
+          "1": "Inserto roscado M4, orificio de 5.95 mm",
+          "2": "Inserto roscado M6, orificio de 9.13 mm",
+          "3": "Inserto roscado M8, orificio de 11.11 mm",
+          "4": "Inserto roscado #10, orificio de 9/32 in",
+          "5": "Inserto roscado 1/4-20, orificio de 23/64 in",
+          "6": "Inserto roscado 5/16-18, orificio de 7/16 in"
+        },
+        "teeNut": {
+          "7": "Tuerca en T M6, orificio de 7.9 mm",
+          "8": "Tuerca en T M8, orificio de 10.2 mm",
+          "9": "Tuerca en T 1/4-20, orificio de 5/16 in",
+          "10": "Tuerca en T 5/16-18, orificio de 3/8 in"
+        },
+        "holeLayout": {
+          "0": "Un orificio",
+          "1": "Una fila, de lado a lado",
+          "2": "Una fila, de delante a atrás",
+          "3": "Una rejilla"
+        }
+      }
+    },
     "spoilboard-grid": {
       "name": "Rejilla de mártir / Placa de fijación",
       "description": "Rejilla para mesa de sacrificio con orificios para insertos roscados, avellanados y ranuras para guías en T.",
@@ -3356,6 +3415,11 @@ export const es: TranslationDictionary = {
     "shelfOpenings": "Alturas libres, de abajo arriba: {list}.",
     "shelfOverlap": "Dos estantes están en el mismo sitio, o uno choca con la parte superior o inferior.",
     "hardwareHole": "Los orificios son de {hole}. Cada fabricante pide lo suyo: mira el envase y elige Medida propia si el tuyo pide otra.",
+    "screwHead": "El avellanado es para un tornillo Allen de cabeza cilíndrica. Otras cabezas son distintas: mide la tuya.",
+    "hardwarePacket": "Cada fabricante pide lo suyo: mira el envase y escribe el orificio que pida si es otro.",
+    "recessTooNarrow": "El avellanado no es más ancho que el orificio, así que se omite.",
+    "recessThrough": "El avellanado atraviesa todo el tablero, así que la cabeza no tiene dónde apoyarse.",
+    "holesOverlap": "Los orificios se tocan entre sí: sepáralos más.",
     "spoilboardHolesInTrack": {
       "one": "Se omite {count} orificio por donde pasa una guía en T.",
       "other": "Se omiten {count} orificios por donde pasa una guía en T."

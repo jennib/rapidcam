@@ -152,13 +152,14 @@ export interface LiveParamSpec {
   labelKey?: string;
   labelParams?: Record<string, string | number>;
   follows?: "stockWidth" | "stockHeight";
+  fromTable?: boolean;
 }
 
 export interface LiveGeneratorSummary {
   id: string;
   name: string;
   description: string;
-  placement: "centre" | "stock";
+  placement: "centre" | "stock" | "part";
   params: LiveParamSpec[];
 }
 

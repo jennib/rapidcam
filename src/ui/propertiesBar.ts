@@ -65,6 +65,7 @@ import { type SolveResult, solveConverged } from "../solver/solver";
 import {
   dimensionFrom,
   distanceFrom,
+  dropFormula,
   formulaPoints,
   type InPart,
   inPart,
@@ -1897,13 +1898,32 @@ export class PropertiesBar {
     this.content.appendChild(sec);
   }
 
+  /** Whether slots are measured to their sides. How this panel shows them; not in the file. */
+  private slotSides = false;
+
+  private slotSidesRow(sec: HTMLElement): void {
+    const row = document.createElement("label");
+    row.className = "props-row";
+    row.style.cursor = "pointer";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = this.slotSides;
+    box.addEventListener("change", () => {
+      this.slotSides = box.checked;
+      this.refresh();
+    });
+    row.append(box, document.createTextNode(t("properties.slotToSides")));
+    sec.appendChild(row);
+  }
+
   /** How far the selection is from each edge of the part it is in (tools/placeInPart.ts). */
   private buildInPartSection(): void {
-    const at = inPart(this.doc);
+    const at = inPart(this.doc, this.slotSides);
     if (!at) return;
     const sec = this.createSection(
       t(at.toCentre ? "properties.centreToPartEdges" : "properties.toPartEdges"),
     );
+    if (at.hasSlot) this.slotSidesRow(sec);
     for (const edge of PART_EDGES) this.partEdgeRow(sec, at, edge);
     this.content.appendChild(sec);
   }
@@ -1932,12 +1952,7 @@ export class PropertiesBar {
       broken,
       boundExpr: expr,
       onUnbind: () => {
-        const d = dimensionFrom(this.doc, at, edge);
-        if (!d) return;
-        this.applyEdit(() => {
-          if (d.hidden) this.doc.dimensions = this.doc.dimensions.filter((x) => x !== d);
-          else d.expr = undefined;
-        });
+        if (dimensionFrom(this.doc, at, edge)) this.applyEdit(() => dropFormula(this.doc, at, edge));
       },
     });
 

@@ -22,6 +22,7 @@ import { formatLength, formatLengthWithUnit, parseLength, type Unit } from "../c
 import {
   type Generator,
   insertPlacement,
+  moveWithFeature,
   prepareGenerator,
   effectiveParams,
   regenerateFeature,
@@ -100,7 +101,8 @@ export function dialogWarnings(
   }
 
   if (doc.isLaser) {
-    if (laser.pockets) warnings.push(t("generator.laserNoPockets", { name: generatorName(closedBox) }));
+    if (laser.recess) warnings.push(t("generator.laserNoRecess"));
+    else if (laser.pockets) warnings.push(t("generator.laserNoPockets", { name: generatorName(closedBox) }));
     const joint = specs.some((s) => isJointClearanceParam(s.name));
     if (joint && laser.kerf === 0)
       warnings.push(t(laser.inToolpath ? "generator.laserNoKerfToolpath" : "generator.laserNoKerf"));
@@ -120,6 +122,8 @@ export interface LaserCut {
   inToolpath?: boolean;
   /** The generator wants a pocket, which a beam cannot stop part way down to cut. */
   pockets: boolean;
+  /** That pocket is a recess round a hole: the hole is still cut, and no box would do instead. */
+  recess?: boolean;
 }
 
 /**
@@ -385,7 +389,9 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
     const text = seedText(spec, mm, expr, doc.displayUnit);
     // Nobody has chosen this value, the user or the project: it is only what the
     // generator starts at, and may start elsewhere once another field changes.
-    const isDefault = !stored && expr === undefined;
+    // Nor has anyone chosen a looked-up size that is still the one looked up.
+    const looked = spec.fromTable === true && Math.abs(mm - spec.def) < 1e-9;
+    const isDefault = (!stored || looked) && expr === undefined;
     seeds.set(spec.name, { text, mm, expr, isDefault });
     const field = addField(spec, text, doc.displayUnit, gen.id);
     inputs.set(spec.name, field.input);
@@ -521,6 +527,7 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
   };
   const laserCut = (p: Sketch): LaserCut => ({
     pockets: p.opSuggestions.some((o) => o.kind === "pocket"),
+    recess: gen.placement === "part",
     inToolpath: editing !== null,
     kerf: editing ? featureKerf(doc, editing) : kerfInput && opsCheck?.checked ? readKerf() : null,
   });
@@ -608,11 +615,14 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
     renderNotes([
       ...p.noteMessages,
       ...added.map((b) => ({ text: t("boards.dialogNote", { board: boardName(doc, b) }) })),
+      ...(put?.onPart === false ? [{ text: t("generator.noPart") }] : []),
+      ...(put?.onPart === "past" ? [{ text: t("generator.pastPart") }] : []),
     ]);
     renderWarnings(dialogWarnings(specs, effectiveParams(p), doc, laserCut(p)));
     if (opts.onPreview) {
       if (editing || !put) {
-        const offset = gen.placement === "stock" ? { x: 0, y: 0 } : (editing?.offset ?? { x: 0, y: 0 });
+        const there = gen.placement === "stock" || (editing !== null && moveWithFeature(doc, editing, p));
+        const offset = there ? { x: 0, y: 0 } : (editing?.offset ?? { x: 0, y: 0 });
         opts.onPreview(sketchPreviews(p, offset));
       } else {
         const { moves } = put;
@@ -669,7 +679,11 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
     const params: Record<string, number> = {};
     const paramExprs: Record<string, string> = {};
     for (const spec of specs) {
-      if (isUntouchedDefault(spec.name)) continue;
+      if (isUntouchedDefault(spec.name)) {
+        // The feature has last time's figure, which would otherwise be used again.
+        if (editing && spec.fromTable) params[spec.name] = spec.value;
+        continue;
+      }
       const inp = inputs.get(spec.name)!;
       const read = readParam(spec, inp.value.trim(), vm, doc.displayUnit, seeds.get(spec.name));
       if (read === null) {
@@ -713,7 +727,7 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
           .filter((op) => op.entityIds.length > 0 || (op.regions?.length ?? 0) > 0)
           .map((op) => op.id),
       );
-      measure(`generator:update:${gen.id}`, () =>
+      const updated = measure(`generator:update:${gen.id}`, () =>
         regenerateFeature(doc, editing.id, params, {
           flatten: opts.flatten,
           paramExprs,
@@ -725,6 +739,14 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
           toast(t("generator.lostGeometry", { name: op.name }));
         }
       }
+      // A recess added to holes that are already cut: toolpaths are only made on insert.
+      const isNew = (name: string) => !probe.opSuggestions.some((o) => o.name === name);
+      const cut = new Set(doc.operations.flatMap((op) => op.entityIds));
+      const mine = updated?.sketch.entities.some((e) => cut.has(e.id));
+      const uncut = (updated?.sketch.opSuggestions ?? []).filter(
+        (o) => isNew(o.name) && !o.targets.some((h) => cut.has(h.id)),
+      );
+      if (mine && uncut.length > 0 && !doc.isLaser) toast(t("generator.newUncut"), 7000);
     } else {
       const createOps = opsCheck?.checked ?? false;
       const inserted = measure(`generator:insert:${gen.id}`, () =>
@@ -752,6 +774,10 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
       const offStock = inserted.fits
         ? []
         : layoutParts(ids.map((id) => byId.get(id)!)).map((p) => p.members.map((i) => ids[i]));
+      // What went on a part is placed next, by its distance from the part's edges.
+      if (gen.placement === "part") {
+        for (const e of doc.entities) e.selected = ids.includes(e.id);
+      }
       onInserted?.(offStock);
     }
     // AFTER both paths, before returning. The feature has changed the variable

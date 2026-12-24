@@ -1,5 +1,5 @@
 /**
- * Hole sizes for the hardware a maker threads into wood and MDF.
+ * Hole sizes for the hardware a maker puts in wood, MDF and sheet.
  *
  * The size printed on the hardware is its THREAD, and the hole is much bigger:
  * an M6 insert does not go into a 6.5 mm hole. The figure used to be left to the
@@ -10,6 +10,11 @@
  *   and plywood (2023 brochure, page 22), "Drill Size", in fractions of an inch.
  * - tee nuts: McMaster-Carr's zinc-plated tee-nut inserts for wood, "Drill Bit
  *   Size"; metric as printed, inch as the fraction.
+ *
+ * - screws, read 2026-12-24: the normal-fit clearance holes of ASME B18.2.8, and
+ *   Machinery's Handbook's counterbores for socket head cap screws, both as
+ *   AmesWeb prints them. The recess is as deep as the head is high; ISO 4762 has
+ *   the same heights. No inch screws: no source for their recesses was found.
  *
  * Makers differ: other M6 inserts ask for 8 or 8.5 mm. So every label carries
  * its hole size, for checking against the packet, and "Custom size" is there
@@ -27,6 +32,7 @@ export interface Hardware {
   /** Persisted with the feature: never renumber, only append. */
   value: number;
   label: string;
+  kind: "insert" | "tee-nut";
   /** The hole, mm. */
   hole: number;
 }
@@ -34,19 +40,39 @@ export interface Hardware {
 const inch = (n: number, d: number): number => (n / d) * MM_PER_INCH;
 
 export const HARDWARE: readonly Hardware[] = [
-  { value: 1, label: "M4 screw-in insert, 5.95 mm hole", hole: inch(15, 64) },
-  { value: 2, label: "M6 screw-in insert, 9.13 mm hole", hole: inch(23, 64) },
-  { value: 3, label: "M8 screw-in insert, 11.11 mm hole", hole: inch(7, 16) },
-  { value: 4, label: "#10 screw-in insert, 9/32 in hole", hole: inch(9, 32) },
-  { value: 5, label: "1/4-20 screw-in insert, 23/64 in hole", hole: inch(23, 64) },
-  { value: 6, label: "5/16-18 screw-in insert, 7/16 in hole", hole: inch(7, 16) },
-  { value: 7, label: "M6 tee nut, 7.9 mm hole", hole: 7.9 },
-  { value: 8, label: "M8 tee nut, 10.2 mm hole", hole: 10.2 },
-  { value: 9, label: "1/4-20 tee nut, 5/16 in hole", hole: inch(5, 16) },
-  { value: 10, label: "5/16-18 tee nut, 3/8 in hole", hole: inch(3, 8) },
+  { value: 1, label: "M4 screw-in insert, 5.95 mm hole", kind: "insert", hole: inch(15, 64) },
+  { value: 2, label: "M6 screw-in insert, 9.13 mm hole", kind: "insert", hole: inch(23, 64) },
+  { value: 3, label: "M8 screw-in insert, 11.11 mm hole", kind: "insert", hole: inch(7, 16) },
+  { value: 4, label: "#10 screw-in insert, 9/32 in hole", kind: "insert", hole: inch(9, 32) },
+  { value: 5, label: "1/4-20 screw-in insert, 23/64 in hole", kind: "insert", hole: inch(23, 64) },
+  { value: 6, label: "5/16-18 screw-in insert, 7/16 in hole", kind: "insert", hole: inch(7, 16) },
+  { value: 7, label: "M6 tee nut, 7.9 mm hole", kind: "tee-nut", hole: 7.9 },
+  { value: 8, label: "M8 tee nut, 10.2 mm hole", kind: "tee-nut", hole: 10.2 },
+  { value: 9, label: "1/4-20 tee nut, 5/16 in hole", kind: "tee-nut", hole: inch(5, 16) },
+  { value: 10, label: "5/16-18 tee nut, 3/8 in hole", kind: "tee-nut", hole: inch(3, 8) },
 ];
 
 /** The hole for a hardware choice, or null for a custom size. */
 export function hardwareHole(value: number): number | null {
   return HARDWARE.find((h) => h.value === value)?.hole ?? null;
 }
+
+export interface Screw {
+  /** Persisted with the feature: never renumber, only append. The metric size. */
+  value: number;
+  label: string;
+  /** What the thread passes through, mm. */
+  hole: number;
+  /** What the head sinks into, mm across. */
+  recess: number;
+  /** How high the head is, mm. */
+  head: number;
+}
+
+export const SCREWS: readonly Screw[] = [
+  { value: 3, label: "M3, 3.4 mm hole", hole: 3.4, recess: 6.5, head: 3 },
+  { value: 4, label: "M4, 4.5 mm hole", hole: 4.5, recess: 8.25, head: 4 },
+  { value: 5, label: "M5, 5.5 mm hole", hole: 5.5, recess: 9.75, head: 5 },
+  { value: 6, label: "M6, 6.6 mm hole", hole: 6.6, recess: 11.25, head: 6 },
+  { value: 8, label: "M8, 9 mm hole", hole: 9, recess: 14.25, head: 8 },
+];

@@ -256,7 +256,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Measure Tool (I): Measure distance, delta X/Y, angle, total perimeter, and enclosed area between any two points or contours.",
           "Dimension Tool (D): Click anywhere on two things, then click to place. What you picked decides what it measures — two points give a distance (or ΔX/ΔY, from the direction you drag out), a point and an edge give the perpendicular distance to that edge, two parallel edges give the gap between them, and two crossing edges give the angle. The value previews live as you position it.",
           "Centring: select a hole, a slot or some text together with the part it is in, and Align appears in the constraint bar, with a button for each direction and one for both. The part stays and what is in it moves to the middle, and stays there when the part changes size. For a slot, one click on any of its lines is enough.",
-          "Placing by typing: select a hole or a slot in a part, and Properties lists how far it is from the part's left, right, bottom and top edges. Type 37 beside Left and it goes there; the part doesn't move. A round hole is measured to its centre, anything else to the side that faces the edge, and several holes picked together from the outermost one. A number just moves it. A formula, such as inset + 5, keeps it there when the variable or the part changes. The list isn't shown for a round part or one that lies at a slant.",
+          "Placing by typing: select a hole or a slot in a part, and Properties lists how far it is from the part's left, right, bottom and top edges. Type 37 beside Left and it goes there; the part doesn't move. A round hole or a slot is measured to its centre (tick Measure slots to their sides for the wall a slot leaves), anything else to the side that faces the edge, and several holes picked together from the outermost one. A number just moves it. A formula, such as inset + 5, keeps it there when the variable or the part changes. The list isn't shown for a round part or one that lies at a slant.",
           "Placing by a dimension: to put a hole or a slot 30 mm from a part's edge, dimension the edge to it and type 30. The larger of the two shapes stays where it is and the other moves, each at its own size. A shape changes size only when nothing else fits, such as a slot with both of its ends dimensioned.",
           "Dimension Tool — one thing on its own: pick it, then click open space. An edge gives its own length; a full circle gives its diameter, an arc its radius. Tab cycles the alternatives — radius vs diameter, an arc's length, or a line's angle from horizontal (the X axis has nothing to click, so Tab is the only way to reach it).",
           "Moving a placed dimension: it has two grips. Drag the dimension LINE to move the whole annotation — it slides to where you drag, keeping its text where you put it. Drag the LABEL to move just the text, leaving the line where it is and drawing a leader out to it; the properties panel's Reset Text button re-centres it.",
@@ -288,6 +288,16 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Closed Box has finger joints on every edge, lid and bottom included, and no grooves. It is the one to cut on a laser, which cannot stop part way through a board; the other boxes hold their bottom in a groove.",
           "Spoilboard T-tracks run half their width past the board's edges, so a round bit leaves square ends for the track to seat. Keep clamps clear of the ends, or set T-track ends to Stop at its edges.",
           "A spoilboard starts at the size of the stock and follows it. At full size its outline is the board's own edge, so no toolpath cuts it.",
+        ],
+      },
+      {
+        heading: "Hardware Holes",
+        body: "Insert ▸ Hardware Holes draws the hole a screw, a screw-in insert or a tee nut needs. Select the part first: the holes land in its middle and stay selected, and Properties lists how far they are from each of its edges, to type over. Choose the screw and the hole size is filled in. For a screw with its head sunk in, the recess is too, as wide and as deep as a socket head cap screw needs. Draw one hole, a row or a grid: a motor's four screws are a 2 by 2 grid.",
+        tips: [
+          "The toolpaths come with them, with a bit from your library that fits: a Pocket for the recess, then the hole, which starts at the recess's floor. They run before the toolpath that cuts the part out. If your library has a drill of exactly the hole's size, the holes are drilled.",
+          "Edit… keeps the middle where it is. Change the spacing from 31 to 47.14 mm and a motor mount's screws move out from its shaft, and new holes are added to the toolpaths.",
+          "Every size can be typed over. Until you do, it follows the screw: change M3 to M5 and the hole and recess change with it.",
+          "Heads and inserts differ by maker. Measure the head or check the packet, and cut one in scrap first.",
         ],
       },
       {

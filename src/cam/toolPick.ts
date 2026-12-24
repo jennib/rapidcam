@@ -53,6 +53,15 @@ export interface ToolWant {
 export const DRILL_TOLERANCE_MM = 0.02;
 
 /**
+ * The largest round hole a plain drill is asked to make. A drill bit is a
+ * catalogue item at a few millimetres; past about a centimetre a round hole is
+ * cut as an inside profile, the way a shop would cut it.
+ *
+ * A judgement, not a measurement. Change it here and the tests pin the rule.
+ */
+export const DRILL_MAX_MM = 12;
+
+/**
  * 0 for a tool in `unit`, 1 for one in the other; 0 for every tool when no unit
  * is asked for. A tool saved without a unit is millimetres, as everywhere else.
  */

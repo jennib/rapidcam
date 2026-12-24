@@ -505,6 +505,7 @@ export const en = {
     "diameter": "Diameter",
     "toPartEdges": "To the part's edges",
     "centreToPartEdges": "Centre to part's edges",
+    "slotToSides": "Measure slots to their sides",
     "edgeLeft": "Left",
     "edgeRight": "Right",
     "edgeBottom": "Bottom",
@@ -1099,6 +1100,10 @@ export const en = {
     "exprValue": "= {value}",
     "fromProject": "= {value} (Project Settings)",
     "lostGeometry": "\"{name}\" lost its geometry — reassign or delete it.",
+    "laserNoRecess": "A laser cannot stop part way down, so the recess gets no toolpath. The hole is still cut.",
+    "noPart": "No one part is selected, so these go in the middle of the stock. To put them on a part, cancel, select it, and insert again.",
+    "pastPart": "These reach past the edge of the part.",
+    "newUncut": "The recess has no toolpath yet. Select its circles and choose Add Toolpath.",
     "cantRead": "Can't read \"{text}\" for {label}. Type a size, such as 200 or 8in, or a formula, such as stock * 2.",
     "toolNotInLibrary": "No tool in your library fits, so these toolpaths use a bit of the generator's size: {list}. Add a tool that fits to your library, or pick one in the toolpath.",
     "laserNoKerf": "No kerf width, so the beam's own width loosens every joint. Cut a test square, measure how much smaller than drawn it came out, and type that here.",
@@ -3179,6 +3184,60 @@ export const en = {
         "slots": "Slots"
       }
     },
+    "hardware-holes": {
+      "name": "Hardware Holes",
+      "description": "Holes for screws, inserts and tee nuts, one or a pattern of them, on the part you have selected.",
+      "params": {
+        "holeUse": "Holes are for",
+        "screw": "Screw",
+        "insert": "Insert",
+        "teeNut": "Tee nut",
+        "holeDiameter": "Hole Ø",
+        "recessDiameter": "Recess Ø (0 = none)",
+        "recessDepth": "Recess depth",
+        "holeLayout": "How many",
+        "countX": "Holes side to side",
+        "spacingX": "Spacing side to side",
+        "countY": "Holes front to back",
+        "spacingY": "Spacing front to back"
+      },
+      "choices": {
+        "holeUse": {
+          "0": "My own size",
+          "1": "A screw to pass through",
+          "2": "A screw with its head sunk in",
+          "3": "A screw-in insert",
+          "4": "A tee nut"
+        },
+        "screw": {
+          "3": "M3, 3.4 mm hole",
+          "4": "M4, 4.5 mm hole",
+          "5": "M5, 5.5 mm hole",
+          "6": "M6, 6.6 mm hole",
+          "8": "M8, 9 mm hole"
+        },
+        "insert": {
+          "1": "M4 screw-in insert, 5.95 mm hole",
+          "2": "M6 screw-in insert, 9.13 mm hole",
+          "3": "M8 screw-in insert, 11.11 mm hole",
+          "4": "#10 screw-in insert, 9/32 in hole",
+          "5": "1/4-20 screw-in insert, 23/64 in hole",
+          "6": "5/16-18 screw-in insert, 7/16 in hole"
+        },
+        "teeNut": {
+          "7": "M6 tee nut, 7.9 mm hole",
+          "8": "M8 tee nut, 10.2 mm hole",
+          "9": "1/4-20 tee nut, 5/16 in hole",
+          "10": "5/16-18 tee nut, 3/8 in hole"
+        },
+        "holeLayout": {
+          "0": "One hole",
+          "1": "A row, side to side",
+          "2": "A row, front to back",
+          "3": "A grid"
+        }
+      }
+    },
     "spoilboard-grid": {
       "name": "Spoilboard / Fixture Grid",
       "description": "A machine wasteboard grid with threaded insert through-holes, counterbores, and T-track channels.",
@@ -3342,6 +3401,11 @@ export const en = {
     "shelfOpenings": "Clear heights, bottom to top: {list}.",
     "shelfOverlap": "Two shelves are in the same place, or one runs into the top or bottom.",
     "hardwareHole": "Holes are {hole}. Makers differ: check the packet, and choose Custom size if yours asks for another.",
+    "screwHead": "The recess fits a socket head cap screw. Other heads differ: measure yours.",
+    "hardwarePacket": "Makers differ: check the packet, and type the hole it asks for if that is another.",
+    "recessTooNarrow": "The recess is no wider than the hole, so it is left out.",
+    "recessThrough": "The recess goes right through the board, so the head has nothing to pull on.",
+    "holesOverlap": "The holes run into each other: space them wider apart.",
     "spoilboardHolesInTrack": {
       "one": "{count} hole is left out where a T-track runs.",
       "other": "{count} holes are left out where a T-track runs."

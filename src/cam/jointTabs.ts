@@ -1,6 +1,6 @@
 /**
- * The finger-jointed edges of a part, for tab placement (`placeTabRegions` in
- * cam/tabs.ts). Two sources:
+ * The joints on a part's edges, for tab placement (`placeTabRegions` in
+ * cam/tabs.ts). Finger joints have two sources:
  *
  * - the shape's `edgeJoints`, which the document's joint sync writes from
  *   `doc.fingerJoints`: a joint made with the Finger Joint tool;
@@ -9,6 +9,9 @@
  *   neither says where its joints are, but fingers have a shape of their own
  *   ({@link drawnCombs}). Read from the outline rather than recorded beside it, so
  *   there is nothing to go stale when a part is turned, nested or edited.
+ *
+ * A slot in from the edge, the half of a cross-lap, is always read from the
+ * outline ({@link edgeSlots}).
  *
  * Empty for every other shape, which keeps its tabs exactly where they always
  * were.
@@ -19,7 +22,7 @@
 import { type Entity, PolylineEntity, RECT_EDGE_KEYS, RectEntity } from "../model/entities";
 import type { EdgeJointSpec } from "../model/fingerJoint";
 import type { Vec2 } from "../core/vec2";
-import type { TabKeepOut } from "./tabs";
+import { distToSeg, type TabKeepOut } from "./tabs";
 
 /** How far the comb reaches either side of the drawn edge: the deeper of its two sides. */
 const reachOf = (spec: EdgeJointSpec): number => Math.max(spec.settings.depthA, spec.settings.depthB);
@@ -37,9 +40,9 @@ export function jointKeepOut(ent: Entity | undefined, stockThickness: number): T
   }
   if (ent instanceof PolylineEntity) {
     if (!ent.closed) return [];
-    if (ent.edgeJoints.size === 0) return drawnCombs(ent.outlinePoints(), stockThickness);
+    if (ent.edgeJoints.size === 0) return outlineKeepOut(ent.outlinePoints(), stockThickness);
     const n = ent.points.length;
-    const out: TabKeepOut[] = [];
+    const out: TabKeepOut[] = edgeSlots(ent.outlinePoints(), stockThickness);
     for (let i = 0; i < n; i++) {
       const spec = ent.edgeJoints.get(`mid_${ent.vertexIds[i]}`);
       if (spec) out.push({ a: ent.points[i], b: ent.points[(i + 1) % n], reach: reachOf(spec) });
@@ -47,6 +50,19 @@ export function jointKeepOut(ent: Entity | undefined, stockThickness: number): T
     return out;
   }
   return [];
+}
+
+/**
+ * The joints that can be read from a closed outline alone: also what a part drawn
+ * as separate lines has, there being no one shape to ask.
+ */
+export function outlineKeepOut(pts: readonly Vec2[], stockThickness: number): TabKeepOut[] {
+  const combs = drawnCombs(pts, stockThickness);
+  // A finger joint's own slots are the comb's to look after: it knows which of
+  // its faces a tab may go on when there is nowhere else.
+  const inComb = (s: TabKeepOut): boolean =>
+    combs.some((c) => distToSeg(s.b, c.a, c.b) <= c.reach + 1e-3);
+  return [...combs, ...edgeSlots(pts, stockThickness).filter((s) => !inComb(s))];
 }
 
 /** A finger is as deep as the board it meets is thick; more than this is not a finger. */
@@ -124,4 +140,66 @@ export function drawnCombs(pts: readonly Vec2[], stockThickness: number): TabKee
     });
   }
   return out;
+}
+
+/** A slot takes a board, with some clearance. Wider than this many boards is a gap between two legs. */
+const MAX_SLOT_WIDTH = 1.5;
+
+/**
+ * The square-bottomed slots running in from the edge of the closed outline `pts`,
+ * one entry per slot, from its mouth to its floor.
+ *
+ * Another board slides into one, so nothing may be left standing on its walls or
+ * its floor. It is two walls facing each other across a floor no wider than a
+ * board, with the material on the far side of all three: the same three edges
+ * with the material between them are a tongue. Shallower than half its width it
+ * is a nick in the edge, not something a board goes into.
+ */
+export function edgeSlots(pts: readonly Vec2[], stockThickness: number): TabKeepOut[] {
+  const v = corners(pts);
+  const n = v.length;
+  if (n < 8 || !(stockThickness > 0)) return [];
+  let area2 = 0;
+  for (let i = 0; i < n; i++) area2 += v[i].x * v[(i + 1) % n].y - v[(i + 1) % n].x * v[i].y;
+  const winding = area2 >= 0 ? 1 : -1;
+  const edge = v.map((p, i) => {
+    const q = v[(i + 1) % n];
+    const len = Math.hypot(q.x - p.x, q.y - p.y);
+    return { len, x: (q.x - p.x) / len, y: (q.y - p.y) / len };
+  });
+  const out: TabKeepOut[] = [];
+  for (let i = 0; i < n; i++) {
+    const floor = edge[i];
+    const down = edge[(i - 1 + n) % n];
+    const up = edge[(i + 1) % n];
+    if (floor.len > MAX_SLOT_WIDTH * stockThickness) continue;
+    if (down.x * up.x + down.y * up.y > -1 + 1e-6) continue; // walls not facing
+    if (Math.abs(down.x * floor.x + down.y * floor.y) > 1e-3) continue; // floor not square
+    if ((down.x * floor.y - down.y * floor.x) * winding > 0) continue; // a tongue
+    const depth = Math.min(down.len, up.len);
+    if (depth < floor.len / 2) continue;
+    const q = v[(i + 1) % n];
+    const b = { x: (v[i].x + q.x) / 2, y: (v[i].y + q.y) / 2 };
+    out.push({
+      a: { x: b.x + up.x * depth, y: b.y + up.y * depth },
+      b,
+      reach: floor.len / 2,
+      slot: true,
+    });
+  }
+  return out;
+}
+
+/** The outline's corners: no repeated points, and none along a straight run. */
+function corners(pts: readonly Vec2[]): Vec2[] {
+  const v = pts.filter((p, i) => {
+    const q = pts[(i + 1) % pts.length];
+    return Math.hypot(q.x - p.x, q.y - p.y) > 1e-6;
+  });
+  return v.filter((p, i) => {
+    const a = v[(i - 1 + v.length) % v.length];
+    const b = v[(i + 1) % v.length];
+    const cross = (p.x - a.x) * (b.y - p.y) - (p.y - a.y) * (b.x - p.x);
+    return Math.abs(cross) > 1e-6 * Math.hypot(p.x - a.x, p.y - a.y) * Math.hypot(b.x - p.x, b.y - p.y);
+  });
 }
