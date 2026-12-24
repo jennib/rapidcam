@@ -1051,6 +1051,24 @@ export const fr: TranslationDictionary = {
     "fixStale": "Rien n'a changé : cette trajectoire a été modifiée après la vérification, la correction ne s'applique donc plus."
   },
   "setupSheet": {
+    "printAll": "Imprimer les fiches de réglage",
+    "printAllTip": "Une page par programme à emporter à la machine : brut, zéro, fraises et ce que fait l'usinage. La fenêtre d'impression peut aussi les enregistrer en PDF.",
+    "part": "Ce programme",
+    "tabSideA": "Face A (dessus)",
+    "tabSideB": "Face B (dessous)",
+    "tabPocket": "Poche (planche A)",
+    "tabPlug": "Bouchon (planche B)",
+    "sideA": "Face A, le dessus, avec le brut comme dessiné. À usiner en premier.",
+    "sideAPins": "Il finit par percer {count} trous de goupille à travers le brut. Laissez le brut bridé jusque-là.",
+    "sideBLeftRight": "Face B, le dessous. Retournez le brut de gauche à droite.",
+    "sideBFrontBack": "Face B, le dessous. Retournez le brut d'avant en arrière.",
+    "sideBPins": "Posez-le sur les goupilles.",
+    "sideBNoPins": "Remettez-le exactement au même endroit : aucune goupille ne le positionne.",
+    "sideBZeroTop": "Laissez les zéros X et Y où ils sont. Refaites le zéro Z sur la face qui est maintenant dessus.",
+    "sideBZeroBed": "Laissez le zéro où il est, Z compris.",
+    "boardPocket": "Planche A : la poche est creusée dans celle-ci.",
+    "boardPlug": "Planche B : le bouchon, usiné en miroir pour s'ajuster une fois retourné dans la poche. Montez un deuxième brut.",
+    "boardPlugNeeds": "Le bouchon demande une planche plus grande que le brut du dessin : au moins {w} × {h} × {t}.",
     "heading": "À la machine",
     "print": "Imprimer la fiche de réglage",
     "printTip": "Une page à emporter à la machine : brut, zéro, fraises et ce que fait l'usinage. La fenêtre d'impression peut aussi l'enregistrer en PDF.",
@@ -1112,6 +1130,9 @@ export const fr: TranslationDictionary = {
     "zeroTurn": "L'angle de départ est libre : mettez {axis} à 0 tel que le cylindre est placé."
   },
   "exportPreview": {
+    "programs": "{count} programmes, ~{time} au total → {file}",
+    "sharedCap": "Tous les programmes : {errors}, {warnings}",
+    "programsLabel": "Les programmes du travail",
     "summaryTufting": {
       "one": "{count} trajectoire · cadre {stock} · piqûre {cut}, déplacement {rapid}",
       "other": "{count} trajectoires · cadre {stock} · piqûre {cut}, déplacement {rapid}"

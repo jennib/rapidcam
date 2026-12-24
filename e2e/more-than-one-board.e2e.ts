@@ -72,8 +72,27 @@ test("live: a drawer's 6 mm bottom is cut from its own board, where it is drawn"
   })()`)) as number[];
 
   await page.locator('.rtab[data-tab="cam"]').click();
-  const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Generate G-code" }).click();
+  // One window for both boards, a tab each.
+  const preview = page.locator(".tp-dialog", { hasText: "Export preview" });
+  const tabs = preview.getByRole("tab");
+  await expect(tabs).toHaveText([/^Sheet 1 of 2, 12 mm/, /^Sheet 2 of 2, 6 mm/], { timeout: 20_000 });
+  const shown = preview.getByRole("tabpanel");
+  await expect(shown).toHaveCount(1);
+  await expect(shown).toContainText("12 mm deep, exactly through the stock");
+  const where = await tabs.nth(1).boundingBox();
+  await tabs.nth(1).click();
+  await expect(shown).toHaveCount(1);
+  await expect(shown).toContainText("6 mm deep, exactly through the stock");
+  expect(await tabs.nth(1).boundingBox(), "the tabs stay under the pointer").toEqual(where);
+  // Its picture is drawn when it is first seen, not left empty.
+  const colours = await shown.locator("canvas").evaluate((c: HTMLCanvasElement) => {
+    const { data } = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
+    return new Set(new Uint32Array(data.buffer)).size;
+  });
+  expect(colours).toBeGreaterThan(3);
+  const download = page.waitForEvent("download");
+  await preview.getByRole("button", { name: /^Export/ }).click();
   const files = programs(readFileSync(await (await download).path(), "latin1"));
   expect(files.map((f) => [f.name, f.z])).toEqual([
     ["sheet1-of-2-12mm", -12],

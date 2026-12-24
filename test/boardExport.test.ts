@@ -20,6 +20,8 @@ const seen = vi.hoisted(() => ({
   sent: [] as { name: string; gcode: string }[],
   asked: [] as { title: string; message: string }[],
   toasts: [] as string[],
+  /** The export windows shown: each program's tab, file, deepest cut allowed for and set-up. */
+  windows: [] as { zip?: string; programs: import("../src/ui/exportPreviewDialog").ExportPreviewOptions[] }[],
   /** What the person answers. */
   yes: true,
   pick: "1" as string | null,
@@ -46,6 +48,16 @@ vi.mock("../src/ui/modal", () => ({
   choiceDialog: async (o: { title: string; message: string; choices: { label: string }[] }) => {
     seen.asked.push({ title: o.title, message: o.choices.map((c) => c.label).join("|") });
     return seen.pick;
+  },
+}));
+vi.mock("../src/ui/exportPreviewDialog", async (original) => ({
+  ...(await original<typeof import("../src/ui/exportPreviewDialog")>()),
+  openExportPreviews: async (
+    programs: import("../src/ui/exportPreviewDialog").ExportPreviewOptions[],
+    job?: { zip?: string },
+  ) => {
+    seen.windows.push({ zip: job?.zip, programs });
+    return seen.yes;
   },
 }));
 vi.mock("../src/io/zip", () => ({
@@ -120,7 +132,7 @@ describe("a job on two boards", () => {
     setPostFor("mill", "grbl");
     setHasToolChanger(true);
     Object.assign(seen, { zips: 0, yes: true, pick: "1" });
-    for (const list of [seen.files, seen.sent, seen.asked, seen.toasts]) list.length = 0;
+    for (const list of [seen.files, seen.sent, seen.asked, seen.toasts, seen.windows]) list.length = 0;
   });
 
   it("Generate G-code writes one program per board, each at its depth", async () => {
@@ -133,6 +145,31 @@ describe("a job on two boards", () => {
     ]);
     expect(seen.zips).toBe(1);
     expect(seen.asked).toEqual([]);
+  });
+
+  it("one window shows every board: its own size, depth, file and set-up", async () => {
+    const { doc } = job();
+    doc.operations.pop();
+    await (await service(doc)).generate();
+    expect(seen.windows).toHaveLength(1);
+    const [{ programs, zip }] = seen.windows;
+    expect(zip).toMatch(/sheets.*\.zip$/);
+    expect(programs.map((p) => p.tab)).toEqual(["Sheet 1 of 2, 12 mm", "Sheet 2 of 2, 6 mm"]);
+    expect(programs.map((p) => p.filename)).toEqual(seen.files.map((f) => f.name));
+    const rows = programs.map((p) => p.setup!.rows.flatMap((r) => r.lines.map((l) => l.text)).join("\n"));
+    expect(rows[0]).toContain("12 mm deep, exactly through");
+    expect(rows[1]).toContain("6 mm deep, exactly through");
+    // Each sheet is zeroed on its own corner, so its board starts there in the picture.
+    for (const p of programs) expect(p.setup!.scene!.stock.min).toEqual({ x: 0, y: 0 });
+    // A sheet is a copy: a fix there would change nothing.
+    expect(programs.every((p) => p.onFix === undefined)).toBe(true);
+  });
+
+  it("No in the window writes nothing", async () => {
+    seen.yes = false;
+    await (await service(job().doc)).generate();
+    expect(seen.windows).toHaveLength(1);
+    expect(seen.files).toEqual([]);
   });
 
   it("exporting one toolpath, or the ticked ones, does the same", async () => {
