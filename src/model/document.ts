@@ -1878,6 +1878,12 @@ export class CADDocument {
    */
   addedToCheck: { id: string; on: string | null }[] = [];
   /**
+   * Transient, never saved: features that a stock or variable change has just
+   * rebuilt without something they need, by id. After the next solve the app says
+   * so (cam/lint.ts `partProblems`).
+   */
+  problemsToTell: string[] = [];
+  /**
    * The material as a first-class {@link Stock} — a derived view. Size comes from
    * `stockRect` when set, else the whole `canvas`; thickness from `stockThickness`;
    * `cylinder` for a rotary rod (its unrolled surface is the canvas, so
@@ -2304,6 +2310,7 @@ export class CADDocument {
     this.boards = [];
     this.outgrownParts = [];
     this.addedToCheck = [];
+    this.problemsToTell = [];
     this.blockDefinitions = [];
     this.editingBlockPath = [];
     // Document settings, back to a fresh document's. The New Project dialog
@@ -3120,6 +3127,7 @@ export class CADDocument {
     // has happened there.
     this.outgrownParts = [];
     this.addedToCheck = [];
+    this.problemsToTell = [];
     if (s.origin) this.origin = { ...s.origin };
     this.machineKind = s.machineKind ?? "mill";
     this.endPosition = s.endPosition ? { x: s.endPosition.x, y: s.endPosition.y } : null;

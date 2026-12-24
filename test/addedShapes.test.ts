@@ -357,6 +357,7 @@ describe("a hole dimensioned to a generated edge", () => {
       publishDetachedDimensions: nothing,
       partsOutgrown: nothing,
       shapesStranded: (ids) => told.push(ids),
+      partProblems: nothing,
       requestRender: nothing,
       pushHistory: nothing,
     }).run();

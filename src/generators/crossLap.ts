@@ -54,6 +54,7 @@ export const crossLap: Generator = {
       s.note("The boards are too thick, or too many, to cross in this size: the slots are left out.", {
         key: "lapNoRoom",
       });
+      s.problem("lap-left-out", { board: s.len(t) });
     } else {
       const size = `${s.len(spaceX)} × ${s.len(spaceY)}`;
       s.note(`Each space is ${size}.`, { key: "lapSpaces", params: { size } });

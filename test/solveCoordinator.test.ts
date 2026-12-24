@@ -30,6 +30,7 @@ function recordingSinks() {
     detached: [] as number[],
     outgrown: [] as string[][][],
     stranded: [] as string[][],
+    problems: [] as string[][],
     renders: 0,
     historyPushes: 0,
   };
@@ -41,6 +42,7 @@ function recordingSinks() {
     publishDetachedDimensions: (count) => calls.detached.push(count),
     partsOutgrown: (parts) => calls.outgrown.push(parts),
     shapesStranded: (ids) => calls.stranded.push(ids),
+    partProblems: (ids) => calls.problems.push(ids),
     requestRender: () => {
       calls.renders++;
     },

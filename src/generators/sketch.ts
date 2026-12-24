@@ -52,6 +52,25 @@ export interface NoteMessage {
   count?: number;
 }
 
+/**
+ * Something the part needs that is missing or too weak at the current values: a
+ * joint there was no room for. A note is advice, read while the dialog is open. A
+ * problem outlives it: the values can change with the stock or a variable, so the
+ * app says it when that happens and the export check says it until it is mended
+ * (cam/lint.ts `partProblems`, which has the words for each code).
+ */
+export interface PartProblem {
+  code:
+    | "joint-bolt-left-out"
+    | "joint-left-out"
+    | "joint-bolt-short"
+    | "joint-nut-weak"
+    | "lap-left-out"
+    | "recess-left-out";
+  /** Sizes for the sentence, already written in the reader's unit (see {@link Sketch.len}). */
+  params: Record<string, string>;
+}
+
 export interface ParamSpec {
   name: string;
   value: number;
@@ -329,6 +348,8 @@ export class Sketch {
    * MCP server). Parallel to `notes`, one entry per call.
    */
   readonly noteMessages: NoteMessage[] = [];
+  /** What is missing or too weak at these values. See {@link problem}. */
+  readonly problems: PartProblem[] = [];
   /** CAM operations the generator recommends for its output (see {@link OpSuggestion}). */
   readonly opSuggestions: OpSuggestion[] = [];
   /** Stable key per entity, parallel to {@link entities} (undefined = unkeyed; see {@link key}). */
@@ -497,6 +518,11 @@ export class Sketch {
   note(text: string, message?: Omit<NoteMessage, "text">): void {
     this.notes.push(text);
     this.noteMessages.push({ text, ...message });
+  }
+
+  /** Say that the part is missing something, or too weak, as it is now. See {@link PartProblem}. */
+  problem(code: PartProblem["code"], params: PartProblem["params"] = {}): void {
+    this.problems.push({ code, params });
   }
 
   /** Declare a document variable (e.g. exposing a driving dimension by name). */

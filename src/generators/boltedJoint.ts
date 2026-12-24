@@ -97,8 +97,12 @@ export const boltedJoint: Generator = {
     const slotEnd = boltLength - t + PAST_BOLT;
     const fits =
       widestTab >= MIN_TAB && underNut >= MIN_UNDER_NUT && slotEnd + MIN_WALL <= height - t;
-    if (underNut < value) {
-      const need = s.len(soldAs(t + value + nutT + PAST_NUT));
+    const short = underNut < value;
+    const enough = soldAs(t + value + nutT + PAST_NUT);
+    // Would that bolt do, with the boards as they are?
+    const longerHelps = widestTab >= MIN_TAB && enough + PAST_BOLT + MIN_WALL <= height;
+    if (short) {
+      const need = s.len(enough);
       s.note(`This bolt is too short to leave the nut enough wood to pull on. Use one of ${need} or longer.`, {
         key: "boltShort",
         params: { need },
@@ -106,6 +110,11 @@ export const boltedJoint: Generator = {
     }
     if (!fits)
       s.note("There is no room for the joint in boards this size, so it is left out.", { key: "jointNoRoom" });
+    const sizes = { board: s.len(t), need: s.len(enough) };
+    if (!fits && short && longerHelps) s.problem("joint-bolt-left-out", sizes);
+    else if (!fits) s.problem("joint-left-out");
+    else if (short && longerHelps) s.problem("joint-bolt-short", sizes);
+    else if (short) s.problem("joint-nut-weak", { board: s.len(t) });
     const endWall = fromEnd - clearance / 2;
     if (fits && endWall < t / 2)
       s.note(`Only ${s.len(endWall)} of wood is left between the slots and the end of the base: it can break out.`, {

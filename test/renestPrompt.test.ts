@@ -183,6 +183,7 @@ describe("the solve hands the report to the app once", () => {
       publishDetachedDimensions: () => {},
       partsOutgrown: (p) => outgrown.push(p),
       shapesStranded: () => {},
+      partProblems: () => {},
       requestRender: () => {},
       pushHistory: () => {},
     };
