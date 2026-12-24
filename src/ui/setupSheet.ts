@@ -12,7 +12,7 @@ import { getResolvedLocale, t } from "../i18n";
 import type { SetupRow } from "./setupRows";
 
 export interface SetupSheet {
-  /** The project's name, as the heading. */
+  /** The project's name, as the heading. Empty when it has none. */
   project: string;
   /** Which of the job's programs this is, when it is several: "Sheet 2 of 3". */
   part?: string;
@@ -41,6 +41,7 @@ const CSS = `
   tr + tr > * { border-top: 0.5pt solid #bbb; }
   p { margin: 0 0 2pt; }
   .warn { font-weight: 700; }
+  .sub-line { padding-left: 12pt; }
   .notes { height: 18mm; }
   section + section { break-before: page; }
 `;
@@ -49,7 +50,12 @@ const CSS = `
 function page(s: SetupSheet): string {
   const row = (label: string, lines: SetupRow["lines"], cls = "") =>
     `<tr><th scope="row">${esc(label)}</th><td${cls ? ` class="${cls}"` : ""}>` +
-    lines.map((l) => `<p${l.warn ? ' class="warn"' : ""}>${esc(l.text)}</p>`).join("") +
+    lines
+      .map((l) => {
+        const classes = [l.warn ? "warn" : "", l.sub ? "sub-line" : ""].filter(Boolean).join(" ");
+        return `<p${classes ? ` class="${classes}"` : ""}>${esc(l.text)}</p>`;
+      })
+      .join("") +
     "</td></tr>";
   const checks =
     s.findings.length > 0
@@ -58,9 +64,12 @@ function page(s: SetupSheet): string {
           warn: f.error,
         }))
       : [{ text: t("setupSheet.noChecks") }];
+  const name = [s.project, s.part].filter(Boolean).join(": ");
+  const title = t("setupSheet.sheetTitle");
+  const date = new Date().toLocaleString(getResolvedLocale());
   return (
-    `<section><h1>${esc(s.part ? `${s.project}: ${s.part}` : s.project)}</h1>` +
-    `<p class="sub">${esc(t("setupSheet.sheetTitle"))} · ${esc(new Date().toLocaleString(getResolvedLocale()))}</p>` +
+    `<section><h1>${esc(name || title)}</h1>` +
+    `<p class="sub">${esc(name ? `${title} · ${date}` : date)}</p>` +
     (s.picture ? `<img alt="" src="${esc(s.picture)}">` : "") +
     "<table>" +
     s.rows.map((r) => row(r.label, r.lines)).join("") +
@@ -78,7 +87,7 @@ function page(s: SetupSheet): string {
  * from the user is escaped.
  */
 export function setupSheetHtml(...sheets: SetupSheet[]): string {
-  const title = `${sheets[0]?.project ?? ""} - ${t("setupSheet.sheetTitle")}`;
+  const title = [sheets[0]?.project, t("setupSheet.sheetTitle")].filter(Boolean).join(" - ");
   return (
     `<!doctype html><html lang="${esc(getResolvedLocale())}"><head><meta charset="utf-8">` +
     `<title>${esc(title)}</title><style>${CSS}</style></head><body>` +

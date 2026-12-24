@@ -9,7 +9,7 @@ import { buildSideB, opFace, partitionOps } from "../../cam/flip";
 import { type GCodeOptions, generateGCode } from "../../cam/gcode";
 import { formatThumbnailBlocks, insertThumbnailBlock } from "../../cam/gcodeThumbnail";
 import { type MaleBoardMinimum, minimumMaleBoardForOp } from "../../cam/inlay";
-import { jobFacts } from "../../cam/jobFacts";
+import { jobFacts, laserFacts } from "../../cam/jobFacts";
 import { fitLineLength } from "../../cam/lineLength";
 import {
   generateFlipProgramsInWorker,
@@ -628,13 +628,13 @@ export class CamExportService {
         ? {}
         : {
             setup: {
-              project: this.projectName(),
+              project: this.sheetHeading(),
               // A post plugin's program is read through the GRBL program it was
               // written from; the pre-flight holds the two to each other.
               rows: setupRows(
                 doc,
                 ops,
-                doc.isLaser ? null : jobFacts(program.ref?.grbl ?? gcode, board),
+                doc.isLaser ? laserFacts(gcode) : jobFacts(program.ref?.grbl ?? gcode, board),
                 part,
               ),
               ...(isRotary
@@ -1558,10 +1558,20 @@ export class CamExportService {
     });
   }
 
-  public projectName(): string {
+  /** The name the project was given, or null while it has none. */
+  private givenName(): string | null {
     const n = this.ctx.getProjectName?.()?.trim();
     // The default name is localized ("Sans titre"), and older sessions carry the English one.
-    return n && n !== "Untitled" && n !== t("topbar.untitled") ? n : "untitled";
+    return n && n !== "Untitled" && n !== t("topbar.untitled") ? n : null;
+  }
+
+  public projectName(): string {
+    return this.givenName() ?? "untitled";
+  }
+
+  /** What a setup sheet is headed: the project, else the job name in the settings, else nothing. */
+  private sheetHeading(): string {
+    return this.givenName() ?? this.doc.metadata?.job?.trim() ?? "";
   }
 
   public exportName(scope: string, ext = this.programExt()): string {
