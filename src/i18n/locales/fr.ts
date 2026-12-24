@@ -511,6 +511,7 @@ export const fr: TranslationDictionary = {
     "diameter": "Diamètre",
     "toPartEdges": "Jusqu’aux bords",
     "centreToPartEdges": "Du centre aux bords",
+    "slotToSides": "Mesurer les rainures jusqu’à leurs côtés",
     "edgeLeft": "Gauche",
     "edgeRight": "Droite",
     "edgeBottom": "Bas",

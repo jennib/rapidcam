@@ -505,6 +505,7 @@ export const en = {
     "diameter": "Diameter",
     "toPartEdges": "To the part's edges",
     "centreToPartEdges": "Centre to part's edges",
+    "slotToSides": "Measure slots to their sides",
     "edgeLeft": "Left",
     "edgeRight": "Right",
     "edgeBottom": "Bottom",

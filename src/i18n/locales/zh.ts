@@ -501,6 +501,7 @@ export const zh: TranslationDictionary = {
     "diameter": "直径",
     "toPartEdges": "到零件边缘",
     "centreToPartEdges": "中心到零件边缘",
+    "slotToSides": "槽孔量到侧边",
     "edgeLeft": "左",
     "edgeRight": "右",
     "edgeBottom": "下",

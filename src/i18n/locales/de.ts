@@ -517,6 +517,7 @@ export const de: TranslationDictionary = {
     "diameter": "Durchmesser",
     "toPartEdges": "Bis zur Teilekante",
     "centreToPartEdges": "Mitte bis Teilekante",
+    "slotToSides": "Langlöcher bis zu ihren Seiten messen",
     "edgeLeft": "Links",
     "edgeRight": "Rechts",
     "edgeBottom": "Unten",

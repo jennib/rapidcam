@@ -84,6 +84,15 @@ function panel(doc: CADDocument) {
     inp.dispatchEvent(new Event("change"));
   };
   return {
+    /** Null when it is not offered. */
+    get toSides() {
+      const tick = section()?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+      if (!tick) return null as never;
+      return (on: boolean) => {
+        section()!.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked = on;
+        section()!.querySelector('input[type="checkbox"]')!.dispatchEvent(new Event("change"));
+      };
+    },
     title: () => section()?.querySelector(".props-section-title")?.textContent,
     shown: () =>
       section() &&
@@ -95,6 +104,40 @@ function panel(doc: CADDocument) {
     undoSteps: () => undoSteps,
     said: () => document.body.textContent ?? "",
   };
+}
+
+/** A slot as the Slot tool leaves one, but not tied: an imported one is only drawn end to end. */
+function slotIn(doc: CADDocument, x: number, y: number, long: number, r: number) {
+  const lines = [
+    new LineEntity(at(x - long / 2, y - r), at(x + long / 2, y - r)),
+    new LineEntity(at(x + long / 2, y + r), at(x - long / 2, y + r)),
+  ].map((e) => doc.add(e) as LineEntity);
+  const ends = [
+    new ArcEntity(at(x + long / 2, y), r, -Math.PI / 2, Math.PI / 2),
+    new ArcEntity(at(x - long / 2, y), r, Math.PI / 2, (3 * Math.PI) / 2),
+  ].map((e) => doc.add(e) as ArcEntity);
+  return { lines, ends };
+}
+/** The same, tied together as the tool ties it. */
+function drawnSlot(doc: CADDocument, x: number, y: number, long: number, r: number) {
+  const s = slotIn(doc, x, y, long, r);
+  const [low, high] = s.lines;
+  const [right, left] = s.ends;
+  for (const [line, key, arc, end] of [
+    [low, "a", left, "end"],
+    [low, "b", right, "start"],
+    [high, "a", right, "end"],
+    [high, "b", left, "start"],
+  ] as const) {
+    const points = [
+      { entityId: line.id, key },
+      { entityId: arc.id, key: end },
+    ];
+    doc.addConstraint(makeConstraint("coincident", { points }));
+    doc.addConstraint(makeConstraint("tangent", { entities: [line.id, arc.id], points }));
+  }
+  doc.addConstraint(makeConstraint("equal", { entities: [left.id, right.id] }));
+  return s;
 }
 
 /** A 200 x 120 part with its corner at 100, 100. */
@@ -122,26 +165,49 @@ describe("distances from the part's edges", () => {
   it.each(["all of it", "one side of it"])("a slot moves in one piece, picked by %s", (how) => {
     const doc = newDoc();
     const part = rect(doc, 100, 100, 200, 120);
-    // As the Slot tool leaves one: two lines and two round ends, joined.
-    const lines = [
-      new LineEntity(at(160, 150), at(190, 150)),
-      new LineEntity(at(190, 160), at(160, 160)),
-    ].map((e) => doc.add(e) as LineEntity);
-    const ends = [
-      new ArcEntity(at(190, 155), 5, -Math.PI / 2, Math.PI / 2),
-      new ArcEntity(at(160, 155), 5, Math.PI / 2, (3 * Math.PI) / 2),
-    ].map((e) => doc.add(e) as ArcEntity);
-    // Not tied to each other: an imported slot is only drawn end to end.
+    const { lines, ends } = slotIn(doc, 175, 155, 30, 5);
     if (how === "all of it") pick(doc, ...lines, ...ends);
     else pick(doc, lines[1]);
     const p = panel(doc);
-    expect(p.title()).toBe("To the part's edges");
-    expect(p.shown()).toEqual([55, 105, 50, 60]);
-    p.place("Right", "12.5");
-    p.place("Bottom", "8");
-    expect(p.shown()).toEqual([147.5, 12.5, 8, 102]);
+    // To its centre, as a drawing gives it.
+    expect(p.title()).toBe("Centre to part's edges");
+    expect(p.shown()).toEqual([75, 125, 55, 65]);
+    p.place("Right", "32.5");
+    p.place("Bottom", "13");
+    expect(p.shown()).toEqual([167.5, 32.5, 13, 107]);
     expect(box(doc, ends[0])[0] - box(doc, lines[0])[0]).toBeCloseTo(30, 6);
     expect(box(doc, part)).toEqual(PART);
+
+    // Or to its sides, for the wall that is left.
+    p.toSides(true);
+    expect(p.title()).toBe("To the part's edges");
+    expect(p.shown()).toEqual([147.5, 12.5, 8, 102]);
+    p.place("Left", "20");
+    expect(p.shown()).toEqual([20, 140, 8, 102]);
+    p.toSides(false);
+    expect(p.shown()).toEqual([40, 160, 13, 107]);
+  });
+
+  it("only a slot is offered its sides, and only a slot is one", () => {
+    const doc = newDoc();
+    rect(doc, 100, 100, 200, 120);
+    const hole = circle(doc, 150, 160, 10);
+    pick(doc, hole);
+    expect(panel(doc).toSides, "a hole").toBeNull();
+    // Two round ends of different sizes: a teardrop, with no centre to speak of.
+    const { ends } = slotIn(doc, 230, 160, 30, 5);
+    ends[0].radius = 4;
+    pick(doc, ends[1]);
+    expect(panel(doc).title()).toBe("To the part's edges");
+  });
+
+  it("a slot and a hole together are measured by their centres", () => {
+    const doc = newDoc();
+    rect(doc, 100, 100, 200, 120);
+    const { lines } = slotIn(doc, 175, 155, 30, 5);
+    pick(doc, lines[0], circle(doc, 250, 180, 10));
+    const p = panel(doc);
+    expect(p.shown()).toEqual([75, 50, 55, 40]);
   });
 
   it("several holes are measured from the outermost, and stay as far apart", () => {
@@ -419,6 +485,57 @@ describe("a formula for the distance", () => {
     expect(p.said()).toContain(t("properties.placeNoFormula"));
     expect(box(doc, holes[0])[0]).toBe(195);
     expect(doc.dimensions).toEqual([]);
+  });
+
+  it.each([
+    ["Left", "bottom", 30, 5],
+    ["Bottom", "left", 30, 5],
+    ["Left", "bottom", 4, 9],
+    ["Bottom", "left", 4, 9],
+  ])("holds a slot by its centre (%s), and neither turns nor stretches it", (label, _, long, r) => {
+    const { doc, hole } = withInset();
+    doc.entities = doc.entities.filter((e) => e.id !== hole.id);
+    const { ends } = drawnSlot(doc, 200, 160, long, r);
+    pick(doc, ...ends);
+    const p = panel(doc);
+    const was = p.shown()!;
+    p.place(label, "inset");
+    expect(p.text(label)).toBe("inset");
+    doc.variables[0].expr = "45";
+    run(doc);
+    doc.emitChange();
+    const want = [...was];
+    if (label === "Left") [want[0], want[1]] = [45, 155];
+    else [want[2], want[3]] = [45, 75];
+    const q = panel(doc);
+    expect(q.text(label)).toBe("inset");
+    const [right, left] = ends.map((e) => doc.entities.find((x) => x.id === e.id) as ArcEntity);
+    expect(right.center.x - left.center.x).toBeCloseTo(long, 4);
+    expect(right.center.y).toBeCloseTo(left.center.y, 4);
+    expect((left.center.x + right.center.x) / 2 - 100).toBeCloseTo(want[0], 4);
+    expect(left.center.y - 100).toBeCloseTo(want[2], 4);
+    expect(left.radius).toBeCloseTo(r, 4);
+  });
+
+  it("holds a hole and the recess round it, and lets go of both", () => {
+    const { doc, hole } = withInset();
+    const recess = circle(doc, 150, 160, 16);
+    pick(doc, hole, recess);
+    const p = panel(doc);
+    p.place("Left", "inset");
+    expect(p.text("Left")).toBe("inset");
+    doc.variables[0].expr = "45";
+    run(doc);
+    for (const [c, r] of [
+      [hole, 10],
+      [recess, 16],
+    ] as const) {
+      expect(box(doc, c)).toEqual([145 - r, 160 - r, 2 * r, 2 * r]);
+    }
+    doc.emitChange();
+    p.place("Left", "60");
+    expect(doc.dimensions).toEqual([]);
+    expect(box(doc, recess)[0]).toBe(144);
   });
 
   it("nonsense changes nothing", () => {

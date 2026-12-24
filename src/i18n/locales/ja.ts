@@ -503,6 +503,7 @@ export const ja: TranslationDictionary = {
     "diameter": "直径",
     "toPartEdges": "部品の端まで",
     "centreToPartEdges": "中心から部品の端まで",
+    "slotToSides": "スロットは側面までの距離を測る",
     "edgeLeft": "左",
     "edgeRight": "右",
     "edgeBottom": "下",
