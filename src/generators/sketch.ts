@@ -101,6 +101,13 @@ export interface ParamSpec {
    * (see `regenerateFeature`).
    */
   follows?: "stockWidth" | "stockHeight";
+  /**
+   * The default is looked up from another answer: the hole an M5 screw needs.
+   * Editing the feature, a field that still holds the looked-up figure goes on
+   * following it, so changing M3 to M5 changes the hole; one that was typed over
+   * is the user's and stays.
+   */
+  fromTable?: boolean;
 }
 
 /**
@@ -255,6 +262,17 @@ export interface OpSuggestion {
   targets: Handle[];
   /** Cut depth: mm below the surface (negative), or "through" = full stock thickness. */
   depth: number | "through";
+  /**
+   * Where the cut begins, mm below the surface (negative): the floor of a recess
+   * an earlier toolpath cut. Omitted = the surface. Not on a laser, which cuts no
+   * recess to begin at the floor of.
+   */
+  startDepth?: number;
+  /**
+   * For round holes cut with an end mill (`profile-inside`): the hole's size.
+   * When the user's library has a drill of it, they are drilled instead.
+   */
+  drillDiameter?: number;
   /** Dog-bone/T-bone corner relief (profile + pocket only; see cam/dogbone.ts). */
   cornerStyle?: "dogbone" | "tbone";
   /** Per-pass stepdown override (mm); omitted = host default. */
@@ -428,6 +446,7 @@ export class Sketch {
       labelKey?: string;
       labelParams?: Record<string, string | number>;
       follows?: "stockWidth" | "stockHeight";
+      fromTable?: boolean;
     } = {},
   ): number {
     let value = this.overrides.has(name) ? this.overrides.get(name)! : def;
@@ -451,6 +470,7 @@ export class Sketch {
       ...(opts.choices ? { choices: opts.choices } : {}),
       ...(opts.labelKey ? { labelKey: opts.labelKey, labelParams: opts.labelParams } : {}),
       ...(opts.follows ? { follows: opts.follows } : {}),
+      ...(opts.fromTable ? { fromTable: true } : {}),
     });
     return value;
   }

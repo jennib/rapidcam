@@ -22,6 +22,7 @@ import {
   stockBox,
 } from "../model/document";
 import type { Bounds, Entity } from "../model/entities";
+import { insertIndexForNewOp } from "../cam/lint";
 import type { CAMOperation, ToolDef } from "../cam/types";
 import {
   adoptBoards,
@@ -38,10 +39,11 @@ import { sheetOf, sheetRects } from "../cam/nest/nestSheets";
 import { uniqueId } from "../model/ids";
 import { evalExpr } from "../core/expr";
 import { varMap } from "../model/variables";
-import { buildSuggestedOps } from "./suggestOps";
+import { buildSuggestedOps, wholeRegions } from "./suggestOps";
 import { drawnOutline, noteAdded } from "./addedShapes";
 import { keepPartPlacements, type LayoutPart, layoutParts } from "./keepPlacement";
 import { nameSketchParts, type PartNamer } from "./partNames";
+import { applyMove, movedAsOne, moveEach, putOnPart } from "./placeOnPart";
 import {
   featureBoxes,
   findSpot,
@@ -73,6 +75,7 @@ import { kumiko } from "./kumiko";
 import { tray } from "./tray";
 import { livingHinge } from "./livingHinge";
 import { slidingBox } from "./slidingBox";
+import { hardwareHoles } from "./hardwareHoles";
 import { shelf } from "./shelf";
 import { fitTest } from "./fitTest";
 import { spoilboard } from "./spoilboard";
@@ -106,8 +109,13 @@ export interface Generator {
    * it would put it in the middle of the part. Such a feature is also rebuilt
    * whenever the blank changes (see {@link regenerateStockPlacedFeatures}), which
    * is what makes workholding follow a resized stock.
+   *
+   * `"part"` means the output goes ON a part that is already drawn: holes in it.
+   * It lands in the middle of the part the selection is in, moves and rebuilds as
+   * one piece about its own middle, and its toolpaths run before the one that
+   * cuts the part free (see ./placeOnPart.ts).
    */
-  placement?: "centre" | "stock";
+  placement?: "centre" | "stock" | "part";
   /**
    * Draw the feature into `s`; return the handles that form its output.
    *
@@ -184,6 +192,7 @@ export const GENERATORS: Record<string, Generator> = {
   [shelf.id]: shelf,
   [fitTest.id]: fitTest,
   [spoilboard.id]: spoilboard,
+  [hardwareHoles.id]: hardwareHoles,
 };
 
 /**
@@ -358,6 +367,11 @@ export function insertPlacement(
   const b = boundsOf(sketch.entities);
   if (stockPlaced(gen) || !b) {
     return { offset: still, moves: sketch.entities.map(() => still), fits: true };
+  }
+  if (gen.placement === "part") {
+    const { offset, onPart, fits } = putOnPart(doc, sketch.entities);
+    // `fits` is about the stock, and the cure for it is to nest. These are not parts to nest.
+    return { offset, moves: sketch.entities.map(() => offset), fits: true, onPart: onPart && (fits ? "on" : "past") };
   }
   const away = planBoards(doc, sketch, { exprs, skipGroup, asLastTime }).filter((p) => p.board);
   const gone = new Set(away.flatMap((p) => p.members));
@@ -728,7 +742,10 @@ export function runGenerator(
   const operations = opts.createOps
     ? buildSuggestedOps(doc, sketch, opts.library, opts.kerfWidth)
     : [];
-  doc.operations.push(...operations);
+  if (gen.placement === "part") {
+    // The part they are on may have a toolpath that cuts it free already.
+    for (const op of operations) doc.operations.splice(insertIndexForNewOp(doc, op), 0, op);
+  } else doc.operations.push(...operations);
 
   const group: GroupDef = {
     id: uniqueId("grp"),
@@ -765,23 +782,51 @@ export function runGenerator(
  *
  * Without it a Finger-Joint Box edited from 17.6 to 12.1 mm ply redrew every
  * groove for 12.1 and kept pocketing them 8.8 deep.
+ *
+ * Two more go the same way, by the same rule. The START depth: a hole that began
+ * at the floor of a 3 mm recess begins at the floor of a 5 mm one. And WHAT IS
+ * CUT: a grid of holes given another row had four holes drawn that nothing cut.
+ * An op that cut every shape the generator suggested for it cuts every one it
+ * suggests now; one somebody took a shape out of stays as they left it.
  */
 function followSuggestedOps(
   doc: CADDocument,
   featureIds: readonly string[],
   before: Sketch,
   after: Sketch,
+  /** The document's shape for each one the generator drew last time, by its id in `before`. */
+  docId: ReadonlyMap<string, string>,
 ): void {
   const mine = new Set(featureIds);
-  const was = new Map(before.opSuggestions.map((s) => [s.name, s.depth] as const));
+  const was = new Map(before.opSuggestions.map((s) => [s.name, s] as const));
   for (const s of after.opSuggestions) {
     const old = was.get(s.name);
-    if (typeof s.depth !== "number" || typeof old !== "number" || old === s.depth) continue;
+    if (!old) continue;
+    const had = old.targets.map((t) => docId.get(t.id)).filter((id) => id !== undefined && mine.has(id));
     for (const op of doc.operations) {
-      if (op.name !== s.name || op.paramExprs?.depth !== undefined) continue;
+      if (op.name !== s.name) continue;
       if (op.entityIds.length === 0 || !op.entityIds.every((id) => mine.has(id))) continue;
-      if (Math.abs(op.depth - old) > 1e-9) continue;
-      op.depth = s.depth;
+      if (
+        typeof s.depth === "number" &&
+        typeof old.depth === "number" &&
+        op.paramExprs?.depth === undefined &&
+        Math.abs(op.depth - old.depth) <= 1e-9
+      )
+        op.depth = s.depth;
+      // Only from one recess to another, or to none. A recess that is new has no
+      // toolpath yet, and starting at its floor would plunge through solid wood.
+      if (
+        old.startDepth !== undefined &&
+        op.paramExprs?.startDepth === undefined &&
+        Math.abs((op.startDepth ?? 0) - old.startDepth) <= 1e-9
+      )
+        op.startDepth = s.startDepth;
+      const cuts = new Set(op.entityIds);
+      const now = s.targets.map((t) => t.id);
+      if (now.some((id) => !cuts.has(id)) && had.length > 0 && had.every((id) => cuts.has(id!))) {
+        op.entityIds = now;
+        if (op.regions) op.regions = wholeRegions(doc, now);
+      }
     }
   }
 }
@@ -793,6 +838,23 @@ function followSuggestedOps(
 function sizedByStock(sketch: Sketch, exprs: Readonly<Record<string, string>> = {}): boolean {
   const following = sketch.params.filter((p) => p.follows);
   return following.length > 0 && following.every((p) => exprs[p.name]?.trim() === p.follows);
+}
+
+/**
+ * Put `sketch`, a rebuild of `feature` that is only being looked at, where the
+ * feature sits now, a turn included. False when that is not how it is placed.
+ */
+export function moveWithFeature(doc: CADDocument, feature: FeatureInstance, sketch: Sketch): boolean {
+  const gen = findGenerator(feature.generatorId);
+  if (gen?.placement !== "part") return false;
+  const last = new Sketch({ params: { ...feature.params }, stock: stockDatum(doc), displayUnit: doc.displayUnit });
+  gen.build(last);
+  const byId = new Map(doc.entities.map((e) => [e.id, e] as const));
+  const now = last.entityKeys.map((k) => byId.get(feature.keyIds?.[k ?? ""] ?? ""));
+  const move = movedAsOne(last.entities, now);
+  if (move) applyMove(sketch.entities, move);
+  else moveEach(sketch, last, now, feature.offset ?? { x: 0, y: 0 });
+  return true;
 }
 
 /**
@@ -853,6 +915,7 @@ export function regenerateFeature(
   // Read off before either is put anywhere: where a part went is told by these.
   const drewLast = before?.entities.map(drawnOutline) ?? [];
   const drewNow = sketch.entities.map(drawnOutline);
+  const drawnIds = before?.entities.map((e) => e.id) ?? [];
   const layout = layoutParts(sketch.entities);
 
   // Re-apply the feature's stored placement so it rebuilds where it sits — but a
@@ -883,16 +946,22 @@ export function regenerateFeature(
     now = before.entities.map((e) => docOf.get(e));
     // Nobody chose those places, so they are not kept: a thinner board makes the
     // bottom bigger, and it would grow into its neighbour. A part that was moved or nested IS kept, below.
-    const put = insertPlacement(doc, gen, before, group.id, feature.paramExprs, true);
-    if (isArranged(put) && stillWherePut(put, before.entities, now)) {
-      again = insertPlacement(doc, gen, sketch, group.id, exprs);
+    if (gen.placement !== "part") {
+      const put = insertPlacement(doc, gen, before, group.id, feature.paramExprs, true);
+      if (isArranged(put) && stillWherePut(put, before.entities, now)) {
+        again = insertPlacement(doc, gen, sketch, group.id, exprs);
+      }
     }
   }
+  const onPart = gen.placement === "part" && before !== null;
+  const asOne = onPart && before ? movedAsOne(before.entities, now) : null;
   // Holes and cutouts someone put on the parts.
   const lastAt = new Map(now.map((e, i) => [e?.id, drewLast[i]] as const));
   const added = noteAdded(doc, group, (id) => lastAt.get(id));
   nameSketchParts(gen, sketch, opts.partName);
-  prepareEntities(doc, sketch, again?.moves ?? sketch.entities.map(() => seat));
+  prepareEntities(doc, sketch, again?.moves ?? sketch.entities.map(() => (onPart ? { x: 0, y: 0 } : seat)));
+  if (asOne) applyMove(sketch.entities, asOne);
+  else if (onPart && before) moveEach(sketch, before, now, seat);
 
   /** Parts kept in place that came out bigger, as indices into sketch.entities. */
   let outgrown: number[][] = [];
@@ -901,7 +970,7 @@ export function regenerateFeature(
   // stock-placed feature: where it sits is derived from the blank, by design.
   if (again) {
     if (!again.fits) outgrown = layoutParts(sketch.entities).map((p) => p.members);
-  } else if (before && !stockPlaced(gen)) {
+  } else if (before && !stockPlaced(gen) && !onPart) {
     for (const e of before.entities) e.translate(offset);
     const kept = keepPartPlacements(
       before.entities,
@@ -994,10 +1063,14 @@ export function regenerateFeature(
   doc.addedToCheck.push(...added.follow((id) => nowAt.get(id)));
 
   upsertVariables(doc, sketch);
-  if (before) followSuggestedOps(doc, group.entityIds, before, sketch);
+  if (before) {
+    const docId = new Map(drawnIds.map((id, i) => [id, now[i]?.id ?? ""] as const));
+    followSuggestedOps(doc, group.entityIds, before, sketch, docId);
+  }
   feature.params = effectiveParams(sketch);
   if (again) feature.offset = again.offset;
   else if (seat !== offset) feature.offset = seat;
+  else if (asOne) feature.offset = { x: asOne.tx, y: asOne.ty };
   // Ids are final here (survivors got theirs back via replaceInstanceEntity),
   // so the key map can be rebuilt for the next regeneration.
   const keyIds = collectKeyIds(sketch);

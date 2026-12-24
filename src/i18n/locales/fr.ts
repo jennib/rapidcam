@@ -1105,6 +1105,10 @@ export const fr: TranslationDictionary = {
     "exprValue": "= {value}",
     "fromProject": "= {value} (Paramètres du projet)",
     "lostGeometry": "« {name} » a perdu sa géométrie — réassignez-la ou supprimez-la.",
+    "laserNoRecess": "Un laser ne peut pas s'arrêter à mi-profondeur ; le lamage ne reçoit donc pas de parcours. Le trou est quand même découpé.",
+    "noPart": "Aucune pièce unique n'est sélectionnée ; les trous vont donc au milieu du brut. Pour les placer sur une pièce, annulez, sélectionnez-la et insérez à nouveau.",
+    "pastPart": "Ces trous dépassent du bord de la pièce.",
+    "newUncut": "Le lamage n'a pas encore de parcours. Sélectionnez ses cercles et ajoutez un parcours.",
     "cantRead": "« {text} » n'est pas lisible pour {label}. Saisissez une dimension, comme 200 ou 8in, ou une formule, comme stock * 2.",
     "toolNotInLibrary": "Aucun outil de votre bibliothèque ne convient, donc ces parcours utilisent une fraise à la taille du générateur : {list}. Ajoutez un outil qui convient à votre bibliothèque, ou choisissez-en un dans le parcours.",
     "laserNoKerf": "Sans largeur de saignée, la largeur du faisceau donne du jeu à chaque assemblage. Découpez un carré d'essai, mesurez de combien il est plus petit que le dessin et saisissez cette valeur ici.",
@@ -3185,6 +3189,60 @@ export const fr: TranslationDictionary = {
         "slots": "Fentes"
       }
     },
+    "hardware-holes": {
+      "name": "Trous de quincaillerie",
+      "description": "Des trous pour vis, inserts et écrous à griffes, un seul ou un motif, sur la pièce sélectionnée.",
+      "params": {
+        "holeUse": "Les trous sont pour",
+        "screw": "Vis",
+        "insert": "Insert",
+        "teeNut": "Écrou à griffes",
+        "holeDiameter": "Trou Ø",
+        "recessDiameter": "Lamage Ø (0 = aucun)",
+        "recessDepth": "Profondeur du lamage",
+        "holeLayout": "Combien",
+        "countX": "Trous d'un côté à l'autre",
+        "spacingX": "Espacement d'un côté à l'autre",
+        "countY": "Trous d'avant en arrière",
+        "spacingY": "Espacement d'avant en arrière"
+      },
+      "choices": {
+        "holeUse": {
+          "0": "Ma propre dimension",
+          "1": "Une vis qui passe au travers",
+          "2": "Une vis à tête noyée",
+          "3": "Un insert à visser",
+          "4": "Un écrou à griffes"
+        },
+        "screw": {
+          "3": "M3, trou de 3.4 mm",
+          "4": "M4, trou de 4.5 mm",
+          "5": "M5, trou de 5.5 mm",
+          "6": "M6, trou de 6.6 mm",
+          "8": "M8, trou de 9 mm"
+        },
+        "insert": {
+          "1": "Insert à visser M4, trou de 5.95 mm",
+          "2": "Insert à visser M6, trou de 9.13 mm",
+          "3": "Insert à visser M8, trou de 11.11 mm",
+          "4": "Insert à visser #10, trou de 9/32 in",
+          "5": "Insert à visser 1/4-20, trou de 23/64 in",
+          "6": "Insert à visser 5/16-18, trou de 7/16 in"
+        },
+        "teeNut": {
+          "7": "Écrou à griffes M6, trou de 7.9 mm",
+          "8": "Écrou à griffes M8, trou de 10.2 mm",
+          "9": "Écrou à griffes 1/4-20, trou de 5/16 in",
+          "10": "Écrou à griffes 5/16-18, trou de 3/8 in"
+        },
+        "holeLayout": {
+          "0": "Un trou",
+          "1": "Une rangée d'un côté à l'autre",
+          "2": "Une rangée d'avant en arrière",
+          "3": "Une grille"
+        }
+      }
+    },
     "spoilboard-grid": {
       "name": "Martyr / grille de bridage",
       "description": "Une grille de martyr avec trous traversants pour inserts filetés, lamages et rainures en T.",
@@ -3348,6 +3406,11 @@ export const fr: TranslationDictionary = {
     "shelfOpenings": "Hauteurs libres, de bas en haut : {list}.",
     "shelfOverlap": "Deux étagères sont au même endroit, ou l'une touche le haut ou le bas.",
     "hardwareHole": "Les trous font {hole}. Cela varie selon les fabricants : vérifiez l'emballage, et choisissez Diamètre personnalisé si le vôtre en demande un autre.",
+    "screwHead": "Le lamage convient à une vis à tête cylindrique à six pans creux. Les autres têtes diffèrent : mesurez la vôtre.",
+    "hardwarePacket": "Cela varie selon les fabricants : vérifiez l'emballage, et saisissez le trou demandé s'il est différent.",
+    "recessTooNarrow": "Le lamage n'est pas plus large que le trou ; il est donc omis.",
+    "recessThrough": "Le lamage traverse tout le panneau : la tête n'a plus rien sur quoi s'appuyer.",
+    "holesOverlap": "Les trous se chevauchent : espacez-les davantage.",
     "spoilboardHolesInTrack": {
       "one": "{count} trou est omis là où passe une rainure en T.",
       "other": "{count} trous sont omis là où passe une rainure en T."

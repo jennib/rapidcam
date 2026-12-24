@@ -116,7 +116,7 @@ export interface LiveGeneratorSummary {
   id: string;
   name: string;
   description: string;
-  placement: "centre" | "stock";
+  placement: "centre" | "stock" | "part";
   params: ParamSpec[];
 }
 

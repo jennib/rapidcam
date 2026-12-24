@@ -291,6 +291,16 @@ export const HELP_TOPICS: HelpTopic[] = [
         ],
       },
       {
+        heading: "Hardware Holes",
+        body: "Insert ▸ Hardware Holes draws the hole a screw, a screw-in insert or a tee nut needs. Select the part first: the holes land in its middle and stay selected, and Properties lists how far they are from each of its edges, to type over. Choose the screw and the hole size is filled in. For a screw with its head sunk in, the recess is too, as wide and as deep as a socket head cap screw needs. Draw one hole, a row or a grid: a motor's four screws are a 2 by 2 grid.",
+        tips: [
+          "The toolpaths come with them, with a bit from your library that fits: a Pocket for the recess, then the hole, which starts at the recess's floor. They run before the toolpath that cuts the part out. If your library has a drill of exactly the hole's size, the holes are drilled.",
+          "Edit… keeps the middle where it is. Change the spacing from 31 to 47.14 mm and a motor mount's screws move out from its shaft, and new holes are added to the toolpaths.",
+          "Every size can be typed over. Until you do, it follows the screw: change M3 to M5 and the hole and recess change with it.",
+          "Heads and inserts differ by maker. Measure the head or check the packet, and cut one in scrap first.",
+        ],
+      },
+      {
         heading: "Joint Clearance & the Fit Test Coupon",
         body: "Joint clearance, in Project Settings, is how much wider a slot is than the part that goes into it: the total, not the room at each side. Every joint RapidCAM draws follows it unless you type it its own number: the fingers of the Finger-Joint Box, the Closed Box, the Sliding-Lid Box and the Box Joint Panel, the grooves the Finger-Joint and Sliding-Lid boxes' bottoms drop into, the dados of the Cabinet Shelf / Dado, and the Finger Joint tool. Change it and they all rebuild. It means the same on a laser once the cut has its Kerf width: the beam's own width is made up for, and only the clearance is left.",
         tips: [

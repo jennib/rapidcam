@@ -1078,6 +1078,10 @@ export const zh: TranslationDictionary = {
     "exprValue": "= {value}",
     "fromProject": "= {value}（项目设置）",
     "lostGeometry": "“{name}”丢失了几何图形 — 请重新指定或删除它。",
+    "laserNoRecess": "激光无法只切到一半深度，因此不会为沉孔创建刀路。孔仍会切出。",
+    "noPart": "没有选中单独一个零件，因此这些孔会放在毛坯中央。若要放到零件上，请取消，选中该零件，然后重新插入。",
+    "pastPart": "这些孔超出了零件边缘。",
+    "newUncut": "沉孔还没有刀路。请选中沉孔的圆，然后添加刀路。",
     "cantRead": "无法识别 {label} 的“{text}”。请输入尺寸，例如 200 或 8in，或输入公式，例如 stock * 2。",
     "toolNotInLibrary": "您的刀具库中没有合适的刀具，因此这些刀路使用生成器尺寸的刀具：{list}。请把合适的刀具加入刀具库，或在刀路中选择一把。",
     "laserNoKerf": "没有切缝宽度，光束本身的宽度会让每个接合都变松。请切一个测试方块，量出它比图纸小多少，并把该值填在这里。",
@@ -3112,6 +3116,60 @@ export const zh: TranslationDictionary = {
         "slots": "槽数"
       }
     },
+    "hardware-holes": {
+      "name": "五金孔",
+      "description": "在所选零件上绘制螺钉、嵌件和四爪螺母所需的孔，可以是一个，也可以成排成列。",
+      "params": {
+        "holeUse": "孔的用途",
+        "screw": "螺钉",
+        "insert": "嵌件",
+        "teeNut": "四爪螺母",
+        "holeDiameter": "孔 Ø",
+        "recessDiameter": "沉孔 Ø（0 = 无）",
+        "recessDepth": "沉孔深度",
+        "holeLayout": "数量与排列",
+        "countX": "左右方向孔数",
+        "spacingX": "左右方向间距",
+        "countY": "前后方向孔数",
+        "spacingY": "前后方向间距"
+      },
+      "choices": {
+        "holeUse": {
+          "0": "自定义尺寸",
+          "1": "让螺钉穿过",
+          "2": "螺钉头沉入",
+          "3": "旋入式嵌件",
+          "4": "四爪螺母"
+        },
+        "screw": {
+          "3": "M3，孔径 3.4 mm",
+          "4": "M4，孔径 4.5 mm",
+          "5": "M5，孔径 5.5 mm",
+          "6": "M6，孔径 6.6 mm",
+          "8": "M8，孔径 9 mm"
+        },
+        "insert": {
+          "1": "M4 旋入式嵌件，孔径 5.95 mm",
+          "2": "M6 旋入式嵌件，孔径 9.13 mm",
+          "3": "M8 旋入式嵌件，孔径 11.11 mm",
+          "4": "#10 旋入式嵌件，孔径 9/32 in",
+          "5": "1/4-20 旋入式嵌件，孔径 23/64 in",
+          "6": "5/16-18 旋入式嵌件，孔径 7/16 in"
+        },
+        "teeNut": {
+          "7": "M6 四爪螺母，孔径 7.9 mm",
+          "8": "M8 四爪螺母，孔径 10.2 mm",
+          "9": "1/4-20 四爪螺母，孔径 5/16 in",
+          "10": "5/16-18 四爪螺母，孔径 3/8 in"
+        },
+        "holeLayout": {
+          "0": "一个孔",
+          "1": "左右方向一排",
+          "2": "前后方向一排",
+          "3": "网格"
+        }
+      }
+    },
     "spoilboard-grid": {
       "name": "垫板 / 夹具网格",
       "description": "机床垫板网格，带螺纹嵌件通孔、沉孔和 T 型槽。",
@@ -3274,6 +3332,11 @@ export const zh: TranslationDictionary = {
     "shelfOpenings": "净高，从下到上：{list}。",
     "shelfOverlap": "两块层板位于同一位置，或有层板碰到顶板或底板。",
     "hardwareHole": "孔径为 {hole}。不同厂家有差异：请查看包装，如果要求不同，请选择“自定义尺寸”。",
+    "screwHead": "沉孔适合内六角圆柱头螺钉。其他钉头尺寸不同，请测量实物。",
+    "hardwarePacket": "不同厂家有差异：请查看包装，如果要求的孔径不同，请直接输入。",
+    "recessTooNarrow": "沉孔不比孔大，因此已省略。",
+    "recessThrough": "沉孔穿透了整块板，螺钉头没有可以压住的地方。",
+    "holesOverlap": "孔与孔相互重叠：请加大间距。",
     "spoilboardHolesInTrack": {
       "one": "已省略 T 型槽经过处的 {count} 个孔。",
       "other": "已省略 T 型槽经过处的 {count} 个孔。"

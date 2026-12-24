@@ -1497,6 +1497,10 @@ describe("generator notes", () => {
       ["sliding-box", {}],
       ["cabinet-shelf", {}],
       ["cabinet-shelf", { shelfPlacement: 1, shelfAt1: 200, shelfAt2: 201 }],
+      ["hardware-holes", { holeUse: 2 }],
+      ["hardware-holes", { holeUse: 3 }],
+      ["hardware-holes", { holeUse: 2, recessDiameter: 4 }],
+      ["hardware-holes", { holeUse: 2, recessDepth: 400, holeLayout: 1, spacingX: 5 }],
       ["spoilboard-grid", { tSlotWidth: 19 }],
       ["spoilboard-grid", { tSlotWidth: 19, tSlotLayout: 2, gridWidth: 600, gridHeight: 400 }],
     ];

@@ -32,6 +32,7 @@ import {
 } from "../cam/types";
 import {
   adoptTool,
+  DRILL_MAX_MM,
   firstToolOfType,
   libraryInJob,
   linkOpToTool,
@@ -122,9 +123,17 @@ function baseOp(doc: CADDocument, spec: OpSpec, entityIds: string[]): CAMOperati
     safeZ: DEFAULTS.safeZ,
     depth: resolveDepth(doc, spec.depth),
     ...(spec.depth === "through" ? { paramExprs: { depth: THROUGH_DEPTH_EXPR } } : {}),
+    ...(spec.startDepth && !doc.isLaser ? { startDepth: spec.startDepth } : {}),
     stepdown: spec.stepdown ?? DEFAULTS.stepdown,
     stepover: DEFAULTS.stepover,
   };
+}
+
+/** The areas drawn by `ids`, as a pocket stores them; undefined when they have to go by their shapes. */
+export function wholeRegions(doc: CADDocument, ids: readonly string[]): CAMOperation["regions"] {
+  const set = new Set(ids);
+  if (!loopsAreWholeRegions(doc, set)) return undefined;
+  return refsFromSeeds(doc, seedsFromEntityIds(doc, set, new Set()));
 }
 
 /** How {@link buildOp} chooses the cutter. All optional: absent, it cuts with the tool `spec` describes. */
@@ -242,8 +251,8 @@ export function buildOp(
       // fallback and for highlighting.
       // Not when a target runs out through another outline (a T-track slot past
       // the board's edge): a region would stop at that edge.
-      const ids = new Set(op.entityIds);
-      if (loopsAreWholeRegions(doc, ids)) op.regions = refsFromSeeds(doc, seedsFromEntityIds(doc, ids, new Set()));
+      const regions = wholeRegions(doc, op.entityIds);
+      if (regions) op.regions = regions;
       break;
     }
     case "engrave":
@@ -286,6 +295,21 @@ export function buildOp(
   return op;
 }
 
+/** `spec` as a drill toolpath, when it is for round holes and the library has the drill for them. */
+function drilledIfHeld(
+  doc: CADDocument,
+  spec: OpSuggestion,
+  library: readonly ToolDef[] | undefined,
+): OpSuggestion {
+  const d = spec.drillDiameter;
+  if (!library || doc.isLaser || d === undefined || d > DRILL_MAX_MM) return spec;
+  const drill = pickLibraryTool(libraryInJob(library, doc.tools, doc.material), {
+    toolType: "drill",
+    preferred: d,
+  });
+  return drill ? { ...spec, kind: "drill", toolDiameter: d, maxToolDiameter: undefined } : spec;
+}
+
 /**
  * Build the operations for every suggestion in `sketch`, honouring the
  * document's machine kind. Must run AFTER the sketch's entities are committed
@@ -298,7 +322,8 @@ export function buildSuggestedOps(
   kerfWidth?: number,
 ): CAMOperation[] {
   const ops: CAMOperation[] = [];
-  for (const spec of sketch.opSuggestions) {
+  for (const asked of sketch.opSuggestions) {
+    const spec = drilledIfHeld(doc, asked, library);
     const op = buildOp(
       doc,
       spec,
