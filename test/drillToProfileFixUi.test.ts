@@ -173,7 +173,7 @@ describe("the export service", () => {
     expect(posted[1]).toMatch(/G2 /);
   });
 
-  it("Export one toolpath: the fix is a button under the text, and taking it stops the export", async () => {
+  it("Export one toolpath: the same window, and taking the fix brings it back with the job fixed", async () => {
     const doc = drillDoc();
     let undoSteps = 0;
     const svc = await service(doc, () => undoSteps++);
@@ -182,25 +182,38 @@ describe("the export service", () => {
       .mockReturnValue("job.nc");
 
     const done = svc.exportSingleOp(doc.operations[0], 0);
-    await vi.waitFor(() => expect(actionButtons()).toHaveLength(1));
-    // One fix, so the button needs no toolpath name to say which it is for.
-    expect(actionButtons()[0].textContent).toBe("Cut 1 hole to size with Profile (inside)");
-    actionButtons()[0].click();
-    await done;
+    await vi.waitFor(() => expect(fixButtons()).toHaveLength(1));
+    expect(fixButtons()[0].textContent).toBe("Cut 1 hole to size with Profile (inside)");
+    fixButtons()[0].click();
 
+    await vi.waitFor(() => expect(posted).toHaveLength(2));
+    await vi.waitFor(() => expect(document.querySelector(".tp-backdrop")).not.toBeNull());
     expect(saved).not.toHaveBeenCalled();
     expect(undoSteps).toBe(1);
     expect(doc.operations.map((o) => [o.type, o.side])).toEqual([["profile", "inside"]]);
+
+    // Export saves the toolpath as it is now, not the one it was asked for.
+    document.querySelector<HTMLButtonElement>(".tp-dialog-footer .tp-apply-btn")!.click();
+    await done;
+    expect(saved).toHaveBeenCalledTimes(1);
+    expect(posted[1]).toMatch(/G2 /);
   });
 
-  it("Export one toolpath, the control: Review first changes nothing", async () => {
+  it("Export one toolpath, the control: Cancel changes and saves nothing", async () => {
     const doc = drillDoc();
     let undoSteps = 0;
     const svc = await service(doc, () => undoSteps++);
+    const saved = vi
+      .spyOn(svc as unknown as { download: () => string }, "download")
+      .mockReturnValue("job.nc");
     const done = svc.exportSingleOp(doc.operations[0], 0);
-    await vi.waitFor(() => expect(actionButtons()).toHaveLength(1));
-    document.querySelector<HTMLButtonElement>(".tp-dialog-footer .btn")!.click();
+    await vi.waitFor(() => expect(fixButtons()).toHaveLength(1));
+    const cancel = [
+      ...document.querySelectorAll<HTMLButtonElement>(".tp-dialog-footer .btn"),
+    ].find((b) => b.textContent === "Cancel");
+    cancel!.click();
     await done;
+    expect(saved).not.toHaveBeenCalled();
     expect(undoSteps).toBe(0);
     expect(doc.operations.map((o) => o.type)).toEqual(["drill"]);
   });

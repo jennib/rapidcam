@@ -1026,6 +1026,67 @@ export const ja: TranslationDictionary = {
     },
     "fixStale": "変更はありません。チェックの後でこのツールパスが編集されたため、この修正はもう適用できません。"
   },
+  "setupSheet": {
+    "heading": "機械での準備",
+    "print": "段取りシートを印刷",
+    "printTip": "機械に持っていく 1 ページです。素材、原点、刃物、切削の内容が載っています。印刷画面から PDF として保存することもできます。",
+    "sheetTitle": "段取りシート",
+    "program": "プログラム",
+    "controller": "コントローラー",
+    "time": "時間",
+    "checks": "チェック",
+    "noChecks": "書き出し前のチェックで問題は見つかりませんでした。",
+    "notes": "メモ",
+    "zeroMark": "原点",
+    "stock": "素材",
+    "zero": "原点",
+    "bits": "刃物",
+    "cut": "切削",
+    "noStock": "なし。捨て板の面出しです。素材とクランプを外してください。",
+    "cylinder": "円柱、直径 {diameter}、長さ {length}",
+    "zeroSpoilboard": "捨て板の左手前の角、Z0 は捨て板の表面。",
+    "zeroAt": {
+      "left-front": "素材の左手前の角",
+      "center-front": "素材の手前の辺の中央",
+      "right-front": "素材の右手前の角",
+      "left-center": "素材の左の辺の中央",
+      "center-center": "素材の中心",
+      "right-center": "素材の右の辺の中央",
+      "left-back": "素材の左奥の角",
+      "center-back": "素材の奥の辺の中央",
+      "right-back": "素材の右奥の角"
+    },
+    "zeroTop": "Z0 は素材の上面",
+    "zeroBed": "Z0 は素材を置いた面",
+    "zeroCylinderTop": "Z0 は円柱の上面",
+    "zeroAxis": "Z0 は円柱の回転軸。円柱の上面に刃物を当て、Z を {radius} に設定します。",
+    "dragKnife": "ドラッグナイフ",
+    "bit": "{bit}：{when}。深さ {depth} まで。対象：{toolpaths}",
+    "bitFirst": "開始前に取り付けます",
+    "bitChanger": "自動工具交換装置が取り付けます",
+    "bitStops": "取り付けのためにプログラムが止まります",
+    "bitRunsOn": "手で取り付けますが、プログラムは止まりません",
+    "depth": "深さ {depth}",
+    "depthBelow": "深さ {depth}、下の板に {below} 入ります",
+    "depthLeft": "深さ {depth}、{left} 残ります",
+    "depthThrough": "深さ {depth}、ちょうど素材を貫通します",
+    "inside": "素材の端からはみ出しません。",
+    "reaches": "刃物が素材の外にはみ出します：{sides}。そこにクランプを置かないでください。",
+    "past": {
+      "left": "左に {reach}",
+      "right": "右に {reach}",
+      "front": "手前に {reach}",
+      "back": "奥に {reach}"
+    },
+    "zeroEnd": {
+      "left": "円柱の左端",
+      "center": "円柱の長さの中央",
+      "right": "円柱の右端",
+      "front": "円柱の手前の端",
+      "back": "円柱の奥の端"
+    },
+    "zeroTurn": "回転の向きは自由です。円柱をそのままにして {axis} を 0 に設定します。"
+  },
   "exportPreview": {
     "summaryTufting": {
       "other": "ツールパス {count} 件 · フレーム {stock} · 刺し {cut}、移動 {rapid}"
