@@ -428,7 +428,7 @@ function roughingTool(
  * The cutter a toolpath on selected holes starts with ({@link selectionStart}).
  *
  * Drill: the drill of the holes' size, found in the job or the library.
- * Profile (inside): the end mill of the latest toolpath whose bit gets into
+ * Profile (inside), or Pocket for a counterbore: the end mill of the latest toolpath whose bit gets into
  * every hole, so the bit already in the spindle when it fits, and a bit the job
  * already uses before any new one (no extra tool change). With none, the end
  * mill in the library closest to the last one that does. Job 5 of the v3
@@ -437,6 +437,7 @@ function roughingTool(
  * cutter, so the start honours it. When no one bit gets into every hole (a slot
  * and small screw holes picked together), the same choice is made among the bits
  * that get into the most of them, and the geometry check names the ones left.
+ * Among those, one with room to move beats one that only just goes in.
  * Nothing gets into any: the usual start, and the geometry check says why.
  *
  * The job is asked first and without the library, because the library branch
@@ -454,9 +455,9 @@ function holeTool(
   const inUse = doc.operations.map((o) => resolveOpTool(o, doc.tools));
   const reach = [...shelf, ...inUse]
     .filter((t) => t.toolType === "end-mill")
-    .map((t) => holes.reaches(t.diameter));
+    .map((t) => holes.rating(t.diameter));
   const most = Math.max(0, ...reach);
-  const best = (d: number) => most > 0 && holes.reaches(d) === most;
+  const best = (d: number) => most > 0 && holes.rating(d) === most;
   const fitsInJob = startingTool(doc, "end-mill", undefined, best);
   if (fitsInJob) return fitsInJob;
   const inJob = startingTool(doc, "end-mill");

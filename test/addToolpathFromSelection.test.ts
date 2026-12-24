@@ -291,6 +291,73 @@ describe("a selection of holes", () => {
   });
 });
 
+describe("a counterbore: the wider circle round a hole", () => {
+  /** An M3 socket head's hole and recess, as benchmark job 10 draws them, in a plate cut with a ⌀6. */
+  const bored = (recess = 6.5, hole = 3.4) => {
+    const { doc, plate } = plateDoc();
+    select(plate);
+    const outline = applied(doc, openAddToolpath(doc));
+    closeAllModals();
+    document.body.innerHTML = "";
+    plate.selected = false;
+    outline.toolId = undefined;
+    outline.diameter = 6;
+    const at = [40, 80].map((x) => ({
+      hole: doc.add(new CircleEntity({ x, y: 60 }, hole / 2)),
+      recess: doc.add(new CircleEntity({ x, y: 60 }, recess / 2)),
+    }));
+    return { doc, at };
+  };
+  const said = (doc: CADDocument, op: CAMOperation) => checkOpMachinability(doc, op).map((f) => f.message);
+
+  test("starts as Pocket, on a bit with room to move, though the job's ⌀6 just goes in", () => {
+    const { doc, at } = bored();
+    select(...at.map((a) => a.recess));
+    const dialog = openAddToolpath(doc);
+    expect(typeOf(dialog)).toBe("pocket");
+    const op = applied(doc, dialog);
+    expect(op.type).toBe("pocket");
+    expect([...op.entityIds].sort()).toEqual(at.map((a) => a.recess.id).sort());
+    expect(op.diameter).toBe(3);
+    expect(said(doc, op)).toEqual([]);
+    // Control: the bit it used to start on is the one pre-flight complains about.
+    expect(said(doc, { ...op, toolId: undefined, diameter: 6 })).not.toEqual([]);
+  });
+
+  test("its hole starts on a bit with room too, not the 1/8 inch that just goes in", () => {
+    const { doc, at } = bored();
+    doc.operations[0].diameter = 3.175;
+    select(...at.map((a) => a.hole));
+    const op = applied(doc, openAddToolpath(doc));
+    expect(op.side).toBe("inside");
+    expect(op.diameter).toBe(3);
+    expect(said(doc, op)).toEqual([]);
+    expect(said(doc, { ...op, toolId: undefined, diameter: 3.175 })).not.toEqual([]);
+  });
+
+  test("a bit that just goes in is still better than one that does not", () => {
+    const { doc } = plateDoc();
+    select(doc.add(new CircleEntity({ x: 50, y: 60 }, 1.55))); // ⌀3.1
+    expect(applied(doc, openAddToolpath(doc)).diameter).toBe(3);
+  });
+
+  test("a bigger recess keeps the bit already in the job", () => {
+    const { doc, at } = bored(20, 8);
+    select(...at.map((a) => a.recess));
+    const op = applied(doc, openAddToolpath(doc));
+    expect(op.type).toBe("pocket");
+    expect(op.diameter).toBe(6);
+  });
+
+  test("a recess with a plain hole, or both its circles: not a pocket", () => {
+    const { doc, at } = bored();
+    const plain = doc.add(new CircleEntity({ x: 150, y: 60 }, 4));
+    expect(selectionStart(doc, [at[0].recess], loadLibrary())?.combo).toBe("pocket"); // control
+    expect(selectionStart(doc, [at[0].recess, plain], loadLibrary())?.combo).toBe("profile-inside");
+    expect(selectionStart(doc, [at[0].recess, at[0].hole], loadLibrary())).toBeNull();
+  });
+});
+
 describe("what keeps the usual start", () => {
   test("an outline: Profile (outside), cut free", () => {
     const { doc, plate } = plateDoc();

@@ -514,6 +514,17 @@ export function regionReach(
 }
 
 /**
+ * {@link regionReach} for a cut along the inside of `outline`: the same, but a
+ * hole exactly as wide as the bit is dead. Only a pocket has the centre-line pass.
+ */
+export function insideReach(outline: Vec2[], diameter: number): "ok" | "hairline" | "dead" {
+  const r = diameter / 2;
+  if (!(r > MORPH_EPS)) return "ok";
+  const outcome = inwardOutcome([ccw(outline)], r + MORPH_EPS, diameter);
+  return outcome.kind === "pieces" ? "ok" : outcome.kind;
+}
+
+/**
  * Findings for ONE mill profile/pocket op whose tool cannot reach part (or any)
  * of its geometry.
  *

@@ -12,7 +12,8 @@
  * outlines around it, the part's and the counterbore's own circle, and is a hole
  * all the same. (Suggest Toolpaths still leaves that one to the user, because it
  * would have to guess how deep the counterbore goes.) A selection of nothing but
- * holes starts as
+ * the counterbores' own circles starts as **Pocket**, the floor being the point
+ * of one. A selection of nothing but holes starts as
  *
  *  - **Drill**, when every hole is a circle of one size no bigger than
  *    {@link DRILL_MAX_MM} and the job or library has a drill of that size. The
@@ -23,12 +24,13 @@
  *
  * Anything else (an outline, lettering, a mix of holes and outlines, a shape
  * nested deeper, an open line) returns null and the dialog keeps its usual
- * start. Pocket is never guessed: a through-hole and a blind pocket are the same
- * drawing, and only the user knows which they meant.
+ * start. Pocket is never guessed for anything but a counterbore: a through-hole
+ * and a blind pocket are the same drawing, and only the user knows which they
+ * meant.
  */
 
 import { collectClosedLoops, type RegionLoop } from "../../../cam/loops";
-import { offsetPolygons } from "../../../cam/offset";
+import { insideReach, regionReach } from "../../../cam/machinability";
 import { DRILL_TOLERANCE_MM, libraryInJob, pickLibraryTool } from "../../../cam/toolPick";
 import type { ToolDef } from "../../../cam/types";
 import { DRILL_MAX_MM, enclosingLoops } from "../../../generators/drawingSuggest";
@@ -39,31 +41,33 @@ import { CircleEntity, type Entity } from "../../../model/entities";
 const SAME_CENTRE_MM = 0.01;
 
 export interface SelectionStart {
-  combo: "drill" | "profile-inside";
+  combo: "drill" | "profile-inside" | "pocket";
   /** For Drill: the job's or library's drill of the holes' size. */
   drill?: ToolDef;
   /** Whether a cutter of diameter `d` (mm) gets into every selected hole. */
   fits: (d: number) => boolean;
-  /** How many of the selected holes a cutter of diameter `d` (mm) gets into. */
-  reaches: (d: number) => number;
+  /**
+   * How well a cutter of diameter `d` (mm) does, 0 for one that gets into none of
+   * the holes. Getting into more of them comes first, then having room to move in
+   * more: a ⌀6 bit enters a ⌀6.5 recess, and pre-flight warns that it is a tight
+   * fit, so a ⌀3 is the better start (benchmark job 10).
+   */
+  rating: (d: number) => number;
 }
 
 /**
  * Whether `outer` is the counterbore or countersink circle of the round hole
- * `hole`: a circle about the same centre. Not when it is selected too: the two
- * go to different depths, so one toolpath cannot be right for both.
+ * `hole`: a bigger circle about the same centre.
  */
-function isCounterbore(
-  outer: RegionLoop,
-  hole: RegionLoop,
-  doc: CADDocument,
-  picked: ReadonlySet<string>,
-): boolean {
-  if (outer.ids.length !== 1 || hole.ids.length !== 1 || picked.has(outer.ids[0])) return false;
+function isCounterbore(outer: RegionLoop, hole: RegionLoop, doc: CADDocument): boolean {
+  if (outer.ids.length !== 1 || hole.ids.length !== 1) return false;
   const a = doc.entities.find((e) => e.id === outer.ids[0]);
   const b = doc.entities.find((e) => e.id === hole.ids[0]);
   if (!(a instanceof CircleEntity) || !(b instanceof CircleEntity)) return false;
-  return Math.hypot(a.center.x - b.center.x, a.center.y - b.center.y) < SAME_CENTRE_MM;
+  return (
+    a.radius > b.radius &&
+    Math.hypot(a.center.x - b.center.x, a.center.y - b.center.y) < SAME_CENTRE_MM
+  );
 }
 
 export function selectionStart(
@@ -85,21 +89,31 @@ export function selectionStart(
   if (selected.some((e) => !inLoops.has(e.id))) return null;
   if (chosen.some((L) => L.ids.some((id) => !picked.has(id)))) return null;
 
+  // Not with both circles selected: they go to different depths, so no one
+  // toolpath is right for the two.
+  const others = loops.filter((L) => !chosen.includes(L));
   for (const L of chosen) {
-    const around = enclosingLoops(L, loops).filter((M) => !isCounterbore(M, L, doc, picked));
+    const around = enclosingLoops(L, loops).filter(
+      (M) => !(others.includes(M) && isCounterbore(M, L, doc)),
+    );
     if (around.length !== 1 || around[0].sub !== undefined) return null;
   }
 
-  const reached = new Map<number, number>();
-  const reaches = (d: number): number => {
+  const recesses = chosen.every((L) => others.some((M) => isCounterbore(L, M, doc)));
+
+  const reached = new Map<number, { into: number; room: number }>();
+  const reach = (d: number): { into: number; room: number } => {
     let n = reached.get(d);
     if (n === undefined) {
-      n = chosen.filter((L) => offsetPolygons([L.verts], -d / 2).length > 0).length;
+      const each = chosen.map((L) => (recesses ? regionReach(L.verts, [], d) : insideReach(L.verts, d)));
+      n = { into: each.filter((r) => r !== "dead").length, room: each.filter((r) => r === "ok").length };
       reached.set(d, n);
     }
     return n;
   };
-  const fits = (d: number) => reaches(d) === chosen.length;
+  const fits = (d: number) => reach(d).into === chosen.length;
+  const rating = (d: number) => reach(d).into * (chosen.length + 1) + reach(d).room;
+  if (recesses) return { combo: "pocket", fits, rating };
 
   const circles = chosen.map((L) =>
     L.ids.length === 1 ? doc.entities.find((e) => e.id === L.ids[0]) : undefined,
@@ -113,8 +127,8 @@ export function selectionStart(
         preferred: d,
         unit: doc.displayUnit,
       });
-      if (drill) return { combo: "drill", drill, fits, reaches };
+      if (drill) return { combo: "drill", drill, fits, rating };
     }
   }
-  return { combo: "profile-inside", fits, reaches };
+  return { combo: "profile-inside", fits, rating };
 }
