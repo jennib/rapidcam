@@ -37,6 +37,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Placing a shape with a dimension no longer changes its size.** Set a slot 30 mm from a part's edge and the slot moves there; the part stays where it is and both keep their size. Before, a 40 mm slot could come out 75 mm wide in a part that had lost 35 mm, with nothing said, and a round hole could shrink the part it was placed in. The same goes for shapes joined by a constraint. If you placed anything this way in a rectangle you drew yourself, check the sizes in the drawing.
+
+- **Dragging a part takes along what is placed in it.** A hole or a slot that is dimensioned to a part now moves with the part when you drag it, and neither changes size. Dragging the slot moves it only as far as its dimension allows.
+
+- **Center uses the wall you are working in.** With a slot in one wall of a box, Center puts it in the middle of that wall, not of all the walls together. If a dimension already holds the slot, it now says so and leaves the slot as it is.
+
+- **The Dimension tool picks the edge you point at.** Zoomed out, a click on a part close to the edge of the stock could measure from the stock instead.
+
 - **No false "plunging too fast" warning.** The check before export compared each plunge with whatever was cut before it. After engraved part names, which cut slowly, an ordinary outline was reported and you were asked "Export anyway?". Each toolpath is now held against its own cutting feed, its first plunge included, and coming down to the top of the board is not counted.
 
 - **A slot and small holes picked together start on a bit that can cut something.** When no one bit fits every shape you picked, a new toolpath now starts on the one that fits the most of them. Before, it kept the last bit even if that fitted none. The warning says how many shapes will not be cut, instead of saying the toolpath will be empty when only some of it is.

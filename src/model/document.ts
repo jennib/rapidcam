@@ -2722,8 +2722,8 @@ export class CADDocument {
    *  each rigid block's origin/bbox points (see {@link blockSnapPoints}) so a
    *  dimension can anchor to the material or to a block the same way it already
    *  anchors to any other point — they compete on pure distance with every
-   *  entity's points. */
-  pickPoint(p: Vec2, tol: number): { ref: PointRef; pos: Vec2 } | null {
+   *  entity's points. `withStock` false leaves the stock's out. */
+  pickPoint(p: Vec2, tol: number, withStock = true): { ref: PointRef; pos: Vec2 } | null {
     let best: { ref: PointRef; pos: Vec2 } | null = null;
     let bestD = tol;
     for (let i = this.entities.length - 1; i >= 0; i--) {
@@ -2738,7 +2738,7 @@ export class CADDocument {
         }
       }
     }
-    for (const sp of stockSnapPoints(this)) {
+    for (const sp of withStock ? stockSnapPoints(this) : []) {
       const d = dist(sp.pos, p);
       if (d <= bestD) {
         bestD = d;

@@ -13,7 +13,7 @@
  * so the rest of the sketch reflows around them.
  */
 
-import type { Vec2 } from "../core/vec2";
+import { sub, type Vec2 } from "../core/vec2";
 import { bindingResidualAt, bindingTarget } from "../model/bindings";
 import { blockSubtreeEntityIds, dofRootOf } from "../model/blockTree";
 import {
@@ -42,6 +42,7 @@ import { varMap } from "../model/variables";
 import { buildBlockModel } from "./blockModel";
 import { determinedVariables, matrixRank, solveLinearSystem } from "./linalg";
 import { generatedToHold, settleHolding } from "./holdGenerated";
+import { dragWhole, type Keep, placeFirst } from "./placeFirst";
 import { remember, turnFirst } from "./turnFirst";
 
 export interface SolveResult {
@@ -227,22 +228,33 @@ function worstCenterGap(doc: CADDocument, byId: Map<string, Entity>): number {
 }
 
 /**
- * Solve the document: turn what an angle asks to be turned, then settle the rest.
+ * Solve the document: turn what an angle asks to be turned, move what is asked to
+ * be somewhere else, then settle the rest.
  *
  * A drag (`pins`) is not turned for. It moves a little at a time, from a sketch
  * that already has its angles, and must not jump.
  */
 export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
+  type Place = (held: ReadonlySet<string>) => SolveResult | null;
   // A part a generator drew keeps its shape: what was added to it moves instead.
-  const holding = (): SolveResult | null => {
+  const holding = (place: Place): SolveResult | null => {
     const dragged = new Set([...(pins?.keys() ?? [])].map((k) => k.slice(0, k.indexOf(":"))));
-    return settleHolding(doc, generatedToHold(doc, dragged), (held) => settle(doc, pins, held));
+    return settleHolding(
+      doc,
+      generatedToHold(doc, dragged),
+      (still) => place(still) ?? settle(doc, pins, { still }),
+    );
   };
-  if (pins) return holding() ?? settle(doc, pins);
+  if (pins) {
+    const drag: Place = (still) =>
+      dragWhole(doc, pins, still, (keep) => settle(doc, pins, keep));
+    return holding(drag) ?? drag(new Set()) ?? settle(doc, pins);
+  }
   turnFirst(doc, () => {
-    if (!holding()) settle(doc);
+    if (!holding(() => null)) settle(doc);
   });
-  if (!holding()) return settle(doc);
+  const place: Place = (still) => placeFirst(doc, still, (keep) => settle(doc, undefined, keep));
+  if (!holding(place) && !place(new Set())) return settle(doc);
   // Counted with nothing held: a part held for a moment has not lost its
   // freedoms. The drawing is settled, so whatever this moves is rounding.
   const settled = remember(doc);
@@ -277,14 +289,14 @@ export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
  * `doc.constraints.some(...)` for the privilege — this is not on the hot path
  * for anything that does not use the feature.
  */
-function settle(doc: CADDocument, pins?: PinMap, held?: ReadonlySet<string>): SolveResult {
-  let res = solvePass(doc, pins, held);
+function settle(doc: CADDocument, pins?: PinMap, keep?: Keep): SolveResult {
+  let res = solvePass(doc, pins, keep);
   if (!doc.constraints.some((c) => c.type === "center")) return res;
 
   const byId = new Map<string, Entity>(doc.entities.map((e) => [e.id, e]));
   let gap = worstCenterGap(doc, byId);
   for (let pass = 1; pass < MAX_CENTER_PASSES && gap > CONVERGED_TOL; pass++) {
-    res = solvePass(doc, pins, held);
+    res = solvePass(doc, pins, keep);
     const next = worstCenterGap(doc, byId);
     // Stop when a pass stops helping, not only when it succeeds. A mover that
     // CANNOT reach its reference centre — pinned elsewhere, or fought by another
@@ -297,7 +309,7 @@ function settle(doc: CADDocument, pins?: PinMap, held?: ReadonlySet<string>): So
   return res;
 }
 
-function solvePass(doc: CADDocument, pins?: PinMap, held?: ReadonlySet<string>): SolveResult {
+function solvePass(doc: CADDocument, pins?: PinMap, keep: Keep = {}): SolveResult {
   const byId = new Map<string, Entity>(doc.entities.map((e) => [e.id, e]));
   const geo: Geo = docGeo(doc);
   // Binding targets are constant during a solve (they depend only on variables,
@@ -345,17 +357,36 @@ function solvePass(doc: CADDocument, pins?: PinMap, held?: ReadonlySet<string>):
       for (const s of ent.dofScalars()) fixed.add(scalarKey(id, s.key));
     }
   }
-  for (const id of held ?? []) {
-    const ent = byId.get(id);
-    for (const p of ent?.dofPoints() ?? []) fixed.add(`${id}:${p.key}`);
-    for (const s of ent?.dofScalars() ?? []) fixed.add(scalarKey(id, s.key));
+  for (const id of keep.still ?? []) {
+    const blk = blockByEntity.get(id) ?? blockById.get(id);
+    if (blk) fixedBlocks.add(blk.id);
+    for (const p of byId.get(id)?.dofPoints() ?? []) fixed.add(`${id}:${p.key}`);
   }
+  // Shapes that only move: all of their points at once, by two variables.
+  const whole = new Map<string, Entity>();
+  for (const id of keep.whole ?? []) {
+    const ent = byId.get(id);
+    if (!ent || blockByEntity.has(id) || keep.still?.has(id)) continue;
+    whole.set(id, ent);
+    for (const p of ent.dofPoints()) fixed.add(`${id}:${p.key}`);
+  }
+  for (const id of [...(keep.still ?? []), ...whole.keys()])
+    if (!keep.sized?.has(id))
+      for (const s of byId.get(id)?.dofScalars() ?? []) fixed.add(scalarKey(id, s.key));
   // WCS origin is always fixed regardless of constraints.
   const originEnt = byId.get(ORIGIN_ENTITY_ID);
   if (originEnt) {
     for (const p of originEnt.dofPoints()) fixed.add(`${ORIGIN_ENTITY_ID}:${p.key}`);
   }
   fixUndrivenScalars(doc, fixed);
+
+  const locked = (key: string): boolean =>
+    fixed.has(key) && !whole.has(key.slice(0, key.indexOf(":")));
+  /** Start a point where it is wanted. A shape that only moves goes there whole. */
+  const seed = (ent: Entity, key: string, to: Vec2): void => {
+    if (whole.has(ent.id)) ent.translate(sub(to, ent.getPoint(key)));
+    else if (!keep.still?.has(ent.id)) ent.setPoint(key, to);
+  };
 
   // Drag pins are SOFT goals, not hard fixes: the dragged point is pulled toward
   // the cursor by a weak residual, so hard constraints win in a conflict while a
@@ -384,13 +415,16 @@ function solvePass(doc: CADDocument, pins?: PinMap, held?: ReadonlySet<string>):
   const pinnedKeyTarget = new Map<string, Vec2>();
   if (pins) {
     for (const [key, target] of pins) {
-      if (fixed.has(key) || pinnedKeyTarget.has(key)) continue;
-      pinnedKeyTarget.set(key, target);
+      // A dragged shape that is held where the pointer has it still brings along
+      // the points that are joined to it.
+      const lead = keep.still?.has(key.slice(0, key.indexOf(":")));
+      if ((locked(key) && !lead) || pinnedKeyTarget.has(key)) continue;
+      if (!lead) pinnedKeyTarget.set(key, target);
       const queue = [key];
       while (queue.length > 0) {
         const curr = queue.shift()!;
         for (const n of coincidentGroups.get(curr) ?? []) {
-          if (!pinnedKeyTarget.has(n) && !fixed.has(n)) {
+          if (!pinnedKeyTarget.has(n) && !locked(n)) {
             pinnedKeyTarget.set(n, target);
             queue.push(n);
           }
@@ -402,14 +436,14 @@ function solvePass(doc: CADDocument, pins?: PinMap, held?: ReadonlySet<string>):
   // Seed every pinned/linked point to its target. The SOFT pin residual is added
   // only for the directly-dragged points; coincident partners are held together
   // by the hard coincident constraints, not by extra pins.
-  const directPinKeys = new Set(pins ? [...pins.keys()].filter((k) => !fixed.has(k)) : []);
+  const directPinKeys = new Set(pins ? [...pins.keys()].filter((k) => !locked(k)) : []);
   const pinEntries: { ent: Entity; key: string; target: Vec2 }[] = [];
   for (const [key, target] of pinnedKeyTarget) {
     const i = key.indexOf(":");
     const ent = byId.get(key.slice(0, i));
     if (!ent) continue;
     const k = key.slice(i + 1);
-    ent.setPoint(k, target);
+    seed(ent, k, target);
     if (directPinKeys.has(key)) pinEntries.push({ ent, key: k, target });
   }
 
@@ -429,12 +463,12 @@ function solvePass(doc: CADDocument, pins?: PinMap, held?: ReadonlySet<string>):
             (ref0.key === "mid_r" || ref0.key === "br" || ref0.key === "tr") &&
             p1.x < p0.x + d.value / 2
           ) {
-            e1.setPoint(ref1.key, { x: p0.x + d.value, y: p1.y });
+            seed(e1, ref1.key, { x: p0.x + d.value, y: p1.y });
           } else if (
             (ref0.key === "mid_l" || ref0.key === "bl" || ref0.key === "tl") &&
             p1.x > p0.x - d.value / 2
           ) {
-            e1.setPoint(ref1.key, { x: p0.x - d.value, y: p1.y });
+            seed(e1, ref1.key, { x: p0.x - d.value, y: p1.y });
           }
         }
       } else if (e1 instanceof TextEntity && !(e0 instanceof TextEntity) && e0) {
@@ -445,12 +479,12 @@ function solvePass(doc: CADDocument, pins?: PinMap, held?: ReadonlySet<string>):
             (ref1.key === "mid_r" || ref1.key === "br" || ref1.key === "tr") &&
             p0.x < p1.x + d.value / 2
           ) {
-            e0.setPoint(ref0.key, { x: p1.x + d.value, y: p0.y });
+            seed(e0, ref0.key, { x: p1.x + d.value, y: p0.y });
           } else if (
             (ref1.key === "mid_l" || ref1.key === "bl" || ref1.key === "tl") &&
             p0.x > p1.x - d.value / 2
           ) {
-            e0.setPoint(ref0.key, { x: p1.x - d.value, y: p0.y });
+            seed(e0, ref0.key, { x: p1.x - d.value, y: p0.y });
           }
         }
       }
@@ -532,6 +566,27 @@ function solvePass(doc: CADDocument, pins?: PinMap, held?: ReadonlySet<string>):
         anchorScales.push(scale);
       }
     }
+  }
+
+  const pulledAlong = new Set([...pinnedKeyTarget.keys()].map((k) => k.slice(0, k.indexOf(":"))));
+  for (const [id, ent] of whole) {
+    const moved = { x: 0, y: 0 };
+    const along = (axis: "x" | "y"): Variable => ({
+      get: () => moved[axis],
+      set: (v) => {
+        if (v !== moved[axis]) ent.translate({ x: 0, y: 0, [axis]: v - moved[axis] });
+        moved[axis] = v;
+      },
+    });
+    const [vx, vy, ix] = [along("x"), along("y"), vars.length];
+    noteVar(id, ix);
+    noteVar(id, ix + 1);
+    vars.push(vx, vy);
+    mate.set(ix, ix + 1).set(ix + 1, ix);
+    if (pulledAlong.has(id)) continue;
+    anchorVars.push(vx, vy);
+    anchorVarIdx.push(ix, ix + 1);
+    anchorScales.push(1, 1);
   }
 
   // Block transforms: 3 DOFs each, filed under every member so a constraint on
@@ -764,7 +819,7 @@ function solvePass(doc: CADDocument, pins?: PinMap, held?: ReadonlySet<string>):
   for (let j = 0; j < anchorVars.length; j++) push(cAnchors, find(anchorVarIdx[j]), j);
 
   // --- Levenberg-Marquardt, once per subsystem -------------------------------
-  if (!pins) rankTotal = 0;
+  if (!pins && !keep.whole) rankTotal = 0;
   for (const [root, idx] of comps) {
     const cv = idx.map((i) => vars[i]);
     const cn = cv.length;

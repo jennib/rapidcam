@@ -274,12 +274,15 @@ export function remember(doc: CADDocument): () => void {
     ent,
     points: [...ent.dofPoints(), ...ent.dragOnlyPoints()],
     scalars: ent.dofScalars(),
+    // A polygon keeps its centre beside its corners.
+    centre: ent instanceof PolylineEntity && ent.polygon ? { ...ent.polygon.center } : null,
   }));
   const groups = doc.groups.map((g) => ({ g, origin: g.origin && { ...g.origin }, angle: g.angle }));
   return () => {
-    for (const { ent, points, scalars } of shapes) {
+    for (const { ent, points, scalars, centre } of shapes) {
       for (const p of points) ent.setPoint(p.key, p.pos);
       for (const s of scalars) ent.setScalar(s.key, s.value);
+      if (centre && ent instanceof PolylineEntity && ent.polygon) ent.polygon.center = { ...centre };
     }
     for (const { g, origin, angle } of groups) {
       if (origin) Object.assign(g.origin!, origin);

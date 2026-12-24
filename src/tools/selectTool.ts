@@ -58,6 +58,7 @@ import {
   type SnapPoint,
   TextEntity,
 } from "../model/entities";
+import { carriedAlong } from "../solver/placeFirst";
 import { constraintJacobianRankChange, type PinMap } from "../solver/solver";
 import { buildConstraintsFor } from "../ui/constraintBar";
 import { openTextDialog } from "../ui/textEditDialog";
@@ -782,7 +783,7 @@ export class SelectTool implements Tool {
             // translation keeps those constraints satisfied, so the solver starts
             // with nothing to undo — without this it "satisfies" them by springing
             // the dragged geometry back, and the drag does nothing at all.
-            for (const ent of ctx.doc.carriedBy(moving)) ent.translate(d);
+            for (const ent of carriedAlong(ctx.doc, moving)) ent.translate(d);
             ctx.solve(pinsForSelected(ctx.doc));
           }
           // Detect the solver fighting the move: when constraints anchored to

@@ -23,7 +23,7 @@ import { PropertiesBar } from "../src/ui/propertiesBar";
 // The real thing, counted.
 vi.mock("../src/solver/turnFirst", async (original) => {
   const real = await original<typeof import("../src/solver/turnFirst")>();
-  return { turnFirst: vi.fn(real.turnFirst) };
+  return { ...real, turnFirst: vi.fn(real.turnFirst) };
 });
 
 afterEach(() => {

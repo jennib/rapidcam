@@ -164,9 +164,7 @@ export class DimensionTool implements Tool {
       case "first": {
         // Pick a DOF point (line endpoints, circle center, rect bl/tr corners),
         // falling back to the two virtual rect corners (br, tl) not in dofPoints.
-        const pick =
-          ctx.doc.pickPoint(e.worldRaw, tol) ??
-          pickVirtualRectCorner(ctx.doc.entities, e.worldRaw, tol);
+        const pick = pickPointAt(ctx.doc, e.worldRaw, tol);
         if (pick) {
           this.p1 = pick;
           this.phase = "second";
@@ -180,7 +178,7 @@ export class DimensionTool implements Tool {
           this.dragDim = existing;
           return;
         }
-        const hit = ctx.doc.hitTest(e.worldRaw, tol);
+        const hit = drawnAt(ctx.doc, e.worldRaw, tol);
         if (hit && (hit.type === "circle" || hit.type === "arc")) {
           // A circle or arc is the one shape whose click means something other
           // than "a point here": it selects the whole circle. A full circle is
@@ -212,16 +210,14 @@ export class DimensionTool implements Tool {
         break;
       }
       case "second": {
-        const pick =
-          ctx.doc.pickPoint(e.worldRaw, tol) ??
-          pickVirtualRectCorner(ctx.doc.entities, e.worldRaw, tol);
+        const pick = pickPointAt(ctx.doc, e.worldRaw, tol);
         if (pick && !samePos(pick.pos, this.p1!.pos)) {
           this.acceptSecond(ctx, pick);
           break;
         }
         // Entity body click: anchor ON the edge that was clicked (or, for a
         // shape with no named edges, the nearest point on it).
-        const hit = ctx.doc.hitTest(e.worldRaw, tol);
+        const hit = drawnAt(ctx.doc, e.worldRaw, tol);
         if (hit) {
           // Clicking the SAME edge a second time means "this edge's length" —
           // the one-click shortcut a body click used to be, now spelled as a
@@ -351,10 +347,9 @@ export class DimensionTool implements Tool {
     const other = (pick: Pick | null): Pick | null =>
       pick && pick.ref.entityId !== this.circleId ? pick : null;
 
-    const hit = ctx.doc.hitTest(raw, tol);
+    const hit = drawnAt(ctx.doc, raw, tol);
     const pick =
-      other(ctx.doc.pickPoint(raw, tol)) ??
-      other(pickVirtualRectCorner(ctx.doc.entities, raw, tol)) ??
+      other(pickPointAt(ctx.doc, raw, tol)) ??
       (hit && hit.id !== this.circleId ? other(pickAnywhereOn(hit, raw, tol)) : null) ??
       (hit ? null : (pickStockEdge(ctx.doc, raw, tol)?.mid ?? null));
     if (!pick) return false;
@@ -982,6 +977,34 @@ function pickNearestEntityPoint(ent: Entity, p: Vec2, tol: number): Pick | null 
   }
   return best;
 }
+
+/**
+ * What is drawn at the pointer, unless an edge of the stock is nearer to it.
+ *
+ * Zoomed out, a part and the board's edge are both within reach of one click. The
+ * nearer of the two is what was pointed at, and the part where they are the same:
+ * a hole meant for 37 mm from a cabinet side was measured from the board instead,
+ * 5 mm further out, and the click had been exactly on the side.
+ */
+function drawnAt(doc: CADDocument, p: Vec2, tol: number): Entity | null {
+  const hit = doc.hitTest(p, tol);
+  if (!hit) return null;
+  const board = pickStockEdge(doc, p, tol);
+  return board && dist(board.mid.pos, p) < hit.distanceTo(p) - SAME_SPOT ? null : hit;
+}
+
+/** The point at the pointer. One of the stock's only where it, too, is the nearer. */
+function pickPointAt(doc: CADDocument, p: Vec2, tol: number): Pick | null {
+  const corner = pickVirtualRectCorner(doc.entities, p, tol);
+  const pick = doc.pickPoint(p, tol) ?? corner;
+  if (!pick || !isStockRef(pick.ref.entityId)) return pick;
+  const hit = doc.hitTest(p, tol);
+  if (!hit || dist(pick.pos, p) < hit.distanceTo(p) - SAME_SPOT) return pick;
+  return doc.pickPoint(p, tol, false) ?? corner;
+}
+
+/** Two things this close, in mm, are in the same place. */
+const SAME_SPOT = 1e-6;
 
 /** Pick the br or tl corner of any rectangle — these aren't DOF points so pickPoint misses them. */
 function pickVirtualRectCorner(entities: Entity[], p: Vec2, tol: number): Pick | null {
