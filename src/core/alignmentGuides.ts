@@ -510,6 +510,14 @@ export function findAlignmentGuidesForPoint(
 }
 
 /**
+ * Only the guides that `pos` is on. A point that snaps to something goes there and
+ * not to the guide, and a guide beside it says "in line" of a point that isn't.
+ */
+export function guidesThrough(guides: AlignmentGuide[], pos: Vec2): AlignmentGuide[] {
+  return guides.filter((g) => Math.abs((g.axis === "x" ? pos.x : pos.y) - g.coord) < 1e-6);
+}
+
+/**
  * Convenience helper for tools to evaluate alignment guides for a point/cursor event.
  * If ctrlKey is true or e.snap is active, handles fallback/priority correctly.
  */
@@ -527,7 +535,7 @@ export function resolvePointAlignment(
   }
   const alignRes = findAlignmentGuidesForPoint(rawWorld, targets, view, pixelTolerance);
   if (snap) {
-    return { pos: world, guides: alignRes.guides };
+    return { pos: world, guides: guidesThrough(alignRes.guides, world) };
   }
   const hasX = alignRes.guides.some((g) => g.axis === "x");
   const hasY = alignRes.guides.some((g) => g.axis === "y");

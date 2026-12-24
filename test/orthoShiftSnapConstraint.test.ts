@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { SnapPoint } from "../src/model/entities";
-import { resolveShiftedSnap } from "../src/tools/lineTool";
+import { resolveShiftedSnap } from "../src/tools/lineEnd";
 
 describe("Ortho / Shift snap resolution test", () => {
   it("preserves snap point when Shift is held and snap matches ortho-snapped point", () => {

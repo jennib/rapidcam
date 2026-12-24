@@ -4,6 +4,7 @@ import {
   extractAlignmentTargets,
   findAlignmentGuidesForMove,
   findAlignmentGuidesForPoint,
+  guidesThrough,
   findAlignmentGuidesForScale,
 } from "../core/alignmentGuides";
 import { distToSegment } from "../core/geom";
@@ -658,7 +659,7 @@ export class SelectTool implements Tool {
               y: hasYAlign ? alignRes.snappedWorld.y : e.world.y,
             };
           }
-          this.alignmentGuides = alignRes.guides;
+          this.alignmentGuides = guidesThrough(alignRes.guides, targetPos);
         }
         // Remember what the point is hovering over, so the RELEASE can turn a
         // visual coincidence into a real constraint. Without this the point

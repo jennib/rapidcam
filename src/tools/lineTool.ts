@@ -15,15 +15,11 @@
  * path and not the other.
  */
 
-import {
-  type AlignmentGuide,
-  extractAlignmentTargets,
-  resolvePointAlignment,
-} from "../core/alignmentGuides";
+import type { AlignmentGuide } from "../core/alignmentGuides";
 import { parseAngle, parseLength } from "../core/units";
 import { distSq, type Vec2 } from "../core/vec2";
 import { t } from "../i18n";
-import { orthoConstraintFor, orthoSnap } from "../input/snapping";
+import { orthoConstraintFor } from "../input/snapping";
 import {
   type Constraint,
   lineRefEntityId,
@@ -39,6 +35,7 @@ import {
 } from "../model/entities";
 import { isDragRelease } from "./dragDraw";
 import { ICONS } from "./icons";
+import { lineEnd, straightMark } from "./lineEnd";
 import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
 export class LineTool implements Tool {
@@ -59,23 +56,15 @@ export class LineTool implements Tool {
   onPointerDown(e: ToolPointerEvent, ctx: ToolContext): void {
     if (e.button !== 0) return;
     if (!this.start) {
-      const targets = extractAlignmentTargets(ctx.doc);
-      const aligned = resolvePointAlignment(
-        e.worldRaw,
-        e.world,
-        e.snap,
-        targets,
-        ctx.view,
-        e.ctrlKey,
-      );
-      this.start = aligned.pos;
+      const at = lineEnd(e, ctx, null);
+      this.start = at.pos;
       this.startSnap = e.snap;
       this.anchorScreen = e.screen;
-      this.cursor = aligned.pos;
+      this.cursor = at.pos;
       this.alignmentGuides = [];
       ctx.setHint(t("toolMsgs.lineEnd"));
       ctx.openTypeToDraw(
-        aligned.pos,
+        at.pos,
         [
           { placeholder: t("toolMsgs.lengthUnit", { unit: ctx.doc.displayUnit }) },
           { placeholder: t("toolMsgs.angleDeg") },
@@ -91,23 +80,12 @@ export class LineTool implements Tool {
       );
     } else {
       ctx.closeTypeToDraw();
-      const extra = this.start ? [this.start] : undefined;
-      const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
-      const aligned = resolvePointAlignment(
-        e.worldRaw,
-        e.world,
-        e.snap,
-        targets,
-        ctx.view,
-        e.ctrlKey,
-      );
-      const pos = aligned.pos;
+      const end = lineEnd(e, ctx, this.start);
       // A typed endpoint is already exact: snapping it (ortho or object) would
       // move it off the length or angle that was asked for.
       const typed = this.typedLen !== null || this.typedAngle !== null;
-      const shifted = !typed && e.shiftKey;
-      const world = typed ? this.endPoint(pos) : shifted ? orthoSnap(this.start, pos) : pos;
-      const endSnap = typed ? null : shifted ? resolveShiftedSnap(e.snap, world) : e.snap;
+      const world = typed ? this.endPoint(end.pos) : end.pos;
+      const endSnap = typed ? null : end.snap;
       if (!this.commitLine(world, endSnap, ctx)) {
         // Snapping can pull the second point onto the first. Refusing silently
         // reads as "my drag did nothing" — say why (see ToolContext.notify).
@@ -124,19 +102,9 @@ export class LineTool implements Tool {
   }
 
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
-    const extra = this.start ? [this.start] : undefined;
-    const targets = extractAlignmentTargets(ctx.doc, undefined, extra);
-    const aligned = resolvePointAlignment(
-      e.worldRaw,
-      e.world,
-      e.snap,
-      targets,
-      ctx.view,
-      e.ctrlKey,
-    );
-    this.alignmentGuides = aligned.guides;
-    const pos = aligned.pos;
-    this.cursor = this.start && e.shiftKey ? orthoSnap(this.start, pos) : pos;
+    const end = lineEnd(e, ctx, this.start);
+    this.alignmentGuides = end.guides;
+    this.cursor = end.pos;
     ctx.requestRender();
   }
 
@@ -148,10 +116,12 @@ export class LineTool implements Tool {
         alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
       };
     }
+    const end = this.endPoint(this.cursor);
     return {
       previews: [
-        { kind: "line", a: this.start, b: this.endPoint(this.cursor) },
+        { kind: "line", a: this.start, b: end },
         { kind: "point", pos: this.start },
+        ...straightMark(this.start, end),
       ],
       selectionRect: null,
       alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
@@ -360,10 +330,4 @@ function buildForSnap(
       );
     }
   }
-}
-
-export function resolveShiftedSnap(snap: SnapPoint | null, world: Vec2): SnapPoint | null {
-  if (!snap) return null;
-  if (distSq(snap.pos, world) <= 1e-4) return snap;
-  return null;
 }

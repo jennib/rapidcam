@@ -16,19 +16,16 @@
  * same convention as the line tool, and it matches how a drawing is dimensioned.
  */
 
-import {
-  type AlignmentGuide,
-  extractAlignmentTargets,
-  resolvePointAlignment,
-} from "../core/alignmentGuides";
+import type { AlignmentGuide } from "../core/alignmentGuides";
 import { parseAngle, parseLength } from "../core/units";
 import { dist, distSq, type Vec2 } from "../core/vec2";
 import { t } from "../i18n";
-import { orthoConstraintFor, orthoSnap } from "../input/snapping";
+import { orthoConstraintFor } from "../input/snapping";
 import { makeConstraint } from "../model/constraints";
 import { PolylineEntity, type SnapPoint } from "../model/entities";
 import { ICONS } from "./icons";
-import { autoJoin, resolveShiftedSnap } from "./lineTool";
+import { lineEnd, straightMark } from "./lineEnd";
+import { autoJoin } from "./lineTool";
 import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 
 export class PolylineTool implements Tool {
@@ -48,60 +45,35 @@ export class PolylineTool implements Tool {
     if (e.button !== 0) return;
     const prev = this.points[this.points.length - 1];
 
-    const targets = extractAlignmentTargets(
-      ctx.doc,
-      undefined,
-      this.points.length > 0 ? this.points : undefined,
-    );
-    const aligned = resolvePointAlignment(
-      e.worldRaw,
-      e.world,
-      e.snap,
-      targets,
-      ctx.view,
-      e.ctrlKey,
-    );
-    const pos = aligned.pos;
-
-    const typed = prev != null && (this.typedLen !== null || this.typedAngle !== null);
-    const shifted = !typed && e.shiftKey && prev != null;
     // A typed endpoint is already exact; snapping it would move it off the
     // length or angle that was asked for.
-    const world = typed ? this.nextPoint(pos) : shifted ? orthoSnap(prev, pos) : pos;
-    const snap = typed ? null : shifted ? resolveShiftedSnap(e.snap, world) : e.snap;
+    const typed = prev != null && (this.typedLen !== null || this.typedAngle !== null);
+    if (!typed && this.closes(e, ctx)) {
+      this.finish(ctx, true);
+      return;
+    }
+    const end = lineEnd(e, ctx, prev ?? null, this.points.slice(0, -1));
+    const world = typed ? this.nextPoint(end.pos) : end.pos;
 
     if (prev && distSq(prev, world) < 1e-9) return; // ignore duplicate click
 
-    // Clicking the first vertex closes the polyline.
-    if (this.points.length >= 2 && !typed) {
-      const tol = ctx.view.toWorldLen(8);
-      if (dist(this.points[0], world) <= tol) {
-        this.finish(ctx, true);
-        return;
-      }
-    }
-    this.addVertex(world, snap, ctx);
+    this.addVertex(world, typed ? null : end.snap, ctx);
   }
 
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
     const prev = this.points[this.points.length - 1];
-    const targets = extractAlignmentTargets(
-      ctx.doc,
-      undefined,
-      this.points.length > 0 ? this.points : undefined,
-    );
-    const aligned = resolvePointAlignment(
-      e.worldRaw,
-      e.world,
-      e.snap,
-      targets,
-      ctx.view,
-      e.ctrlKey,
-    );
-    this.alignmentGuides = aligned.guides;
-    const pos = aligned.pos;
-    this.cursor = prev && e.shiftKey ? orthoSnap(prev, pos) : pos;
+    const end = lineEnd(e, ctx, prev ?? null, this.points.slice(0, -1));
+    const closes = this.closes(e, ctx);
+    this.alignmentGuides = closes ? [] : end.guides;
+    this.cursor = closes ? this.points[0] : end.pos;
     ctx.requestRender();
+  }
+
+  /** Is the pointer on the first vertex, so that a click closes the outline? */
+  private closes(e: ToolPointerEvent, ctx: ToolContext): boolean {
+    if (this.points.length < 2) return false;
+    const tol = ctx.view.toWorldLen(8);
+    return [e.world, e.worldRaw].some((p) => dist(this.points[0], p) <= tol);
   }
 
   onDoubleClick(_e: ToolPointerEvent, ctx: ToolContext): void {
@@ -126,11 +98,13 @@ export class PolylineTool implements Tool {
         alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,
       };
     }
-    const pts = [...this.points, this.nextPoint(this.cursor)];
+    const next = this.nextPoint(this.cursor);
+    const pts = [...this.points, next];
     return {
       previews: [
         { kind: "polyline", points: pts, closed: false },
         ...this.points.map((p) => ({ kind: "point" as const, pos: p })),
+        ...straightMark(this.points[this.points.length - 1], next),
       ],
       selectionRect: null,
       alignmentGuides: this.alignmentGuides.length > 0 ? this.alignmentGuides : null,

@@ -176,6 +176,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           // cursor is nearer, so a cursor at 45° collapses to horizontal (#242).
           // For an exact 45°, type the angle: the Line and Polyline tools both
           // take one through Type to Draw, which is the sentence below.
+          "Straight lines: With the Line and Polyline tools, an end that is nearly level with the start, or nearly straight above or below it, snaps exactly there. An H or a V on the line shows that it will stay level or upright. Ending on an edge works too: the line stays straight, and its end stays on that edge. For a line that is meant to slope a little, hold (Ctrl) or type the angle. Pull a corner of the outline later, and its level and upright lines stay so.",
           "Orthogonal Snap: Hold (Shift) while drawing lines to snap to horizontal or vertical. For any other exact angle, type it instead — see Type to Draw.",
         ],
       },
