@@ -26,6 +26,8 @@ export interface FileMenuCallbacks {
   onExportSvg: () => void;
   onExportDxf: () => void;
   onExportStl: () => void;
+  onSaveSetup: () => void;
+  onLoadSetup: () => void;
 }
 
 /** One row of a flyout: its label, and what a click on it does. */
@@ -154,6 +156,10 @@ export class FileMenu {
         tip: t("menu.exportStlTip"),
         onClick: () => this.cb.onExportStl(),
       },
+    ]);
+    this.submenuRow(t("menu.mySetup"), [
+      { label: t("menu.saveSetup"), tip: t("menu.saveSetupTip"), onClick: () => this.cb.onSaveSetup() },
+      { label: t("menu.loadSetup"), tip: t("menu.loadSetupTip"), onClick: () => this.cb.onLoadSetup() },
     ]);
 
     const examples = getExamples();

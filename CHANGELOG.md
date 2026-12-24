@@ -27,6 +27,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **One preview for a job of several programs.** Parts nested on more than one sheet, a two-sided job and an inlay now open the export preview too, with a tab for each program and one Export for all of them, in place of a box per program that only came up when something was wrong. Each tab has its own picture, stock, zero, bits and depth, and says if the check found something. Side B says which way to turn the stock over and what to do with zero, and the plug of an inlay says when it needs a bigger board than the stock you drew. **Print setup sheets** prints a page for each.
 
+- **Save and load your setup.** File ▸ **My Setup** puts your tool library, machine settings, laser presets, saved blocks and new project defaults in one file: a backup, and the way to move them between a browser and the desktop app. Loading shows what is in the file beside what you have, lets you pick the parts to replace, shows any start and end G-code it would add to your programs, and can be undone. Designs, plugins, your rcamhub sign-in and your sender are not in it.
+
 - **Zero on new drawings.** Machine Settings now has where zero starts when you begin a new drawing, whether with New Project or by drawing on, or importing into, the blank one the app opens with. Files and examples keep their own zero. A zero you saved with **Save as default** in New Project carries over, and now also applies to that blank drawing.
 
 - **A file that does not say where zero is opens with it at the front left, on top of the stock.** It used to take the zero of the drawing that was open before it. Files saved by RapidCAM always say.
@@ -132,6 +134,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **A size typed in Properties is the size you get.** Length, Angle, W, H, Sweep and Radius on a shape joined to others came out part-way between the old size and the one you typed. If the drawing can't take the size, RapidCAM says so and changes nothing.
 
 - **Changing an angle no longer stretches the shape.** An angle dimension taken from 0 to 90 degrees left a 50 mm line 107 mm long, and a slot turned to 200 degrees closed up. Lines and slots now turn at the size they are, whether you change the angle on the drawing, in Properties or through a formula. Whatever hangs off the end of a turned line comes along unchanged. Of two lines with an angle between them, the second one you picked turns, unless something holds it.
+
+- **A machine setting you cleared no longer comes back.** Settings first saved before September 2026, such as start and end G-code or the machine's travel, returned after a reload when you had emptied them. One of them may come back a last time with this update: clear it again and it stays cleared.
 
 - **Reverse keeps a line joined to its neighbours.** Reversing one line of a joined outline swapped its ends without telling the lines attached to it, which could fold the outline up.
 

@@ -52,6 +52,7 @@ import { pluginManager, pluginUpdates } from "./plugins/index";
 import { pluginIdOf } from "./plugins/definition";
 import { commandTargets, findPluginCommand, pluginCommands } from "./plugins/selectionCommands";
 import type { PluginsDialogOpen } from "./ui/pluginsMenu";
+import type { LoadSetupOptions } from "./ui/setupFileDialog";
 import { openToolLibraryDialog } from "./ui/toolLibraryDialog";
 import { onLocaleChange, t, tPlural } from "./i18n";
 import { SnapEngine, type SnapResult } from "./input/snapping";
@@ -553,6 +554,8 @@ export class App {
           });
         },
         onExportSvg: () => this.project.svgExport(),
+        onSaveSetup: () => void import("./ui/setupFileDialog").then((m) => m.saveSetup()),
+        onLoadSetup: () => void import("./ui/setupFileDialog").then((m) => m.pickSetup(this.setupFileOptions())),
       },
       edit: this.commandContext(),
       insert: {
@@ -2408,6 +2411,18 @@ export class App {
   }
 
   // --- Compare With --------------------------------------------------------
+
+  /** A `.rcamsetup` dropped on the window: the same dialog as File ▸ My Setup ▸ Load My Setup. */
+  async loadSetupFile(file: File): Promise<void> {
+    const { loadSetupFile } = await import("./ui/setupFileDialog");
+    await loadSetupFile(file, this.setupFileOptions());
+  }
+
+  private setupFileOptions(): LoadSetupOptions {
+    // Redraws the panels, which read machine settings as they draw. The design has not
+    // changed, so this must not mark it unsaved.
+    return { unit: this.doc.displayUnit, onChanged: () => this.doc.emitViewChange() };
+  }
 
   /**
    * Pick another `.rcam` and show what changed between it and the open design.

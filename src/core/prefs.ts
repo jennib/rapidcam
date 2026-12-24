@@ -96,8 +96,8 @@ export function isPostAssumed(head: "mill" | "laser"): boolean {
   }
 }
 
-const RUIDA_HOMING_CORNER_KEY = "rcam_ruida_homing_corner";
-const RUIDA_MAGIC_BYTE_KEY = "rcam_ruida_magic_byte";
+const RUIDA_HOMING_CORNER_KEY = StorageKeys.ruidaHomingCorner;
+const RUIDA_MAGIC_BYTE_KEY = StorageKeys.ruidaMagicByte;
 
 export type RuidaHomingCorner = "top-right" | "top-left" | "bottom-left";
 export const DEFAULT_RUIDA_HOMING_CORNER: RuidaHomingCorner = "top-right";

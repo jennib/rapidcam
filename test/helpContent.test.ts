@@ -23,7 +23,7 @@ import { COLORS } from "../src/view/colors";
 
 describe("Help Content & Dialog", () => {
   it("contains all expected help topics", () => {
-    expect(HELP_TOPICS.length).toBe(14);
+    expect(HELP_TOPICS.length).toBe(15);
     const ids = HELP_TOPICS.map((t) => t.id);
     expect(ids).toContain("getting-started");
     expect(ids).toContain("2d-drafting");

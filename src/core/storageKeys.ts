@@ -87,6 +87,12 @@ export const StorageKeys = {
   postMill: "rcam:machine:post-mill",
   /** Post-processor for a beam head. See {@link postMill}. */
   postLaser: "rcam:machine:post-laser",
+  /** Pre-rename keys already carried across, as a JSON array (core/storageMigration.ts). */
+  migratedKeys: "rcam:migrated-keys",
+  /** Ruida laser controller: the corner it homes to. */
+  ruidaHomingCorner: "rcam:machine:ruida-homing-corner",
+  /** Ruida laser controller: the byte its files are scrambled with, as hex text. */
+  ruidaMagicByte: "rcam:machine:ruida-magic-byte",
   /** Machine has an automatic tool changer (emit T/M6). Moved off the document
    *  in .rcam v3 — it is a router capability, not a property of a drawing. */
   hasToolChanger: "rcam:machine:has-tool-changer",

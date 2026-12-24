@@ -19,6 +19,7 @@ describe("classifyDrop", () => {
     ["part.rcam", "", "rcam"],
     ["part.rcam", "application/json", "rcam"],
     ["PART.RCAM", "", "rcam"],
+    ["RapidCAM setup 2026-12-24.rcamsetup", "", "setup"],
     ["logo.svg", "image/svg+xml", "svg"],
     ["logo.svg", "", "svg"],
     // SVG's MIME type begins "image/", but a drawing is not a picture to carve.

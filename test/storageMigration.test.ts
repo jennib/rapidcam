@@ -53,6 +53,8 @@ const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   // Tool library: which built-ins were deleted, and whether the one-time
   // T-number backfill has run (cam/toolLibrary.ts). New, no predecessor.
   "toolLibraryRemovedBuiltins",
+  // The migration's own note of what it has carried across. New, no predecessor.
+  "migratedKeys",
   "toolLibraryNumbersBackfilled",
   // And whether the inch built-ins' feeds were rounded in inches. New, no predecessor.
   "toolLibraryInchFeedsRounded",
@@ -236,6 +238,33 @@ describe("migrateLegacyStorage", () => {
     // A later boot must not stamp the stale legacy value back over it.
     migrateLegacyStorage(s);
     expect(s.getItem(StorageKeys.machineBed)).toBe("1200x1200");
+  });
+
+  test("a setting cleared after migrating stays cleared", () => {
+    const s = fakeLocalStorage({ "rapidcam:gcode:customStart": "M8", "rapidcam:machine:bed": "300x300" });
+    migrateLegacyStorage(s);
+    expect(s.getItem(StorageKeys.gcodeCustomStart), "control: it was carried across").toBe("M8");
+    // Clearing a setting REMOVES its key (core/prefs.ts), which must not read as "never migrated".
+    s.removeItem(StorageKeys.gcodeCustomStart);
+    migrateLegacyStorage(s);
+    expect(s.getItem(StorageKeys.gcodeCustomStart)).toBeNull();
+    expect(s.getItem(StorageKeys.machineBed)).toBe("300x300");
+  });
+
+  test("a value already changed at the new address, then cleared, stays cleared too", () => {
+    const s = fakeLocalStorage({ "rapidcam:machine:bed": "300x300", [StorageKeys.machineBed]: "600x400" });
+    migrateLegacyStorage(s);
+    s.removeItem(StorageKeys.machineBed);
+    migrateLegacyStorage(s);
+    expect(s.getItem(StorageKeys.machineBed)).toBeNull();
+  });
+
+  test("an old key that joins the table later is still carried across", () => {
+    const s = fakeLocalStorage({ "rapidcam:machine:bed": "300x300" });
+    migrateLegacyStorage(s);
+    s.setItem("rcam_ruida_homing_corner", "top-left");
+    expect(migrateLegacyStorage(s)).toBe(1);
+    expect(s.getItem(StorageKeys.ruidaHomingCorner)).toBe("top-left");
   });
 
   test("a brand-new user migrates nothing and gets no spurious keys", () => {

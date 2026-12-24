@@ -1283,6 +1283,54 @@ export const HELP_TOPICS: HelpTopic[] = [
   // 10. SHORTCUTS & PRODUCTIVITY
   // ==========================================
   {
+    id: "my-setup",
+    title: "Back Up or Move Your Setup",
+    category: "Files & Version Control",
+    summary: "Save your tools, machine settings and presets in one file, and load it in another browser or the desktop app.",
+    keywords: [
+      "setup",
+      "backup",
+      "back up",
+      "transfer",
+      "move",
+      "another computer",
+      "desktop app",
+      "browser",
+      "tool library",
+      "machine settings",
+      "restore",
+      "rcamsetup",
+    ],
+    sections: [
+      {
+        heading: "Why a file",
+        body: "RapidCAM keeps your tools and machine settings in the browser you use, or in the desktop app. Each has its own, and clearing a browser's site data removes them. A setup file is your backup, and the way to have the same setup in both. Your designs are separate: they are .rcam files.",
+      },
+      {
+        heading: "Save it: File ▸ My Setup ▸ Save My Setup…",
+        body: "You get one .rcamsetup file with your tool library, Machine Settings (with your start and end G-code, and the touch plate and USB settings), laser material presets, saved blocks, and the defaults you saved for new projects.",
+        tips: [
+          "It leaves out your designs, plugins, your rcamhub sign-in, which sender you use and its address, the language and the interface size.",
+        ],
+      },
+      {
+        heading: "Load it: File ▸ My Setup ▸ Load My Setup…",
+        body: "Pick the file, or drop it on the window. RapidCAM shows what is in it beside what you have now. Each part you tick replaces what is here; it is not added to it. Undo in the next window puts everything back.",
+        tips: [
+          "A part the file has nothing for cannot be ticked, so loading never empties your library.",
+          "A damaged tool, preset or block is left out and named, and the rest load.",
+          "If the file's controller comes from a post plugin you have not installed here, no controller is set, and RapidCAM asks for one before the next export.",
+          "Toolpaths you already have keep their own tools, speeds and feeds.",
+        ],
+        callout: {
+          type: "warning",
+          title: "Somebody else's setup file",
+          text: "Its start and end G-code goes into every program you export. RapidCAM shows it to you before you load it. If you don't know what it does, leave Machine Settings unticked.",
+        },
+      },
+    ],
+  },
+  {
     id: "version-control",
     title: "Version Control & Merging Designs",
     category: "Files & Version Control",

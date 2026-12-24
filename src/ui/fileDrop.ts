@@ -17,7 +17,7 @@
 import { t } from "../i18n";
 import { toast } from "./toast";
 
-export type DropKind = "rcam" | "svg" | "dxf" | "stl" | "image";
+export type DropKind = "rcam" | "setup" | "svg" | "dxf" | "stl" | "image";
 
 /**
  * What a dropped file is, by name first and MIME type second.
@@ -32,6 +32,7 @@ export type DropKind = "rcam" | "svg" | "dxf" | "stl" | "image";
 export function classifyDrop(name: string, mime: string): DropKind | null {
   const n = name.toLowerCase();
   if (n.endsWith(".rcam")) return "rcam";
+  if (n.endsWith(".rcamsetup")) return "setup";
   if (n.endsWith(".svg") || mime === "image/svg+xml") return "svg";
   if (n.endsWith(".dxf")) return "dxf";
   if (n.endsWith(".stl")) return "stl";
@@ -43,7 +44,7 @@ export function classifyDrop(name: string, mime: string): DropKind | null {
 
 /**
  * What the start screen's Import takes: every drop kind except `.rcam`, which has
- * Open File. `classifyDrop` must agree with this list; test/importAccept.test.ts
+ * Open File, and a setup file, which is not a drawing. `classifyDrop` must agree with this list; test/importAccept.test.ts
  * holds the two equal.
  */
 export const IMPORT_EXTENSIONS = [

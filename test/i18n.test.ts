@@ -590,6 +590,8 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
       onExportSvg: () => {},
       onExportDxf: () => {},
       onExportStl: () => {},
+      onSaveSetup: () => {},
+      onLoadSetup: () => {},
     });
 
     const fileBtn = fileHost.querySelector("button.btn") as HTMLButtonElement;

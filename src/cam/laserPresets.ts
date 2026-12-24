@@ -114,7 +114,7 @@ export function newPresetId(): string {
 }
 
 /** Structural check — a stored blob is only usable if the numbers are real. */
-function isPreset(p: unknown): p is LaserPreset {
+export function isPreset(p: unknown): p is LaserPreset {
   if (!p || typeof p !== "object") return false;
   const c = p as Partial<LaserPreset>;
   return (
