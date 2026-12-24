@@ -3,10 +3,12 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { showAboutDialog } from "../src/ui/aboutDialog";
 import { HelpMenu } from "../src/ui/helpMenu";
 import { webSerialUnsupportedMessage } from "../src/io/desktopDownload";
+import { CADDocument } from "../src/model/document";
+import { TopBar, type TopBarCallbacks } from "../src/ui/topBar";
 
 /**
- * The web app points at the desktop app from the Help menu, the About dialog
- * and the "no Web Serial" dead end — and never from inside the desktop app,
+ * The web app points at the desktop app from the top bar, the Help menu, the
+ * About dialog and the "no Web Serial" dead end — and never from inside the desktop app,
  * where offering to download the app you are running reads as a bug.
  *
  * The desktop app is detected by its preload bridge, `window.rcamDesktop`.
@@ -26,6 +28,19 @@ function helpMenuItems(): string[] {
   return [...document.querySelectorAll(".fmenu-item")].map((e) => e.textContent ?? "");
 }
 
+/** The whole top bar, as the app builds it. */
+function topBar(): HTMLElement {
+  const host = document.createElement("header");
+  document.body.appendChild(host);
+  const nothing = new Proxy({}, { get: () => () => false });
+  const callbacks = new Proxy(
+    {},
+    { get: (_, key) => (/^(file|edit|insert|plugins|view)$/.test(String(key)) ? nothing : () => "") },
+  ) as TopBarCallbacks;
+  new TopBar(host, new CADDocument({ width: 100, height: 100 }), callbacks);
+  return host;
+}
+
 beforeEach(() => {
   document.body.innerHTML = "";
 });
@@ -36,6 +51,15 @@ describe("on the web", () => {
     const items = helpMenuItems();
     expect(items.some((t) => t.includes("About RapidCAM"))).toBe(true);
     expect(items.some((t) => t.includes("Download the Desktop App"))).toBe(true);
+  });
+
+  test("the top bar has a button to the download page, in a new tab", () => {
+    const link = topBar().querySelector<HTMLAnchorElement>(".desktop-app-btn");
+    expect(link?.textContent).toBe("Desktop app");
+    expect(link?.getAttribute("aria-label")).toBe("Desktop app");
+    expect(link?.href).toBe(DOWNLOAD);
+    expect(link?.target).toBe("_blank");
+    expect(link?.rel).toContain("noopener");
   });
 
   test("About says it exists and links to the download page", () => {
@@ -59,6 +83,13 @@ describe("inside the desktop app", () => {
     const items = helpMenuItems();
     expect(items.some((t) => t.includes("About RapidCAM")), "control: the menu built").toBe(true);
     expect(items.some((t) => t.includes("Download the Desktop App"))).toBe(false);
+  });
+
+  test("the top bar has no button to it", () => {
+    asDesktop(true);
+    const bar = topBar();
+    expect(bar.querySelector(".hub-link"), "control: the bar built").not.toBeNull();
+    expect(bar.querySelector(".desktop-app-btn")).toBeNull();
   });
 
   test("About has no download line", () => {

@@ -8,6 +8,10 @@
  * always: with one rectangle picked, 19 of 20 were greyed out. "Fits" is about
  * the KIND of thing selected; whether the maths allows it is only found out by
  * pressing, and refused out loud.
+ *
+ * One button is not a constraint and is always there: Variables. A variable is
+ * what drives a dimension, and its panel sits under Properties, where a selected
+ * shape can push it out of sight, and is not on the Toolpaths tab at all.
  */
 
 import { dist } from "../core/vec2";
@@ -226,6 +230,7 @@ export class ConstraintBar {
   private hintEl!: HTMLElement;
   private msgEl!: HTMLElement;
   private labelEl!: HTMLElement;
+  private varsBtn: HTMLButtonElement | null = null;
 
   constructor(
     private host: HTMLElement,
@@ -233,6 +238,8 @@ export class ConstraintBar {
     private onSolve: () => SolveResult | null,
     private pushHistory: () => void,
     private undo: () => void,
+    /** Bring the Variables panel into view; the button is there only when this is. */
+    private showVariables?: () => void,
   ) {
     this.build();
     this.relabel();
@@ -242,6 +249,17 @@ export class ConstraintBar {
   }
 
   private build(): void {
+    const { showVariables } = this;
+    if (showVariables) {
+      // First, so that no constraint coming or going ever moves it. Not a `.cbtn`:
+      // those are painted the colour of the constraint they create.
+      this.varsBtn = document.createElement("button");
+      this.varsBtn.className = "vars-btn";
+      this.varsBtn.textContent = "ƒx";
+      this.varsBtn.addEventListener("click", () => showVariables());
+      this.host.appendChild(this.varsBtn);
+    }
+
     const label = document.createElement("span");
     label.className = "cb-label";
     label.textContent = "Constraints";
@@ -277,6 +295,10 @@ export class ConstraintBar {
   relabel(): void {
     if (this.labelEl) {
       this.labelEl.textContent = t("constraints.title");
+    }
+    if (this.varsBtn) {
+      this.varsBtn.title = t("variables.openTip");
+      this.varsBtn.setAttribute("aria-label", t("variables.title"));
     }
     for (const { type, el, name } of this.typeButtons) {
       const label = constraintLabel(type);

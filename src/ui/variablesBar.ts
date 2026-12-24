@@ -70,6 +70,17 @@ export class VariablesBar {
     this.render();
   }
 
+  /**
+   * Open the panel, bring it into view and put the cursor in the first value, or
+   * on Add Variable when there is none yet. It never adds one by itself.
+   */
+  reveal(): void {
+    if (this.isCollapsed) this.toggleCollapse();
+    this.host.scrollIntoView({ block: "nearest" });
+    const first = this.listEl.querySelector<HTMLInputElement>('input[data-field="val"]');
+    (first ?? this.addBtn).focus();
+  }
+
   private toggleCollapse(): void {
     this.isCollapsed = !this.isCollapsed;
     this.host.classList.toggle("collapsed", this.isCollapsed);

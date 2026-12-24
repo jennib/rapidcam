@@ -10,6 +10,11 @@ import { PluginsMenu, type PluginsMenuCallbacks } from "./pluginsMenu";
 import { ViewMenu, type ViewMenuCallbacks } from "./viewMenu";
 import { HelpMenu } from "./helpMenu";
 import { LanguageMenu } from "./languageMenu";
+import {
+  createDesktopAppButton,
+  keepDesktopAppButtonFitting,
+  relabelDesktopAppButton,
+} from "./desktopAppButton";
 import { createHubPill, relabelHubPill } from "./hubPill";
 import { onLocaleChange, t } from "../i18n";
 import { withMod } from "../shell/platformKeys";
@@ -44,6 +49,8 @@ export class TopBar {
   private redoBtn!: HTMLButtonElement;
   private nameEl!: HTMLElement;
   private hubLink!: HTMLAnchorElement;
+  /** Absent inside the desktop app. */
+  private desktopApp: HTMLAnchorElement | null = null;
   private fullscreenBtn!: HTMLButtonElement;
 
   constructor(
@@ -109,6 +116,9 @@ export class TopBar {
     const spacer = el("div", "topbar-spacer");
     this.host.appendChild(spacer);
 
+    this.desktopApp = createDesktopAppButton();
+    if (this.desktopApp) this.host.appendChild(this.desktopApp);
+
     this.hubLink = createHubPill();
     this.host.appendChild(this.hubLink);
 
@@ -136,6 +146,7 @@ export class TopBar {
 
     document.addEventListener("fullscreenchange", updateFullscreenState);
     this.host.appendChild(this.fullscreenBtn);
+    if (this.desktopApp) keepDesktopAppButtonFitting(this.host, this.desktopApp);
 
     onLocaleChange(() => this.relabel());
   }
@@ -154,6 +165,7 @@ export class TopBar {
     this.undoBtn.setAttribute("aria-label", t("common.undo"));
     this.redoBtn.title = `${t("common.redo")} (${withMod("Mod+Y / Mod+Shift+Z")})`;
     this.redoBtn.setAttribute("aria-label", t("common.redo"));
+    if (this.desktopApp) relabelDesktopAppButton(this.desktopApp);
     relabelHubPill(this.hubLink);
     const isFull = !!document.fullscreenElement;
     this.fullscreenBtn.title = isFull ? t("common.exitFullscreen") : t("common.fullscreen");

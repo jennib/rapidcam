@@ -192,6 +192,8 @@ export const ja: TranslationDictionary = {
     "rcamhubAria": "rcamhub — 新しいタブで開きます",
     "untitled": "無題",
     "machine": "マシン",
+    "desktopApp": "デスクトップアプリ",
+    "desktopAppTip": "お使いのコンピューター用の RapidCAM をダウンロードします。新しいタブで開きます。",
     "rcamhubTooltip": "rcamhub.com でデザインを閲覧・公開",
     "language": "言語",
     "languageTooltip": "言語を選択 / Choisir la langue / 选择语言",
@@ -639,6 +641,7 @@ export const ja: TranslationDictionary = {
   },
   "variables": {
     "title": "変数",
+    "openTip": "変数：名前を付けた寸法です。どの寸法にも使えます",
     "addVariable": "+ 変数を追加",
     "nameTip": "変数名",
     "valTip": "値（数値、50mm のような単位付きの値、または他の変数による数式）",

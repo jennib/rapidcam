@@ -189,6 +189,8 @@ export const fr: TranslationDictionary = {
     "rcamhubAria": "rcamhub — s'ouvre dans un nouvel onglet",
     "untitled": "Sans titre",
     "machine": "Machine",
+    "desktopApp": "App de bureau",
+    "desktopAppTip": "Télécharger RapidCAM pour votre ordinateur. S'ouvre dans un nouvel onglet.",
     "rcamhubTooltip": "Parcourir et publier des créations sur rcamhub.com",
     "language": "Langue",
     "languageTooltip": "Choisir la langue / Select language",
@@ -652,6 +654,7 @@ export const fr: TranslationDictionary = {
   },
   "variables": {
     "title": "Variables",
+    "openTip": "Variables : des mesures nommées, utilisables dans toute cote",
     "addVariable": "+ Ajouter une variable",
     "nameTip": "Nom de la variable",
     "valTip": "Valeur (nombre, unité comme 50mm, ou formule d'autres variables)",
