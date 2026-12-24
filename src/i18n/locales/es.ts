@@ -3086,6 +3086,34 @@ export const es: TranslationDictionary = {
         "jointClearance": "Holgura de unión"
       }
     },
+    "bolted-joint": {
+      "name": "Unión atornillada",
+      "description": "Dos tableros que se atornillan en ángulo recto: espigas en uno, ranuras y orificios para los tornillos en el otro, y una ranura para cada tuerca.",
+      "params": {
+        "width": "Anchura de los dos tableros (Y)",
+        "height": "Altura del tablero vertical (Z)",
+        "length": "Longitud de la base (X)",
+        "thickness": "Espesor del material",
+        "fromEnd": "Del extremo de la base al tablero vertical",
+        "screw": "Tornillo",
+        "boltCount": "Cuántos tornillos",
+        "boltLength": "Longitud del tornillo, bajo la cabeza",
+        "nutWidth": "Tuerca, entre caras",
+        "nutThickness": "Grosor de la tuerca",
+        "holeDiameter": "Ø del orificio del tornillo",
+        "jointClearance": "Holgura de unión",
+        "tabWidth": "Anchura de la espiga"
+      },
+      "choices": {
+        "screw": {
+          "3": "M3, orificio de 3.4 mm",
+          "4": "M4, orificio de 4.5 mm",
+          "5": "M5, orificio de 5.5 mm",
+          "6": "M6, orificio de 6.6 mm",
+          "8": "M8, orificio de 9 mm"
+        }
+      }
+    },
     "kumiko-asanoha": {
       "name": "Panel Kumiko",
       "description": "Celosía de madera kumiko: cuadrícula de listones ranurados con motivos tradicionales en cada celda.",
@@ -3390,6 +3418,8 @@ export const es: TranslationDictionary = {
     "shelf": "Estante",
     "lengthwise": "Tablero longitudinal",
     "crosswise": "Tablero transversal",
+    "upright": "Tablero vertical",
+    "base": "Base",
     "plate": "Placa",
     "key": "Pieza de prueba"
   },
@@ -3500,6 +3530,10 @@ export const es: TranslationDictionary = {
     "lapNoRoom": "Los tableros son demasiado gruesos, o demasiados, para cruzarse en este tamaño: se omiten las ranuras.",
     "lapSpaces": "Cada hueco mide {size}.",
     "lapThinWall": "Solo quedan {wall} de madera entre una ranura y la siguiente, o el extremo: menos que el grosor del tablero, así que puede partirse.",
+    "boltShort": "Este tornillo es demasiado corto: la tuerca no tiene madera suficiente de la que tirar. Usa uno de {need} o más largo.",
+    "jointNoRoom": "En tableros de este tamaño no hay sitio para la unión, así que se omite.",
+    "jointEndWall": "Solo quedan {wall} de madera entre las ranuras y el extremo de la base: puede romperse.",
+    "nutSlot": "Las ranuras de las tuercas miden {slot} de ancho: en una fresadora, usa una fresa que no sea más ancha. Prueba antes una tuerca en un retal.",
     "holesComeOut": "Con esta profundidad los orificios salen por el otro lado del tablero.",
     "spoilboardHolesInTrack": {
       "one": "Se omite {count} orificio por donde pasa una guía en T.",

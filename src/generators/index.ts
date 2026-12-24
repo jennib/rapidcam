@@ -84,6 +84,7 @@ import { kumiko } from "./kumiko";
 import { tray } from "./tray";
 import { livingHinge } from "./livingHinge";
 import { slidingBox } from "./slidingBox";
+import { boltedJoint } from "./boltedJoint";
 import { crossLap } from "./crossLap";
 import { hardwareHoles } from "./hardwareHoles";
 import { shelf } from "./shelf";
@@ -194,6 +195,7 @@ export const GENERATORS: Record<string, Generator> = {
   [panel.id]: panel,
   [boxJoint.id]: boxJoint,
   [crossLap.id]: crossLap,
+  [boltedJoint.id]: boltedJoint,
   [gear.id]: gear,
   [box.id]: box,
   [closedBox.id]: closedBox,

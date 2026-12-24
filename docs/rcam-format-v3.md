@@ -1055,6 +1055,11 @@ regenerated in place.
   `width` and `height` are the whole thing's size, `lengthwise` and `crosswise` how
   many boards run each way (1 to 20). Every board is slotted half its height, and
   the spaces between them are all the same size, the ones at the ends included.
+- **`bolted-joint` draws two boards that bolt together** at a right angle. `width` is
+  both boards', `height` the upright's, the base's thickness included, and `length`
+  the base's. `screw` is the metric size (`3`, `4`, `5`, `6` or `8`), `boltCount` how
+  many. Leave out `boltLength`, `nutWidth`, `nutThickness`, `holeDiameter` and
+  `tabWidth` and each is worked out from those.
 - **`closed-box` is finger-jointed on every edge**, with no grooves: `lid` is `1`
   for a lid and `0` for an open top.
 - **`sizeMode` says what a box's `length`, `width` and `height` measure:** `0`

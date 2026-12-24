@@ -70,7 +70,7 @@ describe("a fresh insert binds to the project", () => {
   });
 
   test("each joint generator with a thickness or a clearance binds them", () => {
-    for (const id of ["finger-box", "closed-box", "box-joint", "cross-lap", "sliding-box", "cabinet-shelf"]) {
+    for (const id of ["finger-box", "closed-box", "box-joint", "cross-lap", "bolted-joint", "sliding-box", "cabinet-shelf"]) {
       const doc = plyDoc();
       doc.stockThickness = 6;
       insert(doc, id);

@@ -3085,6 +3085,34 @@ export const de: TranslationDictionary = {
         "jointClearance": "Fugenspiel"
       }
     },
+    "bolted-joint": {
+      "name": "Schraubverbindung",
+      "description": "Zwei Bretter, die im rechten Winkel verschraubt werden: Zapfen am einen, Schlitze und Schraubenlöcher im anderen und ein Schlitz für jede Mutter.",
+      "params": {
+        "width": "Breite beider Bretter (Y)",
+        "height": "Höhe des stehenden Bretts (Z)",
+        "length": "Länge der Grundplatte (X)",
+        "thickness": "Materialstärke",
+        "fromEnd": "Vom Ende der Grundplatte bis zum stehenden Brett",
+        "screw": "Schraube",
+        "boltCount": "Anzahl Schrauben",
+        "boltLength": "Schraubenlänge, unter dem Kopf",
+        "nutWidth": "Mutter, Schlüsselweite",
+        "nutThickness": "Dicke der Mutter",
+        "holeDiameter": "Schraubenloch Ø",
+        "jointClearance": "Fugenspiel",
+        "tabWidth": "Zapfenbreite"
+      },
+      "choices": {
+        "screw": {
+          "3": "M3, Loch 3.4 mm",
+          "4": "M4, Loch 4.5 mm",
+          "5": "M5, Loch 5.5 mm",
+          "6": "M6, Loch 6.6 mm",
+          "8": "M8, Loch 9 mm"
+        }
+      }
+    },
     "kumiko-asanoha": {
       "name": "Kumiko-Paneel",
       "description": "Ein ausgeschnittenes Kumiko-Gitter: ein Raster aus halb überblatteten Leisten mit traditionellen Füllelementen in jeder Zelle.",
@@ -3389,6 +3417,8 @@ export const de: TranslationDictionary = {
     "shelf": "Einlegeboden",
     "lengthwise": "Längsbrett",
     "crosswise": "Querbrett",
+    "upright": "Stehendes Brett",
+    "base": "Grundplatte",
     "plate": "Platte",
     "key": "Probestück"
   },
@@ -3499,6 +3529,10 @@ export const de: TranslationDictionary = {
     "lapNoRoom": "Die Bretter sind zu dick oder zu viele, um sich in dieser Größe zu kreuzen: Die Schlitze werden weggelassen.",
     "lapSpaces": "Jedes Fach misst {size}.",
     "lapThinWall": "Zwischen einem Schlitz und dem nächsten oder dem Ende bleiben nur {wall} Holz: weniger als die Dicke des Bretts, es kann also abbrechen.",
+    "boltShort": "Diese Schraube ist zu kurz: Die Mutter hat nicht genug Holz, an dem sie ziehen kann. Nehmen Sie eine mit {need} oder länger.",
+    "jointNoRoom": "Für die Verbindung ist bei Brettern dieser Größe kein Platz, sie wird weggelassen.",
+    "jointEndWall": "Zwischen den Schlitzen und dem Ende der Grundplatte bleiben nur {wall} Holz: Es kann ausbrechen.",
+    "nutSlot": "Die Schlitze für die Muttern sind {slot} breit: Nehmen Sie an der Fräse einen Fräser, der nicht breiter ist. Probieren Sie eine Mutter zuerst in einem Reststück.",
     "holesComeOut": "Bei dieser Tiefe kommen die Löcher auf der anderen Seite der Platte heraus.",
     "spoilboardHolesInTrack": {
       "one": "{count} Loch entfällt, wo eine T-Nut verläuft.",

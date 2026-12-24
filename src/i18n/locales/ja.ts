@@ -3007,6 +3007,34 @@ export const ja: TranslationDictionary = {
         "jointClearance": "継ぎ手の隙間"
       }
     },
+    "bolted-joint": {
+      "name": "ボルト接合",
+      "description": "直角にボルトで留める2枚の板です。片方にほぞ、もう片方にほぞ穴とボルト穴、そしてナットごとに溝が付きます。",
+      "params": {
+        "width": "両方の板の幅 (Y)",
+        "height": "立て板の高さ (Z)",
+        "length": "底板の長さ (X)",
+        "thickness": "材料の厚さ",
+        "fromEnd": "底板の端から立て板まで",
+        "screw": "ボルト",
+        "boltCount": "ボルトの本数",
+        "boltLength": "ボルトの長さ（首下）",
+        "nutWidth": "ナットの二面幅",
+        "nutThickness": "ナットの厚さ",
+        "holeDiameter": "ボルト穴の Ø",
+        "jointClearance": "継ぎ手の隙間",
+        "tabWidth": "ほぞの幅"
+      },
+      "choices": {
+        "screw": {
+          "3": "M3、穴 3.4 mm",
+          "4": "M4、穴 4.5 mm",
+          "5": "M5、穴 5.5 mm",
+          "6": "M6、穴 6.6 mm",
+          "8": "M8、穴 9 mm"
+        }
+      }
+    },
     "kumiko-asanoha": {
       "name": "組子パネル",
       "description": "透かし組子の格子: 半欠きした桟の格子に、各マスには伝統的な組子の模様を入れたもの。",
@@ -3311,6 +3339,8 @@ export const ja: TranslationDictionary = {
     "shelf": "棚板",
     "lengthwise": "長さ方向の板",
     "crosswise": "幅方向の板",
+    "upright": "立て板",
+    "base": "底板",
     "plate": "プレート",
     "key": "テスト片"
   },
@@ -3420,6 +3450,10 @@ export const ja: TranslationDictionary = {
     "lapNoRoom": "この大きさで交差させるには板が厚すぎるか、枚数が多すぎます。溝は省かれます。",
     "lapSpaces": "1マスの大きさは {size} です。",
     "lapThinWall": "溝と隣の溝、または板の端との間に残る木は {wall} だけです。板の厚さより薄いので、折れることがあります。",
+    "boltShort": "ボルトが短すぎて、ナットを受ける木が足りません。{need} 以上のものを使ってください。",
+    "jointNoRoom": "この大きさの板には接合部が収まらないため、省かれます。",
+    "jointEndWall": "ほぞ穴と底板の端との間に残る木は {wall} だけです。割れて欠けることがあります。",
+    "nutSlot": "ナットの溝の幅は {slot} です。ルーターでは、それより太くないビットを使ってください。先に端材でナットを試してください。",
     "holesComeOut": "この深さでは、穴が板の反対側に突き抜けます。",
     "spoilboardHolesInTrack": {
       "one": "T 溝が通る位置の穴 {count} 個を省きました。",

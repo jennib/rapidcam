@@ -56,6 +56,9 @@ integration guide, inlined as one plain-text document.
   on `finger-box` and `1` on the other two.
 - `cross-lap` draws boards that slot into each other: `length`, `width` and `height` are
   the whole size, `lengthwise` and `crosswise` how many boards run each way.
+- `bolted-joint` draws two boards that bolt together at a right angle: `width` is both
+  boards', `height` the upright's, `length` the base's, `screw` the metric size (`5` is
+  M5) and `boltCount` how many. The bolt's length and the nut's slot follow from those.
 - For a laser use `closed-box`: finger joints on every edge and no grooves
   (`lid`: `1` with a lid, `0` open). `finger-box` and `sliding-box` need a
   pocket, which a beam cannot cut. Give the cutting operation a `kerfWidth`.

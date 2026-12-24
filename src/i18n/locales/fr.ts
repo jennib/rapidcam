@@ -3078,6 +3078,34 @@ export const fr: TranslationDictionary = {
         "jointClearance": "Jeu d'assemblage"
       }
     },
+    "bolted-joint": {
+      "name": "Assemblage boulonné",
+      "description": "Deux planches qui se boulonnent à angle droit : des tenons sur l'une, des mortaises et des trous de vis dans l'autre, et une encoche pour chaque écrou.",
+      "params": {
+        "width": "Largeur des deux planches (Y)",
+        "height": "Hauteur du montant (Z)",
+        "length": "Longueur de la base (X)",
+        "thickness": "Épaisseur du matériau",
+        "fromEnd": "Du bout de la base au montant",
+        "screw": "Vis",
+        "boltCount": "Nombre de vis",
+        "boltLength": "Longueur de la vis, sous la tête",
+        "nutWidth": "Écrou, sur plats",
+        "nutThickness": "Épaisseur de l'écrou",
+        "holeDiameter": "Trou de vis Ø",
+        "jointClearance": "Jeu d'assemblage",
+        "tabWidth": "Largeur du tenon"
+      },
+      "choices": {
+        "screw": {
+          "3": "M3, trou de 3.4 mm",
+          "4": "M4, trou de 4.5 mm",
+          "5": "M5, trou de 5.5 mm",
+          "6": "M6, trou de 6.6 mm",
+          "8": "M8, trou de 9 mm"
+        }
+      }
+    },
     "kumiko-asanoha": {
       "name": "Panneau kumiko",
       "description": "Un treillis kumiko découpé : une grille de barres à mi-bois avec des motifs traditionnels dans chaque case.",
@@ -3382,6 +3410,8 @@ export const fr: TranslationDictionary = {
     "shelf": "Étagère",
     "lengthwise": "Planche en longueur",
     "crosswise": "Planche en travers",
+    "upright": "Montant",
+    "base": "Base",
     "plate": "Plaque",
     "key": "Pièce d'essai"
   },
@@ -3492,6 +3522,10 @@ export const fr: TranslationDictionary = {
     "lapNoRoom": "Les planches sont trop épaisses, ou trop nombreuses, pour se croiser dans cette taille : les encoches sont omises.",
     "lapSpaces": "Chaque case mesure {size}.",
     "lapThinWall": "Il ne reste que {wall} de bois entre une encoche et la suivante, ou le bout : moins que l'épaisseur de la planche, il peut donc casser.",
+    "boltShort": "Cette vis est trop courte : l'écrou n'a pas assez de bois sur quoi tirer. Prenez-en une de {need} ou plus longue.",
+    "jointNoRoom": "Des planches de cette taille ne laissent pas de place à l'assemblage : il est omis.",
+    "jointEndWall": "Il ne reste que {wall} de bois entre les mortaises et le bout de la base : il peut éclater.",
+    "nutSlot": "Les encoches des écrous font {slot} de large : sur une fraiseuse, prenez une fraise qui ne soit pas plus large. Essayez d'abord un écrou dans une chute.",
     "holesComeOut": "À cette profondeur, les trous ressortent de l'autre côté du panneau.",
     "spoilboardHolesInTrack": {
       "one": "{count} trou est omis là où passe une rainure en T.",

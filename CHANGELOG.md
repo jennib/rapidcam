@@ -19,6 +19,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Cross-Lap Boards.** Insert ▸ **Cross-Lap Boards** draws boards that slot into each other at right angles: two for an X stand, more for a drawer or crate divider. Type the whole size and how many boards run each way, and the dialog says how big each space is. The slots follow the board's thickness and the project's Joint clearance, and get dog-bones on a router. Not yet cut on a real machine.
 
+- **Bolted Joint.** Insert ▸ **Bolted Joint** draws two boards that bolt together at a right angle and come apart again: tabs on one, slots and bolt holes in the other, and a slot that holds each nut so you need only one spanner. Pick M3 to M8 and how many, and the dialog picks a bolt length and says if yours is too short. The slots follow the board's thickness and the project's Joint clearance. Not yet cut on a real machine.
+
 - **Headings in the Insert menu.** Its parts are listed under Boxes and Trays, Joints and Cabinets, Panels and Shapes, and Workshop.
 
 - **Place a hole or a slot by typing how far it is from the part's edges.** Select it, and Properties lists its distance from the left, right, bottom and top. Type 37 beside **Left** and it goes there, without adding up where the part itself lies. A round hole or a slot is measured to its centre, or a slot to its sides if you tick that, and several holes picked together from the outermost one. Type a formula and the distance stays when the part or the variable changes.
@@ -54,6 +56,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Circular Pattern starts at the middle of the part** the holes are in. Before, it started at the picked hole's own centre, which it then had to refuse.
 
 ### Fixed
+
+- **Tabs stay out of a nut's slot.** Hold-down tabs are kept off the T-shaped slot a nut sits in and off the edge that slot is in, where a stub would hold two boards apart. That goes for drawings from another program too.
 
 - **A part added on Edit stays on the stock.** One more shelf or board from **Edit…** went wherever the generator draws it, even past the edge of a board with room elsewhere. Parts you haven't moved are now laid out again to fit, and a notice says so if they can't. Parts you moved stay where you put them.
 

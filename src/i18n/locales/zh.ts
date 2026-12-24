@@ -3005,6 +3005,34 @@ export const zh: TranslationDictionary = {
         "jointClearance": "接缝间隙"
       }
     },
+    "bolted-joint": {
+      "name": "螺栓连接",
+      "description": "两块以直角用螺栓连接的板：一块有榫头，另一块有榫槽和螺栓孔，每个螺母各有一个槽。",
+      "params": {
+        "width": "两块板的宽度 (Y)",
+        "height": "立板高度 (Z)",
+        "length": "底板长度 (X)",
+        "thickness": "材料厚度",
+        "fromEnd": "底板端部到立板的距离",
+        "screw": "螺栓",
+        "boltCount": "螺栓数量",
+        "boltLength": "螺栓长度（不含头部）",
+        "nutWidth": "螺母对边宽度",
+        "nutThickness": "螺母厚度",
+        "holeDiameter": "螺栓孔 Ø",
+        "jointClearance": "接缝间隙",
+        "tabWidth": "榫头宽度"
+      },
+      "choices": {
+        "screw": {
+          "3": "M3，孔径 3.4 mm",
+          "4": "M4，孔径 4.5 mm",
+          "5": "M5，孔径 5.5 mm",
+          "6": "M6，孔径 6.6 mm",
+          "8": "M8，孔径 9 mm"
+        }
+      }
+    },
     "kumiko-asanoha": {
       "name": "组子面板",
       "description": "镂空的组子格栅：半搭接的格条网格，每格内填有传统图案。",
@@ -3309,6 +3337,8 @@ export const zh: TranslationDictionary = {
     "shelf": "层板",
     "lengthwise": "纵向板",
     "crosswise": "横向板",
+    "upright": "立板",
+    "base": "底板",
     "plate": "平板",
     "key": "测试片"
   },
@@ -3418,6 +3448,10 @@ export const zh: TranslationDictionary = {
     "lapNoRoom": "在这个尺寸下，板太厚或太多，无法交叉：已省略槽口。",
     "lapSpaces": "每格大小为 {size}。",
     "lapThinWall": "槽口与下一个槽口或板端之间只剩 {wall} 木料，比板厚还薄，可能会断裂。",
+    "boltShort": "这个螺栓太短，螺母没有足够的木料可以拉紧。请使用 {need} 或更长的螺栓。",
+    "jointNoRoom": "这个尺寸的板放不下此连接，已省略。",
+    "jointEndWall": "榫槽与底板端部之间只剩 {wall} 木料，可能会崩裂。",
+    "nutSlot": "螺母槽宽 {slot}：在雕刻机上，请使用不比它更宽的铣刀。请先在废料上试一个螺母。",
     "holesComeOut": "按这个深度，孔会从板的另一面穿出。",
     "spoilboardHolesInTrack": {
       "one": "已省略 T 型槽经过处的 {count} 个孔。",
