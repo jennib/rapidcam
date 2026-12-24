@@ -45,6 +45,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A line that ends on an edge comes out straight.** Drawn nearly level or upright, a line already snapped straight in open space, but not when it ended on another shape's edge: it stopped a hair off, with the "in line" guide showing all the same. Now it stays straight and its end stays on the edge. With Shift, it also stays attached to the edge it ends on, which it didn't before. An **H** or a **V** on the line shows, as you draw, that it will stay level or upright. Hold Ctrl for a line that is meant to slope a little.
+
+- **The corner of an outline drawn with lines can be pulled again.** Where a level and an upright line met, dragging the corner did nothing. That was every rectangle or L drawn with the Line or Polyline tool. Where only one of the two was level or upright, the corner moved one way and not the other. Now the corner follows the pointer and the two lines come along, so the outline keeps its square corners. If a dimension holds the width, only the height changes.
+
 - **A dimension that changes a shape's size says so.** A hole drawn on the very middle of a part is tied to it, so placing that hole 37 mm from the edge makes the part 74 mm wide. A message now gives the size before and after.
 
 - **Placing a shape with a dimension no longer changes its size.** Set a slot 30 mm from a part's edge and the slot moves there; the part stays where it is and both keep their size. Before, a 40 mm slot could come out 75 mm wide in a part that had lost 35 mm, with nothing said, and a round hole could shrink the part it was placed in. The same goes for shapes joined by a constraint. If you placed anything this way in a rectangle you drew yourself, check the sizes in the drawing.

@@ -33,6 +33,7 @@ import {
 } from "../model/document";
 import { type Entity, PolylineEntity } from "../model/entities";
 import { varMap } from "../model/variables";
+import type { Pull } from "./pullCorner";
 import { refsOf, remember } from "./turnFirst";
 
 /** What a solve must leave alone. */
@@ -43,6 +44,8 @@ export interface Keep {
   whole?: ReadonlySet<string>;
   /** Shapes, of either kind, whose radius or other single number may change. */
   sized?: ReadonlySet<string>;
+  /** Points that start somewhere else, to go along with a pulled corner. */
+  pull?: Pull;
 }
 
 /** As close as the solver itself calls satisfied. */
@@ -228,7 +231,7 @@ export function carriedAlong(doc: CADDocument, moving: Entity[]): Entity[] {
 type Asked = { source: unknown; type: string; refs: string[] };
 
 /** Every constraint, dimension and formula that the drawing does not meet as it lies. */
-function unmet(doc: CADDocument, met = MET): Asked[] {
+export function unmet(doc: CADDocument, met = MET): Asked[] {
   const geo = docGeo(doc);
   const vars = varMap(doc.variables, builtinContext(doc));
   const off = (r: number[]) => r.some((v) => !(Math.abs(v) < met));

@@ -43,6 +43,7 @@ import { buildBlockModel } from "./blockModel";
 import { determinedVariables, matrixRank, solveLinearSystem } from "./linalg";
 import { generatedToHold, settleHolding } from "./holdGenerated";
 import { dragWhole, type Keep, placeFirst } from "./placeFirst";
+import { type Pull, pullCorner } from "./pullCorner";
 import { remember, turnFirst } from "./turnFirst";
 
 export interface SolveResult {
@@ -172,6 +173,8 @@ const PIN_WEIGHT = 1e-5;
  * causing the LM solver to get stuck before converging.
  */
 const ANCHOR_DRAG = 1e-3;
+/** What goes along with a pulled corner is held this much harder: the rest gives way to it. */
+const PULLED = 300;
 // Anchor weight for dimension/constraint solves: weak enough that the constraint gradient
 // always dominates (prevents !improved before crn < 1e-4 even for 50mm+ displacements),
 // while still selecting the minimum-norm (minimum displacement) null-space element.
@@ -235,6 +238,10 @@ function worstCenterGap(doc: CADDocument, byId: Map<string, Entity>): number {
  * that already has its angles, and must not jump.
  */
 export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
+  return pins ? pullCorner(doc, pins, (pull) => solveOnce(doc, pins, pull)) : solveOnce(doc);
+}
+
+function solveOnce(doc: CADDocument, pins?: PinMap, pull?: Pull): SolveResult {
   type Place = (held: ReadonlySet<string>) => SolveResult | null;
   // A part a generator drew keeps its shape: what was added to it moves instead.
   const holding = (place: Place): SolveResult | null => {
@@ -242,13 +249,13 @@ export function solve(doc: CADDocument, pins?: PinMap): SolveResult {
     return settleHolding(
       doc,
       generatedToHold(doc, dragged),
-      (still) => place(still) ?? settle(doc, pins, { still }),
+      (still) => place(still) ?? settle(doc, pins, { still, pull }),
     );
   };
   if (pins) {
     const drag: Place = (still) =>
-      dragWhole(doc, pins, still, (keep) => settle(doc, pins, keep));
-    return holding(drag) ?? drag(new Set()) ?? settle(doc, pins);
+      dragWhole(doc, pins, still, (keep) => settle(doc, pins, { ...keep, pull }));
+    return holding(drag) ?? drag(new Set()) ?? settle(doc, pins, { pull });
   }
   turnFirst(doc, () => {
     if (!holding(() => null)) settle(doc);
@@ -446,6 +453,12 @@ function solvePass(doc: CADDocument, pins?: PinMap, keep: Keep = {}): SolveResul
     seed(ent, k, target);
     if (directPinKeys.has(key)) pinEntries.push({ ent, key: k, target });
   }
+  for (const [key, to] of keep.pull ?? []) {
+    const i = key.indexOf(":");
+    const ent = byId.get(key.slice(0, i));
+    const k = key.slice(i + 1);
+    if (ent && !pinnedKeyTarget.has(key) && !locked(key)) seed(ent, k, { ...ent.getPoint(k), ...to });
+  }
 
   // If a text entity is referenced by a driving dimension to a free DOF point (e.g. text right margin to rectangle edge),
   // seed the free DOF point to maintain the intended side of the text box when the text content changes.
@@ -544,12 +557,12 @@ function solvePass(doc: CADDocument, pins?: PinMap, keep: Keep = {}): SolveResul
       if (!pinnedComponents.has(`${ent.id}:${p.key}:x`)) {
         anchorVars.push(vx);
         anchorVarIdx.push(ix);
-        anchorScales.push(1);
+        anchorScales.push(keep.pull?.get(`${ent.id}:${p.key}`)?.x === undefined ? 1 : PULLED);
       }
       if (!pinnedComponents.has(`${ent.id}:${p.key}:y`)) {
         anchorVars.push(vy);
         anchorVarIdx.push(ix + 1);
-        anchorScales.push(1);
+        anchorScales.push(keep.pull?.get(`${ent.id}:${p.key}`)?.y === undefined ? 1 : PULLED);
       }
     }
     for (const s of ent.dofScalars()) {

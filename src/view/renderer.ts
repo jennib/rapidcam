@@ -31,6 +31,7 @@ import { getImageCanvas, heightfieldMeta } from "../core/imageManager";
 import {
   constraintAnchors,
   CONSTRAINT_GLYPH,
+  type ConstraintType,
   type Geo,
   constraintEntityIds,
   lineRefEntityId,
@@ -1392,10 +1393,6 @@ export class Renderer {
 
     const isVisible = (id: string) => refVisible(doc, geo, id);
 
-    ctx.font = "10px ui-monospace, monospace";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-
     for (const c of doc.constraints) {
       if (c.entities.some((id) => !isVisible(id))) continue;
       if (c.points.some((p) => !isVisible(p.entityId))) continue;
@@ -1435,18 +1432,9 @@ export class Renderer {
 
         const bx = s.x + 10 + n * 16;
         const by = s.y - 10;
-        const r = 7;
 
         const isSelected = c.id === doc.selectedConstraintId;
-        ctx.fillStyle = isSelected ? COLORS.entitySelected : COLORS.constraintBadgeBg;
-        ctx.strokeStyle = isSelected ? COLORS.selectedPointRing : COLORS.constraintBadgeBorder;
-        ctx.lineWidth = 1;
-        roundRect(ctx, bx - r, by - r, r * 2, r * 2, 3);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = isSelected ? "#ffffff" : COLORS.constraintGlyph;
-        ctx.fillText(CONSTRAINT_GLYPH[c.type], bx, by + 0.5);
+        this.drawConstraintBadge(bx, by, c.type, isSelected);
 
         // Draw tooltip if hovered
         if (overlay.hoverConstraint === c.id) {
@@ -1470,6 +1458,24 @@ export class Renderer {
         }
       }
     }
+  }
+
+  /** One constraint's mark, centred on a screen position. */
+  private drawConstraintBadge(x: number, y: number, type: ConstraintType, selected: boolean): void {
+    const ctx = this.ctx;
+    const r = 7;
+    ctx.fillStyle = selected ? COLORS.entitySelected : COLORS.constraintBadgeBg;
+    ctx.strokeStyle = selected ? COLORS.selectedPointRing : COLORS.constraintBadgeBorder;
+    ctx.lineWidth = 1;
+    roundRect(ctx, x - r, y - r, r * 2, r * 2, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = "10px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = selected ? "#ffffff" : COLORS.constraintGlyph;
+    ctx.fillText(CONSTRAINT_GLYPH[type], x, y + 0.5);
   }
 
   private drawSelectedSegments(doc: CADDocument, view: Viewport): void {
@@ -2056,6 +2062,14 @@ export class Renderer {
           ctx.fillRect(sx - 4, sy - 8, w + 8, 16);
           ctx.fillStyle = COLORS.gridLabel;
           ctx.fillText(p.text, sx, sy);
+          ctx.restore();
+          break;
+        }
+        case "constraint": {
+          const s = view.worldToScreen(p.pos);
+          ctx.save();
+          ctx.setLineDash([]);
+          this.drawConstraintBadge(s.x + 10, s.y - 10, p.constraint, false);
           ctx.restore();
           break;
         }

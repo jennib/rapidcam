@@ -1,6 +1,7 @@
 /** Transient visuals layered on top of the document: tool previews, snap marker, selection box. */
 
 import type { Vec2 } from "../core/vec2";
+import type { ConstraintType } from "../model/constraints";
 import type { SnapPoint, EntityId, Bounds } from "../model/entities";
 
 /**
@@ -20,6 +21,8 @@ export type PreviewShape =
   /** `fill` draws a small solid marker (a handle or arrowhead) in the tone's colour. */
   | { kind: "polyline"; points: Vec2[]; closed: boolean; tone?: PreviewTone; fill?: boolean }
   | { kind: "point"; pos: Vec2 }
+  /** The badge of a constraint that what is being drawn will get, beside `pos`. */
+  | { kind: "constraint"; pos: Vec2; constraint: ConstraintType }
   /** Screen-space hint label anchored to a world position (px offset applied after projection). */
   | { kind: "text"; pos: Vec2; text: string; dx?: number; dy?: number };
 
