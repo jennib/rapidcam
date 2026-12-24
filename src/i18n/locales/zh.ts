@@ -190,6 +190,8 @@ export const zh: TranslationDictionary = {
     "rcamhubAria": "rcamhub — 在新标签页中打开",
     "untitled": "未命名设计",
     "machine": "机床",
+    "desktopApp": "桌面应用",
+    "desktopAppTip": "下载适用于您电脑的 RapidCAM。在新标签页中打开。",
     "rcamhubTooltip": "在 rcamhub.com 上浏览与发布设计",
     "language": "语言",
     "languageTooltip": "选择语言 / Select language",
@@ -637,6 +639,7 @@ export const zh: TranslationDictionary = {
   },
   "variables": {
     "title": "变量",
+    "openTip": "变量：带名称的尺寸，可用于任何标注",
     "addVariable": "+ 添加变量",
     "nameTip": "变量名称",
     "valTip": "数值（数字、带单位如 50mm，或其它变量的算式）",

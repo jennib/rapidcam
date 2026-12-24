@@ -1,7 +1,8 @@
 /**
  * Pointing web users at the desktop app — from the few places it is the answer.
  *
- * Where it appears, and why there: the Help menu and the About dialog (where
+ * Where it appears, and why there: a quiet button in the top bar
+ * (ui/desktopAppButton.ts), the Help menu and the About dialog (where
  * Figma, Slack, Discord and Notion's web apps put "Get the desktop app"), and
  * the two "Web Serial is not supported" messages. Direct USB needs Web Serial,
  * which Safari and older browsers lack. Chrome and Edge have it; so does Firefox
@@ -13,8 +14,10 @@
  * advisory rather than this message. The desktop app's port picker works
  * whatever browser you normally use, so that dead end is where a download
  * actually helps.
- * Deliberately NOT in the title bar or as a banner: a permanent "download"
- * button makes the web app read as a trial.
+ * The top bar button is the owner's choice (2026-12-24), over an earlier rule
+ * here that kept it out so the web app would not read as a trial. So it stays
+ * quieter than the menus, gives up its room first in a narrow window, and there
+ * is no banner.
  *
  * Never inside the desktop app itself — offering to download the app you are
  * running reads as a bug.

@@ -218,6 +218,46 @@ select.unit:focus {
   flex: 1 1 auto;
 }
 
+/* The way to the desktop app: text, not an object, so it stays quieter than the
+   menus and the hub pill beside it. `data-room` is how much of it fits
+   (ui/desktopAppButton.ts); `measuring` lays the bar out at its full width for
+   the moment that takes. */
+/* scrollWidth leaves out the right padding when a flex row overflows; as a border
+   it is taken off clientWidth instead, so the sum comes out right. */
+#topbar.measuring {
+  padding-right: 0;
+  border-right: 12px solid transparent;
+}
+#topbar.measuring > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.desktop-app-btn[data-room="icon"] .desktop-app-word,
+.desktop-app-btn[data-room="none"] {
+  display: none;
+}
+.desktop-app-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 4px 6px;
+  border-radius: 6px;
+  color: var(--text-dim);
+  font-size: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.desktop-app-btn:hover,
+.desktop-app-btn:focus-visible {
+  color: var(--text);
+  background: var(--panel-2);
+}
+.desktop-app-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
 /* ---------- The way out to rcamhub ---------- */
 
 /*
@@ -507,6 +547,24 @@ button.icon-btn.danger:hover:not(:disabled) {
   margin-right: 6px;
   text-transform: uppercase;
   letter-spacing: 0.6px;
+}
+
+/* Opens the Variables panel. Set like the ƒx badge it stands for. */
+.vars-btn {
+  flex: 0 0 auto;
+  height: 30px;
+  min-width: 34px;
+  margin-right: 10px;
+  padding: 0 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font: italic 600 14px var(--mono);
+  cursor: pointer;
+}
+.vars-btn:hover {
+  border-color: var(--accent);
 }
 
 button.cbtn {

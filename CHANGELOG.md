@@ -25,6 +25,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **You are told when a change leaves a joint out.** Go to a thicker board and the bolt of a Bolted Joint can be too short for it, which leaves two plain boards. A notice now says so at once, with the bolt length to use, and the export check reports it as an error until it is mended. Cross-Lap Boards that lose their slots and Hardware Holes that lose their recess say so too. Mend the part with **Edit…**, or go back to the thinner board, and its toolpaths cut the joint again: before, they stayed empty.
 
+- **A Variables button.** The **ƒx** button at the left end of the constraint bar opens the Variables panel from either tab, whatever is selected, and puts the cursor in the first value.
+
+- **A Desktop app button in the top bar** of the web version, linking to the download page. In a narrow window it makes room for the menus; the link in the Help menu is still there.
+
 - **Headings in the Insert menu.** Its parts are listed under Boxes and Trays, Joints and Cabinets, Panels and Shapes, and Workshop.
 
 - **Place a hole or a slot by typing how far it is from the part's edges.** Select it, and Properties lists its distance from the left, right, bottom and top. Type 37 beside **Left** and it goes there, without adding up where the part itself lies. A round hole or a slot is measured to its centre, or a slot to its sides if you tick that, and several holes picked together from the outermost one. Type a formula and the distance stays when the part or the variable changes.

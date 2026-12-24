@@ -195,6 +195,8 @@ export const de: TranslationDictionary = {
     "rcamhubAria": "rcamhub — öffnet sich in einem neuen Tab",
     "untitled": "Unbenannt",
     "machine": "Maschine",
+    "desktopApp": "Desktop-App",
+    "desktopAppTip": "RapidCAM für Ihren Computer herunterladen. Öffnet in einem neuen Tab.",
     "rcamhubTooltip": "Entwürfe auf rcamhub.com ansehen und veröffentlichen",
     "language": "Sprache",
     "languageTooltip": "Sprache wählen / Select language / Choisir la langue / 选择语言",
@@ -658,6 +660,7 @@ export const de: TranslationDictionary = {
   },
   "variables": {
     "title": "Variablen",
+    "openTip": "Variablen: benannte Maße, die Sie in jeder Bemaßung verwenden können",
     "addVariable": "+ Variable hinzufügen",
     "nameTip": "Variablenname",
     "valTip": "Wert (Zahl, Einheit wie 50mm oder eine Formel aus anderen Variablen)",

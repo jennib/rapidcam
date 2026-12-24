@@ -183,6 +183,8 @@ export const en = {
     "rcamhubAria": "rcamhub — opens in a new tab",
     "untitled": "Untitled",
     "machine": "Machine",
+    "desktopApp": "Desktop app",
+    "desktopAppTip": "Download RapidCAM for your computer. Opens in a new tab.",
     "rcamhubTooltip": "Browse and publish designs on rcamhub.com",
     "language": "Language",
     "languageTooltip": "Select language / Choisir la langue / 选择语言",
@@ -646,6 +648,7 @@ export const en = {
   },
   "variables": {
     "title": "Variables",
+    "openTip": "Variables: named sizes you can use in any dimension",
     "addVariable": "+ Add variable",
     "nameTip": "Variable name",
     "valTip": "Value (number, unit like 50mm, or a formula of other variables)",

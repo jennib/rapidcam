@@ -694,6 +694,12 @@ export class App {
       },
       this.project.pushHistory,
       () => this.project.undoRedo("undo"),
+      () => {
+        // The panel lives on the Design tab. A click on the tab, so there is one
+        // place that switches tabs (main.ts).
+        document.querySelector<HTMLButtonElement>('.rtab[data-tab="draw"]')?.click();
+        variablesBar.reveal();
+      },
     );
     new AlignBar(dom.alignbar, this.doc, (axis) => this.centerSelection(axis));
     this.compareBar = new CompareBar(dom.comparebar, {
@@ -728,7 +734,7 @@ export class App {
       () => this.drawingWindowBox(),
       () => this.openRenest(),
     );
-    new VariablesBar(
+    const variablesBar = new VariablesBar(
       dom.variablesbar,
       this.doc,
       () => this.onVariablesChanged(),
