@@ -25,6 +25,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **One preview for a job of several programs.** Parts nested on more than one sheet, a two-sided job and an inlay now open the export preview too, with a tab for each program and one Export for all of them, in place of a box per program that only came up when something was wrong. Each tab has its own picture, stock, zero, bits and depth, and says if the check found something. Side B says which way to turn the stock over and what to do with zero, and the plug of an inlay says when it needs a bigger board than the stock you drew. **Print setup sheets** prints a page for each.
 
+- **Zero on new drawings.** Machine Settings now has where zero starts when you begin a new drawing, whether with New Project or by drawing on, or importing into, the blank one the app opens with. Files and examples keep their own zero. A zero you saved with **Save as default** in New Project carries over, and now also applies to that blank drawing.
+
+- **A file that does not say where zero is opens with it at the front left, on top of the stock.** It used to take the zero of the drawing that was open before it. Files saved by RapidCAM always say.
+
 - **You are told when a change leaves a joint out.** Go to a thicker board and the bolt of a Bolted Joint can be too short for it, which leaves two plain boards. A notice now says so at once, with the bolt length to use, and the export check reports it as an error until it is mended. Cross-Lap Boards that lose their slots and Hardware Holes that lose their recess say so too. Mend the part with **Edit…**, or go back to the thinner board, and its toolpaths cut the joint again: before, they stayed empty.
 
 - **A Variables button.** The **ƒx** button at the left end of the constraint bar opens the Variables panel from either tab, whatever is selected, and puts the cursor in the first value.

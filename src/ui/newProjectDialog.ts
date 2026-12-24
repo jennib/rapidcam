@@ -1,4 +1,5 @@
 import { isMaterialId, type MaterialId } from "../cam/materials";
+import { getDefaultOrigin, setDefaultOrigin } from "../core/prefs";
 import { StorageKeys } from "../core/storageKeys";
 import { formatLength, parseLength, type Unit } from "../core/units";
 import { onLocaleChange, t } from "../i18n";
@@ -294,9 +295,15 @@ export function openNewProjectDialog(
     ["top", t("newProject.originZTop")],
     ["bed", t("newProject.originZBed")],
   ]);
-  oxSel.value = initial.origin?.x ?? defaults.origin?.x ?? "left";
-  oySel.value = initial.origin?.y ?? defaults.origin?.y ?? "front";
-  ozSel.value = initial.origin?.z ?? defaults.origin?.z ?? "top";
+  const startOrigin = initial.origin ?? getDefaultOrigin();
+  oxSel.value = startOrigin.x;
+  oySel.value = startOrigin.y;
+  ozSel.value = startOrigin.z;
+  // A cylinder locks the picker to "top"; flat stock gets its own choice back.
+  let flatZ = startOrigin.z;
+  ozSel.addEventListener("change", () => {
+    flatZ = ozSel.value as OriginZ;
+  });
 
   const originFlex = document.createElement("div");
   originFlex.style.display = "flex";
@@ -378,7 +385,7 @@ export function openNewProjectDialog(
     // case the Z-origin choice is fixed, so lock the select.
     const noZChoice = laser || rotary || tufting;
     ozSel.disabled = noZChoice;
-    if (rotary) ozSel.value = "top";
+    ozSel.value = rotary ? "top" : flatZ;
     ozRow.style.opacity = noZChoice ? "0.45" : "";
     // The surface-vs-axis Z0 choice only applies to a rotary cylinder being
     // MILLED — a beam emits no Z at all, so it has no zero to reference.
@@ -544,7 +551,6 @@ export function openNewProjectDialog(
           height: cfg.height,
           stockThickness: cfg.stockThickness,
           displayUnit: cfg.displayUnit,
-          origin: cfg.origin,
           machineKind: cfg.machineKind,
           ...(cfg.material ? { material: cfg.material } : {}),
           ...(cfg.rotary ? { rotary: cfg.rotary } : {}),
@@ -552,6 +558,8 @@ export function openNewProjectDialog(
         // Explicitly ensure the project name is never saved with the default settings
         delete defaultsToSave.name;
         localStorage.setItem(StorageKeys.defaultProjectSettings, JSON.stringify(defaultsToSave));
+        // Zero has one home, Machine Settings, so the two dialogs cannot disagree.
+        setDefaultOrigin({ ...cfg.origin, z: flatZ });
       } catch (e) {
         console.error("Failed to save default project settings:", e);
       }

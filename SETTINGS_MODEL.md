@@ -46,7 +46,7 @@ clearest case, being neither the router's nor the part's, but yours.
 
 | Bucket | Settings |
 | --- | --- |
-| **Machine** | post-processor (see *post per head type*) · tool changer · coolant · custom program start/end · rotary axis word · arc tolerance · sender URLs + app · tool library · laser presets · **bed** (new, optional) |
+| **Machine** | post-processor (see *post per head type*) · tool changer · coolant · custom program start/end · rotary axis word · arc tolerance · sender URLs + app · tool library · laser presets · **bed** (new, optional) · where zero starts on a new drawing |
 | **Job** | name / revision / notes · **sheet** W/H · stock rect + thickness · cylinder ⌀ + length · origin (WCS) · wall depth · **machine type** · **rotary Z0** |
 | **Preference** | units · save-as-default · dialog position |
 | **Machine default, job may override** | park position · end position |

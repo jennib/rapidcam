@@ -5,8 +5,9 @@
  * The controller runs such a cut at its own top speed and says nothing. From real
  * use: a job planned at 4000 mm/min on a machine set to 3000 took a quarter longer
  * than the estimate, and its rapids ran no faster than its cuts.
+ *
+ * That the person sees it at export is in feedAboveMachineExport.test.ts.
  */
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildLintContext, type LintFinding, lintGCode } from "../src/cam/lint";
 import { postPrograms } from "../src/cam/postPrograms";
@@ -80,13 +81,5 @@ describe("a feed above the machine's top speed", () => {
   it("leaves rapids and inverse-time moves alone: neither F is a speed", () => {
     expect(lines(["G1 X20 F1000", "G0 X60"], { rapidXY: 3000 })).toHaveLength(0);
     expect(lines(["G93", "G1 X60 F4000"], { rapidXY: 3000 })).toHaveLength(0);
-  });
-
-  it("reaches the export screen: both of its checks are told the speeds", () => {
-    const src = readFileSync("src/ui/camBar/camExportService.ts", "utf8");
-    const calls = src.split("buildLintContext(").slice(1).filter((s) => s.includes("bed: getBed()"));
-    expect(calls).toHaveLength(2);
-    for (const c of calls)
-      expect(c.slice(0, 500)).toContain("motion: estimateOptsFromPrefs(this.doc).motion");
   });
 });

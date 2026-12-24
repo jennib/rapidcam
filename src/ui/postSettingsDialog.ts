@@ -14,6 +14,7 @@ import {
   getBed,
   getClampCeiling,
   getCustomGcode,
+  getDefaultOrigin,
   getEmbedGcodeThumbnails,
   getHasToolChanger,
   getPauseAtManualToolChange,
@@ -30,6 +31,7 @@ import {
   setBed,
   setClampCeiling,
   setCustomGcode,
+  setDefaultOrigin,
   setEmbedGcodeThumbnails,
   setHasToolChanger,
   setPauseAtManualToolChange,
@@ -50,6 +52,7 @@ import {
   isTufting,
   MACHINE_KINDS,
   type MachineKind,
+  type OriginDef,
   type RotarySettings,
 } from "../model/document";
 import { type BlockContext, createGcodeBlockEditor } from "./gcodeBlockEditor";
@@ -192,6 +195,33 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
   const bedNote = document.createElement("p");
   bedNote.className = "post-settings-note";
   bedNote.textContent = t("machineSettings.bedNote");
+
+  // Where zero starts on a new drawing, in the setup sheet's words. The open
+  // drawing is left alone: moving its zero would move the cut.
+  const zero0 = getDefaultOrigin();
+  const newZeroSelect = smallSelect(
+    (["front", "center", "back"] as const).flatMap((y) =>
+      (["left", "center", "right"] as const).map((x): [string, string] => [
+        `${x}-${y}`,
+        t(`setupSheet.zeroAt.${x}-${y}`),
+      ]),
+    ),
+    `${zero0.x}-${zero0.y}`,
+  );
+  const newZeroZSelect = smallSelect<OriginDef["z"]>(
+    [
+      ["top", t("newProject.originZTop")],
+      ["bed", t("newProject.originZBed")],
+    ],
+    zero0.z,
+  );
+  newZeroSelect.setAttribute("aria-label", t("machineSettings.newZero"));
+  newZeroZSelect.setAttribute("aria-label", t("machineSettings.newZeroZ"));
+  const newZeroRow = labeledRow(t("machineSettings.newZero"), newZeroSelect);
+  const newZeroZRow = labeledRow(t("machineSettings.newZeroZ"), newZeroZSelect);
+  const newZeroNote = document.createElement("p");
+  newZeroNote.className = "post-settings-note";
+  newZeroNote.textContent = t("machineSettings.newZeroNote");
 
   // Picking a listed machine fills the two travel fields above — nothing more.
   // The bed is still what the fields hold when Save is pressed, so a pick can be
@@ -442,6 +472,10 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     pauseRow.style.display = tufting ? "none" : "";
     coolantRow.style.display = laser || tufting ? "none" : "";
     for (const row of [bedRowX, bedRowY, bedNote]) row.style.display = tufting ? "none" : "";
+    // A frame of cloth has no front and back edge; New Project asks in its words.
+    for (const row of [newZeroRow, newZeroNote]) row.style.display = tufting ? "none" : "";
+    // No Z on a beam or a tufting gun, and a cylinder's zero is its own setting.
+    newZeroZRow.style.display = laser || tufting || isRotary(kind) ? "none" : "";
     // The list is routers: a laser or a tufting frame is never on it.
     for (const row of [presetRow, presetNote]) row.style.display = laser || tufting ? "none" : "";
     experimentalSection.style.display = tufting ? "none" : "";
@@ -572,6 +606,9 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     const bw = parseLength(bedXInput.value, du) ?? 0;
     const bh = parseLength(bedYInput.value, du) ?? 0;
     setBed(bw > 0 && bh > 0 ? { width: bw, height: bh } : null);
+    const [x, y] = newZeroSelect.value.split("-");
+    const zero = { x, y, z: newZeroZSelect.value } as OriginDef;
+    if (zero.x !== zero0.x || zero.y !== zero0.y || zero.z !== zero0.z) setDefaultOrigin(zero);
     // Only a pick whose numbers are still in the fields; a hidden (laser) picker
     // still holds the mill's pick, like the hidden speed rows hold its speeds.
     setMachinePresetId(fitsPreset() ? presetSelect.value : null);
@@ -621,6 +658,9 @@ export function showMachineSettingsDialog(opts: MachineSettingsOptions): void {
     bedRowX,
     bedRowY,
     bedNote,
+    newZeroRow,
+    newZeroZRow,
+    newZeroNote,
     ...speedRows,
     ...clampRows,
     rotarySection,
@@ -684,9 +724,9 @@ function smallSelect<T extends string>(options: [T, string][], value: T): HTMLSe
     const o = document.createElement("option");
     o.value = v;
     o.textContent = l;
-    if (v === value) o.selected = true;
     s.appendChild(o);
   }
+  s.value = value;
   return s;
 }
 
