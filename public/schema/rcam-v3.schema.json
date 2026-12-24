@@ -789,7 +789,7 @@
         "points": {
           "type": "array",
           "items": { "$ref": "#/$defs/pointRef" },
-          "description": "Point operands. Count/role depends on type (see docs). Optional — defaults to [] when the type uses only entities."
+          "description": "Point operands. Count/role depends on type (see docs); for center: [mover, reference, reference 2, mover 2], the last two optional, a pair meaning its midpoint. Optional — defaults to [] when the type uses only entities."
         },
         "entities": {
           "type": "array",

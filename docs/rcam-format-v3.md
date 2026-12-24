@@ -696,7 +696,7 @@ constraint references geometry through `points` (array of point refs) and/or
 | `midpoint` | `points[1]` + `entities[1]` line, **or** `points[3]` | point at line midpoint, or `points[0]` = midpoint of `points[1]`–`points[2]` |
 | `angle` | `entities[2]` lines + `params[0]` | fixed angle between lines, `params[0]` = target **radians** |
 | `fixedPoint` | `points[1]` + `params` | pin point to world position, `params` = `[x, y]` |
-| `center` | `points[0]` mover + `points[1]` (or `points[1..2]` → their midpoint) reference + optional `params[0]` axis | **one-way**: the mover's centre follows the reference centre — X if `params[0]`=`0`, Y if `1`, both if omitted. The reference is never moved; the mover re-centres live as it (or the reference) changes |
+| `center` | `points[0]` (or `points[0]` and `points[3]` → their midpoint) mover + `points[1]` (or `points[1..2]` → their midpoint) reference + optional `params[0]` axis | **one-way**: the mover's centre follows the reference centre — X if `params[0]`=`0`, Y if `1`, both if omitted. The reference is never moved; the mover re-centres live as it (or the reference) changes |
 | `fixed` | `entities[1+]` | lock all the entity's DOFs (no equation) |
 
 A constraint object is:
@@ -719,7 +719,12 @@ toward it, so centring text in a box never nudges the box. It's normally produce
 by the **Center** command rather than hand-authored; to author one, put the
 mover's centre first (`points[0]`) and the reference last. A reference with no
 single centre point (e.g. a rectangle drawn as four lines) uses two diagonal
-corners in `points[1]`/`points[2]`, whose midpoint is the centre.
+corners in `points[1]`/`points[2]`, whose midpoint is the centre. A mover with
+no single centre point (a slot of two arcs and two lines, a polygon) is held the
+same way by `points[0]` and `points[3]`, two opposite points of it. All four are
+then present: for a reference that does have a centre point, name that point in
+both `points[1]` and `points[2]`. The mover's own lines must be tied to each other
+(`coincident` ends), or only the two that are named will move.
 
 > **Authoring caution.** A syntactically valid constraint set can still be
 > over-constrained, under-constrained, or fail to converge — and that can only be

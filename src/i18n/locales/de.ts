@@ -3568,6 +3568,7 @@ export const de: TranslationDictionary = {
     "noOverlap": "Diese Formen überlappen sich nicht, daher haben sie nichts gemeinsam.",
     "cancelOut": "Das ergibt nichts — die Formen heben sich gegenseitig auf.",
     "centreNeedSel": "Die zu zentrierenden Objekte und die Form auswählen, in der sie zentriert werden sollen",
+    "centreOutline": "Dieser Umriss lässt sich so nicht zentrieren. Berühren sich die Linien nur, verbinden Sie sie zuerst, oder geben Sie die Abstände zu den Kanten des Teils ein",
     "circlePoint": "Einen Punkt auf dem Kreis anklicken oder einen Durchmesser eingeben",
     "dimSecond": "Irgendwo auf das zweite Objekt klicken oder auf freien Raum für das eigene Maß des ersten",
     "dimPlaceLinear": "Klicken, um die Bemaßung zu platzieren — Tab für den Winkel einer Linie zur Horizontalen",
