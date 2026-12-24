@@ -70,6 +70,10 @@ test("Variables opens its panel from either tab, folded or not, and keeps the se
 
   await add.click();
   await expect.poll(variables).toBe(1);
+  // Adding one puts the cursor in its name, a moment later. Leave the field, or
+  // the browser scrolls it back into view just when it should be out of sight.
+  await expect(page.locator('#variablesbar input[data-field="name"]')).toBeFocused();
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await page.evaluate(async () => {
     const path = "/src/model/entities.ts";
     const { RectEntity } = await import(/* @vite-ignore */ path);
@@ -82,6 +86,9 @@ test("Variables opens its panel from either tab, folded or not, and keeps the se
   const value = page.locator('#variablesbar input[data-field="val"]');
   // A short window, so Properties pushes the panel out of sight.
   await page.setViewportSize({ width: 1280, height: 400 });
+  await value.evaluate((el) => {
+    for (let p = el.parentElement; p; p = p.parentElement) p.scrollTop = 0;
+  });
   await expect(value).not.toBeInViewport();
   await open.click();
   await expect(value).toBeFocused();
