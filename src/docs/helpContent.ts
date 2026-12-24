@@ -301,6 +301,17 @@ export const HELP_TOPICS: HelpTopic[] = [
         ],
       },
       {
+        heading: "Hinge and Shelf-Pin Holes",
+        body: "Hardware Holes also drills a cabinet: hinge cups in a door, the holes for the hinges' plates in the cabinet's side, and rows of shelf pins. Select the door or the side first. These are measured from the part's edges, not its middle: how far in from the edge, how far the first one is from the bottom or left, and how far it is from one to the next. The part's own height fills that in, and you can type over it.",
+        tips: [
+          "A door and its side are drawn apart, so give both the same Hinge to hinge. If the door sits 10 mm higher than the bottom of the side, the first one on the side is 10 mm further up.",
+          "The sizes are Blum's: a 35 mm cup 13 mm deep, plates 37 mm from the front edge with holes 32 mm apart. Other makers' differ, and so does how far the cup is from the edge. Check the sheet that came with your hinges.",
+          "For a door set inside the cabinet, add the door's thickness to the plate's distance from the front edge.",
+          "Cut a door with its back up. A cup as deep as the board is thick comes out of the front, and the dialog says so.",
+          "Resize the door later and the holes stay where they were, and the export check says so. Open Edit… and press Update, and they are laid along its edges again.",
+        ],
+      },
+      {
         heading: "Joint Clearance & the Fit Test Coupon",
         body: "Joint clearance, in Project Settings, is how much wider a slot is than the part that goes into it: the total, not the room at each side. Every joint RapidCAM draws follows it unless you type it its own number: the fingers of the Finger-Joint Box, the Closed Box, the Sliding-Lid Box and the Box Joint Panel, the grooves the Finger-Joint and Sliding-Lid boxes' bottoms drop into, the dados of the Cabinet Shelf / Dado, and the Finger Joint tool. Change it and they all rebuild. It means the same on a laser once the cut has its Kerf width: the beam's own width is made up for, and only the clearance is left.",
         tips: [

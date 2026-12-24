@@ -63,7 +63,9 @@ export interface InsertPlacement {
   /** The boards the parts go on that the job does not have yet, or not with that many sheets. */
   boards?: Board[];
   /** For what goes on a part: whether there was one, and whether it all lies on it. */
-  onPart?: false | "on" | "past";
+  onPart?: false | "on" | "past" | "turned";
+  /** Whether it meets, or all but meets, a hole that part has already. */
+  crowds?: boolean;
 }
 
 /** Whether the parts were placed one by one, rather than as the generator drew them. */

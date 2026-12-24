@@ -1080,9 +1080,13 @@ export const zh: TranslationDictionary = {
     "fromProject": "= {value}（项目设置）",
     "lostGeometry": "“{name}”丢失了几何图形 — 请重新指定或删除它。",
     "laserNoRecess": "激光无法只切到一半深度，因此不会为沉孔创建刀路。孔仍会切出。",
+    "laserNoBlind": "激光无法在中途深度停止，因此这些孔没有刀路。",
     "noPart": "没有选中单独一个零件，因此这些孔会放在毛坯中央。若要放到零件上，请取消，选中该零件，然后重新插入。",
+    "noPartEdge": "没有选中单个零件，因此从毛坯边缘开始测量。要放到零件上，请取消，选中该零件，再重新插入。",
+    "turnedPart": "此零件是倾斜的，没有可用来测量的边。请先将其转正，再重新插入。",
     "pastPart": "这些孔超出了零件边缘。",
-    "newUncut": "沉孔还没有刀路。请选中沉孔的圆，然后添加刀路。",
+    "crowdsPart": "其中一些孔与此零件上已有的图形相交，或几乎相接。",
+    "newUncut": "其中一些孔还没有刀路。请选中它们的圆，然后选择“添加刀路”。",
     "cantRead": "无法识别 {label} 的“{text}”。请输入尺寸，例如 200 或 8in，或输入公式，例如 stock * 2。",
     "toolNotInLibrary": "您的刀具库中没有合适的刀具，因此这些刀路使用生成器尺寸的刀具：{list}。请把合适的刀具加入刀具库，或在刀路中选择一把。",
     "laserNoKerf": "没有切缝宽度，光束本身的宽度会让每个接合都变松。请切一个测试方块，量出它比图纸小多少，并把该值填在这里。",
@@ -3119,7 +3123,7 @@ export const zh: TranslationDictionary = {
     },
     "hardware-holes": {
       "name": "五金孔",
-      "description": "在所选零件上绘制螺钉、嵌件和四爪螺母所需的孔，可以是一个，也可以成排成列。",
+      "description": "在所选零件上为螺钉、嵌件、四爪螺母、柜门铰链和层板托开孔。",
       "params": {
         "holeUse": "孔的用途",
         "screw": "螺钉",
@@ -3132,7 +3136,27 @@ export const zh: TranslationDictionary = {
         "countX": "左右方向孔数",
         "spacingX": "左右方向间距",
         "countY": "前后方向孔数",
-        "spacingY": "前后方向间距"
+        "spacingY": "前后方向间距",
+        "fromStart": "第一个，距下边或左边",
+        "hingeEdge": "铰链所在边",
+        "hingeCount": "铰链数量",
+        "hingeSpacing": "铰链间距",
+        "cupDiameter": "铰杯直径",
+        "cupDepth": "铰杯深度",
+        "cupFromEdge": "边缘到铰杯",
+        "cupFixing": "固定孔",
+        "fixingDiameter": "固定孔直径",
+        "fixingApart": "固定孔间距",
+        "fixingBehind": "固定孔在铰杯中心后方",
+        "plateFromEdge": "前边缘到底座",
+        "plateFixing": "底座固定方式",
+        "plateApart": "底座孔间距",
+        "holeDepth": "孔深",
+        "pinEdge": "孔排所在边",
+        "pin": "层板托",
+        "pinFromEdge": "边缘到孔排",
+        "pinSpacing": "孔间距",
+        "pinCount": "每排孔数"
       },
       "choices": {
         "holeUse": {
@@ -3140,7 +3164,10 @@ export const zh: TranslationDictionary = {
           "1": "让螺钉穿过",
           "2": "螺钉头沉入",
           "3": "旋入式嵌件",
-          "4": "四爪螺母"
+          "4": "四爪螺母",
+          "5": "铰杯孔，用于柜门",
+          "6": "铰链底座孔，用于柜体侧板",
+          "7": "层板托"
         },
         "screw": {
           "3": "M3，孔径 3.4 mm",
@@ -3168,6 +3195,33 @@ export const zh: TranslationDictionary = {
           "1": "左右方向一排",
           "2": "前后方向一排",
           "3": "网格"
+        },
+        "hingeEdge": {
+          "0": "左",
+          "1": "右",
+          "2": "下",
+          "3": "上"
+        },
+        "pinEdge": {
+          "0": "左",
+          "1": "右",
+          "2": "下",
+          "3": "上",
+          "4": "左和右",
+          "5": "下和上"
+        },
+        "pin": {
+          "1": "5 mm",
+          "2": "1/4 in"
+        },
+        "cupFixing": {
+          "0": "无",
+          "1": "压入式，8 mm 孔",
+          "2": "木螺钉，2.5 mm 导孔"
+        },
+        "plateFixing": {
+          "1": "系统螺钉，5 mm 孔",
+          "2": "木螺钉，2.5 mm 导孔"
         }
       }
     },
@@ -3338,6 +3392,11 @@ export const zh: TranslationDictionary = {
     "recessTooNarrow": "沉孔不比孔大，因此已省略。",
     "recessThrough": "沉孔穿透了整块板，螺钉头没有可以压住的地方。",
     "holesOverlap": "孔与孔相互重叠：请加大间距。",
+    "hingeCup": "加工柜门时背面朝上。这些是 Blum 的尺寸，不同铰链会有差异：请核对你的铰链说明书，尤其是铰杯到边缘的距离。",
+    "hingePlate": "侧板的“铰链间距”要与柜门相同。如果柜门的起点比侧板高或低，第一个的位置就相差同样的数值。如果柜门嵌在柜体内，请在到前边缘的距离上加上柜门厚度。",
+    "hingesTooClose": "最上和最下的铰链之间的距离应大于柜门宽度。",
+    "pinDepth": "层板托各不相同：量出它插入的长度，并输入为孔深。",
+    "holesComeOut": "按这个深度，孔会从板的另一面穿出。",
     "spoilboardHolesInTrack": {
       "one": "已省略 T 型槽经过处的 {count} 个孔。",
       "other": "已省略 T 型槽经过处的 {count} 个孔。"
@@ -3792,6 +3851,7 @@ export const zh: TranslationDictionary = {
       "other": "{count} 条浮雕刀路（{names}）的扫描行距大于刀具直径，导致相邻走刀永远无法相接 — 雕刻结果会在走刀之间留下全高度的未切削材料脊。请根据目标残留高度设置行距，或设为刀具直径的 {fraction}%。"
     },
     "relief-engagement": "{problems} — 该刀具只能按其自身半径的深度切削。请减小精加工的下刀深度，或增加一道使用更小粗加工刀具的二次精加工（rest）走刀，以清除粗加工无法到达的材料。",
+    "holes-part-resized": "这些孔是按 {was} mm 的零件边缘排布的，而该零件现在是 {now} mm。选中其中一个，点击“编辑…”再点“更新”即可重新排布；如果位置正合适，请取消组合。",
     "hidden-geometry": {
       "other": "{count} 个隐藏对象被指定给了{toolpathWord} {names}，但并未被切削 — 隐藏的几何图形不会出现在程序中。请在设计树中将其显示以便切削，或将其从刀路中移除以消除此提示。"
     },

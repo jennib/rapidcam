@@ -1107,9 +1107,13 @@ export const fr: TranslationDictionary = {
     "fromProject": "= {value} (Paramètres du projet)",
     "lostGeometry": "« {name} » a perdu sa géométrie — réassignez-la ou supprimez-la.",
     "laserNoRecess": "Un laser ne peut pas s'arrêter à mi-profondeur ; le lamage ne reçoit donc pas de parcours. Le trou est quand même découpé.",
+    "laserNoBlind": "Un laser ne peut pas s'arrêter à mi-profondeur, donc ces trous n'ont pas de parcours.",
     "noPart": "Aucune pièce unique n'est sélectionnée ; les trous vont donc au milieu du brut. Pour les placer sur une pièce, annulez, sélectionnez-la et insérez à nouveau.",
+    "noPartEdge": "Aucune pièce unique n'est sélectionnée, donc ces trous sont mesurés depuis les bords du brut. Pour les mettre sur une pièce, annulez, sélectionnez-la et insérez à nouveau.",
+    "turnedPart": "Cette pièce est de biais, il n'y a donc pas de bord d'où mesurer. Remettez-la d'équerre, puis insérez à nouveau.",
     "pastPart": "Ces trous dépassent du bord de la pièce.",
-    "newUncut": "Le lamage n'a pas encore de parcours. Sélectionnez ses cercles et ajoutez un parcours.",
+    "crowdsPart": "Certains de ces trous touchent, ou touchent presque, un élément déjà présent sur cette pièce.",
+    "newUncut": "Certains de ces trous n'ont pas encore de parcours. Sélectionnez leurs cercles et ajoutez un parcours.",
     "cantRead": "« {text} » n'est pas lisible pour {label}. Saisissez une dimension, comme 200 ou 8in, ou une formule, comme stock * 2.",
     "toolNotInLibrary": "Aucun outil de votre bibliothèque ne convient, donc ces parcours utilisent une fraise à la taille du générateur : {list}. Ajoutez un outil qui convient à votre bibliothèque, ou choisissez-en un dans le parcours.",
     "laserNoKerf": "Sans largeur de saignée, la largeur du faisceau donne du jeu à chaque assemblage. Découpez un carré d'essai, mesurez de combien il est plus petit que le dessin et saisissez cette valeur ici.",
@@ -3192,7 +3196,7 @@ export const fr: TranslationDictionary = {
     },
     "hardware-holes": {
       "name": "Trous de quincaillerie",
-      "description": "Des trous pour vis, inserts et écrous à griffes, un seul ou un motif, sur la pièce sélectionnée.",
+      "description": "Trous pour vis, inserts, écrous à griffes, charnières de meuble et taquets d'étagère, sur la pièce sélectionnée.",
       "params": {
         "holeUse": "Les trous sont pour",
         "screw": "Vis",
@@ -3205,7 +3209,27 @@ export const fr: TranslationDictionary = {
         "countX": "Trous d'un côté à l'autre",
         "spacingX": "Espacement d'un côté à l'autre",
         "countY": "Trous d'avant en arrière",
-        "spacingY": "Espacement d'avant en arrière"
+        "spacingY": "Espacement d'avant en arrière",
+        "fromStart": "Le premier, depuis le bas ou la gauche",
+        "hingeEdge": "Charnières le long de",
+        "hingeCount": "Charnières",
+        "hingeSpacing": "De charnière à charnière",
+        "cupDiameter": "Ø de la cuvette",
+        "cupDepth": "Profondeur de la cuvette",
+        "cupFromEdge": "Du bord à la cuvette",
+        "cupFixing": "Trous de fixation",
+        "fixingDiameter": "Ø du trou de fixation",
+        "fixingApart": "Entraxe des trous de fixation",
+        "fixingBehind": "Trous de fixation derrière le centre de la cuvette",
+        "plateFromEdge": "Du bord avant à l'embase",
+        "plateFixing": "Embase fixée par",
+        "plateApart": "Entraxe des trous de l'embase",
+        "holeDepth": "Profondeur du trou",
+        "pinEdge": "Rangées le long de",
+        "pin": "Taquet d'étagère",
+        "pinFromEdge": "Du bord à la rangée",
+        "pinSpacing": "De trou à trou",
+        "pinCount": "Trous par rangée"
       },
       "choices": {
         "holeUse": {
@@ -3213,7 +3237,10 @@ export const fr: TranslationDictionary = {
           "1": "Une vis qui passe au travers",
           "2": "Une vis à tête noyée",
           "3": "Un insert à visser",
-          "4": "Un écrou à griffes"
+          "4": "Un écrou à griffes",
+          "5": "Cuvettes de charnière, dans une porte",
+          "6": "Embases de charnière, dans un côté de meuble",
+          "7": "Taquets d'étagère"
         },
         "screw": {
           "3": "M3, trou de 3.4 mm",
@@ -3241,6 +3268,33 @@ export const fr: TranslationDictionary = {
           "1": "Une rangée d'un côté à l'autre",
           "2": "Une rangée d'avant en arrière",
           "3": "Une grille"
+        },
+        "hingeEdge": {
+          "0": "Gauche",
+          "1": "Droite",
+          "2": "Bas",
+          "3": "Haut"
+        },
+        "pinEdge": {
+          "0": "Gauche",
+          "1": "Droite",
+          "2": "Bas",
+          "3": "Haut",
+          "4": "Gauche et droite",
+          "5": "Bas et haut"
+        },
+        "pin": {
+          "1": "5 mm",
+          "2": "1/4 in"
+        },
+        "cupFixing": {
+          "0": "Aucun",
+          "1": "À enfoncer, trous de 8 mm",
+          "2": "Vis à bois, avant-trous de 2,5 mm"
+        },
+        "plateFixing": {
+          "1": "Vis système, trous de 5 mm",
+          "2": "Vis à bois, avant-trous de 2,5 mm"
         }
       }
     },
@@ -3412,6 +3466,11 @@ export const fr: TranslationDictionary = {
     "recessTooNarrow": "Le lamage n'est pas plus large que le trou ; il est donc omis.",
     "recessThrough": "Le lamage traverse tout le panneau : la tête n'a plus rien sur quoi s'appuyer.",
     "holesOverlap": "Les trous se chevauchent : espacez-les davantage.",
+    "hingeCup": "Usinez la porte face arrière vers le haut. Ce sont les cotes de Blum, et les charnières diffèrent : vérifiez la fiche de la vôtre, surtout la distance de la cuvette au bord.",
+    "hingePlate": "Donnez au côté la même valeur De charnière à charnière qu'à sa porte. Si la porte commence plus haut ou plus bas que le côté, le premier change d'autant. Pour une porte encastrée dans le meuble, ajoutez son épaisseur à la distance depuis le bord avant.",
+    "hingesTooClose": "Les charnières du haut et du bas doivent être plus écartées que la porte n'est large.",
+    "pinDepth": "Les taquets diffèrent : mesurez de combien le vôtre s'enfonce et tapez cette profondeur.",
+    "holesComeOut": "À cette profondeur, les trous ressortent de l'autre côté du panneau.",
     "spoilboardHolesInTrack": {
       "one": "{count} trou est omis là où passe une rainure en T.",
       "other": "{count} trous sont omis là où passe une rainure en T."
@@ -3891,6 +3950,7 @@ export const fr: TranslationDictionary = {
       "other": "{count} trajectoires de relief ({names}) espacent les lignes de balayage plus large que la fraise, donc les passes voisines ne se touchent jamais — le relief présente des crêtes de matière non coupée à pleine hauteur entre elles. Réglez le pas latéral à partir d'une hauteur de crête cible, ou à {fraction}% du diamètre de la fraise."
     },
     "relief-engagement": "{problems} — la fraise ne peut couper que sa propre profondeur en rayon. Réduisez la profondeur de passe de finition, ou ajoutez une passe de reprise avec un outil d'ébauche plus petit pour dégager la matière que l'ébauche n'a pas pu atteindre.",
+    "holes-part-resized": "Ces trous ont été placés le long des bords d'une pièce de {was} mm, qui mesure maintenant {now} mm. Sélectionnez-en un, choisissez Modifier… puis Mettre à jour pour les replacer, ou dissociez-les s'ils sont où vous les voulez.",
     "hidden-geometry": {
       "one": "{count} objet masqué est assigné à la {toolpathWord} {names} et n'a PAS été coupé — la géométrie masquée est exclue du programme. Affichez-le dans l'arborescence de conception pour le couper, ou retirez-le de la trajectoire pour faire disparaître cet avertissement.",
       "other": "{count} objets masqués sont assignés aux {toolpathWord} {names} et n'ont PAS été coupés — la géométrie masquée est exclue du programme. Affichez-les dans l'arborescence de conception pour les couper, ou retirez-les de la trajectoire pour faire disparaître cet avertissement."

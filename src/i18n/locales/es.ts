@@ -1115,9 +1115,13 @@ export const es: TranslationDictionary = {
     "fromProject": "= {value} (Ajustes del proyecto)",
     "lostGeometry": "\"{name}\" perdió su geometría — vuelve a asignarla o elimínala.",
     "laserNoRecess": "Un láser no puede parar a media profundidad, así que el avellanado no recibe trayectoria. El orificio sí se corta.",
+    "laserNoBlind": "Un láser no puede detenerse a media profundidad, así que estos orificios no reciben trayectoria.",
     "noPart": "No hay una sola pieza seleccionada, así que van al centro del material. Para ponerlos en una pieza, cancela, selecciónala e inserta de nuevo.",
+    "noPartEdge": "No hay una sola pieza seleccionada, así que se miden desde los bordes del material. Para ponerlos en una pieza, cancela, selecciónala y vuelve a insertar.",
+    "turnedPart": "Esta pieza está inclinada, así que no hay un borde desde el que medir. Ponla recta y vuelve a insertarlos.",
     "pastPart": "Estos orificios sobrepasan el borde de la pieza.",
-    "newUncut": "El avellanado aún no tiene trayectoria. Selecciona sus círculos y añade una trayectoria.",
+    "crowdsPart": "Algunos de estos orificios tocan, o casi tocan, algo que ya está en esta pieza.",
+    "newUncut": "Algunos de estos orificios aún no tienen trayectoria. Selecciona sus círculos y elige Añadir trayectoria.",
     "cantRead": "No se entiende «{text}» en {label}. Escribe una medida, como 200 u 8in, o una fórmula, como stock * 2.",
     "toolNotInLibrary": "Ninguna herramienta de tu biblioteca encaja, así que estas trayectorias usan una fresa del tamaño del generador: {list}. Añade a tu biblioteca una herramienta que encaje o elige una en la trayectoria.",
     "laserNoKerf": "Sin anchura de corte, el propio ancho del haz afloja todas las uniones. Corta un cuadrado de prueba, mide cuánto más pequeño ha salido que lo dibujado y escribe ese valor aquí.",
@@ -3200,7 +3204,7 @@ export const es: TranslationDictionary = {
     },
     "hardware-holes": {
       "name": "Orificios para herrajes",
-      "description": "Orificios para tornillos, insertos y tuercas en T, uno o un patrón de ellos, en la pieza que tengas seleccionada.",
+      "description": "Orificios para tornillos, insertos, tuercas en T, bisagras de cazoleta y soportes de estante, en la pieza que has seleccionado.",
       "params": {
         "holeUse": "Los orificios son para",
         "screw": "Tornillo",
@@ -3213,7 +3217,27 @@ export const es: TranslationDictionary = {
         "countX": "Orificios de lado a lado",
         "spacingX": "Espaciado de lado a lado",
         "countY": "Orificios de delante a atrás",
-        "spacingY": "Espaciado de delante a atrás"
+        "spacingY": "Espaciado de delante a atrás",
+        "fromStart": "El primero, desde abajo o la izquierda",
+        "hingeEdge": "Bisagras a lo largo de",
+        "hingeCount": "Bisagras",
+        "hingeSpacing": "De bisagra a bisagra",
+        "cupDiameter": "Ø de la cazoleta",
+        "cupDepth": "Profundidad de la cazoleta",
+        "cupFromEdge": "Del borde a la cazoleta",
+        "cupFixing": "Orificios de fijación",
+        "fixingDiameter": "Ø del orificio de fijación",
+        "fixingApart": "Separación de los orificios de fijación",
+        "fixingBehind": "Orificios de fijación detrás del centro de la cazoleta",
+        "plateFromEdge": "Del borde delantero a la placa",
+        "plateFixing": "Placa sujeta con",
+        "plateApart": "Separación de los orificios de la placa",
+        "holeDepth": "Profundidad del orificio",
+        "pinEdge": "Filas a lo largo de",
+        "pin": "Soporte de estante",
+        "pinFromEdge": "Del borde a la fila",
+        "pinSpacing": "De orificio a orificio",
+        "pinCount": "Orificios por fila"
       },
       "choices": {
         "holeUse": {
@@ -3221,7 +3245,10 @@ export const es: TranslationDictionary = {
           "1": "Un tornillo que lo atraviesa",
           "2": "Un tornillo con la cabeza hundida",
           "3": "Un inserto roscado",
-          "4": "Una tuerca en T"
+          "4": "Una tuerca en T",
+          "5": "Cazoletas de bisagra, en una puerta",
+          "6": "Placas de bisagra, en un lateral de armario",
+          "7": "Soportes de estante"
         },
         "screw": {
           "3": "M3, orificio de 3.4 mm",
@@ -3249,6 +3276,33 @@ export const es: TranslationDictionary = {
           "1": "Una fila, de lado a lado",
           "2": "Una fila, de delante a atrás",
           "3": "Una rejilla"
+        },
+        "hingeEdge": {
+          "0": "Izquierda",
+          "1": "Derecha",
+          "2": "Abajo",
+          "3": "Arriba"
+        },
+        "pinEdge": {
+          "0": "Izquierda",
+          "1": "Derecha",
+          "2": "Abajo",
+          "3": "Arriba",
+          "4": "Izquierda y derecha",
+          "5": "Abajo y arriba"
+        },
+        "pin": {
+          "1": "5 mm",
+          "2": "1/4 in"
+        },
+        "cupFixing": {
+          "0": "Ninguno",
+          "1": "A presión, orificios de 8 mm",
+          "2": "Tornillos de madera, orificios guía de 2,5 mm"
+        },
+        "plateFixing": {
+          "1": "Tornillos de sistema, orificios de 5 mm",
+          "2": "Tornillos de madera, orificios guía de 2,5 mm"
         }
       }
     },
@@ -3420,6 +3474,11 @@ export const es: TranslationDictionary = {
     "recessTooNarrow": "El avellanado no es más ancho que el orificio, así que se omite.",
     "recessThrough": "El avellanado atraviesa todo el tablero, así que la cabeza no tiene dónde apoyarse.",
     "holesOverlap": "Los orificios se tocan entre sí: sepáralos más.",
+    "hingeCup": "Corta la puerta con la cara trasera hacia arriba. Estas son las medidas de Blum, y las bisagras varían: consulta la hoja de la tuya, sobre todo la distancia de la cazoleta al borde.",
+    "hingePlate": "Da al lateral el mismo valor De bisagra a bisagra que a su puerta. Si la puerta empieza más arriba o más abajo que el lateral, el primero cambia en esa misma medida. Si la puerta va dentro del armario, suma su grosor a la distancia desde el borde delantero.",
+    "hingesTooClose": "Las bisagras de arriba y de abajo deben estar más separadas que el ancho de la puerta.",
+    "pinDepth": "Los soportes varían: mide cuánto entra el tuyo y escribe esa profundidad.",
+    "holesComeOut": "Con esta profundidad los orificios salen por el otro lado del tablero.",
     "spoilboardHolesInTrack": {
       "one": "Se omite {count} orificio por donde pasa una guía en T.",
       "other": "Se omiten {count} orificios por donde pasa una guía en T."
@@ -3899,6 +3958,7 @@ export const es: TranslationDictionary = {
       "other": "{count} trayectorias de relieve ({names}) separan las pasadas más que el diámetro de la herramienta, dejando crestas sin cortar a altura completa. Ajusta el paso lateral según una altura de cresta objetivo o al {fraction}% del diámetro de la fresa."
     },
     "relief-engagement": "{problems} — la fresa solo puede cortar la profundidad de su propio radio. Reduce el paso vertical de acabado o añade una pasada de remecanizado con una herramienta de desbaste menor.",
+    "holes-part-resized": "Estos orificios se colocaron a lo largo de los bordes de una pieza de {was} mm, que ahora mide {now} mm. Selecciona uno, elige Editar… y pulsa Actualizar para colocarlos de nuevo, o desagrúpalos si ya están donde quieres.",
     "hidden-geometry": {
       "one": "{count} objeto oculto está asignado a {toolpathWord} {names} y NO se cortó — la geometría oculta se excluye del programa. Muéstralo en el árbol de diseño o quítalo de la trayectoria.",
       "other": "{count} objetos ocultos están asignados a {toolpathWord} {names} y NO se cortaron — la geometría oculta se excluye del programa. Muéstralos en el árbol de diseño o quítalos de la trayectoria."

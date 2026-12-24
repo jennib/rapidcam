@@ -210,6 +210,16 @@ describe("where they land", () => {
     ]);
   });
 
+  test("a board with holes cut in it is still the part, before it has a cut-out of its own", () => {
+    const { doc, plate } = plateDoc();
+    insert(doc, { holeUse: 1, screw: 5, holeLayout: 3 });
+    for (const e of doc.entities) e.selected = e.id === plate.id;
+    const { group } = insert(doc, { holeUse: 1, screw: 8 });
+    const c = doc.entities.find((e) => e.id === group.entityIds[0]) as CircleEntity;
+    // In the plate's middle, not the 600 x 400 stock's.
+    expect([c.center.x, c.center.y]).toEqual([150, 100]);
+  });
+
   test("a second hole is not put on top of the first", () => {
     const { doc, plate } = plateDoc();
     insert(doc);
@@ -322,6 +332,15 @@ describe("Edit", () => {
     if (holeUse === 2) expect(at(doc, 4.875)).toEqual(at(doc, 2.75));
   });
 
+  test("a hole taken away is never turned into a recess the through cut follows", () => {
+    const { doc } = plateDoc();
+    const { feature } = insert(doc, { holeUse: 1, screw: 5, holeLayout: 1, countX: 2 });
+    const through = holeOp(doc);
+    regenerateFeature(doc, feature.id, { holeUse: 2, holeLayout: 0, recessDiameter: 9.75, recessDepth: 5 });
+    const cut = circles(doc).filter((c) => through.entityIds.includes(c.id));
+    expect(cut.map((c) => c.radius * 2)).toEqual([5.5]);
+  });
+
   test("a recess added after one hole was dragged goes round it where it is", () => {
     const { doc } = plateDoc();
     const { feature } = insert(doc, { ...four, holeUse: 1 });
@@ -393,7 +412,7 @@ describe("the dialog", () => {
       const text = document.body.textContent ?? "";
       closeAllModals();
       document.body.innerHTML = "";
-      return text.includes("The recess has no toolpath yet");
+      return text.includes("have no toolpath yet");
     };
     expect(said("2")).toBe(true);
     expect(said("0")).toBe(false);

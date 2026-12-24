@@ -21,6 +21,7 @@
  * and unit-testable with hand-built contexts.
  */
 
+import { outgrownLayouts } from "../generators/index";
 import type { CADDocument } from "../model/document";
 import { runsThrough } from "../core/polygon";
 import { toAsciiGcode } from "./postprocessors/base";
@@ -1558,6 +1559,32 @@ function checkHiddenGeometry(doc: CADDocument): LintFinding | null {
 }
 
 /**
+ * WARNING: hinge or shelf-pin holes about to be cut were laid out for a part that
+ * has been resized since, so they are no longer that far from its edges.
+ */
+function checkOutgrownLayouts(doc: CADDocument): LintFinding[] {
+  const cut = new Set(doc.operations.flatMap(opTargetEntityIds));
+  return outgrownLayouts(doc).flatMap(({ feature, was, now }) => {
+    const group = doc.groups.find((g) => g.id === feature.groupId);
+    const ids = group?.entityIds.filter((id) => cut.has(id)) ?? [];
+    if (ids.length === 0) return [];
+    const size = (s: { width: number; height: number }): string =>
+      `${+s.width.toFixed(2)} × ${+s.height.toFixed(2)}`;
+    return [
+      {
+        code: "holes-part-resized",
+        severity: "warning" as const,
+        message:
+          `These holes were laid out along the edges of a ${size(was)} mm part, which is now ${size(now)} mm. ` +
+          `Select one, choose Edit… and press Update to lay them out again, or Ungroup them if they are where you want them.`,
+        params: { was: size(was), now: size(now) },
+        entityIds: ids,
+      },
+    ];
+  });
+}
+
+/**
  * WARNING: an operation is bound to workholding geometry — it will machine a
  * clamp.
  *
@@ -2791,6 +2818,7 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
   findings.push(...checkFaceRegions(doc));
   // Also machine-agnostic, and paired with machinable.ts — see that module.
   findings.push(checkHiddenGeometry(doc));
+  findings.push(...checkOutgrownLayouts(doc));
   // Machine-agnostic too: a laser will happily burn a clamp.
   findings.push(checkMachinedFixture(doc));
   if (!isLaser(ctx.machineKind)) {

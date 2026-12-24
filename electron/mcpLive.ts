@@ -153,6 +153,8 @@ export interface LiveParamSpec {
   labelParams?: Record<string, string | number>;
   follows?: "stockWidth" | "stockHeight";
   fromTable?: boolean;
+  /** Never listed: the size of the part, which the app measures. */
+  fromPart?: boolean;
 }
 
 export interface LiveGeneratorSummary {

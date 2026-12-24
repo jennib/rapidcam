@@ -1047,6 +1047,10 @@ regenerated in place.
   insert, `4` for a tee nut, `0` for sizes of your own; `screw` is the metric
   size. `holeDiameter`, `recessDiameter` and `recessDepth` are looked up from
   those when left out. It is drawn about its middle, so `offset` is where that is.
+  `5` is hinge cups in a door, `6` hinge plates in a cabinet side, `7` shelf pins.
+  Those three are drawn from the part's lower-left corner, so `offset` is where
+  that is, and `partWidth` and `partHeight` are the size of the part they were laid
+  out on. The app measures those two; leave them out.
 - **`closed-box` is finger-jointed on every edge**, with no grooves: `lid` is `1`
   for a lid and `0` for an open top.
 - **`sizeMode` says what a box's `length`, `width` and `height` measure:** `0`

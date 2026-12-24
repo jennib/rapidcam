@@ -90,7 +90,7 @@ const MAIN_EDGE_SHARE = 0.2;
  * The angle, 0 to 90 degrees in radians, that most of the outline's edge length
  * runs along or square to. Null for a disc or a gear, whose edges go every way.
  */
-function mainDirection(verts: readonly Vec2[]): number | null {
+export function mainDirection(verts: readonly Vec2[]): number | null {
   const byAngle: { angle: number; length: number; longest: number }[] = [];
   let total = 0;
   const quarter = Math.PI / 2;

@@ -57,6 +57,19 @@ export function hardwareHole(value: number): number | null {
   return HARDWARE.find((h) => h.value === value)?.hole ?? null;
 }
 
+/** End mills people have, widest first, mm. Nothing here is wider than an ordinary cut needs. */
+const BITS = [6, 5, 4, 3.175, 3, 2.5, 2, 1.5, 1];
+
+/**
+ * The bit to plan a round hole `d` across for, and the widest with room to go
+ * round inside it. Pre-flight calls it a tight fit when the middle of the bit has
+ * less than a tenth of the bit's width to move in.
+ */
+export function bitFor(d: number): { toolDiameter: number; maxToolDiameter: number } {
+  const max = (d - 0.02) / 1.1;
+  return { toolDiameter: BITS.find((b) => b <= max) ?? max, maxToolDiameter: max };
+}
+
 export interface Screw {
   /** Persisted with the feature: never renumber, only append. The metric size. */
   value: number;

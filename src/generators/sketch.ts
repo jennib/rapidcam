@@ -108,6 +108,13 @@ export interface ParamSpec {
    * is the user's and stays.
    */
   fromTable?: boolean;
+  /**
+   * The size of the part a feature goes on, which the host measures and fills in
+   * (`partParams` in ./index.ts). Not a question, so no dialog shows it; stored
+   * with the feature like the rest, which is how a rebuild knows the part has
+   * been resized since.
+   */
+  fromPart?: boolean;
 }
 
 /**
@@ -351,6 +358,12 @@ export class Sketch {
    */
   readonly boardOf = new Map<number, string | null>();
 
+  /**
+   * Set by a `placement: "part"` generator that measures from the part's edges:
+   * 0,0 is then the part's lower-left corner, not the middle of what is drawn.
+   */
+  laidFromCorner = false;
+
   private readonly overrides: Map<string, number>;
   private readonly flatten?: TextFlattener;
   private curLayer?: LayerHint;
@@ -447,6 +460,7 @@ export class Sketch {
       labelParams?: Record<string, string | number>;
       follows?: "stockWidth" | "stockHeight";
       fromTable?: boolean;
+      fromPart?: boolean;
     } = {},
   ): number {
     let value = this.overrides.has(name) ? this.overrides.get(name)! : def;
@@ -471,6 +485,7 @@ export class Sketch {
       ...(opts.labelKey ? { labelKey: opts.labelKey, labelParams: opts.labelParams } : {}),
       ...(opts.follows ? { follows: opts.follows } : {}),
       ...(opts.fromTable ? { fromTable: true } : {}),
+      ...(opts.fromPart ? { fromPart: true } : {}),
     });
     return value;
   }
