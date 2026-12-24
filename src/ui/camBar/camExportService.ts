@@ -597,7 +597,7 @@ export class CamExportService {
       bed: getBed(),
       clampCeiling: getClampCeiling(),
       toolChangerAssumed: isToolChangerAssumed(),
-      motion: estimateOpts.motion,
+      motion: estimateOptsFromPrefs(this.doc).motion,
       tufting: getTuftMachine(),
       postReference: program.ref,
       ...(program.extraDepthBelowBottom ? { extraDepthBelowBottom: program.extraDepthBelowBottom } : {}),
