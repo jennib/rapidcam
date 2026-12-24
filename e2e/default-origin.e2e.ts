@@ -4,6 +4,7 @@
  * is in test/defaultOrigin.test.ts.
  */
 import type { Page } from "@playwright/test";
+import { StorageKeys } from "../src/core/storageKeys";
 import { serializeDoc } from "../src/io/fileio";
 import { CADDocument } from "../src/model/document";
 import { RectEntity } from "../src/model/entities";
@@ -19,6 +20,11 @@ function design(says: boolean): string {
   const { origin, ...rest } = serializeDoc(doc, "part");
   return JSON.stringify(says ? { ...rest, origin } : rest);
 }
+
+const setZero = (page: Page) =>
+  page.addInitScript((key) => {
+    if (window === window.top) localStorage.setItem(key, "center-back-bed");
+  }, StorageKeys.machineDefaultOrigin);
 
 const drop = (page: Page, name: string, type: string, text: string) =>
   page.evaluate(
@@ -65,10 +71,7 @@ test("Machine Settings' zero is on new drawings and on nothing else", async ({ p
 });
 
 test("New Project opens at Machine Settings' zero", async ({ page }) => {
-  await page.addInitScript(() => {
-    if (window === window.top)
-      localStorage.setItem("rcam:machine:default-origin", "center-back-bed");
-  });
+  await setZero(page);
   await page.goto(APP_URL);
   await waitForApp(page);
   await page.locator(".welcome-card", { hasText: "New Project" }).click();
@@ -76,8 +79,6 @@ test("New Project opens at Machine Settings' zero", async ({ page }) => {
   await expect.poll(() => seen(page)).toBe("0 drawn, zero center back bed");
   await page.getByRole("button", { name: /^Machine/ }).click();
   await expect(page.getByLabel("Zero on new drawings", { exact: true })).toHaveValue("center-back");
-  await page.getByLabel("Zero on new drawings", { exact: true }).scrollIntoViewIfNeeded();
-  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 });
 
 for (const [says, zero] of [
@@ -85,10 +86,7 @@ for (const [says, zero] of [
   [false, "left front top"],
 ] as const)
   test(`a design that ${says ? "says its zero" : "does not"} opens at ${zero}`, async ({ page }) => {
-    await page.addInitScript(() => {
-      if (window === window.top)
-        localStorage.setItem("rcam:machine:default-origin", "center-back-bed");
-    });
+    await setZero(page);
     await page.goto(APP_URL);
     await waitForApp(page);
     expect(await seen(page)).toBe("0 drawn, zero center back bed");
