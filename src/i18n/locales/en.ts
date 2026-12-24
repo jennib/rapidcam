@@ -3072,6 +3072,34 @@ export const en = {
         "jointClearance": "Joint clearance"
       }
     },
+    "bolted-joint": {
+      "name": "Bolted Joint",
+      "description": "Two boards that bolt together at a right angle: tabs on one, slots and bolt holes in the other, and a slot for each nut.",
+      "params": {
+        "width": "Width of both boards (Y)",
+        "height": "Height of the upright (Z)",
+        "length": "Length of the base (X)",
+        "thickness": "Material thickness",
+        "fromEnd": "From the base's end to the upright",
+        "screw": "Bolt",
+        "boltCount": "How many bolts",
+        "boltLength": "Bolt length, under the head",
+        "nutWidth": "Nut, across its flats",
+        "nutThickness": "Nut thickness",
+        "holeDiameter": "Bolt hole Ø",
+        "jointClearance": "Joint clearance",
+        "tabWidth": "Tab width"
+      },
+      "choices": {
+        "screw": {
+          "3": "M3, 3.4 mm hole",
+          "4": "M4, 4.5 mm hole",
+          "5": "M5, 5.5 mm hole",
+          "6": "M6, 6.6 mm hole",
+          "8": "M8, 9 mm hole"
+        }
+      }
+    },
     "kumiko-asanoha": {
       "name": "Kumiko Panel",
       "description": "A cut-out kumiko lattice: a grid of half-lapped bars with traditional infill leaves in every cell.",
@@ -3376,6 +3404,8 @@ export const en = {
     "shelf": "Shelf",
     "lengthwise": "Lengthwise board",
     "crosswise": "Crosswise board",
+    "upright": "Upright",
+    "base": "Base",
     "plate": "Plate",
     "key": "Test key"
   },
@@ -3486,6 +3516,10 @@ export const en = {
     "lapNoRoom": "The boards are too thick, or too many, to cross in this size: the slots are left out.",
     "lapSpaces": "Each space is {size}.",
     "lapThinWall": "Only {wall} of wood is left between a slot and the next, or the end: less than the board is thick, so it can snap off.",
+    "boltShort": "This bolt is too short to leave the nut enough wood to pull on. Use one of {need} or longer.",
+    "jointNoRoom": "There is no room for the joint in boards this size, so it is left out.",
+    "jointEndWall": "Only {wall} of wood is left between the slots and the end of the base: it can break out.",
+    "nutSlot": "The nut slots are {slot} across: on a router, use a bit no wider than that. Try a nut in scrap first.",
     "holesComeOut": "At this depth the holes come out the other side of the board.",
     "spoilboardHolesInTrack": {
       "one": "{count} hole is left out where a T-track runs.",

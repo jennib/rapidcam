@@ -197,6 +197,20 @@ describe(`at a Joint clearance of ${C}, every slot is ${C} wider than what goes 
     expect(floor(up).y - floor(down).y).toBeCloseTo(C, 9);
   });
 
+  test("bolted joint: a tab's slot is C more than the tab both ways, and a nut's slot C more than the nut", () => {
+    const t = 12.1;
+    const s = build("bolted-joint", { thickness: t, jointClearance: C, tabWidth: 20 });
+    const slot = keyed(s, "slot-0");
+    const xs = slot.map((p) => p.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(t + C, 9);
+    expect(maxY(slot) - minY(slot)).toBeCloseTo(20 + C, 9);
+    // An M5's nut: 8 across its flats and 4.7 thick. Its seat is the widest part of the T.
+    const pts = keyed(s, "upright");
+    const seat = pts.filter((p) => Math.abs(Math.abs(p.x - 50) - (8 + C) / 2) < 1e-9);
+    expect(seat).toHaveLength(4);
+    expect(maxY(seat) - minY(seat)).toBeCloseTo(4.7 + C, 9);
+  });
+
   test("Finger Joint tool: a slot is C wider than its finger", () => {
     const settings = { ...defaultJointSettings("mm", 6), allowance: C, fillet: "none" as const, filletR: 0 };
     const runs = (role: "fingers" | "slots", y: number): number[] => {
@@ -226,7 +240,7 @@ describe(`at a Joint clearance of ${C}, every slot is ${C} wider than what goes 
   test("every built-in generator with a Joint clearance is measured above", () => {
     // A new joint generator has to be added here, or its own idea of the
     // clearance goes unmeasured, which is how two meanings went unnoticed.
-    const measured = new Set(["finger-box", "closed-box", "sliding-box", "box-joint", "cross-lap", "cabinet-shelf"]);
+    const measured = new Set(["finger-box", "closed-box", "sliding-box", "box-joint", "cross-lap", "bolted-joint", "cabinet-shelf"]);
     const declaring = Object.values(GENERATORS)
       .filter((g) => {
         const s = new Sketch();

@@ -1500,6 +1500,8 @@ describe("generator notes", () => {
       ["cross-lap", {}],
       ["cross-lap", { crosswise: 12 }],
       ["cross-lap", { thickness: 110 }],
+      ["bolted-joint", { boltLength: 20, fromEnd: 4 }],
+      ["bolted-joint", { boltLength: 90 }],
       ["hardware-holes", { holeUse: 2 }],
       ["hardware-holes", { holeUse: 3 }],
       ["hardware-holes", { holeUse: 2, recessDiameter: 4 }],
