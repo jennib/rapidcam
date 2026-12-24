@@ -182,6 +182,21 @@ describe(`at a Joint clearance of ${C}, every slot is ${C} wider than what goes 
     for (const d of dados) expect(maxY(d.points) - minY(d.points)).toBeCloseTo(t + C, 9);
   });
 
+  test("cross-lap boards: a slot is the board plus C, and two slots leave C between their floors", () => {
+    const t = 12.1;
+    const s = build("cross-lap", { height: 80, thickness: t, jointClearance: C });
+    const down = keyed(s, "lengthwise-0");
+    const up = keyed(s, "crosswise-0");
+    // The slot's floor is the one level edge that is neither the top nor the bottom.
+    const floor = (pts: Vec2[]) => {
+      const y = pts.map((p) => p.y).find((v) => v > minY(pts) + EPS && v < maxY(pts) - EPS)!;
+      return { y: y - minY(pts), w: Math.min(...horizontalRunsAt(pts, y).map(len)) };
+    };
+    expect(floor(down).w).toBeCloseTo(t + C, 9);
+    expect(floor(up).w).toBeCloseTo(t + C, 9);
+    expect(floor(up).y - floor(down).y).toBeCloseTo(C, 9);
+  });
+
   test("Finger Joint tool: a slot is C wider than its finger", () => {
     const settings = { ...defaultJointSettings("mm", 6), allowance: C, fillet: "none" as const, filletR: 0 };
     const runs = (role: "fingers" | "slots", y: number): number[] => {
@@ -211,7 +226,7 @@ describe(`at a Joint clearance of ${C}, every slot is ${C} wider than what goes 
   test("every built-in generator with a Joint clearance is measured above", () => {
     // A new joint generator has to be added here, or its own idea of the
     // clearance goes unmeasured, which is how two meanings went unnoticed.
-    const measured = new Set(["finger-box", "closed-box", "sliding-box", "box-joint", "cabinet-shelf"]);
+    const measured = new Set(["finger-box", "closed-box", "sliding-box", "box-joint", "cross-lap", "cabinet-shelf"]);
     const declaring = Object.values(GENERATORS)
       .filter((g) => {
         const s = new Sketch();

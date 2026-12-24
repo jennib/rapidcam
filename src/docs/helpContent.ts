@@ -312,8 +312,18 @@ export const HELP_TOPICS: HelpTopic[] = [
         ],
       },
       {
+        heading: "Cross-Lap Boards",
+        body: "Insert ▸ Cross-Lap Boards draws boards that cross at right angles, each slotted half way up so they slide into one another. One each way is an X stand. More make a divider for a drawer or a crate: type the size of the whole thing and how many boards run each way, and the dialog says how big each space comes out.",
+        tips: [
+          "The spaces are all the same size, the ones at the ends too: the boards run on past the last crossing, and the walls of the drawer close those. Make the divider a little smaller than the inside of the drawer.",
+          "Slots follow the board's thickness and the project's Joint clearance, so a new thickness in Project Settings refits them.",
+          "On a router the inside corners of the slots get dog-bones, or the square edge of the other board would not go all the way down. A laser leaves square corners and needs none.",
+          "Boards along the length have their slots in the top edge, the others in the bottom one. Stand the first ones up and push the others down onto them.",
+        ],
+      },
+      {
         heading: "Joint Clearance & the Fit Test Coupon",
-        body: "Joint clearance, in Project Settings, is how much wider a slot is than the part that goes into it: the total, not the room at each side. Every joint RapidCAM draws follows it unless you type it its own number: the fingers of the Finger-Joint Box, the Closed Box, the Sliding-Lid Box and the Box Joint Panel, the grooves the Finger-Joint and Sliding-Lid boxes' bottoms drop into, the dados of the Cabinet Shelf / Dado, and the Finger Joint tool. Change it and they all rebuild. It means the same on a laser once the cut has its Kerf width: the beam's own width is made up for, and only the clearance is left.",
+        body: "Joint clearance, in Project Settings, is how much wider a slot is than the part that goes into it: the total, not the room at each side. Every joint RapidCAM draws follows it unless you type it its own number: the fingers of the Finger-Joint Box, the Closed Box, the Sliding-Lid Box and the Box Joint Panel, the slots of the Cross-Lap Boards, the grooves the Finger-Joint and Sliding-Lid boxes' bottoms drop into, the dados of the Cabinet Shelf / Dado, and the Finger Joint tool. Change it and they all rebuild. It means the same on a laser once the cut has its Kerf width: the beam's own width is made up for, and only the clearance is left.",
         tips: [
           "No clearance is right for everyone: it depends on the board, the bit and the machine. Find yours with Insert ▸ Fit Test Coupon. It draws a plate with a row of slots, starting at the board's own thickness and each a step wider than the last, and a key from the same board. Cut it with the bit you cut joints with.",
           "Push the key's edge into each slot, starting at the clipped corner, which marks the tightest. The first slot it goes into by hand, without forcing, is your clearance: the dialog lists what each slot adds to the board. Type that number into Joint clearance.",

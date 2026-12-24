@@ -141,6 +141,10 @@ export const de: TranslationDictionary = {
     "recentFiles": "Zuletzt verwendet",
     "edit": "Bearbeiten",
     "insert": "Einfügen",
+    "insertBoxes": "Kästen und Tabletts",
+    "insertJoints": "Verbindungen und Schränke",
+    "insertShapes": "Platten und Formen",
+    "insertWorkshop": "Werkstatt",
     "importDxf": "DXF importieren",
     "importSvg": "SVG importieren",
     "importImage": "Bild importieren…",
@@ -3068,6 +3072,19 @@ export const de: TranslationDictionary = {
         }
       }
     },
+    "cross-lap": {
+      "name": "Überblattete Bretter",
+      "description": "Bretter, die im rechten Winkel ineinandergesteckt werden: zwei ergeben einen X-Ständer, mehr eine Einteilung für Schublade oder Kiste.",
+      "params": {
+        "length": "Länge (X)",
+        "width": "Breite (Y)",
+        "height": "Höhe (Z)",
+        "lengthwise": "Bretter in Längsrichtung (X)",
+        "crosswise": "Bretter in Querrichtung (Y)",
+        "thickness": "Materialstärke",
+        "jointClearance": "Fugenspiel"
+      }
+    },
     "kumiko-asanoha": {
       "name": "Kumiko-Paneel",
       "description": "Ein ausgeschnittenes Kumiko-Gitter: ein Raster aus halb überblatteten Leisten mit traditionellen Füllelementen in jeder Zelle.",
@@ -3370,6 +3387,8 @@ export const de: TranslationDictionary = {
     "leftSide": "Linke Seite",
     "rightSide": "Rechte Seite",
     "shelf": "Einlegeboden",
+    "lengthwise": "Längsbrett",
+    "crosswise": "Querbrett",
     "plate": "Platte",
     "key": "Probestück"
   },
@@ -3477,6 +3496,9 @@ export const de: TranslationDictionary = {
     "hingePlate": "Geben Sie der Seite denselben Wert für Scharnier zu Scharnier wie ihrer Tür. Beginnt die Tür höher oder tiefer als die Seite, verschiebt sich das erste um genauso viel. Bei einer einliegenden Tür kommt ihre Dicke zum Abstand von der Vorderkante hinzu.",
     "hingesTooClose": "Das obere und das untere Scharnier sollten weiter auseinanderliegen, als die Tür breit ist.",
     "pinDepth": "Bodenträger unterscheiden sich: Messen Sie, wie tief Ihrer hineingeht, und geben Sie das als Tiefe ein.",
+    "lapNoRoom": "Die Bretter sind zu dick oder zu viele, um sich in dieser Größe zu kreuzen: Die Schlitze werden weggelassen.",
+    "lapSpaces": "Jedes Fach misst {size}.",
+    "lapThinWall": "Zwischen einem Schlitz und dem nächsten oder dem Ende bleiben nur {wall} Holz: weniger als die Dicke des Bretts, es kann also abbrechen.",
     "holesComeOut": "Bei dieser Tiefe kommen die Löcher auf der anderen Seite der Platte heraus.",
     "spoilboardHolesInTrack": {
       "one": "{count} Loch entfällt, wo eine T-Nut verläuft.",

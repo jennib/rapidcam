@@ -1051,6 +1051,10 @@ regenerated in place.
   Those three are drawn from the part's lower-left corner, so `offset` is where
   that is, and `partWidth` and `partHeight` are the size of the part they were laid
   out on. The app measures those two; leave them out.
+- **`cross-lap` draws boards that slot into each other** at right angles. `length`,
+  `width` and `height` are the whole thing's size, `lengthwise` and `crosswise` how
+  many boards run each way (1 to 20). Every board is slotted half its height, and
+  the spaces between them are all the same size, the ones at the ends included.
 - **`closed-box` is finger-jointed on every edge**, with no grooves: `lid` is `1`
   for a lid and `0` for an open top.
 - **`sizeMode` says what a box's `length`, `width` and `height` measure:** `0`

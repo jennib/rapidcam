@@ -135,6 +135,10 @@ export const fr: TranslationDictionary = {
     "recentFiles": "Fichiers récents",
     "edit": "Édition",
     "insert": "Insérer",
+    "insertBoxes": "Boîtes et plateaux",
+    "insertJoints": "Assemblages et meubles",
+    "insertShapes": "Panneaux et formes",
+    "insertWorkshop": "Atelier",
     "importDxf": "Importer DXF",
     "importSvg": "Importer SVG",
     "importImage": "Importer une image…",
@@ -3061,6 +3065,19 @@ export const fr: TranslationDictionary = {
         }
       }
     },
+    "cross-lap": {
+      "name": "Planches à mi-bois croisées",
+      "description": "Des planches qui s'emboîtent à angle droit : deux forment un support en X, davantage un séparateur de tiroir ou de caisse.",
+      "params": {
+        "length": "Longueur (X)",
+        "width": "Largeur (Y)",
+        "height": "Hauteur (Z)",
+        "lengthwise": "Planches dans la longueur (X)",
+        "crosswise": "Planches dans la largeur (Y)",
+        "thickness": "Épaisseur du matériau",
+        "jointClearance": "Jeu d'assemblage"
+      }
+    },
     "kumiko-asanoha": {
       "name": "Panneau kumiko",
       "description": "Un treillis kumiko découpé : une grille de barres à mi-bois avec des motifs traditionnels dans chaque case.",
@@ -3363,6 +3380,8 @@ export const fr: TranslationDictionary = {
     "leftSide": "Côté gauche",
     "rightSide": "Côté droit",
     "shelf": "Étagère",
+    "lengthwise": "Planche en longueur",
+    "crosswise": "Planche en travers",
     "plate": "Plaque",
     "key": "Pièce d'essai"
   },
@@ -3470,6 +3489,9 @@ export const fr: TranslationDictionary = {
     "hingePlate": "Donnez au côté la même valeur De charnière à charnière qu'à sa porte. Si la porte commence plus haut ou plus bas que le côté, le premier change d'autant. Pour une porte encastrée dans le meuble, ajoutez son épaisseur à la distance depuis le bord avant.",
     "hingesTooClose": "Les charnières du haut et du bas doivent être plus écartées que la porte n'est large.",
     "pinDepth": "Les taquets diffèrent : mesurez de combien le vôtre s'enfonce et tapez cette profondeur.",
+    "lapNoRoom": "Les planches sont trop épaisses, ou trop nombreuses, pour se croiser dans cette taille : les encoches sont omises.",
+    "lapSpaces": "Chaque case mesure {size}.",
+    "lapThinWall": "Il ne reste que {wall} de bois entre une encoche et la suivante, ou le bout : moins que l'épaisseur de la planche, il peut donc casser.",
     "holesComeOut": "À cette profondeur, les trous ressortent de l'autre côté du panneau.",
     "spoilboardHolesInTrack": {
       "one": "{count} trou est omis là où passe une rainure en T.",

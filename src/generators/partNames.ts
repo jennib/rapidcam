@@ -42,6 +42,8 @@ export const PART_NAMES: readonly (readonly [string, string, string])[] = [
   ["side-left", "leftSide", "Left side"],
   ["side-right", "rightSide", "Right side"],
   ["shelf", "shelf", "Shelf"],
+  ["lengthwise", "lengthwise", "Lengthwise board"],
+  ["crosswise", "crosswise", "Crosswise board"],
   ["plate", "plate", "Plate"],
   ["key", "key", "Test key"],
 ];

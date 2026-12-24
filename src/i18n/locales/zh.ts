@@ -136,6 +136,10 @@ export const zh: TranslationDictionary = {
     "recentFiles": "最近文件",
     "edit": "编辑",
     "insert": "绘制",
+    "insertBoxes": "盒子与托盘",
+    "insertJoints": "接合与柜体",
+    "insertShapes": "面板与形状",
+    "insertWorkshop": "车间",
     "importDxf": "导入 DXF",
     "importSvg": "导入 SVG",
     "importImage": "导入图像…",
@@ -2988,6 +2992,19 @@ export const zh: TranslationDictionary = {
         }
       }
     },
+    "cross-lap": {
+      "name": "十字搭接板",
+      "description": "以直角相互插接的板：两块组成 X 形支架，更多块组成抽屉或板条箱的隔板。",
+      "params": {
+        "length": "长度 (X)",
+        "width": "宽度 (Y)",
+        "height": "高度 (Z)",
+        "lengthwise": "沿长度方向的板数 (X)",
+        "crosswise": "沿宽度方向的板数 (Y)",
+        "thickness": "材料厚度",
+        "jointClearance": "接缝间隙"
+      }
+    },
     "kumiko-asanoha": {
       "name": "组子面板",
       "description": "镂空的组子格栅：半搭接的格条网格，每格内填有传统图案。",
@@ -3290,6 +3307,8 @@ export const zh: TranslationDictionary = {
     "leftSide": "左侧板",
     "rightSide": "右侧板",
     "shelf": "层板",
+    "lengthwise": "纵向板",
+    "crosswise": "横向板",
     "plate": "平板",
     "key": "测试片"
   },
@@ -3396,6 +3415,9 @@ export const zh: TranslationDictionary = {
     "hingePlate": "侧板的“铰链间距”要与柜门相同。如果柜门的起点比侧板高或低，第一个的位置就相差同样的数值。如果柜门嵌在柜体内，请在到前边缘的距离上加上柜门厚度。",
     "hingesTooClose": "最上和最下的铰链之间的距离应大于柜门宽度。",
     "pinDepth": "层板托各不相同：量出它插入的长度，并输入为孔深。",
+    "lapNoRoom": "在这个尺寸下，板太厚或太多，无法交叉：已省略槽口。",
+    "lapSpaces": "每格大小为 {size}。",
+    "lapThinWall": "槽口与下一个槽口或板端之间只剩 {wall} 木料，比板厚还薄，可能会断裂。",
     "holesComeOut": "按这个深度，孔会从板的另一面穿出。",
     "spoilboardHolesInTrack": {
       "one": "已省略 T 型槽经过处的 {count} 个孔。",
