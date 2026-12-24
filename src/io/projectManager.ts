@@ -79,6 +79,7 @@ import type { ExampleEntry } from "./examples";
 import type { RcamFile, RecentEntry } from "./fileio";
 import {
   applyFile,
+  damagedList,
   damagedNumbers,
   openFile,
   parseRcam,
@@ -1114,8 +1115,10 @@ export class ProjectManager {
   private warnDamagedNumbers(file: RcamFile): void {
     const damaged = damagedNumbers(file);
     if (damaged.length === 0) return;
-    const list = damaged.map((d) => `"${d.where}" ${d.field}`).join(", ");
-    toast(tPlural("project.damagedNumbers", damaged.length, { list }), 12000);
+    toast(
+      tPlural("project.damagedNumbers", damaged.length, { list: damagedList(damaged) }),
+      12000,
+    );
   }
 
   /**

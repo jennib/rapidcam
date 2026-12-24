@@ -73,6 +73,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Reopening a recent file no longer says its settings were damaged.** A long message could name dozens of settings as "not numbers" and say they had been set to their defaults. They were only settings nobody had filled in, and the program they made was the same. When a file really is damaged, the message now names the first few settings, under the toolpath they belong to.
+
 - **Tabs stay out of a nut's slot.** Hold-down tabs are kept off the T-shaped slot a nut sits in and off the edge that slot is in, where a stub would hold two boards apart. That goes for drawings from another program too.
 
 - **A part added on Edit stays on the stock.** One more shelf or board from **Edit…** went wherever the generator draws it, even past the edge of a board with room elsewhere. Parts you haven't moved are now laid out again to fit, and a notice says so if they can't. Parts you moved stay where you put them.

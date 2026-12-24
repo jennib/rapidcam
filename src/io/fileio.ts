@@ -402,9 +402,9 @@ export function saveFile(doc: CADDocument, name: string): void {
  * re-serialising it is a no-op; only a document built IN MEMORY and then
  * round-tripped shows the difference.
  *
- * `in` rather than `??`, deliberately: it matches what the spread did about
- * presence exactly, so an operation that explicitly carries `undefined` is
- * treated the same as before and this stays an ordering change only.
+ * A key that is there with the value `undefined` counts as left out. A file on
+ * disk never has one (JSON drops them), but a recent or a draft does: IndexedDB
+ * keeps them, and an operation the toolpath dialog wrote carries two dozen.
  */
 /** The numeric settings of a tool. Each has a {@link DEFAULTS} entry of the same name. */
 const TOOL_NUMBER_FIELDS = [
@@ -425,6 +425,9 @@ const OP_NUMBER_FIELDS = (Object.keys(DEFAULTS) as (keyof typeof DEFAULTS)[]).fi
 
 const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
+/** Set, but not to a number. `undefined` is not set: see {@link damagedNumbers}. */
+const isDamaged = (v: unknown): boolean => v !== undefined && !isNumber(v);
+
 /** One setting a file stored as something other than a number. */
 export interface DamagedNumber {
   /** The toolpath's or tool's name, as the user knows it; or "stock". */
@@ -439,19 +442,20 @@ export interface DamagedNumber {
  * {@link applyFile} sets each one to its default; the open path names them, so
  * a user knows which values to check before cutting. A field that is ABSENT is
  * not damaged: an older file simply predates it, and the defaults fill it in.
+ * Nor is one that is `undefined`, which is how a reopened recent says absent.
  */
 export function damagedNumbers(file: RcamFile): DamagedNumber[] {
   const out: DamagedNumber[] = [];
   const ops = (file.operations ?? []) as Record<string, unknown>[];
   ops.forEach((op, i) => {
     const where = typeof op.name === "string" && op.name ? op.name : `toolpath ${i + 1}`;
-    for (const f of OP_NUMBER_FIELDS) if (f in op && !isNumber(op[f])) out.push({ where, field: f });
+    for (const f of OP_NUMBER_FIELDS) if (isDamaged(op[f])) out.push({ where, field: f });
   });
   const tools = (file.tools ?? []) as Record<string, unknown>[];
   tools.forEach((tool, i) => {
     const where = `tool ${typeof tool.name === "string" && tool.name ? tool.name : i + 1}`;
     for (const f of [...TOOL_NUMBER_FIELDS, "number", "flutes"])
-      if (f in tool && tool[f] !== undefined && !isNumber(tool[f])) out.push({ where, field: f });
+      if (isDamaged(tool[f])) out.push({ where, field: f });
   });
   if (file.stockThickness !== undefined && !isNumber(file.stockThickness)) {
     out.push({ where: "stock", field: "thickness" });
@@ -465,6 +469,23 @@ export function damagedNumbers(file: RcamFile): DamagedNumber[] {
     }
   }
   return out;
+}
+
+/** How many settings the message names before it stops: it has to be readable. */
+const DAMAGED_LISTED = 6;
+
+/**
+ * The damaged settings in one line, under the toolpath or tool each belongs to:
+ * `"Profile" depth, feedrate; "tool Bit" diameter`. A badly damaged file has
+ * dozens; past the first few it ends in "…", and the message carries the count.
+ */
+export function damagedList(damaged: readonly DamagedNumber[]): string {
+  const byOwner = new Map<string, string[]>();
+  for (const { where, field } of damaged.slice(0, DAMAGED_LISTED)) {
+    byOwner.set(where, [...(byOwner.get(where) ?? []), field]);
+  }
+  const list = [...byOwner].map(([where, fields]) => `"${where}" ${fields.join(", ")}`).join("; ");
+  return damaged.length > DAMAGED_LISTED ? `${list}, …` : list;
 }
 
 /**
@@ -499,11 +520,11 @@ function readBoards(boards: unknown): Board[] {
 function repairTools(tools: unknown[] | undefined): unknown[] | undefined {
   return tools?.map((raw) => {
     const tool = { ...(raw as Record<string, unknown>) };
-    for (const f of TOOL_NUMBER_FIELDS) if (f in tool && !isNumber(tool[f])) tool[f] = DEFAULTS[f];
-    if ("number" in tool && tool.number !== undefined && !isNumber(tool.number)) delete tool.number;
+    for (const f of TOOL_NUMBER_FIELDS) if (isDamaged(tool[f])) tool[f] = DEFAULTS[f];
+    if (isDamaged(tool.number)) delete tool.number;
     // A damaged flute count is dropped, not defaulted: an unknown count gets no
     // published numbers, where a guessed one could get the wrong row.
-    if ("flutes" in tool && tool.flutes !== undefined && !isNumber(tool.flutes)) delete tool.flutes;
+    if (isDamaged(tool.flutes)) delete tool.flutes;
     return tool;
   });
 }
@@ -521,7 +542,7 @@ function withBuiltinFlutes(tools: unknown[] | undefined): unknown[] | undefined 
     const tool = raw as Record<string, unknown>;
     // Only an ABSENT count: the file predates it. A damaged one says the file
     // meant some count, and `repairTools` drops it rather than overrule it.
-    if ("flutes" in tool) return tool;
+    if (tool.flutes !== undefined) return tool;
     const flutes = builtinFlutes(tool as unknown as ToolDef);
     return flutes === undefined ? tool : { ...tool, flutes };
   });
@@ -530,10 +551,10 @@ function withBuiltinFlutes(tools: unknown[] | undefined): unknown[] | undefined 
 function normalizeOperations(ops: unknown[] | undefined): unknown[] {
   return (ops ?? []).map((raw) => {
     const op = { ...(raw as Record<string, unknown>) };
-    for (const f of OP_NUMBER_FIELDS) if (f in op && !isNumber(op[f])) op[f] = DEFAULTS[f];
-    if (!("side" in op)) op.side = "outside";
-    if (!("stepdown" in op)) op.stepdown = DEFAULTS.stepdown;
-    if (!("stepover" in op)) op.stepover = DEFAULTS.stepover;
+    for (const f of OP_NUMBER_FIELDS) if (isDamaged(op[f])) op[f] = DEFAULTS[f];
+    if (op.side === undefined) op.side = "outside";
+    if (op.stepdown === undefined) op.stepdown = DEFAULTS.stepdown;
+    if (op.stepover === undefined) op.stepover = DEFAULTS.stepover;
     return op;
   });
 }
