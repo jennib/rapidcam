@@ -9,6 +9,7 @@ import { desktopBridge, installDesktopFileOpen } from "./io/desktopBridge";
 import { consumeOAuthCallback } from "./io/hubAuth";
 import { installFileDrop } from "./ui/fileDrop";
 import { currentScreenFacts, needsDesktopGate, showMobileGate } from "./ui/mobileGate";
+import { PanelDock } from "./ui/panelDock";
 import { initTooltips } from "./ui/tooltip";
 import { closeWelcomeScreen } from "./ui/welcomeScreen";
 import { syncColorsFromTheme } from "./view/colors";
@@ -131,6 +132,16 @@ function bootApp(): void {
     splitDivider,
   });
   wireRightPanelTabs();
+  // After App: the panels must have built their titles, and the stock card its place above them.
+  new PanelDock({
+    rightPanel: document.getElementById("right-panel")!,
+    rightColumn: document.querySelector<HTMLElement>('.rtab-content[data-panel="draw"]')!,
+    leftDock: document.getElementById("left-dock")!,
+    leftColumn: document.querySelector<HTMLElement>(".left-dock-column")!,
+    floatLayer: document.getElementById("float-dock")!,
+    mainArea: document.getElementById("main-area")!,
+    panels: { propertiesbar, variablesbar, layersbar },
+  });
   // Desktop app only: files opened from the OS (double-click, "Open with").
   installDesktopFileOpen(async (text, name, handle) => {
     if (await app.project.openFileText(text, name, handle)) closeWelcomeScreen();

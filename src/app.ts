@@ -700,9 +700,11 @@ export class App {
       this.project.pushHistory,
       () => this.project.undoRedo("undo"),
       () => {
-        // The panel lives on the Design tab. A click on the tab, so there is one
-        // place that switches tabs (main.ts).
-        document.querySelector<HTMLButtonElement>('.rtab[data-tab="draw"]')?.click();
+        // Unless it was moved out, the panel lives on the Design tab. A click on the
+        // tab, so there is one place that switches tabs (main.ts).
+        if (dom.variablesbar.closest(".rtab-content")) {
+          document.querySelector<HTMLButtonElement>('.rtab[data-tab="draw"]')?.click();
+        }
         variablesBar.reveal();
       },
     );
@@ -715,13 +717,15 @@ export class App {
     this.compareList = new CompareList(dom.comparelist, {
       onPick: (i) => this.goToChange(i),
     });
-    // Compare owns the subbar and the right panel for as long as it is on.
+    // Compare owns the subbar and the right panel for as long as it is on, and the
+    // panels that were moved out of it.
     this.compareHides = [
       dom.constraintbar,
       dom.alignbar,
       ...(dom.comparelist.parentElement?.querySelectorAll<HTMLElement>(
         "#right-tabs, .rtab-content",
       ) ?? []),
+      ...document.querySelectorAll<HTMLElement>("#left-dock, #float-dock"),
     ];
     new CamBar(
       dom.cambar,

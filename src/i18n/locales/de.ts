@@ -3819,6 +3819,12 @@ export const de: TranslationDictionary = {
     "stockSize": "{w} × {h} × {t} mm",
     "stockRotary": "Drehrohling: Legen Sie ihn in den Projekteinstellungen fest",
     "stockChange": "In den Projekteinstellungen ändern",
+    "dockMove": "Dieses Panel verschieben",
+    "dockRight": "In der rechten Spalte",
+    "dockLeft": "Links",
+    "dockFloat": "Frei über der Zeichnung",
+    "dockBack": "Zurück in die rechte Spalte",
+    "dockWidth": "Ziehen, um diese Spalte zu verbreitern. Doppelklick setzt sie zurück.",
     "selectionNote": "{n} ausgewählt · + Werkzeugweg hinzufügen schneidet sie"
   },
   "sender": {

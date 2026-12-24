@@ -3806,6 +3806,12 @@ export const en = {
     "stockSize": "{w} × {h} × {t} mm",
     "stockRotary": "Rotary stock: set it in Project Settings",
     "stockChange": "Change in Project Settings",
+    "dockMove": "Move this panel",
+    "dockRight": "In the right-hand column",
+    "dockLeft": "On the left",
+    "dockFloat": "Floating over the drawing",
+    "dockBack": "Put back in the right-hand column",
+    "dockWidth": "Drag to make this column wider. Double-click to reset it.",
     "selectionNote": "{n} selected · + Add Toolpath cuts them"
   },
   "sender": {

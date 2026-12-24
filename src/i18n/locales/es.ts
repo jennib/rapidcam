@@ -3820,6 +3820,12 @@ export const es: TranslationDictionary = {
     "stockSize": "{w} × {h} × {t} mm",
     "stockRotary": "Bruto cilíndrico: defínelo en Ajustes del proyecto",
     "stockChange": "Cambiar en Ajustes del proyecto",
+    "dockMove": "Mover este panel",
+    "dockRight": "En la columna derecha",
+    "dockLeft": "A la izquierda",
+    "dockFloat": "Flotante sobre el dibujo",
+    "dockBack": "Devolver a la columna derecha",
+    "dockWidth": "Arrastra para ensanchar esta columna. Doble clic para restablecerla.",
     "selectionNote": "{n} seleccionado(s) · «+ Añadir trayectoria» los cortará"
   },
   "sender": {
