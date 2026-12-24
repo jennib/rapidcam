@@ -91,6 +91,7 @@ import {
 } from "./shell/commands";
 import { buildCompare, type CompareSession, refreshCompare } from "./shell/compareSession";
 import { SolveCoordinator, type SolveSinks } from "./shell/solveCoordinator";
+import { carriedAlong } from "./solver/placeFirst";
 import type { EntityStatusMap, PinMap } from "./solver/solver";
 import type { CenterAxis } from "./tools/centerCommand";
 import { ICONS } from "./tools/icons";
@@ -2614,7 +2615,7 @@ export class App {
       // offset so a later regenerate does not undo it.
       noteFeatureTranslation(this.doc, moving, { x: dx, y: dy });
       // Same carry rule as a mouse drag — a nudge is a drag by another name.
-      for (const e of this.doc.carriedBy(moving)) e.translate({ x: dx, y: dy });
+      for (const e of carriedAlong(this.doc, moving)) e.translate({ x: dx, y: dy });
       for (const e of this.doc.selected) {
         for (const p of e.dofPoints()) pins.set(`${e.id}:${p.key}`, p.pos);
       }

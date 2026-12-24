@@ -18,10 +18,11 @@
  * midpoint of the container's two diagonal corners, which live-tracks its centre.
  */
 
+import { selectionBounds } from "../core/transform";
 import { t } from "../i18n";
 import { type Constraint, makeConstraint, type PointRef, samePointRef } from "../model/constraints";
 import type { CADDocument } from "../model/document";
-import type { Entity } from "../model/entities";
+import { boundsContains, type Entity, PolylineEntity } from "../model/entities";
 
 export type CenterAxis = "h" | "v" | "both";
 
@@ -63,7 +64,7 @@ function boundsArea(ent: Entity): number {
  *    whose midpoint tracks the container centre (exact for axis-aligned rects).
  * Returns null when no usable reference geometry is present.
  */
-function referencePoints(refEnts: Entity[]): PointRef[] | null {
+function referencePoints(refEnts: Entity[], axis: CenterAxis = "both"): PointRef[] | null {
   if (refEnts.length === 1) {
     const key = centerKeyOf(refEnts[0]);
     if (key) return [{ entityId: refEnts[0].id, key }];
@@ -91,14 +92,18 @@ function referencePoints(refEnts: Entity[]): PointRef[] | null {
   let hi: PointRef | null = null;
   let loD = Infinity;
   let hiD = Infinity;
+  // A corner may be cut away, by a joint's fingers for one. The point nearest to
+  // it is then off to a side, so along one axis only that axis decides which.
+  const acrossX = axis === "v" ? 1e-6 : 1;
+  const acrossY = axis === "h" ? 1e-6 : 1;
   for (const e of refEnts) {
     for (const p of e.dofPoints()) {
-      const dl = (p.pos.x - minX) ** 2 + (p.pos.y - minY) ** 2;
+      const dl = acrossX * (p.pos.x - minX) ** 2 + acrossY * (p.pos.y - minY) ** 2;
       if (dl < loD) {
         loD = dl;
         lo = { entityId: e.id, key: p.key };
       }
-      const dh = (p.pos.x - maxX) ** 2 + (p.pos.y - maxY) ** 2;
+      const dh = acrossX * (p.pos.x - maxX) ** 2 + acrossY * (p.pos.y - maxY) ** 2;
       if (dh < hiD) {
         hiD = dh;
         hi = { entityId: e.id, key: p.key };
@@ -109,6 +114,16 @@ function referencePoints(refEnts: Entity[]): PointRef[] | null {
   return samePointRef(lo, hi) ? null : [lo, hi];
 }
 
+/** Whether the middle of `referencePoints(ents)` is not the middle of `ents`. */
+function cornerCut(ents: Entity[]): boolean {
+  const refs = referencePoints(ents);
+  if (refs?.length !== 2) return false;
+  const [p, q] = refs.map((r) => ents.find((e) => e.id === r.entityId)!.getPoint(r.key));
+  const box = selectionBounds(ents)!;
+  const off = (a: number, b: number, lo: number, hi: number) => Math.abs(a + b - lo - hi) > 1e-6;
+  return off(p.x, q.x, box.min.x, box.max.x) || off(p.y, q.y, box.min.y, box.max.y);
+}
+
 /** Split the selection into the mover(s) and the reference container. Movers are
  *  the shapes with a centre point; if any line/polyline is selected it forms the
  *  container, otherwise the largest centre-shape is the container. */
@@ -117,6 +132,19 @@ function partition(doc: CADDocument): {
   refEnts: Entity[];
 } {
   const sel = doc.selected;
+  // Picking one panel of a generated part selects all of it. What the generator
+  // drew is then what to centre in, and what was added to it is what moves.
+  const ofFeature = new Set(doc.features.map((f) => f.groupId));
+  const generated = new Set(
+    doc.groups.filter((g) => ofFeature.has(g.id)).flatMap((g) => g.entityIds),
+  );
+  const isOwn = (e: Entity) => centerKeyOf(e) !== null && !generated.has(e.id);
+  const own = sel.filter(isOwn);
+  if (own.length > 0 && sel.some((e) => generated.has(e.id)))
+    return {
+      movers: own.map((e) => ({ ent: e, key: centerKeyOf(e)! })),
+      refEnts: sel.filter((e) => !isOwn(e)),
+    };
   const withCentre = sel.filter((e) => centerKeyOf(e));
   const withoutCentre = sel.filter((e) => !centerKeyOf(e));
 
@@ -137,6 +165,23 @@ function partition(doc: CADDocument): {
   };
 }
 
+/**
+ * What `mover` is centred in, of all that was selected with it: the outline it
+ * lies in, or the smallest of them. All of it together when it lies in none.
+ */
+function containerOf(mover: Entity, refEnts: Entity[]): Entity[] {
+  const b = mover.bounds();
+  const at = { x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2 };
+  const around = refEnts.filter(
+    (e) =>
+      (e.type === "rectangle" || (e instanceof PolylineEntity && e.closed)) &&
+      boundsArea(e) > boundsArea(mover) &&
+      boundsContains(e.bounds(), at),
+  );
+  if (around.length === 0) return refEnts;
+  return [around.reduce((p, q) => (boundsArea(q) < boundsArea(p) ? q : p))];
+}
+
 /** True when the current selection can be centred (≥1 mover + a reference). */
 export function canCenter(doc: CADDocument): boolean {
   if (doc.selected.length < 2) return false;
@@ -150,17 +195,25 @@ export function planCenter(doc: CADDocument, axis: CenterAxis): CenterPlan {
   if (doc.selected.length < 2) return { ok: false, reason: NEED_SELECTION() };
   const { movers, refEnts } = partition(doc);
   if (movers.length === 0) return { ok: false, reason: NEED_SELECTION() };
-  const refPoints = referencePoints(refEnts);
-  if (!refPoints) return { ok: false, reason: NEED_SELECTION() };
 
   // axis param: 0 = X-only (centre horizontally), 1 = Y-only (centre vertically),
   // absent = both axes.
-  const params = axis === "h" ? [0] : axis === "v" ? [1] : undefined;
-  const constraints = movers.map((m) =>
-    makeConstraint("center", {
-      points: [{ entityId: m.ent.id, key: m.key }, ...refPoints],
-      params,
-    }),
-  );
+  const constraints: Constraint[] = [];
+  for (const m of movers) {
+    const container = containerOf(m.ent, refEnts);
+    // An outline with a corner cut away has no one pair of points with its centre
+    // between them, so its two axes are asked for apart.
+    const axes: CenterAxis[] = axis === "both" && cornerCut(container) ? ["h", "v"] : [axis];
+    for (const a of axes) {
+      const refPoints = referencePoints(container, a);
+      if (!refPoints) return { ok: false, reason: NEED_SELECTION() };
+      constraints.push(
+        makeConstraint("center", {
+          points: [{ entityId: m.ent.id, key: m.key }, ...refPoints],
+          params: a === "h" ? [0] : a === "v" ? [1] : undefined,
+        }),
+      );
+    }
+  }
   return { ok: true, constraints };
 }

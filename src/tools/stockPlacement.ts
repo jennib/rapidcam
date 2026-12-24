@@ -23,6 +23,7 @@ import type { Vec2 } from "../core/vec2";
 import { noteFeatureTranslation } from "../generators/index";
 import { type CADDocument, type StockRect, stockBox } from "../model/document";
 import type { Bounds } from "../model/entities";
+import { carriedAlong } from "../solver/placeFirst";
 
 /**
  * Default breathing room for Fit & Center, in mm.
@@ -138,7 +139,7 @@ export function moveSelectionBy(doc: CADDocument, d: Vec2): void {
   const moving = doc.selected.filter((e) => doc.isMovable(e));
   for (const e of moving) e.translate(d);
   noteFeatureTranslation(doc, moving, d);
-  for (const e of doc.carriedBy(moving)) e.translate(d);
+  for (const e of carriedAlong(doc, moving)) e.translate(d);
 }
 
 /** Below this the selection is already there; moving would only add an undo step. */

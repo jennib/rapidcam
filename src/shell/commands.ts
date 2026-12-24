@@ -34,7 +34,7 @@
  */
 
 import { selectionBounds } from "../core/transform";
-import type { Vec2 } from "../core/vec2";
+import { dist, sub, type Vec2 } from "../core/vec2";
 import { findFeatureForEntities, findGenerator } from "../generators/index";
 import { t, tPlural } from "../i18n";
 import {
@@ -1063,12 +1063,24 @@ function centerCommands(): EditCommand[] {
           ctx.flash(t("commandMsgs.alreadyPositioned"));
           return;
         }
+        const sizes = () =>
+          plan.constraints.map((c) => {
+            const b = ctx.doc.entities.find((e) => e.id === c.points[0].entityId)?.bounds();
+            return b ? sub(b.max, b.min) : { x: 0, y: 0 };
+          });
+        const before = sizes();
         ctx.pushHistory();
         for (const c of plan.constraints) ctx.doc.addConstraint(c);
         ctx.solve();
         if (ctx.lastSolveConverged() === false) {
           ctx.undo();
           ctx.flash(t("commandMsgs.centreConflicts"));
+          return;
+        }
+        // One edge held by a dimension: only stretching the shape would centre it.
+        if (sizes().some((size, i) => dist(size, before[i]) > 1e-2)) {
+          ctx.undo();
+          ctx.flash(t("commandMsgs.alreadyPositioned"));
           return;
         }
         ctx.flash(t(`commandMsgs.${done}`));
