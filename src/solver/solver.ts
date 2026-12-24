@@ -18,9 +18,12 @@ import { bindingResidualAt, bindingTarget } from "../model/bindings";
 import { blockSubtreeEntityIds, dofRootOf } from "../model/blockTree";
 import {
   type Constraint,
+  centerGap,
+  centerPoints,
   constraintResiduals,
   type Geo,
   lineRefEntityId,
+  type PointRef,
 } from "../model/constraints";
 import { dimensionResiduals } from "../model/dimensions";
 import {
@@ -193,6 +196,17 @@ export type PinMap = Map<string, Vec2>;
  */
 const MAX_CENTER_PASSES = 4;
 
+/** Reads a point as it is now. Null for a shape that is gone, or a stale key. */
+const readFrom =
+  (byId: ReadonlyMap<string, Entity>) =>
+  (ref: PointRef): Vec2 | null => {
+    try {
+      return byId.get(ref.entityId)?.getPoint(ref.key) ?? null;
+    } catch {
+      return null;
+    }
+  };
+
 /**
  * The worst distance between a `center` mover and where its reference centre is
  * RIGHT NOW — the live measure, not the snapshot the pass just solved against.
@@ -208,24 +222,8 @@ function worstCenterGap(doc: CADDocument, byId: Map<string, Entity>): number {
   let worst = 0;
   for (const c of doc.constraints) {
     if (c.type !== "center") continue;
-    const moverRef = c.points?.[0];
-    const r1 = c.points?.[1];
-    if (!moverRef || !r1) continue;
-    const mover = byId.get(moverRef.entityId);
-    const e1 = byId.get(r1.entityId);
-    const e2 = c.points?.[2] ? byId.get(c.points[2].entityId) : undefined;
-    if (!mover || !e1) continue;
-    try {
-      const m = mover.getPoint(moverRef.key);
-      const p1 = e1.getPoint(r1.key);
-      const p2 = c.points[2] && e2 ? e2.getPoint(c.points[2].key) : null;
-      const t = p2 ? { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 } : p1;
-      const axis = c.params?.[0];
-      if (axis !== 1) worst = Math.max(worst, Math.abs(m.x - t.x));
-      if (axis !== 0) worst = Math.max(worst, Math.abs(m.y - t.y));
-    } catch {
-      // A stale point key resolves to nothing; it is not a gap to chase.
-    }
+    const { mover, ref } = centerPoints(c, readFrom(byId));
+    if (mover && ref) for (const v of centerGap(c, mover, ref)) worst = Math.max(worst, Math.abs(v));
   }
   return worst;
 }
@@ -687,23 +685,14 @@ function solvePass(doc: CADDocument, pins?: PinMap, keep: Keep = {}): SolveResul
   // enough on its own; it was not, and the recess sat 20mm out while the sketch
   // reported `dof=0`.
   const centerCons = doc.constraints.filter((c) => c.type === "center");
-  const readRefPoint = (ref: { entityId: string; key: string } | undefined): Vec2 | null => {
-    if (!ref) return null;
-    const e = byId.get(ref.entityId);
-    if (!e) return null;
-    try {
-      return e.getPoint(ref.key);
-    } catch {
-      return null;
-    }
+  const readNow = readFrom(byId);
+  const centerTargets = centerCons.map((c) => centerPoints(c, readNow).ref);
+  /** Against the snapshot. Nothing when either end can't be read. */
+  const centerResiduals = (c: Constraint, i: number): number[] => {
+    const target = centerTargets[i];
+    const { mover } = centerPoints(c, readNow);
+    return target && mover ? centerGap(c, mover, target) : [];
   };
-  const centerTargets = centerCons.map((c) => {
-    const r1 = readRefPoint(c.points[1]);
-    if (!r1) return null;
-    // Reference centre = a single point, or the midpoint of two (line-container).
-    const r2 = c.points[2] ? readRefPoint(c.points[2]) : null;
-    return r2 ? { x: (r1.x + r2.x) / 2, y: (r1.y + r2.y) / 2 } : r1;
-  });
 
   // Constraint + driving-dimension residuals define convergence and the reported DOF.
   const constraintVec = (): number[] => {
@@ -725,19 +714,7 @@ function solvePass(doc: CADDocument, pins?: PinMap, keep: Keep = {}): SolveResul
     });
     // Directional centre constraints against their per-solve snapshot target.
     centerCons.forEach((c, i) => {
-      const target = centerTargets[i];
-      if (!target) return;
-      const mover = byId.get(c.points[0].entityId);
-      if (!mover) return;
-      let m: Vec2;
-      try {
-        m = mover.getPoint(c.points[0].key);
-      } catch {
-        return;
-      }
-      const axis = c.params?.[0];
-      if (axis !== 1) out.push(m.x - target.x);
-      if (axis !== 0) out.push(m.y - target.y);
+      for (const v of centerResiduals(c, i)) out.push(v);
     });
     return out;
   };
@@ -856,21 +833,7 @@ function solvePass(doc: CADDocument, pins?: PinMap, keep: Keep = {}): SolveResul
       for (const d of cd) for (const v of dimensionResiduals(d, geo)) out.push(v);
       for (const bi of cb)
         for (const v of bindingResidualAt(bi.b, geo, bindingTargets[bi.i])) out.push(v);
-      for (const ci of cc) {
-        const target = centerTargets[ci.i];
-        if (!target) continue;
-        const mover = byId.get(ci.c.points[0].entityId);
-        if (!mover) continue;
-        let mp: Vec2;
-        try {
-          mp = mover.getPoint(ci.c.points[0].key);
-        } catch {
-          continue;
-        }
-        const axis = ci.c.params?.[0];
-        if (axis !== 1) out.push(mp.x - target.x);
-        if (axis !== 0) out.push(mp.y - target.y);
-      }
+      for (const { c, i } of cc) for (const v of centerResiduals(c, i)) out.push(v);
       return out;
     };
     const compResiduals = (): number[] => {

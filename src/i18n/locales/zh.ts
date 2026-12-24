@@ -3485,6 +3485,7 @@ export const zh: TranslationDictionary = {
     "noOverlap": "这些形状没有重叠，因此没有公共部分。",
     "cancelOut": "结果为空 — 这些形状相互抵消了。",
     "centreNeedSel": "请选择要居中的对象以及要在其中居中的形状",
+    "centreOutline": "此轮廓无法直接居中。如果线条只是相接，请先将其连接，或输入它到零件各边的距离",
     "circlePoint": "点击圆上一点，或输入直径",
     "dimSecond": "点击第二个对象的任意位置，或点击空白处以标注第一个对象自身的尺寸",
     "dimPlaceLinear": "点击放置尺寸 — 按 Tab 标注直线与水平方向的夹角",

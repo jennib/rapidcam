@@ -47,6 +47,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Center moves the slot, not the part.** Pick a slot drawn with the Slot tool and the plate it is in, and Center now puts the slot in the middle and leaves the plate alone. Before, the plate jumped to the slot, and the slot could be squashed flat. One click on any line of the slot is enough. The same goes for polygons, ellipses and outlines drawn with lines. If the lines of an outline only touch and aren't joined, a message says so and nothing moves.
+
 - **A line that ends on an edge comes out straight.** Drawn nearly level or upright, a line already snapped straight in open space, but not when it ended on another shape's edge: it stopped a hair off, with the "in line" guide showing all the same. Now it stays straight and its end stays on the edge. With Shift, it also stays attached to the edge it ends on, which it didn't before. An **H** or a **V** on the line shows, as you draw, that it will stay level or upright. Hold Ctrl for a line that is meant to slope a little.
 
 - **The corner of an outline drawn with lines can be pulled again.** Where a level and an upright line met, dragging the corner did nothing. That was every rectangle or L drawn with the Line or Polyline tool. Where only one of the two was level or upright, the corner moved one way and not the other. Now the corner follows the pointer and the two lines come along, so the outline keeps its square corners. If a dimension holds the width, only the height changes.

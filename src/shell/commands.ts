@@ -1064,8 +1064,8 @@ function centerCommands(): EditCommand[] {
           return;
         }
         const sizes = () =>
-          plan.constraints.map((c) => {
-            const b = ctx.doc.entities.find((e) => e.id === c.points[0].entityId)?.bounds();
+          plan.movers.map((ids) => {
+            const b = selectionBounds(ctx.doc.entities.filter((e) => ids.includes(e.id)));
             return b ? sub(b.max, b.min) : { x: 0, y: 0 };
           });
         const before = sizes();

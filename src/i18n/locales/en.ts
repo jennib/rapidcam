@@ -3555,6 +3555,7 @@ export const en = {
     "noOverlap": "Those shapes don't overlap, so there is nothing in common.",
     "cancelOut": "That leaves nothing — the shapes cancel out.",
     "centreNeedSel": "Select the item(s) to centre plus the shape to centre them in",
+    "centreOutline": "This outline can't be centred as it is. If its lines only touch, join them first, or type its distances from the part's edges",
     "circlePoint": "Click a point on the circle, or type a diameter",
     "dimSecond": "Click anywhere on the second object, or open space for the first one's own size",
     "dimPlaceLinear": "Click to place the dimension — Tab for a line's angle from horizontal",

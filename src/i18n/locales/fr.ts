@@ -3561,6 +3561,7 @@ export const fr: TranslationDictionary = {
     "noOverlap": "Ces formes ne se chevauchent pas : elles n'ont rien en commun.",
     "cancelOut": "Il ne reste rien — les formes s'annulent.",
     "centreNeedSel": "Sélectionnez le ou les éléments à centrer ainsi que la forme dans laquelle les centrer",
+    "centreOutline": "Ce contour ne peut pas être centré tel quel. Si ses lignes ne font que se toucher, joignez-les d'abord, ou saisissez ses distances aux bords de la pièce",
     "circlePoint": "Cliquez un point du cercle, ou saisissez un diamètre",
     "dimSecond": "Cliquez n'importe où sur le second objet, ou dans le vide pour la taille du premier",
     "dimPlaceLinear": "Cliquez pour placer la cote — Tab pour l'angle d'une ligne par rapport à l'horizontale",

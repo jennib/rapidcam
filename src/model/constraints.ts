@@ -43,7 +43,7 @@ export type ConstraintType =
   | "midpoint" // points[1] + entities[1] (line) → point at midpoint of line; or points[3] → points[0] at midpoint of points[1]–points[2]
   | "angle" // entities[2] (lines) + params[0]=target radians → fixed angle
   | "fixedPoint" // points[1+] + params[0]=x, params[1]=y → pin point to world pos
-  | "center" // points[0]=mover centre, points[1](+optional points[2] → their midpoint)=reference centre (+optional params[0] axis: 0=X-only, 1=Y-only) → mover FOLLOWS reference one-way
+  | "center" // points[0](+optional points[3] → their midpoint)=mover centre, points[1](+optional points[2] → their midpoint)=reference centre (+optional params[0] axis: 0=X-only, 1=Y-only) → mover FOLLOWS reference one-way
   | "fixed"; // entities[1+]                   → lock all its DOFs (no equation)
 
 /** A reference to one specific point DOF inside an entity. */
@@ -163,6 +163,35 @@ function circularGeom(geo: Geo, id: EntityId): { center: Vec2; radius: number } 
   if (a) return { center: a.center, radius: a.radius };
   return null;
 }
+/**
+ * The two places a `center` constraint wants to be one: the middle of what moves,
+ * and of what it is centred in. Each is a centre point, or halfway between two
+ * points of a shape that has none, such as a slot or a part drawn as lines.
+ * Null for one that can't be read.
+ */
+export function centerPoints(
+  c: Constraint,
+  read: (ref: PointRef) => Vec2 | null,
+): { mover: Vec2 | null; ref: Vec2 | null } {
+  const half = (p?: PointRef, q?: PointRef): Vec2 | null => {
+    const a = p ? read(p) : null;
+    if (!a || !q) return a;
+    const b = read(q);
+    return b && { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  };
+  const [m, r, r2, m2] = c.points ?? [];
+  return { mover: half(m, m2), ref: half(r, r2) };
+}
+
+/** How far the mover is from where it should be, along each axis asked for. */
+export function centerGap(c: Constraint, mover: Vec2, ref: Vec2): number[] {
+  const axis = c.params?.[0];
+  const gap: number[] = [];
+  if (axis !== 1) gap.push(mover.x - ref.x);
+  if (axis !== 0) gap.push(mover.y - ref.y);
+  return gap;
+}
+
 function readPoint(geo: Geo, ref: PointRef | undefined): Vec2 | null {
   if (!ref) return null;
   const e = geo(ref.entityId);
@@ -335,19 +364,8 @@ export function constraintResiduals(c: Constraint, geo: Geo): number[] {
       // of the reference (see solve()), so the reference is never pushed — only
       // the mover moves, and there's no drift when the mover is edited. The two
       // agree at convergence (the reference doesn't move during a solve).
-      const m = readPoint(geo, c.points[0]);
-      const r1 = readPoint(geo, c.points[1]);
-      if (!m || !r1) return [];
-      // Reference centre: a single centre point, or the MIDPOINT of two points
-      // (the diagonal corners of a container built from lines, e.g. a rectangle).
-      const r2 = c.points[2] ? readPoint(geo, c.points[2]) : null;
-      const rx = r2 ? (r1.x + r2.x) / 2 : r1.x;
-      const ry = r2 ? (r1.y + r2.y) / 2 : r1.y;
-      const axis = c.params?.[0];
-      const eqs: number[] = [];
-      if (axis !== 1) eqs.push(m.x - rx);
-      if (axis !== 0) eqs.push(m.y - ry);
-      return eqs;
+      const { mover, ref } = centerPoints(c, (p) => readPoint(geo, p));
+      return mover && ref ? centerGap(c, mover, ref) : [];
     }
     case "fixed":
       return []; // enforced by removing DOFs, not by an equation
@@ -595,9 +613,13 @@ export function constraintAnchors(c: Constraint, geo: Geo): Vec2[] {
       }
       break;
     }
-    case "midpoint":
-    case "fixedPoint":
     case "center": {
+      const { mover } = centerPoints(c, (p) => readPoint(geo, p));
+      if (mover) anchors.push({ ...mover });
+      break;
+    }
+    case "midpoint":
+    case "fixedPoint": {
       const p = readPoint(geo, c.points[0]);
       if (p) anchors.push({ ...p });
       break;
