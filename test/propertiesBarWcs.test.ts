@@ -102,10 +102,10 @@ test("a negative coordinate is an ordinary position, not a rejected size", () =>
 
 test("a size row on the same entity is NOT shifted by the origin", () => {
   // The bug this guards: applying the frame to every length row instead of the
-  // coordinate rows would read a 2.75mm radius as -107.25.
+  // coordinate rows would read a 5.5mm diameter as -104.5.
   const { doc } = centredDoc();
   const host = mount(doc);
-  expect(rowInput(host, "Radius").value).toBe("2.75");
+  expect(rowInput(host, "Diameter").value).toBe("5.50");
 });
 
 test("an origin at the front-left corner shifts by the stock's own position", () => {

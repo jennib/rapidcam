@@ -95,6 +95,7 @@ import { carriedAlong } from "./solver/placeFirst";
 import type { EntityStatusMap, PinMap } from "./solver/solver";
 import type { CenterAxis } from "./tools/centerCommand";
 import { ICONS } from "./tools/icons";
+import { changedSize, sizesAround } from "./tools/placedSizes";
 import {
   computeTransformBox,
   meanDeviation,
@@ -2124,6 +2125,7 @@ export class App {
       });
     }
 
+    const sizes = sizesAround(this.doc, dim);
     dim.value = v;
     dim.expr = expr;
     dim.driving = true;
@@ -2154,6 +2156,10 @@ export class App {
     }
 
     this.project.pushHistory(docSnap);
+    // Asked to place a shape, a dimension moves it. Where only another size would
+    // do, that is what it takes, and the drawing alone does not show it happened.
+    const changed = sizes && changedSize(this.doc, sizes);
+    if (changed) toast(t("appMsgs.sizeAlsoChanged", changed));
     // Announce it, but only if it IS a change.
     //
     // The solve already moved the geometry and the canvas already repainted, so

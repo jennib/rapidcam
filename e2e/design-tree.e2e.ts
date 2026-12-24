@@ -96,7 +96,7 @@ test("live: clicking a row selects that entity on the canvas", async ({ page }) 
 
   // The properties bar is the other half of "selected": the click has to reach
   // the same document the rest of the UI reads, not just paint a row.
-  await expect(page.locator("#propertiesbar")).toContainText(/radius/i);
+  await expect(page.locator("#propertiesbar")).toContainText(/diameter/i);
 });
 
 test("live: a double-click renames a row, and a part", async ({ page }) => {

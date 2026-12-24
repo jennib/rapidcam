@@ -13,6 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Place a hole or a slot by typing how far it is from the part's edges.** Select it, and Properties lists its distance from the left, right, bottom and top. Type 37 beside **Left** and it goes there, without adding up where the part itself lies. A round hole is measured to its centre, a slot to its sides, and several holes picked together from the outermost one. Type a formula and the distance stays when the part or the variable changes.
+
 - **Parts you drag leave room for the cutter.** A part that a profile cuts out now stops one cut away from its neighbour (the width of the bit, plus any finishing allowance), and still lines up with it along the other edge. Before, it snapped edge to edge, and each part's cut went into the other. Hold Ctrl while dragging to put it anywhere. Shapes that no profile cuts out, and laser jobs, snap as they always did.
 
 - **Parts too close together are marked on the drawing.** Where a cut would go into the part beside it, the strip it would take shows in red, with how far apart the two are and how far they need to be. The export check always caught this, but only at the end. Moving, turning, pasting or picking a bigger bit all count.
@@ -35,7 +37,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Cut tabs off on a last lap.** A new box under **Tabs** in a Profile toolpath. The tabs hold the part through every pass, as before. Then the tool goes round once more at full depth without lifting, like a finishing pass, and cuts each tab away as it reaches it, so there is nothing to chisel off or sand. A tab taller than the stepdown is cut in slices, back and forth along the tab, none deeper than the stepdown. With a finishing pass on, the finishing lap is the one that cuts the tabs, so there is no extra lap. The part comes loose on that lap, and the dialog says so under the box: hold it down some other way first (screws, double-sided tape or a vacuum table). The 3D preview shows the outline cut clean through. Pre-flight now knows nothing holds that part afterwards, so machining inside it after the cut-out is an error rather than a warning. The two-sided flip check does the same: it warns that the part comes loose before the flip. Checked by reading the posted program back: no tab left and no cut deeper than the stepdown, for stepdowns from 0.75 to 3 mm and tabs from 1 to 4 mm tall, with and without a finishing pass, on a circle, on two parts that share a cut line, and with "Skip edges on the stock edge". Not yet cut on a real machine.
 
+### Changed
+
+- **Properties gives a circle's diameter, not its radius**, as drawing one already does. A formula you wrote for a radius still says Radius and works as before.
+
+- **Circular Pattern starts at the middle of the part** the holes are in. Before, it started at the picked hole's own centre, which it then had to refuse.
+
 ### Fixed
+
+- **A dimension that changes a shape's size says so.** A hole drawn on the very middle of a part is tied to it, so placing that hole 37 mm from the edge makes the part 74 mm wide. A message now gives the size before and after.
 
 - **Placing a shape with a dimension no longer changes its size.** Set a slot 30 mm from a part's edge and the slot moves there; the part stays where it is and both keep their size. Before, a 40 mm slot could come out 75 mm wide in a part that had lost 35 mm, with nothing said, and a round hole could shrink the part it was placed in. The same goes for shapes joined by a constraint. If you placed anything this way in a rectangle you drew yourself, check the sizes in the drawing.
 

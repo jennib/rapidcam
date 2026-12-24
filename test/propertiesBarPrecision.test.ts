@@ -85,7 +85,7 @@ describe("one precision for every length in the panel", () => {
     const f = fields(mount(circleDoc("mm")));
     // The row that was 3dp, sitting above the row that was 2dp.
     expect(f.get("CIRCLE/Cx")).toEqual(["25.40"]);
-    expect(f.get("CIRCLE/Radius")).toEqual(["12.70"]);
+    expect(f.get("CIRCLE/Diameter")).toEqual(["25.40"]);
     expect(f.get("BOUNDING BOX/X")).toEqual(["12.70", "38.10"]);
     expect(f.get("SCALE/W")).toEqual(["25.40", "25.40"]);
   });
@@ -103,7 +103,7 @@ describe("one precision for every length in the panel", () => {
     // number across the whole panel.
     for (const unit of ["mm", "in"] as const) {
       const f = fields(mount(circleDoc(unit)));
-      const lengths = ["CIRCLE/Cx", "CIRCLE/Cy", "CIRCLE/Radius", "BOUNDING BOX/X", "SCALE/W"];
+      const lengths = ["CIRCLE/Cx", "CIRCLE/Cy", "CIRCLE/Diameter", "BOUNDING BOX/X", "SCALE/W"];
       const places = new Set(
         lengths.flatMap((k) => (f.get(k) ?? []).map((v) => dp(v))).filter((n) => n >= 0),
       );

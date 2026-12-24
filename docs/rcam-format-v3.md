@@ -848,12 +848,14 @@ Optional. A **headless parametric binding** drives one *scalar* DOF of an entity
 residual (`currentScalar − expr`) to the same solver as dimensions/constraints, so
 it reconciles through the one over/under-constrained mechanism (no separate
 channel). `scale` converts the formula's display unit to the scalar's internal
-unit — omit it (or `1`) for lengths; `π/180` for an angle scalar entered in
+unit — omit it (or `1`) for lengths; `0.5` for a circle's `"r"` when the formula
+gives its diameter; `π/180` for an angle scalar entered in
 degrees. Measurement fields without a scalar DOF (line length, rect W/H) use a
 `hidden` driving **dimension** instead (see below), not a binding.
 
 ```json
 { "id": "bind1", "entityId": "ent3", "scalarKey": "r", "expr": "pcd/2" }
+{ "id": "bind3", "entityId": "ent4", "scalarKey": "r", "expr": "boltD + 0.5", "scale": 0.5 }
 { "id": "bind2", "entityId": "arc1", "scalarKey": "sa", "expr": "tilt", "scale": 0.0174533 }
 ```
 
