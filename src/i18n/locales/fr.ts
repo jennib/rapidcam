@@ -3470,6 +3470,10 @@ export const fr: TranslationDictionary = {
       "other": "Les trajectoires qui les utilisent les coupent toujours là où elles sont. Déplacez-les ou supprimez-les."
     },
     "strandedShow": "Montrer sur le dessin",
+    "problem": {
+      "one": "{count} pièce ne fonctionne plus à cette taille.",
+      "other": "{count} pièces ne fonctionnent plus à cette taille."
+    },
     "stranded": {
       "one": "{count} forme que vous avez ajoutée n'est plus sur sa pièce.",
       "other": "{count} formes que vous avez ajoutées ne sont plus sur leur pièce."
@@ -4007,6 +4011,12 @@ export const fr: TranslationDictionary = {
     },
     "relief-engagement": "{problems} — la fraise ne peut couper que sa propre profondeur en rayon. Réduisez la profondeur de passe de finition, ou ajoutez une passe de reprise avec un outil d'ébauche plus petit pour dégager la matière que l'ébauche n'a pas pu atteindre.",
     "holes-part-resized": "Ces trous ont été placés le long des bords d'une pièce de {was} mm, qui mesure maintenant {now} mm. Sélectionnez-en un, choisissez Modifier… puis Mettre à jour pour les replacer, ou dissociez-les s'ils sont où vous les voulez.",
+    "joint-bolt-left-out": "L'assemblage vissé est omis : sa vis est trop courte pour des planches de {board}, ce sont donc maintenant deux planches simples. Sélectionnez-en une, choisissez Modifier… et réglez la longueur de la vis sur {need} ou plus, ou revenez à une planche plus mince.",
+    "joint-left-out": "L'assemblage vissé est omis : des planches de cette taille ne lui laissent pas de place, ce sont donc maintenant deux planches simples. Sélectionnez-en une, choisissez Modifier… et agrandissez les planches ou prenez une vis plus petite, ou revenez à une planche plus mince.",
+    "joint-bolt-short": "La vis de cet assemblage est trop courte pour des planches de {board} : l'écrou a trop peu de bois sur quoi tirer. Sélectionnez une planche, choisissez Modifier… et réglez la longueur de la vis sur {need} ou plus, ou revenez à une planche plus mince.",
+    "joint-nut-weak": "L'écrou de cet assemblage vissé a trop peu de bois sur quoi tirer dans des planches de {board}, et le montant est trop bas pour une vis plus longue. Sélectionnez une planche, choisissez Modifier… et rehaussez le montant, ou revenez à une planche plus mince.",
+    "lap-left-out": "Les encoches de ces planches croisées sont omises : à {board} d'épaisseur, il n'y a pas de place pour elles, ce sont donc maintenant des planches simples. Sélectionnez-en une, choisissez Modifier… et agrandissez-la ou prenez moins de planches, ou revenez à une planche plus mince.",
+    "recess-left-out": "Le lamage de ces trous est omis : à {recess}, il n'est pas plus large que le trou de {hole}. Sélectionnez-en un, choisissez Modifier… et élargissez le lamage, ou mettez-le à 0 si vous n'en voulez pas.",
     "hidden-geometry": {
       "one": "{count} objet masqué est assigné à la {toolpathWord} {names} et n'a PAS été coupé — la géométrie masquée est exclue du programme. Affichez-le dans l'arborescence de conception pour le couper, ou retirez-le de la trajectoire pour faire disparaître cet avertissement.",
       "other": "{count} objets masqués sont assignés aux {toolpathWord} {names} et n'ont PAS été coupés — la géométrie masquée est exclue du programme. Affichez-les dans l'arborescence de conception pour les couper, ou retirez-les de la trajectoire pour faire disparaître cet avertissement."

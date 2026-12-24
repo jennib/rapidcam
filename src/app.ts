@@ -119,7 +119,7 @@ import { onSeveralSheets, sheetDocument, sheetRects } from "./cam/nest/nestSheet
 import { sheetName } from "./ui/boardNames";
 import { openCutPartDialog } from "./ui/cutPartDialog";
 import { movePartsToBoard } from "./ui/putOnBoard";
-import { showRenestNotice, showStrandedNotice } from "./ui/renestNotice";
+import { showPartProblemNotice, showRenestNotice, showStrandedNotice } from "./ui/renestNotice";
 import { crowdedParts } from "./cam/nest/outgrown";
 import type { DialogBox } from "./ui/camBar/dialog/dialogDom";
 import { CompareBar, type DiffToggleKey } from "./ui/compareBar";
@@ -1572,16 +1572,18 @@ export class App {
         const crowded = crowdedParts(this.doc, parts);
         if (crowded.length > 0) showRenestNotice(this.doc, crowded, () => this.openRenest());
       },
-      shapesStranded: (ids) =>
-        showStrandedNotice(this.doc, ids, () => {
-          const its = new Set(ids);
-          for (const e of this.doc.entities) e.selected = its.has(e.id);
-          this.doc.emitChange();
-          this.fitSelection();
-        }),
+      shapesStranded: (ids) => showStrandedNotice(this.doc, ids, () => this.selectAndShow(ids)),
+      partProblems: (ids) => showPartProblemNotice(this.doc, ids, (shapes) => this.selectAndShow(shapes)),
       requestRender: () => this.requestRender(),
       pushHistory: () => this.project.pushHistory(),
     };
+  }
+
+  private selectAndShow(ids: readonly string[]): void {
+    const its = new Set(ids);
+    for (const e of this.doc.entities) e.selected = its.has(e.id);
+    this.doc.emitChange();
+    this.fitSelection();
   }
 
   private currentDof(): number {

@@ -108,6 +108,13 @@ export interface SolveSinks {
    */
   shapesStranded(ids: string[]): void;
 
+  /**
+   * Generated parts that a stock or variable change rebuilt without something they
+   * need, by feature id (see CADDocument.problemsToTell). Called once, after the
+   * solve that follows it.
+   */
+  partProblems(featureIds: string[]): void;
+
   requestRender(): void;
 
   /** Open a history entry, so a regeneration is undoable as one step. */
@@ -224,6 +231,11 @@ export class SolveCoordinator {
       const ids = strandedShapes(this.doc, this.doc.addedToCheck);
       this.doc.addedToCheck = [];
       if (ids.length > 0) this.sinks.shapesStranded(ids);
+    }
+    if (!pins && this.doc.problemsToTell.length > 0) {
+      const ids = [...new Set(this.doc.problemsToTell)];
+      this.doc.problemsToTell = [];
+      this.sinks.partProblems(ids);
     }
   }
 

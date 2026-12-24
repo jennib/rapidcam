@@ -34,6 +34,7 @@ const sinks = (): SolveSinks => ({
   publishDetachedDimensions: () => {},
   partsOutgrown: () => {},
   shapesStranded: () => {},
+  partProblems: () => {},
   requestRender: () => {},
   pushHistory: () => {},
 });

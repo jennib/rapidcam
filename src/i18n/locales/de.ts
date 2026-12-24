@@ -3477,6 +3477,10 @@ export const de: TranslationDictionary = {
       "other": "Werkzeugwege, die sie verwenden, schneiden sie weiterhin dort, wo sie jetzt liegen. Verschieben oder löschen Sie sie."
     },
     "strandedShow": "In der Zeichnung zeigen",
+    "problem": {
+      "one": "{count} Teil funktioniert in dieser Größe nicht mehr.",
+      "other": "{count} Teile funktionieren in dieser Größe nicht mehr."
+    },
     "stranded": {
       "one": "{count} von Ihnen hinzugefügte Form liegt nicht mehr auf ihrem Teil.",
       "other": "{count} von Ihnen hinzugefügte Formen liegen nicht mehr auf ihrem Teil."
@@ -4014,6 +4018,12 @@ export const de: TranslationDictionary = {
     },
     "relief-engagement": "{problems} — der Fräser kann nur seinen eigenen Radius tief schneiden. Verringern Sie die Tiefenzustellung des Schlichtens oder fügen Sie einen Restdurchgang mit einem kleineren Schruppwerkzeug hinzu, um das Material auszuräumen, das der Schruppdurchgang nicht erreichen konnte.",
     "holes-part-resized": "Diese Löcher wurden entlang der Kanten eines Teils von {was} mm angeordnet, das jetzt {now} mm misst. Wählen Sie eines aus, klicken Sie auf Bearbeiten… und dann auf Aktualisieren, um sie neu anzuordnen, oder heben Sie die Gruppierung auf, wenn sie richtig liegen.",
+    "joint-bolt-left-out": "Die Schraubverbindung fehlt: Ihre Schraube ist zu kurz für Bretter von {board}, deshalb sind es jetzt zwei glatte Bretter. Wählen Sie eines aus, klicken Sie auf Bearbeiten… und stellen Sie die Schraubenlänge auf {need} oder mehr, oder nehmen Sie wieder ein dünneres Brett.",
+    "joint-left-out": "Die Schraubverbindung fehlt: In Brettern dieser Größe ist kein Platz für sie, deshalb sind es jetzt zwei glatte Bretter. Wählen Sie eines aus, klicken Sie auf Bearbeiten… und machen Sie die Bretter größer oder die Schraube kleiner, oder nehmen Sie wieder ein dünneres Brett.",
+    "joint-bolt-short": "Die Schraube dieser Verbindung ist zu kurz für Bretter von {board}: Die Mutter hat zu wenig Holz, an dem sie ziehen kann. Wählen Sie ein Brett aus, klicken Sie auf Bearbeiten… und stellen Sie die Schraubenlänge auf {need} oder mehr, oder nehmen Sie wieder ein dünneres Brett.",
+    "joint-nut-weak": "Die Mutter dieser Schraubverbindung hat in Brettern von {board} zu wenig Holz, an dem sie ziehen kann, und das stehende Brett ist zu niedrig für eine längere Schraube. Wählen Sie ein Brett aus, klicken Sie auf Bearbeiten… und machen Sie das stehende Brett höher, oder nehmen Sie wieder ein dünneres Brett.",
+    "lap-left-out": "Diesen überblatteten Brettern fehlen die Schlitze: Bei {board} Dicke ist kein Platz dafür, deshalb sind es jetzt glatte Bretter. Wählen Sie eines aus, klicken Sie auf Bearbeiten… und machen Sie es größer oder nehmen Sie weniger Bretter, oder nehmen Sie wieder ein dünneres Brett.",
+    "recess-left-out": "Diesen Löchern fehlt die Senkung: Mit {recess} ist sie nicht breiter als das Loch von {hole}. Wählen Sie eines aus, klicken Sie auf Bearbeiten… und machen Sie die Senkung breiter, oder stellen Sie sie auf 0, wenn Sie keine wollen.",
     "hidden-geometry": {
       "one": "{toolpathWord} {names}: {count} verborgenes Objekt ist zugewiesen und wurde NICHT geschnitten — verborgene Geometrie wird aus dem Programm ausgelassen. Blenden Sie es im Entwurfsbaum ein, um es zu schneiden, oder entfernen Sie es aus dem Werkzeugweg, um diesen Hinweis zum Schweigen zu bringen.",
       "other": "{toolpathWord} {names}: {count} verborgene Objekte sind zugewiesen und wurden NICHT geschnitten — verborgene Geometrie wird aus dem Programm ausgelassen. Blenden Sie sie im Entwurfsbaum ein, um sie zu schneiden, oder entfernen Sie sie aus dem Werkzeugweg, um diesen Hinweis zum Schweigen zu bringen."

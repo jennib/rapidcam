@@ -76,6 +76,7 @@ function sizes(s: Sketch, use: number): { hole: number; recess: number; recessDe
   });
   if (recess <= hole) {
     s.note("The recess is no wider than the hole, so it is left out.", { key: "recessTooNarrow" });
+    s.problem("recess-left-out", { recess: s.len(recess), hole: s.len(hole) });
     return { hole, recess: 0, recessDepth: 0 };
   }
   if (s.stock.thickness > 0 && recessDepth >= s.stock.thickness - 1e-6) {

@@ -21,6 +21,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Bolted Joint.** Insert ▸ **Bolted Joint** draws two boards that bolt together at a right angle and come apart again: tabs on one, slots and bolt holes in the other, and a slot that holds each nut so you need only one spanner. Pick M3 to M8 and how many, and the dialog picks a bolt length and says if yours is too short. The slots follow the board's thickness and the project's Joint clearance. Not yet cut on a real machine.
 
+- **You are told when a change leaves a joint out.** Go to a thicker board and the bolt of a Bolted Joint can be too short for it, which leaves two plain boards. A notice now says so at once, with the bolt length to use, and the export check reports it as an error until it is mended. Cross-Lap Boards that lose their slots and Hardware Holes that lose their recess say so too. Mend the part with **Edit…**, or go back to the thinner board, and its toolpaths cut the joint again: before, they stayed empty.
+
 - **Headings in the Insert menu.** Its parts are listed under Boxes and Trays, Joints and Cabinets, Panels and Shapes, and Workshop.
 
 - **Place a hole or a slot by typing how far it is from the part's edges.** Select it, and Properties lists its distance from the left, right, bottom and top. Type 37 beside **Left** and it goes there, without adding up where the part itself lies. A round hole or a slot is measured to its centre, or a slot to its sides if you tick that, and several holes picked together from the outermost one. Type a formula and the distance stays when the part or the variable changes.

@@ -3464,6 +3464,10 @@ export const en = {
       "other": "Any toolpath that uses them still cuts them where they are now. Move or delete them."
     },
     "strandedShow": "Show on drawing",
+    "problem": {
+      "one": "{count} part no longer works at this size.",
+      "other": "{count} parts no longer work at this size."
+    },
     "stranded": {
       "one": "{count} shape you added is no longer on its part.",
       "other": "{count} shapes you added are no longer on their part."
@@ -4001,6 +4005,12 @@ export const en = {
     },
     "relief-engagement": "{problems} — the bit can only cut its own radius deep. Reduce the finish stepdown, or add a rest pass with a smaller roughing tool to clear the stock the roughing pass could not reach.",
     "holes-part-resized": "These holes were laid out along the edges of a {was} mm part, which is now {now} mm. Select one, choose Edit… and press Update to lay them out again, or Ungroup them if they are where you want them.",
+    "joint-bolt-left-out": "The bolted joint is left out: its bolt is too short for {board} boards, so they are two plain boards now. Select one, choose Edit… and set the bolt length to {need} or longer, or go back to a thinner board.",
+    "joint-left-out": "The bolted joint is left out: there is no room for it in boards this size, so they are two plain boards now. Select one, choose Edit… and make the boards bigger or the bolt smaller, or go back to a thinner board.",
+    "joint-bolt-short": "The bolt of this joint is too short for {board} boards: the nut has too little wood to pull on. Select a board, choose Edit… and set the bolt length to {need} or longer, or go back to a thinner board.",
+    "joint-nut-weak": "The nut of this bolted joint has too little wood to pull on in {board} boards, and the upright is too low for a longer bolt. Select a board, choose Edit… and make the upright higher, or go back to a thinner board.",
+    "lap-left-out": "The slots are left out of these cross-lap boards: at {board} thick there is no room for them, so they are plain boards now. Select one, choose Edit… and make it bigger or use fewer boards, or go back to a thinner board.",
+    "recess-left-out": "The recess is left out of these holes: at {recess} it is no wider than the {hole} hole. Select one, choose Edit… and make the recess wider, or set it to 0 if you want none.",
     "hidden-geometry": {
       "one": "{count} hidden object is assigned to {toolpathWord} {names} and was NOT cut — hidden geometry is left out of the program. Show it in the Design Tree to cut it, or remove it from the toolpath to silence this.",
       "other": "{count} hidden objects are assigned to {toolpathWord} {names} and were NOT cut — hidden geometry is left out of the program. Show them in the Design Tree to cut them, or remove them from the toolpath to silence this."

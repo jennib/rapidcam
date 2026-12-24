@@ -3478,6 +3478,10 @@ export const es: TranslationDictionary = {
       "other": "Las trayectorias que las usan las siguen cortando donde están ahora. Muévelas o bórralas."
     },
     "strandedShow": "Mostrar en el dibujo",
+    "problem": {
+      "one": "{count} pieza ya no funciona con este tamaño.",
+      "other": "{count} piezas ya no funcionan con este tamaño."
+    },
     "stranded": {
       "one": "{count} forma que añadiste ya no está sobre su pieza.",
       "other": "{count} formas que añadiste ya no están sobre su pieza."
@@ -4015,6 +4019,12 @@ export const es: TranslationDictionary = {
     },
     "relief-engagement": "{problems} — la fresa solo puede cortar la profundidad de su propio radio. Reduce el paso vertical de acabado o añade una pasada de remecanizado con una herramienta de desbaste menor.",
     "holes-part-resized": "Estos orificios se colocaron a lo largo de los bordes de una pieza de {was} mm, que ahora mide {now} mm. Selecciona uno, elige Editar… y pulsa Actualizar para colocarlos de nuevo, o desagrúpalos si ya están donde quieres.",
+    "joint-bolt-left-out": "Se ha omitido la unión atornillada: su tornillo es demasiado corto para tableros de {board}, así que ahora son dos tableros lisos. Selecciona uno, elige Editar… y pon la longitud del tornillo en {need} o más, o vuelve a un tablero más fino.",
+    "joint-left-out": "Se ha omitido la unión atornillada: en tableros de este tamaño no hay sitio para ella, así que ahora son dos tableros lisos. Selecciona uno, elige Editar… y agranda los tableros o usa un tornillo más pequeño, o vuelve a un tablero más fino.",
+    "joint-bolt-short": "El tornillo de esta unión es demasiado corto para tableros de {board}: la tuerca tiene muy poca madera de la que tirar. Selecciona un tablero, elige Editar… y pon la longitud del tornillo en {need} o más, o vuelve a un tablero más fino.",
+    "joint-nut-weak": "La tuerca de esta unión atornillada tiene muy poca madera de la que tirar en tableros de {board}, y el tablero vertical es demasiado bajo para un tornillo más largo. Selecciona un tablero, elige Editar… y haz más alto el tablero vertical, o vuelve a un tablero más fino.",
+    "lap-left-out": "Se han omitido las ranuras de estos tableros cruzados: con {board} de grosor no hay sitio para ellas, así que ahora son tableros lisos. Selecciona uno, elige Editar… y agrándalo o usa menos tableros, o vuelve a un tablero más fino.",
+    "recess-left-out": "Se ha omitido el avellanado de estos orificios: con {recess} no es más ancho que el orificio de {hole}. Selecciona uno, elige Editar… y haz el avellanado más ancho, o ponlo en 0 si no quieres ninguno.",
     "hidden-geometry": {
       "one": "{count} objeto oculto está asignado a {toolpathWord} {names} y NO se cortó — la geometría oculta se excluye del programa. Muéstralo en el árbol de diseño o quítalo de la trayectoria.",
       "other": "{count} objetos ocultos están asignados a {toolpathWord} {names} y NO se cortaron — la geometría oculta se excluye del programa. Muéstralos en el árbol de diseño o quítalos de la trayectoria."

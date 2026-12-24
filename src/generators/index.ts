@@ -68,6 +68,7 @@ import {
   type Handle,
   type LayerHint,
   type ParamSpec,
+  type PartProblem,
   type Pt,
   Sketch,
   type SketchInputs,
@@ -758,6 +759,30 @@ export function outgrownLayouts(doc: CADDocument): OutgrownLayout[] {
   });
 }
 
+/**
+ * What a feature is missing, or has too weak, as it is drawn now (see
+ * {@link PartProblem}). Worked out from the values it was last built with, so it
+ * is true of the drawing and not of what a rebuild would make.
+ */
+export function featureProblems(doc: CADDocument, feature: FeatureInstance): PartProblem[] {
+  const gen = findGenerator(feature.generatorId);
+  if (!gen) return [];
+  const s = new Sketch({
+    params: { ...feature.params },
+    flatten: () => [],
+    stock: stockDatum(doc),
+    displayUnit: doc.displayUnit,
+  });
+  try {
+    gen.build(s);
+  } catch (e) {
+    // A plugin that has not run for these values yet. It reports no problems anyway.
+    if (!(e instanceof GeneratorPending)) throw e;
+    return [];
+  }
+  return s.problems;
+}
+
 /** A feature that is on a part, as it was last drawn, and the document's shape for each of its own. */
 function asLastDrawn(
   doc: CADDocument,
@@ -871,6 +896,11 @@ export function runGenerator(
  * CUT: a grid of holes given another row had four holes drawn that nothing cut.
  * An op that cut every shape the generator suggested for it cuts every one it
  * suggests now; one somebody took a shape out of stays as they left it.
+ *
+ * And one that comes BACK. A bolt that a thicker board outgrew takes its slots and
+ * holes with it, and leaves their toolpaths empty. With a longer bolt they are
+ * drawn again, and the empty toolpath of that name takes them: one for each, so
+ * that a second joint still waiting for its own finds them.
  */
 function followSuggestedOps(
   doc: CADDocument,
@@ -884,7 +914,16 @@ function followSuggestedOps(
   const was = new Map(before.opSuggestions.map((s) => [s.name, s] as const));
   for (const s of after.opSuggestions) {
     const old = was.get(s.name);
-    if (!old) continue;
+    if (!old) {
+      // One that cuts by areas alone is not empty (see CAMOperation.regions).
+      const op = doc.operations.find(
+        (o) => o.name === s.name && o.entityIds.length === 0 && !o.regions?.length,
+      );
+      if (!op) continue;
+      op.entityIds = s.targets.map((t) => t.id);
+      if (typeof s.depth === "number" && op.paramExprs?.depth === undefined) op.depth = s.depth;
+      continue;
+    }
     const had = old.targets.map((t) => docId.get(t.id)).filter((id) => id !== undefined && mine.has(id));
     for (const op of doc.operations) {
       if (op.name !== s.name) continue;
@@ -1250,7 +1289,9 @@ export function regenerateStaleFeatures(
   let changed = false;
   for (const f of [...doc.features]) {
     if (!isFeatureStale(doc, f)) continue;
-    regenerateFeature(doc, f.id, resolveFeatureParams(doc, f), opts);
+    const res = regenerateFeature(doc, f.id, resolveFeatureParams(doc, f), opts);
+    // Nobody is looking at this part's dialog, which is where its notes are.
+    if (res?.sketch.problems.length) doc.problemsToTell.push(f.id);
     changed = true;
   }
   return changed;

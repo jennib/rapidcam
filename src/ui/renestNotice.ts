@@ -16,8 +16,10 @@
  * nest itself), because by then it describes a layout that no longer exists.
  */
 
+import { partProblems } from "../cam/lint";
 import { t, tPlural } from "../i18n";
 import type { CADDocument } from "../model/document";
+import { lintMessage } from "./lintMessages";
 
 /** The crowded parts' geometry, as one comparable string; null once any is gone. */
 function footprint(doc: CADDocument, ids: readonly string[]): string | null {
@@ -65,13 +67,47 @@ export function showStrandedNotice(
   });
 }
 
+/**
+ * Generated parts that a change left without something they need (a joint that a
+ * thicker board has no room for), in the words the export check uses. Up until the
+ * part is rebuilt or gone: moving it mends nothing.
+ */
+export function showPartProblemNotice(
+  doc: CADDocument,
+  featureIds: readonly string[],
+  show: (entityIds: string[]) => void,
+): void {
+  const found = partProblems(doc, featureIds);
+  if (found.length === 0) return;
+  const ids = [...new Set(found.flatMap((f) => f.entityIds ?? []))];
+  // A rebuild, and an undo, each give a feature new values: the same ones means the same part.
+  const values = () => featureIds.map((id) => doc.features.find((f) => f.id === id)?.params);
+  const was = values();
+  showNotice(doc, ids, {
+    kind: "problem-notice",
+    title: tPlural("parts.problem", featureIds.length),
+    hint: [...new Set(found.map(lintMessage))].join("\n"),
+    action: t("parts.strandedShow"),
+    run: () => show(ids),
+    over: () => values().some((v, i) => v === undefined || v !== was[i]),
+  });
+}
+
 function showNotice(
   doc: CADDocument,
   ids: readonly string[],
-  say: { kind: string; title: string; hint: string; action: string; run: () => void },
+  say: {
+    kind: string;
+    title: string;
+    hint: string;
+    action: string;
+    run: () => void;
+    /** Whether the news is out of date; by default, once the shapes have changed. */
+    over?: () => boolean;
+  },
 ): void {
   document.querySelector(`.${say.kind}`)?.remove();
-  // Both kinds can follow from one change, so they stack instead of covering each other.
+  // More than one kind can follow from one change, so they stack instead of covering each other.
   let stack = document.querySelector(".renest-notices");
   if (!stack) {
     stack = document.createElement("div");
@@ -101,7 +137,7 @@ function showNotice(
     if (stack?.childElementCount === 0) stack.remove();
   };
   off = doc.onChange(() => {
-    if (footprint(doc, ids) !== was) close();
+    if (say.over ? say.over() : footprint(doc, ids) !== was) close();
   });
 
   const go = document.createElement("button");

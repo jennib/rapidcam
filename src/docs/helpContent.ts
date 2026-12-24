@@ -329,7 +329,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Bolt length is measured under the head. The nut is placed so the bolt just comes through it, so a longer bolt leaves more wood under the nut. The dialog says when yours leaves too little.",
           "An M5 nut's slot takes a 3 mm or 4 mm bit. An M3 nut is 2.4 mm thick, which needs a bit narrower than that, so M3 is mostly for a laser.",
           "Nuts are the standard metric ones (ISO 4032). A lock nut is thicker: measure it and type its thickness.",
-          "The slots follow the board's thickness and the project's Joint clearance. A bolt length stays as it is when the thickness changes, so open Edit… to check it.",
+          "The slots follow the board's thickness and the project's Joint clearance. A bolt length stays as it is when the thickness changes. If it is then too short, a notice and the export check tell you which length to use: select a board, choose Edit… and type it.",
         ],
       },
       {

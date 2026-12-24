@@ -21,7 +21,8 @@
  * and unit-testable with hand-built contexts.
  */
 
-import { outgrownLayouts } from "../generators/index";
+import { featureProblems, outgrownLayouts } from "../generators/index";
+import type { PartProblem } from "../generators/sketch";
 import type { CADDocument } from "../model/document";
 import { runsThrough } from "../core/polygon";
 import { toAsciiGcode } from "./postprocessors/base";
@@ -1585,6 +1586,80 @@ function checkOutgrownLayouts(doc: CADDocument): LintFinding[] {
 }
 
 /**
+ * The words for each {@link PartProblem}. An ERROR where the joint is not there at
+ * all: the boards look finished, and cutting them wastes them.
+ */
+function partProblem({ code, params: p }: PartProblem): Omit<LintFinding, "entityIds"> {
+  switch (code) {
+    case "joint-bolt-left-out":
+      return {
+        code: "joint-bolt-left-out",
+        severity: "error",
+        message:
+          `The bolted joint is left out: its bolt is too short for ${p.board} boards, so they are two plain boards now. ` +
+          `Select one, choose Edit… and set the bolt length to ${p.need} or longer, or go back to a thinner board.`,
+      };
+    case "joint-left-out":
+      return {
+        code: "joint-left-out",
+        severity: "error",
+        message:
+          "The bolted joint is left out: there is no room for it in boards this size, so they are two plain boards now. " +
+          "Select one, choose Edit… and make the boards bigger or the bolt smaller, or go back to a thinner board.",
+      };
+    case "joint-bolt-short":
+      return {
+        code: "joint-bolt-short",
+        severity: "warning",
+        message:
+          `The bolt of this joint is too short for ${p.board} boards: the nut has too little wood to pull on. ` +
+          `Select a board, choose Edit… and set the bolt length to ${p.need} or longer, or go back to a thinner board.`,
+      };
+    case "joint-nut-weak":
+      return {
+        code: "joint-nut-weak",
+        severity: "warning",
+        message:
+          `The nut of this bolted joint has too little wood to pull on in ${p.board} boards, and the upright is too low for a longer bolt. ` +
+          "Select a board, choose Edit… and make the upright higher, or go back to a thinner board.",
+      };
+    case "lap-left-out":
+      return {
+        code: "lap-left-out",
+        severity: "error",
+        message:
+          `The slots are left out of these cross-lap boards: at ${p.board} thick there is no room for them, so they are plain boards now. ` +
+          "Select one, choose Edit… and make it bigger or use fewer boards, or go back to a thinner board.",
+      };
+    case "recess-left-out":
+      return {
+        code: "recess-left-out",
+        severity: "warning",
+        message:
+          `The recess is left out of these holes: at ${p.recess} it is no wider than the ${p.hole} hole. ` +
+          "Select one, choose Edit… and make the recess wider, or set it to 0 if you want none.",
+      };
+  }
+}
+
+/**
+ * Generated parts that lack something they need as they are drawn now, or have it
+ * too weak: a bolt that a thicker board has outgrown leaves two plain boards, which
+ * look like any other drawing. For the export check, only parts that are cut; with
+ * `featureIds`, those parts, cut or not.
+ */
+export function partProblems(doc: CADDocument, featureIds?: readonly string[]): LintFinding[] {
+  const cut = new Set(doc.operations.flatMap(opTargetEntityIds));
+  return doc.features.flatMap((feature) => {
+    if (featureIds && !featureIds.includes(feature.id)) return [];
+    const all = doc.groups.find((g) => g.id === feature.groupId)?.entityIds ?? [];
+    const entityIds = featureIds ? all : all.filter((id) => cut.has(id));
+    if (entityIds.length === 0) return [];
+    return featureProblems(doc, feature).map((p) => ({ ...partProblem(p), params: p.params, entityIds }));
+  });
+}
+
+/**
  * WARNING: an operation is bound to workholding geometry — it will machine a
  * clamp.
  *
@@ -2819,6 +2894,7 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
   // Also machine-agnostic, and paired with machinable.ts — see that module.
   findings.push(checkHiddenGeometry(doc));
   findings.push(...checkOutgrownLayouts(doc));
+  findings.push(...partProblems(doc));
   // Machine-agnostic too: a laser will happily burn a clamp.
   findings.push(checkMachinedFixture(doc));
   if (!isLaser(ctx.machineKind)) {
