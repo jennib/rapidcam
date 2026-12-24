@@ -84,8 +84,8 @@ async function openExample(page: Page): Promise<void> {
 test("an applicable constraint button carries the constraint colour", async ({ page }) => {
   await openExample(page);
 
-  // Constraints need a selection to be applicable at all; with none, every
-  // button is disabled and takes the disabled colour instead.
+  // Constraints need a selection to be applicable at all; with none, no button
+  // is shown.
   await page.evaluate(() => {
     const doc = (window as any).__app.doc;
     for (const e of doc.entities) e.selected = true;
@@ -94,7 +94,7 @@ test("an applicable constraint button carries the constraint colour", async ({ p
 
   const enabled = await page.evaluate(() => {
     const btns = [...document.querySelectorAll<HTMLButtonElement>("#constraintbar button.cbtn")];
-    const live = btns.filter((b) => !b.disabled);
+    const live = btns.filter((b) => b.offsetWidth > 0);
     if (live.length) live[0].id = "e2e-live-constraint";
     return { total: btns.length, live: live.length };
   });
@@ -152,25 +152,26 @@ test("the Dimension tool carries the dimension colour", async ({ page }) => {
   expect(dim!.contrast, `dimension tool icon is ${dim!.contrast}:1`).toBeGreaterThanOrEqual(AA);
 });
 
-test("a disabled constraint button is readable, not faded", async ({ page }) => {
+test("with nothing selected the bar is one readable line, and no buttons", async ({ page }) => {
   await openExample(page);
-  // Nothing selected: the constraint buttons are all unavailable.
-  await page.evaluate(() => {
-    const doc = (window as any).__app.doc;
-    doc.clearSelection();
-    doc.emitChange();
-    const b = [...document.querySelectorAll<HTMLButtonElement>("#constraintbar button.cbtn")].find(
-      (x) => x.disabled,
-    );
-    if (b) b.id = "e2e-dead-constraint";
-  });
+  const shown = (ids: "all" | "none") =>
+    page.evaluate((which) => {
+      const doc = (window as any).__app.doc;
+      doc.clearSelection();
+      if (which === "all") for (const e of doc.entities) e.selected = true;
+      doc.emitChange();
+      // Real layout, not the `hidden` attribute: `display: inline-flex` on the
+      // buttons outranks it unless the stylesheet says otherwise.
+      return [
+        ...document.querySelectorAll<HTMLElement>("#constraintbar .cbtn, #alignbar .cbtn"),
+      ].filter((b) => b.offsetWidth > 0).length;
+    }, ids);
 
-  const got = await paint(page, "#e2e-dead-constraint");
-  expect(got, "no disabled constraint button — is the bar always enabled now?").not.toBeNull();
-  expect(got!.disabled).toBe(true);
-  // `opacity: 0.35` measured 3.3:1 here. A control that exists to say which
-  // constraint you cannot apply yet is the wrong place to make words hard to read.
-  expect(got!.contrast, `disabled constraint glyph is ${got!.contrast}:1`).toBeGreaterThanOrEqual(
-    AA,
-  );
+  // Control: the same count does find buttons when something is selected.
+  expect(await shown("all")).toBeGreaterThan(0);
+  expect(await shown("none")).toBe(0);
+
+  await expect(page.locator("#constraintbar .cb-hint")).toBeVisible();
+  const hint = await paint(page, "#constraintbar .cb-hint");
+  expect(hint!.contrast, `the hint is ${hint!.contrast}:1`).toBeGreaterThanOrEqual(AA);
 });

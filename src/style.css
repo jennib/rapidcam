@@ -495,7 +495,8 @@ button.icon-btn.danger:hover:not(:disabled) {
    nothing on screen. */
 #constraintbar[hidden],
 #alignbar[hidden],
-.cb-sep[hidden] {
+#constraintbar [hidden],
+#alignbar [hidden] {
   display: none;
 }
 
@@ -547,6 +548,18 @@ button.cbtn:disabled {
    the two halves of a bar that reads as one long row of grey glyphs. */
 #constraintbar button.cbtn:not(:disabled) {
   color: var(--constraint-glyph);
+}
+/* The name beside the glyph is text to read, so it stays the text colour. */
+.cbtn-name {
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--text);
+  white-space: nowrap;
+}
+.cb-hint {
+  font-size: 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
 }
 button.cbtn.solve {
   background: var(--accent-dim);

@@ -355,7 +355,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Complete Constraints Roster & Canvas Badges",
-        body: "RapidCAM supports 18 distinct geometric constraint types. Select the relevant entities, then click the button on the CONSTRAINTS toolbar above the canvas — hover any button for its name and what it needs selected. Constraints have no keyboard shortcuts, because every letter is already bound to a drawing tool. The Badge column below is the mark drawn beside the geometry on the canvas once the constraint exists; the toolbar buttons are drawn icons, not these characters:",
+        body: "RapidCAM supports 18 distinct geometric constraint types. Select the relevant entities, then click a button on the CONSTRAINTS toolbar above the canvas. The toolbar shows only the constraints that fit what you have selected, each with its name; hover a button for what it does. The table below says what each one needs. Constraints have no keyboard shortcuts, because every letter is already bound to a drawing tool. The Badge column below is the mark drawn beside the geometry on the canvas once the constraint exists; the toolbar buttons are drawn icons, not these characters:",
         table: {
           headers: ["Constraint", "Badge", "Description & Entity Requirements"],
           rows: [
@@ -1435,7 +1435,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Geometric Constraints",
-        body: "Constraints are applied from the CONSTRAINTS toolbar above the canvas — select the geometry, then click the glyph. There are no single-key constraint shortcuts: every letter is already a drawing tool, so pressing one would switch tools instead.",
+        body: "Constraints are applied from the CONSTRAINTS toolbar above the canvas — select the geometry, and the ones that fit it appear; click one to add it. There are no single-key constraint shortcuts: every letter is already a drawing tool, so pressing one would switch tools instead.",
         table: {
           headers: ["Glyph", "Constraint", "Entity Selection"],
           rows: [

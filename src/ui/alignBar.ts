@@ -1,8 +1,9 @@
 /**
- * Align toolbar. A small always-visible strip of centring actions that operate
- * on the current selection (the item(s) to move + the shape to centre them in).
- * Buttons enable only when the selection qualifies. Each fires the app's centre
- * command, which adds a live directional `center` constraint (see centerCommand).
+ * Align toolbar. A small strip of centring actions that operate on the current
+ * selection (the item(s) to move + the shape to centre them in). Shown only when
+ * the selection qualifies, like the constraint buttons beside it. Each fires the
+ * app's centre command, which adds a live directional `center` constraint (see
+ * centerCommand).
  */
 
 import type { CADDocument } from "../model/document";
@@ -93,6 +94,10 @@ export class AlignBar {
   }
 
   private build(): void {
+    const sep = document.createElement("div");
+    sep.className = "cb-sep";
+    this.host.appendChild(sep);
+
     const label = document.createElement("span");
     label.className = "cb-label";
     label.textContent = "Align";
@@ -131,9 +136,8 @@ export class AlignBar {
   }
 
   private refresh(): void {
-    // Disabled buttons already communicate "this needs a selection"; the hint
-    // that used to sit here was a permanent line of chrome saying so again.
+    // The parts are hidden, not the host: Compare hides and shows the host.
     const ok = canCenter(this.doc);
-    for (const btn of this.buttons) btn.disabled = !ok;
+    for (const el of this.host.children) (el as HTMLElement).hidden = !ok;
   }
 }

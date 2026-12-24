@@ -1,7 +1,13 @@
 /**
  * Constraints toolbar. Each button applies a constraint to the CURRENT selection
  * (whole entities via entity-select, point DOFs via point-select), then triggers
- * a solve. Buttons enable/disable based on whether the selection fits the type.
+ * a solve.
+ *
+ * Only the buttons that fit the selection are shown, each with its name, the way
+ * SolidWorks' Add Relations panel does it. The bar used to show all of them
+ * always: with one rectangle picked, 19 of 20 were greyed out. "Fits" is about
+ * the KIND of thing selected; whether the maths allows it is only found out by
+ * pressing, and refused out loud.
  */
 
 import { dist } from "../core/vec2";
@@ -24,38 +30,25 @@ import { constraintJacobianRankChange, type SolveResult } from "../solver/solver
 import { CONSTRAINT_ICONS } from "./constraintIcons";
 import { constraintLabel } from "./modelLabels";
 
-interface ButtonSpec {
-  type: ConstraintType;
-  hint: string;
-}
-
-const BUTTONS: (ButtonSpec | "sep")[] = [
-  { type: "coincident", hint: "Select 2 points, or 1 circle + 1 line" },
-  "sep",
-  { type: "horizontal", hint: "Select 1 line or 2 points" },
-  { type: "vertical", hint: "Select 1 line or 2 points" },
-  "sep",
-  { type: "parallel", hint: "Select 2 lines" },
-  { type: "perpendicular", hint: "Select 2 lines" },
-  { type: "equal", hint: "Select 2 lines or 2 circles" },
-  "sep",
-  { type: "concentric", hint: "Select 2 circles" },
-  { type: "tangent", hint: "Select 1 line and 1 circle/arc, or 2 arcs/circles" },
-  { type: "pointOnLine", hint: "Select 1 point and 1 line" },
-  { type: "pointOnArc", hint: "Select 1 point and 1 arc" },
-  {
-    type: "midpoint",
-    hint: "Select 1 point and 1 line, or 3 points (first = midpoint)",
-  },
-  "sep",
-  { type: "symmetric", hint: "Select 2 points and 1 line (symmetry axis)" },
-  { type: "collinear", hint: "Select 2 lines" },
-  "sep",
-  { type: "pointOnCircle", hint: "Select 1 point and 1 circle" },
-  { type: "angle", hint: "Select 2 lines (locks current angle)" },
-  { type: "fixedPoint", hint: "Select 1+ points to lock in place" },
-  "sep",
-  { type: "fixed", hint: "Select 1+ entities to lock in place" },
+/** The constraints that have a button, in the order they are shown. */
+const BUTTONS: ConstraintType[] = [
+  "coincident",
+  "horizontal",
+  "vertical",
+  "parallel",
+  "perpendicular",
+  "equal",
+  "concentric",
+  "tangent",
+  "pointOnLine",
+  "pointOnArc",
+  "midpoint",
+  "symmetric",
+  "collinear",
+  "pointOnCircle",
+  "angle",
+  "fixedPoint",
+  "fixed",
 ];
 
 type BuildResult = { ok: true; constraints: Constraint[] } | { ok: false; error: string };
@@ -228,7 +221,9 @@ export function buildConstraintsFor(type: ConstraintType, doc: CADDocument): Bui
 }
 
 export class ConstraintBar {
-  private typeButtons: { spec: ButtonSpec; el: HTMLButtonElement }[] = [];
+  private typeButtons: { type: ConstraintType; el: HTMLButtonElement; name: HTMLElement }[] = [];
+  /** Says what to do when no button is shown. */
+  private hintEl!: HTMLElement;
   private msgEl!: HTMLElement;
   private labelEl!: HTMLElement;
 
@@ -253,31 +248,26 @@ export class ConstraintBar {
     this.host.appendChild(label);
     this.labelEl = label;
 
-    for (const b of BUTTONS) {
-      if (b === "sep") {
-        const sep = document.createElement("div");
-        sep.className = "cb-sep";
-        this.host.appendChild(sep);
-        continue;
-      }
+    for (const type of BUTTONS) {
       const btn = document.createElement("button");
       btn.className = "cbtn";
-      btn.innerHTML = CONSTRAINT_ICONS[b.type];
-      btn.title = `${constraintLabel(b.type)} — ${b.hint}`;
-      btn.setAttribute("aria-label", constraintLabel(b.type));
-      btn.addEventListener("click", () => this.apply(b));
+      btn.innerHTML = CONSTRAINT_ICONS[type];
+      const name = document.createElement("span");
+      name.className = "cbtn-name";
+      btn.appendChild(name);
+      btn.addEventListener("click", () => this.apply(type));
       this.host.appendChild(btn);
-      this.typeButtons.push({ spec: b, el: btn });
+      this.typeButtons.push({ type, el: btn, name });
     }
+
+    this.hintEl = document.createElement("span");
+    this.hintEl.className = "cb-hint";
+    this.host.appendChild(this.hintEl);
 
     const existingMsg = document.getElementById("constraint-msg");
     if (existingMsg) {
       this.msgEl = existingMsg;
     } else {
-      const sep = document.createElement("div");
-      sep.className = "cb-sep";
-      this.host.appendChild(sep);
-
       this.msgEl = document.createElement("span");
       this.msgEl.className = "cb-msg";
       this.host.appendChild(this.msgEl);
@@ -288,20 +278,17 @@ export class ConstraintBar {
     if (this.labelEl) {
       this.labelEl.textContent = t("constraints.title");
     }
-    for (const { spec, el } of this.typeButtons) {
-      const name = constraintLabel(spec.type);
-
-      const hintKey = `constraints.${spec.type}Tip`;
-      const hintTrans = t(hintKey);
-      const hint = hintTrans !== hintKey ? hintTrans : spec.hint;
-
-      el.title = `${name} — ${hint}`;
-      el.setAttribute("aria-label", name);
+    for (const { type, el, name } of this.typeButtons) {
+      const label = constraintLabel(type);
+      name.textContent = label;
+      el.title = `${label} — ${t(`constraints.${type}Tip`)}`;
+      el.setAttribute("aria-label", label);
     }
+    if (this.hintEl) this.refresh();
   }
 
-  private apply(spec: ButtonSpec): void {
-    const res = buildConstraintsFor(spec.type, this.doc);
+  private apply(type: ConstraintType): void {
+    const res = buildConstraintsFor(type, this.doc);
     if (!res.ok) {
       this.message(res.error, "error");
       return;
@@ -356,20 +343,25 @@ export class ConstraintBar {
     }
 
     this.message(
-      t("constraintHints.added", { type: constraintLabel(spec.type).toLowerCase() }),
+      t("constraintHints.added", { type: constraintLabel(type).toLowerCase() }),
       "ok",
     );
   }
 
   private refresh(): void {
-    const hasSelection = this.doc.selected.length > 0 || this.doc.selectedPoints.length > 0;
-    for (const { spec, el } of this.typeButtons) {
-      el.disabled = !buildConstraintsFor(spec.type, this.doc).ok;
+    const hasSelection =
+      this.doc.selected.length > 0 ||
+      this.doc.selectedPoints.length > 0 ||
+      this.doc.selectedSegments.length > 0;
+    let shown = 0;
+    for (const { type, el } of this.typeButtons) {
+      const fits = hasSelection && buildConstraintsFor(type, this.doc).ok;
+      el.hidden = !fits;
+      if (fits) shown++;
     }
-    // No standing "select something" hint: the buttons are already disabled,
-    // which says the same thing without occupying a line. The element stays —
-    // it still carries real messages (errors, "Added coincident") — but it is
-    // cleared when the selection goes away so a message about geometry you are
+    this.hintEl.hidden = shown > 0;
+    this.hintEl.textContent = t(hasSelection ? "constraints.noneFit" : "constraints.pick");
+    // Cleared when the selection goes away, so a message about geometry you are
     // no longer holding cannot linger.
     if (!hasSelection) {
       this.msgEl.textContent = "";
