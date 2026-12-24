@@ -429,6 +429,7 @@ describe("parts from a generator arrive named", () => {
     const unnamed: string[] = [];
     let seen = 0;
     for (const gen of Object.values(GENERATORS)) {
+      if (gen.placement === "part") continue; // goes on a part, and is none: the next test
       const doc = board(3000, 3000);
       runGenerator(doc, gen, {}, { createOps: true });
       for (const n of names(doc)) {
@@ -438,6 +439,19 @@ describe("parts from a generator arrive named", () => {
     }
     expect(seen, "control: there were parts to name").toBeGreaterThan(20);
     expect(unnamed).toEqual([]);
+  });
+
+  test("holes put on a part are no part of their own, and leave its name alone", () => {
+    const on = Object.values(GENERATORS).filter((g) => g.placement === "part");
+    expect(on.map((g) => g.id)).toContain("hardware-holes"); // control
+    for (const gen of on) {
+      const doc = board();
+      runGenerator(doc, GENERATORS["spur-gear"], { bore: 0 }, { createOps: true });
+      const before = names(doc);
+      expect(before).toHaveLength(1);
+      runGenerator(doc, gen, {}, { createOps: true });
+      expect(names(doc), gen.id).toEqual(before);
+    }
   });
 
   test("your own name for one survives Edit…, and a new part gets its own", () => {
