@@ -51,7 +51,15 @@ export default defineConfig({
     // and Firefox report those refusals differently.
     {
       name: "firefox",
-      use: { ...devices["Desktop Firefox"] },
+      use: {
+        ...devices["Desktop Firefox"],
+        // GitHub's runners have no graphics card, and Firefox refuses WebGL there unless
+        // told to use software. It lifts that refusal only: the limits the 3-D preview
+        // spec is about stay. The other half is the virtual screen in ci.yml.
+        ...(process.env.CI
+          ? { launchOptions: { firefoxUserPrefs: { "webgl.force-enabled": true } } }
+          : {}),
+      },
       testMatch:
         /(tool-palette-sizing|welcome-gallery|welcome-hub-designs|properties-mixed-selection|preview-large-sheet|plugins|post-plugins|tool-import-plugins|selection-commands|bar-buttons)\.e2e\.ts$/,
     },

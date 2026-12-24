@@ -110,6 +110,8 @@
       });
       try {
         const p = new WebGLPreview(host);
+        // Say so, or every frame is empty and the spec blames the drawing.
+        if (!p.gl) throw new Error("this browser gave the page no WebGL 2");
         p.render({ data, gridW, gridH, stockW, stockH, stockT, laser: !!opts.laser }, rotary);
         if (opts.pitch !== undefined) {
           p.pitch = opts.pitch;
