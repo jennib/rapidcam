@@ -73,6 +73,7 @@ describe("the rows", () => {
     expect(texts(r, "Zero")).toEqual(["Front left corner of the stock", "Z0 on top of the stock"]);
     expect(texts(r, "Bits")).toEqual([
       "T1 · End Mill 6 mm: put it in before you start. Goes 3 mm deep. For Outline",
+      "18000 rpm, cutting at 1000 mm/min, plunging at 300 mm/min",
     ]);
     expect(texts(r, "Cut")).toEqual([
       "3 mm deep, leaves 9 mm standing",
@@ -105,13 +106,13 @@ describe("the rows", () => {
       op({ id: "op2", name: "Fine", entityIds: [id], toolNumber: 2, diameter: 3 }),
     ];
     const stops = rows(doc, ops, { hasToolChanger: false }).find((x) => x.label === "Bits")!;
-    expect(stops.lines[1].text).toContain("the program stops so you can put it in");
+    expect(stops.lines[2].text).toContain("the program stops so you can put it in");
     expect(stops.lines.some((l) => l.warn)).toBe(false);
     const runsOn = rows(doc, ops, { hasToolChanger: false, pauseAtManualToolChange: false }).find(
       (x) => x.label === "Bits",
     )!;
-    expect(runsOn.lines[1].text).toContain("does NOT stop");
-    expect(runsOn.lines[1].warn).toBe(true);
+    expect(runsOn.lines[2].text).toContain("does NOT stop");
+    expect(runsOn.lines[2].warn).toBe(true);
   });
 
   test("in inches when the drawing is", () => {

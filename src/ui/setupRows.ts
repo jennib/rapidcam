@@ -8,17 +8,18 @@
  * because no program can say it.
  */
 
-import type { CAMOperation } from "../cam/types";
-import type { BitChange, BitLoad, JobFacts } from "../cam/jobFacts";
-import { formatLength } from "../core/units";
-import { t } from "../i18n";
+import { type CAMOperation, resolveOpLaser } from "../cam/types";
+import type { BitChange, BitLoad, CutRates, JobFacts, LaserFacts } from "../cam/jobFacts";
+import { formatFeed, formatLength } from "../core/units";
+import { t, tPlural } from "../i18n";
 import { type CADDocument, stockFootprint } from "../model/document";
 import { materialLabel } from "./materialLabels";
 import { getToolTypeLabel } from "./modelLabels";
 
 export interface SetupRow {
   label: string;
-  lines: { text: string; warn?: boolean }[];
+  /** `sub`: belongs to the line above it, and is set in from it. */
+  lines: { text: string; warn?: boolean; sub?: boolean }[];
 }
 
 /** Which program of a job of two this is, where that changes what to do at the machine. */
@@ -87,13 +88,13 @@ function stockLines(doc: CADDocument, bare: boolean): SetupRow["lines"] {
   const size =
     s.kind === "cylinder"
       ? t("setupSheet.cylinder", { diameter: len(s.diameter, doc), length: len(s.length, doc) })
-      : [stockFootprint(doc).width, stockFootprint(doc).height, ...(flat(doc) ? [] : [doc.stockThickness])]
+      : [stockFootprint(doc).width, stockFootprint(doc).height, doc.stockThickness]
           .map((v) => Number(formatLength(v, doc.displayUnit)))
           .join(" × ") + ` ${doc.displayUnit}`;
   return [{ text: doc.material ? `${size}, ${materialLabel(doc.material)}` : size }];
 }
 
-/** A laser and a tufting gun: no depth, so no thickness and no height of zero. */
+/** A laser and a tufting gun: no depth, and no height of zero. */
 const flat = (doc: CADDocument): boolean => doc.isLaser || doc.isTufting;
 
 function zeroLines(doc: CADDocument, bare: boolean): SetupRow["lines"] {
@@ -136,15 +137,79 @@ export function bitName(bit: BitLoad, doc: Pick<CADDocument, "displayUnit">): st
   return `T${bit.tool} · ${kind}${size}${angle}`;
 }
 
+/** The lowest and the highest, once when they read the same: "600–1000". */
+function range(values: readonly number[], format: (v: number) => string): string {
+  const [low, high] = [format(values[0]), format(values[values.length - 1])];
+  return low === high ? low : `${low}–${high}`;
+}
+
+/** Feeds as exact as the toolpath dialog shows them: "1000 mm/min", "39.4 in/min". */
+function feed(values: readonly number[], doc: Pick<CADDocument, "displayUnit">): string {
+  const unit = doc.displayUnit;
+  return `${range(values, (v) => String(Number(formatFeed(v, unit))))} ${unit}/min`;
+}
+
+function ratesText(r: CutRates, doc: CADDocument): string {
+  const speeds = r.rpm.filter((v) => v > 0);
+  return [
+    ...(speeds.length > 0 ? [t("setupSheet.rpm", { speed: range(speeds, String) })] : []),
+    ...(r.cut.length > 0 ? [t("setupSheet.cutFeed", { feed: feed(r.cut, doc) })] : []),
+    ...(r.plunge.length > 0 ? [t("setupSheet.plungeFeed", { feed: feed(r.plunge, doc) })] : []),
+    ...(r.perMove ? [t("setupSheet.feedPerMove")] : []),
+  ].join(", ");
+}
+
+/** A bit's speeds under its own line; by toolpath only where they are not all the same. */
+function rateLines(bit: BitLoad, doc: CADDocument): SetupRow["lines"] {
+  const lines: SetupRow["lines"] = bit.rates.map((r) => ({
+    text:
+      bit.rates.length === 1
+        ? ratesText(r, doc)
+        : t("setupSheet.forToolpaths", { toolpaths: r.ops.join(", "), settings: ratesText(r, doc) }),
+    sub: true,
+  }));
+  if (bit.rates.some((r) => r.rpm.includes(0))) lines.push({ text: t("setupSheet.noRpm"), warn: true, sub: true });
+  return lines;
+}
+
 function bitLines(facts: JobFacts, doc: CADDocument): SetupRow["lines"] {
-  return facts.bits.map((bit) => ({
-    text: t("setupSheet.bit", {
-      bit: bitName(bit, doc),
-      when: t(CHANGE[bit.change]),
-      depth: len(bit.depth, doc),
-      toolpaths: bit.ops.join(", "),
-    }),
-    ...(bit.change === "runs-on" ? { warn: true } : {}),
+  return facts.bits.flatMap((bit) => [
+    {
+      text: t("setupSheet.bit", {
+        bit: bitName(bit, doc),
+        when: t(CHANGE[bit.change]),
+        depth: len(bit.depth, doc),
+        toolpaths: bit.ops.join(", "),
+      }),
+      ...(bit.change === "runs-on" ? { warn: true } : {}),
+    },
+    ...rateLines(bit, doc),
+  ]);
+}
+
+/**
+ * What the beam does, a line for each set of settings. The kerf is the one thing here that
+ * is not in the program: it only moved the path, so it is read from the toolpath.
+ */
+function beamLines(facts: LaserFacts, ops: readonly CAMOperation[], doc: CADDocument): SetupRow["lines"] {
+  const bySettings = new Map<string, string[]>();
+  facts.cuts.forEach((cut, i) => {
+    if (!cut) return;
+    const op = facts.cuts.length === ops.length ? resolveOpLaser(ops[i], doc.layers, doc.entities) : null;
+    const kerf = op?.type === "profile" && op.side !== "on" ? (op.kerfWidth ?? 0) : 0;
+    const settings = [
+      t(cut.varies ? "setupSheet.powerUpTo" : "setupSheet.power", {
+        percent: String(cut.percent),
+        s: `S${cut.s}`,
+      }),
+      feed(cut.feed, doc),
+      tPlural("setupSheet.passes", cut.passes),
+      ...(kerf > 0 ? [t("setupSheet.kerf", { kerf: len(kerf, doc) })] : []),
+    ].join(", ");
+    bySettings.set(settings, [...(bySettings.get(settings) ?? []), op?.name ?? cut.name]);
+  });
+  return [...bySettings].map(([settings, names]) => ({
+    text: t("setupSheet.forToolpaths", { toolpaths: names.join(", "), settings }),
   }));
 }
 
@@ -170,14 +235,14 @@ function cutLines(facts: JobFacts, doc: CADDocument, bare: boolean): SetupRow["l
 }
 
 /**
- * The rows for one program, which cuts `ops`. `facts` is null for a program that has no bits to
- * read (a laser, a tufting gun). On a cylinder the program turns instead of
+ * The rows for one program, which cuts `ops`. `facts` is null for a program there is
+ * nothing to read from (a tufting gun). On a cylinder the program turns instead of
  * travelling, so what it says about depth and reach is not measured there.
  */
 export function setupRows(
   doc: CADDocument,
   ops: readonly CAMOperation[],
-  facts: JobFacts | null,
+  facts: JobFacts | LaserFacts | null,
   part?: ProgramPart,
 ): SetupRow[] {
   const bare = surfacesSpoilboard(ops);
@@ -186,7 +251,9 @@ export function setupRows(
     { label: t("setupSheet.stock"), lines: stockLines(doc, bare) },
     { label: t("setupSheet.zero"), lines: zeroLines(doc, bare) },
   ];
-  if (facts && !flat(doc)) {
+  if (facts && "cuts" in facts) {
+    rows.push({ label: t("setupSheet.laser"), lines: beamLines(facts, ops, doc) });
+  } else if (facts && !flat(doc)) {
     rows.push({ label: t("setupSheet.bits"), lines: bitLines(facts, doc) });
     if (!doc.isRotary) rows.push({ label: t("setupSheet.cut"), lines: cutLines(facts, doc, bare) });
   }

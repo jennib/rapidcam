@@ -1142,12 +1142,15 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "At the machine: what to set up, and the setup sheet",
-        body: "The export preview says what to do before you press start. The picture shows the board, its clamps and the zero point. Under it: the stock and its size, where to set zero, each bit in the order it goes in and whether the program stops for you to change it, how deep the cut goes and how far into the board underneath, and how far the bit reaches past the edges of the stock. Print setup sheet puts the same on one page to take to the machine, with room for notes; your browser's print window can save it as a PDF.",
+        body: "The export preview says what to do before you press start. The picture shows the board, its clamps and the zero point. Under it: the stock and its size, where to set zero, each bit in the order it goes in, whether the program stops for you to change it, its spindle speed and feeds, how deep the cut goes and how far into the board underneath, and how far the bit reaches past the edges of the stock. Print setup sheet puts the same on one page to take to the machine, with room for notes; your browser's print window can save it as a PDF.",
         tips: [
           "A job that is several programs (parts nested on more than one sheet, a two-sided job, an inlay) opens one preview with a tab for each, and one Export button for all of them. A tab says if the check found something in its program. What is the same for all of them stands above the tabs. The setup sheets print together, one page per program.",
           "For a two-sided job, side B's page says which way to turn the stock over and what to do with zero.",
           "Machine Settings has where zero starts on new drawings: which corner, edge or the center of the stock, and whether Z0 is on top of it or on the surface it lies on. A drawing you already have keeps its own zero, and so does an example.",
-          "The bits, the depth and the reach are read from the finished program, not from the toolpath settings.",
+          "The bits, their speeds and feeds, the depth and the reach are read from the finished program, not from the toolpath settings. Where toolpaths share a bit but not a speed, each is named with its own. Two numbers, as in 600–1000 mm/min, mean the program uses both: it goes in more slowly than it cuts, for example.",
+          "A program that sets no spindle speed says so: set it on the router's dial and start the spindle yourself.",
+          "For a laser, each toolpath has its power, speed, passes and kerf. The number in brackets after the power is what the program sends to your controller for that percentage.",
+          "The page is headed with the project's name, or with the job name from Project Settings when the project has none.",
           "A bit the program does not stop for is shown as a warning. That happens when pausing for tool changes is turned off in Machine Settings.",
           "RapidCAM cannot see your machine. The sheet tells you where zero should be, not where you put it.",
         ],

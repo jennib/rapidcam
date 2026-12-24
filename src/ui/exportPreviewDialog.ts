@@ -314,7 +314,8 @@ function setupBlock(rows: SetupRow[]): HTMLElement {
     const dd = document.createElement("dd");
     for (const line of row.lines) {
       const p = document.createElement("p");
-      if (line.warn) p.className = "export-setup-warn";
+      if (line.warn) p.classList.add("export-setup-warn");
+      if (line.sub) p.classList.add("export-setup-sub");
       p.textContent = line.text;
       dd.appendChild(p);
     }

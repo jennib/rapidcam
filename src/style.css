@@ -2767,6 +2767,9 @@ button.cbtn.solve {
 .export-setup-warn {
   color: var(--warn);
 }
+.export-setup-sub {
+  padding-left: 14px;
+}
 .export-setup-print {
   margin-right: auto;
 }
