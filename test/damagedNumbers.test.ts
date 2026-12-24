@@ -15,7 +15,14 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateGCode } from "../src/cam/gcode";
 import { buildLintContext, lintGCode } from "../src/cam/lint";
-import { applyFile, damagedNumbers, parseRcam, type RcamFile } from "../src/io/fileio";
+import { DEFAULTS } from "../src/cam/types";
+import {
+  applyFile,
+  damagedList,
+  damagedNumbers,
+  parseRcam,
+  type RcamFile,
+} from "../src/io/fileio";
 import { CADDocument } from "../src/model/document";
 import { solve } from "../src/solver/solver";
 
@@ -71,6 +78,68 @@ describe("on open, a setting that is not a number gets its default", () => {
     delete f.operations[0].stepdown;
     delete f.tools[0].vAngle;
     expect(damagedNumbers(f)).toEqual([]);
+  });
+
+  // Recents and the draft are kept in IndexedDB, whose copy KEEPS a key whose value
+  // is undefined, where a file on disk (JSON) drops it. An operation the toolpath
+  // dialog wrote has two dozen of those, and reopening a recent named every one of
+  // them as damaged and "set to its default".
+  describe("a setting stored as undefined, as a reopened recent has them, was never set", () => {
+    const NUMBERS = Object.entries(DEFAULTS).flatMap(([k, v]) => (typeof v === "number" ? [k] : []));
+    /** `f` as IndexedDB hands it back: every number it leaves out is there, undefined. */
+    const fromRecents = (f: any) => {
+      const copy = structuredClone(f);
+      for (const op of copy.operations) for (const k of NUMBERS) if (!(k in op)) op[k] = undefined;
+      for (const tool of copy.tools)
+        for (const k of ["vAngle", "tipDiameter", "tipAngle", "number", "flutes"])
+          if (!(k in tool)) tool[k] = undefined;
+      return structuredClone(copy) as RcamFile;
+    };
+    const load = (file: RcamFile) => {
+      const doc = new CADDocument({ width: 100, height: 100 });
+      applyFile(doc, file);
+      return doc;
+    };
+
+    it("is not reported, and the operations load as the file has them", () => {
+      const f = example("flip-spacer-block.rcam");
+      delete f.operations[0].stepdown;
+      delete f.operations[0].side;
+      const recent = fromRecents(f) as any;
+      recent.operations[0].side = undefined;
+      expect("stepdown" in recent.operations[0]).toBe(true); // control: the key is there
+      expect(Object.keys(recent.operations[0]).length).toBeGreaterThan(
+        Object.keys(f.operations[0]).length + 10,
+      );
+      expect(damagedNumbers(recent)).toEqual([]);
+
+      const [a, b] = [load(f), load(recent)];
+      // toEqual reads an undefined key as an absent one, which is the point.
+      expect(b.operations).toEqual(a.operations);
+      expect(b.tools).toEqual(a.tools);
+      expect(b.operations[0].stepdown).toBe(DEFAULTS.stepdown);
+      expect(b.operations[0].side).toBe("outside");
+    });
+
+    it("a setting that really is damaged is still reported and replaced", () => {
+      const recent = fromRecents(example("flip-spacer-block.rcam")) as any;
+      recent.operations[0].depth = Number.NaN;
+      recent.operations[1].feedrate = null;
+      expect(damagedNumbers(recent).map((d) => d.field)).toEqual(["depth", "feedrate"]);
+      expect(load(recent).operations[0].depth).toBe(DEFAULTS.depth);
+    });
+  });
+
+  it("the message lists settings under their toolpath, and stops after a few", () => {
+    const d = (where: string, ...fields: string[]) => fields.map((field) => ({ where, field }));
+    expect(damagedList(d("Profile", "depth", "feedrate"))).toBe('"Profile" depth, feedrate');
+    expect(damagedList([...d("Profile", "depth"), ...d("tool Bit", "diameter")])).toBe(
+      '"Profile" depth; "tool Bit" diameter',
+    );
+    expect(damagedList(d("P", "a", "b", "c", "d", "e", "f"))).toBe('"P" a, b, c, d, e, f'); // six fit
+    expect(damagedList([...d("P", "a", "b", "c", "d"), ...d("Q", "e", "f", "g")])).toBe(
+      '"P" a, b, c, d; "Q" e, f, …',
+    );
   });
 
   it("a damaged stock thickness becomes the default; an absent one keeps restore's rule", () => {
