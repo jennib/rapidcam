@@ -38,6 +38,7 @@ import type {
   PatternDef,
 } from "../model/patterns";
 import { varMap } from "../model/variables";
+import { inPart } from "../tools/placeInPart";
 import { entityPreviews } from "../view/entityPreview";
 import type { PreviewShape } from "../view/overlay";
 import { registerModal } from "./modal";
@@ -401,6 +402,13 @@ function buildCircularDialog(
     }
     defCx /= refEnts.length;
     defCy /= refEnts.length;
+  }
+  // In a part, a ring of holes goes round the middle of the part. Round their own
+  // middle, one hole would only be copied on top of itself.
+  const at = existing ? null : inPart(doc);
+  if (at) {
+    defCx = (at.part.min.x + at.part.max.x) / 2;
+    defCy = (at.part.min.y + at.part.max.y) / 2;
   }
 
   const backdrop = makeBackdrop(() => onPreview?.(null));

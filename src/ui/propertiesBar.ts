@@ -62,6 +62,16 @@ import { uniqueId } from "../model/ids";
 import { cornerNode, smoothNode } from "../model/polyBezier";
 import { type Variable, varMap, wcsCoordOffset } from "../model/variables";
 import { type SolveResult, solveConverged } from "../solver/solver";
+import {
+  dimensionFrom,
+  distanceFrom,
+  formulaPoints,
+  type InPart,
+  inPart,
+  PART_EDGES,
+  type PartEdge,
+  placeAttempts,
+} from "../tools/placeInPart";
 import type { PreviewShape } from "../view/overlay";
 import { ContextMenu, type ContextMenuEntry } from "./contextMenu";
 import { type NewDimVariable, parseDimAssignment } from "./dimAssignment";
@@ -121,6 +131,13 @@ interface Hold {
   constraints?: Constraint[];
   dimensions?: Dimension[];
 }
+
+const EDGE_LABELS = {
+  left: "properties.edgeLeft",
+  right: "properties.edgeRight",
+  bottom: "properties.edgeBottom",
+  top: "properties.edgeTop",
+} as const;
 
 /** One way to make an edit: what it changes, what it holds, and when it counts. */
 interface HeldAttempt {
@@ -329,6 +346,8 @@ export class PropertiesBar {
     } else if (selected.length >= 2 && selected.every((e) => e instanceof TextEntity)) {
       this.buildMultiTextProperties(selected as TextEntity[]);
     }
+
+    this.buildInPartSection();
 
     // Construction, for two or more. A single entity carries this row inside its
     // own geometry section above; a multi-selection has no such section (and the
@@ -988,7 +1007,8 @@ export class PropertiesBar {
     // A field declared in "mm" is a length: show and read its literal in the
     // document's unit (formulas over variables always evaluate in internal mm).
     const len = lengthCodec(this.doc.displayUnit, unit, decimals);
-    const fmtLit = (v: number) => (len.isLength ? len.show(v) : (v / scale).toFixed(decimals ?? 3));
+    const fmtLit = (v: number) =>
+      len.isLength ? len.show(v / scale) : (v / scale).toFixed(decimals ?? 3);
     const row = document.createElement("div");
     row.className = "props-row";
     const lbl = document.createElement("span");
@@ -1441,7 +1461,7 @@ export class PropertiesBar {
    */
   private applyHeldEdit(
     attempts: HeldAttempt[],
-    refused: "positionConflicts" | "sizeConflicts",
+    refused: "positionConflicts" | "sizeConflicts" | "placeConflicts",
   ): boolean {
     const before = this.doc.snapshot();
     const fits = attempts.some(({ edit, hold, reached }, i) => {
@@ -1877,11 +1897,102 @@ export class PropertiesBar {
     this.content.appendChild(sec);
   }
 
+  /** How far the selection is from each edge of the part it is in (tools/placeInPart.ts). */
+  private buildInPartSection(): void {
+    const at = inPart(this.doc);
+    if (!at) return;
+    const sec = this.createSection(
+      t(at.toCentre ? "properties.centreToPartEdges" : "properties.toPartEdges"),
+    );
+    for (const edge of PART_EDGES) this.partEdgeRow(sec, at, edge);
+    this.content.appendChild(sec);
+  }
+
+  private partEdgeRow(sec: HTMLElement, at: InPart, edge: PartEdge): void {
+    const len = lengthCodec(this.doc.displayUnit, "mm");
+    const vars = varMap(this.doc.variables, builtinContext(this.doc));
+    const expr = dimensionFrom(this.doc, at, edge)?.expr;
+    const broken = !!expr && evalExpr(expr, vars) === null;
+    const shown = expr ?? len.show(distanceFrom(at, edge));
+
+    const row = document.createElement("div");
+    row.className = "props-row";
+    const lbl = document.createElement("span");
+    lbl.textContent = t(EDGE_LABELS[edge]);
+    const inp = document.createElement("input");
+    inp.type = "text";
+    inp.style.flex = "1";
+    inp.value = shown;
+    inp.title = t("properties.formulaInputTip");
+    if (broken) inp.style.borderColor = "var(--danger, #e05555)";
+    this.attachVarAutocomplete(inp, row);
+    const badge = this.fxBadge({
+      input: inp,
+      bound: !!expr && !broken,
+      broken,
+      boundExpr: expr,
+      onUnbind: () => {
+        const d = dimensionFrom(this.doc, at, edge);
+        if (!d) return;
+        this.applyEdit(() => {
+          if (d.hidden) this.doc.dimensions = this.doc.dimensions.filter((x) => x !== d);
+          else d.expr = undefined;
+        });
+      },
+    });
+
+    const refuse = () => {
+      inp.value = shown;
+      this.flashInput(inp);
+    };
+    inp.addEventListener("change", () => {
+      const raw = inp.value.trim();
+      if (raw === "" || raw === shown) {
+        inp.value = shown;
+        return;
+      }
+      const literal = len.read(raw);
+      const value = literal ?? evalExpr(raw, vars);
+      // A dimension has no side: it can't keep a shape hanging out over the edge.
+      if (value === null || (literal === null && value < 0)) {
+        refuse();
+        return;
+      }
+      const byFormula = literal === null;
+      if (byFormula && !dimensionFrom(this.doc, at, edge) && !formulaPoints(this.doc, at, edge)) {
+        toast(t("properties.placeNoFormula"));
+        refuse();
+        return;
+      }
+      const attempts = placeAttempts(this.doc, at, edge, value, byFormula ? raw : undefined);
+      if (!this.applyHeldEdit(attempts, "placeConflicts")) refuse();
+    });
+
+    const unit = document.createElement("span");
+    unit.textContent = len.label;
+    row.append(lbl, inp, badge, unit);
+    sec.appendChild(row);
+  }
+
   private buildCircleProperties(entity: CircleEntity): void {
     const sec = this.createSection(t("properties.circle"));
-    this.bindingRow(sec, t("properties.radius"), entity.id, "r", entity.radius, "mm", (v) => {
-      if (v > 0) entity.radius = v;
-    });
+    // A hole is called by its diameter, as the drill is, and as drawing one asks for.
+    // A formula written for the radius says what the radius is: that one keeps its row.
+    const formula = findBinding(this.doc.bindings, entity.id, "r");
+    const across = !formula || formula.scale === 0.5;
+    this.bindingRow(
+      sec,
+      t(across ? "properties.diameter" : "properties.radius"),
+      entity.id,
+      "r",
+      entity.radius,
+      "mm",
+      (v) => {
+        if (v > 0) entity.radius = across ? v / 2 : v;
+      },
+      undefined,
+      across ? 0.5 : 1,
+    );
     this.originCoordRow(sec, "Cx", "x", entity.id, "c", entity.center.x, (v) => {
       entity.center = { x: v, y: entity.center.y };
     });
@@ -1996,7 +2107,7 @@ export class PropertiesBar {
   /**
    * Rx/Ry as SEMI-axes, labelled so the number is unambiguous.
    *
-   * The Circle row above says "Radius" and the design tree says "⌀" — an
+   * The Circle row above says "Diameter" and the design tree says "⌀" — an
    * ellipse has two of each, and "Width/Height" would read as the bounding box,
    * which is a different number once it is rotated. `rx`/`ry` is also what the
    * .rcam field, AutoCAD's ELLIPSE and SVG's <ellipse> all mean.
