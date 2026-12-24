@@ -8,6 +8,18 @@ import { placeUnder } from "./overlayPlacement";
  * just a different item list.
  */
 
+/**
+ * What the built-in parts are listed under, in the order the menu shows them. One
+ * that is under no heading would still be listed, after the rest; test/insertMenu.test.ts
+ * says every one has its place.
+ */
+export const INSERT_HEADINGS = [
+  { heading: "insertBoxes", ids: ["finger-box", "closed-box", "sliding-box", "valet-tray"] },
+  { heading: "insertJoints", ids: ["box-joint", "cross-lap", "cabinet-shelf", "hardware-holes"] },
+  { heading: "insertShapes", ids: ["panel", "spur-gear", "kumiko-asanoha", "living-hinge"] },
+  { heading: "insertWorkshop", ids: ["fit-test", "clamp", "spoilboard-grid"] },
+] as const;
+
 export interface InsertMenuCallbacks {
   /** Available parametric generators, listed in the menu. */
   generators: { id: string; name: string; description: string }[];
@@ -77,17 +89,28 @@ export class InsertMenu {
 
   private buildItems(): void {
     this.dropdown.innerHTML = "";
-    for (const g of this.cb.generators) {
+    const rest = new Map(this.cb.generators.map((g) => [g.id, g]));
+    const builtIn = (id: string): void => {
+      const g = rest.get(id);
+      if (!g) return;
+      rest.delete(id);
       this.item(
         `${generatorName(g)}…`,
         "",
         () => {
           this.close();
-          this.cb.onInsertGenerator(g.id);
+          this.cb.onInsertGenerator(id);
         },
         generatorDescription(g),
       );
+    };
+    for (const { heading, ids } of INSERT_HEADINGS) {
+      if (!ids.some((id) => rest.has(id))) continue;
+      this.heading(t(`menu.${heading}`));
+      ids.forEach(builtIn);
     }
+    if (rest.size) this.separator();
+    [...rest.keys()].forEach(builtIn);
     const plugins = this.cb.pluginGenerators?.() ?? [];
     if (plugins.length) this.separator();
     for (const g of plugins) {
@@ -110,6 +133,13 @@ export class InsertMenu {
         open();
       });
     }
+  }
+
+  private heading(text: string): void {
+    const div = document.createElement("div");
+    div.className = "fmenu-section-label";
+    div.textContent = text;
+    this.dropdown.appendChild(div);
   }
 
   private separator(): void {

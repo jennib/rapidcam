@@ -187,6 +187,59 @@ describe("a rebuild of an arranged insert", () => {
   });
 });
 
+describe("a rebuild of an insert that went on as drawn", () => {
+  /** Two boards one way, three the other: 238 high in one column, on a board 400 high. */
+  const DIVIDER = { length: 330, width: 210, height: 70, lengthwise: 2, crosswise: 3, thickness: 9 };
+  const at = (doc: CADDocument, r: GeneratorResult, key: string) =>
+    doc.entities.find((e) => e.id === r.feature.keyIds![key])!.bounds().min;
+
+  // On 400 it would hang over the end by 3; on 410 it stops 2 from it, so its cut would.
+  test.each([400, 410])("one more board, too near the end of a stock %i high as drawn, makes room for itself", (high) => {
+    const doc = board(900, high);
+    const r = runGenerator(doc, GENERATORS["cross-lap"], DIVIDER);
+    regenerateFeature(doc, r.feature.id, { crosswise: 4 });
+    const boxes = partBoxes(doc, r);
+    expect(boxes).toHaveLength(6);
+    expectOnStock(doc, boxes);
+    expectApart(boxes);
+    expect(doc.outgrownParts).toEqual([]);
+  });
+
+  test("no room for it at all: said, so that Nest is offered", () => {
+    const doc = board(600, 260);
+    const r = runGenerator(doc, GENERATORS["cross-lap"], DIVIDER);
+    expect(r.fits).toBe(true);
+    regenerateFeature(doc, r.feature.id, { crosswise: 8 });
+    expect(doc.outgrownParts).toHaveLength(10);
+  });
+
+  test("one that never fitted stays put, and is not said again on every change", () => {
+    const doc = board(300, 200);
+    const r = runGenerator(doc, GENERATORS["cross-lap"], DIVIDER);
+    expect(r.fits).toBe(false);
+    const was = at(doc, r, "lengthwise-0");
+    regenerateFeature(doc, r.feature.id, { jointClearance: 0.2 });
+    expect(at(doc, r, "lengthwise-0")).toEqual(was);
+    expect(doc.outgrownParts).toEqual([]);
+  });
+
+  test("one that still fits, or that someone moved, leaves the others where they are", () => {
+    const doc = board(900, 500);
+    const r = runGenerator(doc, GENERATORS["cross-lap"], DIVIDER);
+    const was = at(doc, r, "lengthwise-0");
+    regenerateFeature(doc, r.feature.id, { crosswise: 4 });
+    expect(at(doc, r, "lengthwise-0")).toEqual(was);
+
+    const small = board(900, 400);
+    const m = runGenerator(small, GENERATORS["cross-lap"], DIVIDER);
+    for (const e of entitiesOf(small, m)) e.translate({ x: 5, y: 0 });
+    const moved = at(small, m, "lengthwise-0");
+    regenerateFeature(small, m.feature.id, { crosswise: 4 });
+    expect(at(small, m, "lengthwise-0").x).toBeCloseTo(moved.x, 6);
+    expect(at(small, m, "lengthwise-0").y).toBeCloseTo(moved.y, 6);
+  });
+});
+
 describe("findSpot", () => {
   const area: Bounds = { min: { x: 0, y: 0 }, max: { x: 100, y: 100 } };
 

@@ -17,6 +17,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Hinge cups, hinge plates and shelf pins.** Three more choices in Insert ▸ **Hardware Holes**, laid along the edge of the door or cabinet side you have selected. Hinges are spaced by the part's own height, and a door and its side line up when both have the same distance from hinge to hinge. Sizes are Blum's, to type over for another make. The dialog warns when a cup would come out of the door's front. Not yet cut on a real machine.
 
+- **Cross-Lap Boards.** Insert ▸ **Cross-Lap Boards** draws boards that slot into each other at right angles: two for an X stand, more for a drawer or crate divider. Type the whole size and how many boards run each way, and the dialog says how big each space is. The slots follow the board's thickness and the project's Joint clearance, and get dog-bones on a router. Not yet cut on a real machine.
+
+- **Headings in the Insert menu.** Its parts are listed under Boxes and Trays, Joints and Cabinets, Panels and Shapes, and Workshop.
+
 - **Place a hole or a slot by typing how far it is from the part's edges.** Select it, and Properties lists its distance from the left, right, bottom and top. Type 37 beside **Left** and it goes there, without adding up where the part itself lies. A round hole or a slot is measured to its centre, or a slot to its sides if you tick that, and several holes picked together from the outermost one. Type a formula and the distance stays when the part or the variable changes.
 
 - **Parts you drag leave room for the cutter.** A part that a profile cuts out now stops one cut away from its neighbour (the width of the bit, plus any finishing allowance), and still lines up with it along the other edge. Before, it snapped edge to edge, and each part's cut went into the other. Hold Ctrl while dragging to put it anywhere. Shapes that no profile cuts out, and laser jobs, snap as they always did.
@@ -50,6 +54,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Circular Pattern starts at the middle of the part** the holes are in. Before, it started at the picked hole's own centre, which it then had to refuse.
 
 ### Fixed
+
+- **A part added on Edit stays on the stock.** One more shelf or board from **Edit…** went wherever the generator draws it, even past the edge of a board with room elsewhere. Parts you haven't moved are now laid out again to fit, and a notice says so if they can't. Parts you moved stay where you put them.
 
 - **Center moves the slot, not the part.** Pick a slot drawn with the Slot tool and the plate it is in, and Center now puts the slot in the middle and leaves the plate alone. Before, the plate jumped to the slot, and the slot could be squashed flat. One click on any line of the slot is enough. The same goes for polygons, ellipses and outlines drawn with lines. If the lines of an outline only touch and aren't joined, a message says so and nothing moves.
 

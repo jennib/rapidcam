@@ -138,6 +138,10 @@ export const ja: TranslationDictionary = {
     "recentFiles": "最近使ったファイル",
     "edit": "編集",
     "insert": "挿入",
+    "insertBoxes": "箱とトレイ",
+    "insertJoints": "継ぎ手とキャビネット",
+    "insertShapes": "パネルと形状",
+    "insertWorkshop": "作業場",
     "importDxf": "DXF を読み込み",
     "importSvg": "SVG を読み込み",
     "importImage": "画像を読み込み…",
@@ -2990,6 +2994,19 @@ export const ja: TranslationDictionary = {
         }
       }
     },
+    "cross-lap": {
+      "name": "相欠きの板",
+      "description": "直角に差し込み合う板です。2枚でX形のスタンド、枚数を増やすと引き出しや木箱の仕切りになります。",
+      "params": {
+        "length": "長さ (X)",
+        "width": "幅 (Y)",
+        "height": "高さ (Z)",
+        "lengthwise": "長さ方向の板の枚数 (X)",
+        "crosswise": "幅方向の板の枚数 (Y)",
+        "thickness": "材料の厚さ",
+        "jointClearance": "継ぎ手の隙間"
+      }
+    },
     "kumiko-asanoha": {
       "name": "組子パネル",
       "description": "透かし組子の格子: 半欠きした桟の格子に、各マスには伝統的な組子の模様を入れたもの。",
@@ -3292,6 +3309,8 @@ export const ja: TranslationDictionary = {
     "leftSide": "左側板",
     "rightSide": "右側板",
     "shelf": "棚板",
+    "lengthwise": "長さ方向の板",
+    "crosswise": "幅方向の板",
     "plate": "プレート",
     "key": "テスト片"
   },
@@ -3398,6 +3417,9 @@ export const ja: TranslationDictionary = {
     "hingePlate": "側板の「丁番の間隔」は扉と同じ値にしてください。扉の下端が側板より高い、または低い場合は、その分だけ最初の位置がずれます。扉がキャビネットの内側に収まる場合は、前端からの距離に扉の厚みを足してください。",
     "hingesTooClose": "一番上と一番下の丁番の間隔は、扉の幅より広くしてください。",
     "pinDepth": "棚ダボは製品によって異なります。差し込まれる長さを測り、その値を深さに入力してください。",
+    "lapNoRoom": "この大きさで交差させるには板が厚すぎるか、枚数が多すぎます。溝は省かれます。",
+    "lapSpaces": "1マスの大きさは {size} です。",
+    "lapThinWall": "溝と隣の溝、または板の端との間に残る木は {wall} だけです。板の厚さより薄いので、折れることがあります。",
     "holesComeOut": "この深さでは、穴が板の反対側に突き抜けます。",
     "spoilboardHolesInTrack": {
       "one": "T 溝が通る位置の穴 {count} 個を省きました。",

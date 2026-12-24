@@ -60,6 +60,7 @@ import {
   type InsertPlacement,
   isArranged,
   placeOnStock,
+  pushedOffStock,
   stillWherePut,
   stockArea,
 } from "./placeOnStock";
@@ -83,6 +84,7 @@ import { kumiko } from "./kumiko";
 import { tray } from "./tray";
 import { livingHinge } from "./livingHinge";
 import { slidingBox } from "./slidingBox";
+import { crossLap } from "./crossLap";
 import { hardwareHoles } from "./hardwareHoles";
 import { shelf } from "./shelf";
 import { fitTest } from "./fitTest";
@@ -191,6 +193,7 @@ function prepareInBackground(gen: Generator, inputs: SketchInputs): void {
 export const GENERATORS: Record<string, Generator> = {
   [panel.id]: panel,
   [boxJoint.id]: boxJoint,
+  [crossLap.id]: crossLap,
   [gear.id]: gear,
   [box.id]: box,
   [closedBox.id]: closedBox,
@@ -1005,7 +1008,11 @@ export function regenerateFeature(
   const byId = new Map(doc.entities.map((e) => [e.id, e] as const));
   /** The document's entity for each one the generator drew last time, by index. */
   let now: (Entity | undefined)[] = [];
-  /** Parts still exactly where the insert arranged them are arranged again. */
+  /**
+   * Parts still exactly where the insert put them are put on the stock again, when
+   * it arranged them one by one or when they no longer all go on it as drawn (one
+   * more board in the column ran off the end).
+   */
   let again: InsertPlacement | null = null;
   if (before && !stockPlaced(gen)) {
     const last = matchEntities(
@@ -1021,7 +1028,10 @@ export function regenerateFeature(
     // bottom bigger, and it would grow into its neighbour. A part that was moved or nested IS kept, below.
     if (gen.placement !== "part") {
       const put = insertPlacement(doc, gen, before, group.id, feature.paramExprs, true);
-      if (isArranged(put) && stillWherePut(put, before.entities, now)) {
+      if (
+        (isArranged(put) || pushedOffStock(doc, before, sketch, seat)) &&
+        stillWherePut(put, before.entities, now)
+      ) {
         again = insertPlacement(doc, gen, sketch, group.id, exprs);
       }
     }

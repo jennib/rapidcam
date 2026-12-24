@@ -211,6 +211,31 @@ function separateParts(sketch: Drawn): { members: number[] }[] | null {
 /** What placing a sketch needs of it: the shapes, and which of them are cut out. */
 export type Drawn = Pick<Sketch, "entities" | "opSuggestions">;
 
+/** The box round the sketch's parts, as drawn. */
+function wholeBox(sketch: Drawn): Bounds | null {
+  const boxes = sketch.entities.map((e) => e.bounds());
+  // A pocket that runs out through a part's edge (a T-track slot) is drawn past
+  // it. That is where the cutter goes, not more part to find room for.
+  const pockets = new Set<Entity>();
+  for (const op of sketch.opSuggestions) {
+    if (op.kind === "pocket") for (const h of op.targets) pockets.add(h.entity);
+  }
+  return unionOf(boxes.filter((_, i) => !pockets.has(sketch.entities[i]))) ?? unionOf(boxes);
+}
+
+/**
+ * Whether a rebuild pushes parts off the stock, or closer to its edge than a cut:
+ * they were all on it as the generator last drew them, `offset` from there, and
+ * now they are not. An insert that never fitted has been said, and stays put.
+ */
+export function pushedOffStock(doc: CADDocument, last: Drawn, next: Drawn, offset: Pt): boolean {
+  const on = (sketch: Drawn): boolean => {
+    const b = wholeBox(sketch);
+    return b !== null && inside(shift(b, offset), stockArea(doc), gapsFor(doc).edge);
+  };
+  return on(last) && !on(next);
+}
+
 /** Decide where `sketch`'s output goes on `doc`. Pure: moves nothing. */
 export function placeOnStock(
   doc: CADDocument,
@@ -226,13 +251,7 @@ export function placeOnStock(
     fits: true,
   };
   const boxes = sketch.entities.map((e) => e.bounds());
-  // A pocket that runs out through a part's edge (a T-track slot) is drawn past
-  // it. That is where the cutter goes, not more part to find room for.
-  const pockets = new Set<Entity>();
-  for (const op of sketch.opSuggestions) {
-    if (op.kind === "pocket") for (const h of op.targets) pockets.add(h.entity);
-  }
-  const whole = unionOf(boxes.filter((_, i) => !pockets.has(sketch.entities[i]))) ?? unionOf(boxes);
+  const whole = wholeBox(sketch);
   if (!whole) return asDrawn;
   const gaps = gapsFor(doc);
 

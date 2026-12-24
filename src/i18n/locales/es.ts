@@ -143,6 +143,10 @@ export const es: TranslationDictionary = {
     "recentFiles": "Archivos recientes",
     "edit": "Edición",
     "insert": "Insertar",
+    "insertBoxes": "Cajas y bandejas",
+    "insertJoints": "Uniones y muebles",
+    "insertShapes": "Paneles y formas",
+    "insertWorkshop": "Taller",
     "importDxf": "Importar DXF",
     "importSvg": "Importar SVG",
     "importImage": "Importar imagen…",
@@ -3069,6 +3073,19 @@ export const es: TranslationDictionary = {
         }
       }
     },
+    "cross-lap": {
+      "name": "Tableros cruzados a media altura",
+      "description": "Tableros que encajan entre sí en ángulo recto: dos forman un soporte en X; más, un separador para cajón o caja.",
+      "params": {
+        "length": "Longitud (X)",
+        "width": "Anchura (Y)",
+        "height": "Altura (Z)",
+        "lengthwise": "Tableros a lo largo (X)",
+        "crosswise": "Tableros a lo ancho (Y)",
+        "thickness": "Espesor del material",
+        "jointClearance": "Holgura de unión"
+      }
+    },
     "kumiko-asanoha": {
       "name": "Panel Kumiko",
       "description": "Celosía de madera kumiko: cuadrícula de listones ranurados con motivos tradicionales en cada celda.",
@@ -3371,6 +3388,8 @@ export const es: TranslationDictionary = {
     "leftSide": "Lateral izquierdo",
     "rightSide": "Lateral derecho",
     "shelf": "Estante",
+    "lengthwise": "Tablero longitudinal",
+    "crosswise": "Tablero transversal",
     "plate": "Placa",
     "key": "Pieza de prueba"
   },
@@ -3478,6 +3497,9 @@ export const es: TranslationDictionary = {
     "hingePlate": "Da al lateral el mismo valor De bisagra a bisagra que a su puerta. Si la puerta empieza más arriba o más abajo que el lateral, el primero cambia en esa misma medida. Si la puerta va dentro del armario, suma su grosor a la distancia desde el borde delantero.",
     "hingesTooClose": "Las bisagras de arriba y de abajo deben estar más separadas que el ancho de la puerta.",
     "pinDepth": "Los soportes varían: mide cuánto entra el tuyo y escribe esa profundidad.",
+    "lapNoRoom": "Los tableros son demasiado gruesos, o demasiados, para cruzarse en este tamaño: se omiten las ranuras.",
+    "lapSpaces": "Cada hueco mide {size}.",
+    "lapThinWall": "Solo quedan {wall} de madera entre una ranura y la siguiente, o el extremo: menos que el grosor del tablero, así que puede partirse.",
     "holesComeOut": "Con esta profundidad los orificios salen por el otro lado del tablero.",
     "spoilboardHolesInTrack": {
       "one": "Se omite {count} orificio por donde pasa una guía en T.",

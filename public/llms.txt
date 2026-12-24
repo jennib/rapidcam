@@ -54,6 +54,8 @@ integration guide, inlined as one plain-text document.
 - `finger-box`, `sliding-box` and `closed-box` take `sizeMode`: `0` when `length`, `width`
   and `height` are the outside of the box, `1` the inside. Left out, it is `0`
   on `finger-box` and `1` on the other two.
+- `cross-lap` draws boards that slot into each other: `length`, `width` and `height` are
+  the whole size, `lengthwise` and `crosswise` how many boards run each way.
 - For a laser use `closed-box`: finger joints on every edge and no grooves
   (`lid`: `1` with a lid, `0` open). `finger-box` and `sliding-box` need a
   pocket, which a beam cannot cut. Give the cutting operation a `kerfWidth`.

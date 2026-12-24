@@ -129,6 +129,10 @@ export const en = {
     "recentFiles": "Recent Files",
     "edit": "Edit",
     "insert": "Insert",
+    "insertBoxes": "Boxes and Trays",
+    "insertJoints": "Joints and Cabinets",
+    "insertShapes": "Panels and Shapes",
+    "insertWorkshop": "Workshop",
     "importDxf": "Import DXF",
     "importSvg": "Import SVG",
     "importImage": "Import Image…",
@@ -3055,6 +3059,19 @@ export const en = {
         }
       }
     },
+    "cross-lap": {
+      "name": "Cross-Lap Boards",
+      "description": "Boards that slot into each other at right angles: an X stand from two, a drawer or crate divider from more.",
+      "params": {
+        "length": "Length (X)",
+        "width": "Width (Y)",
+        "height": "Height (Z)",
+        "lengthwise": "Boards along the length (X)",
+        "crosswise": "Boards along the width (Y)",
+        "thickness": "Material thickness",
+        "jointClearance": "Joint clearance"
+      }
+    },
     "kumiko-asanoha": {
       "name": "Kumiko Panel",
       "description": "A cut-out kumiko lattice: a grid of half-lapped bars with traditional infill leaves in every cell.",
@@ -3357,6 +3374,8 @@ export const en = {
     "leftSide": "Left side",
     "rightSide": "Right side",
     "shelf": "Shelf",
+    "lengthwise": "Lengthwise board",
+    "crosswise": "Crosswise board",
     "plate": "Plate",
     "key": "Test key"
   },
@@ -3464,6 +3483,9 @@ export const en = {
     "hingePlate": "Give the side the same Hinge to hinge as its door. If the door starts higher or lower than the side, the first one differs by that much. For a door set inside the cabinet, add its thickness to the distance from the front edge.",
     "hingesTooClose": "The top and bottom hinges should be further apart than the door is wide.",
     "pinDepth": "Pins differ: measure how far yours goes in, and type that as the depth.",
+    "lapNoRoom": "The boards are too thick, or too many, to cross in this size: the slots are left out.",
+    "lapSpaces": "Each space is {size}.",
+    "lapThinWall": "Only {wall} of wood is left between a slot and the next, or the end: less than the board is thick, so it can snap off.",
     "holesComeOut": "At this depth the holes come out the other side of the board.",
     "spoilboardHolesInTrack": {
       "one": "{count} hole is left out where a T-track runs.",
