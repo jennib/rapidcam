@@ -3812,6 +3812,12 @@ export const fr: TranslationDictionary = {
     "stockSize": "{w} × {h} × {t} mm",
     "stockRotary": "Brut cylindrique : à régler dans les paramètres du projet",
     "stockChange": "Modifier dans les paramètres du projet",
+    "dockMove": "Déplacer ce panneau",
+    "dockRight": "Dans la colonne de droite",
+    "dockLeft": "À gauche",
+    "dockFloat": "Flottant au-dessus du dessin",
+    "dockBack": "Remettre dans la colonne de droite",
+    "dockWidth": "Faites glisser pour élargir cette colonne. Double-cliquez pour rétablir sa largeur.",
     "selectionNote": "{n} sélectionné(s) · « + Ajouter une trajectoire » les usinera"
   },
   "sender": {

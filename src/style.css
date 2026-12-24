@@ -91,6 +91,8 @@
 #toolpalette,
 #design-tree-container,
 #right-panel,
+#left-dock,
+.floating-panel,
 #statusbar {
   zoom: var(--ui-scale);
 }
@@ -842,17 +844,166 @@ button.cbtn.solve {
 /* ---------- Right panel ---------- */
 #right-panel {
   width: 250px;
+  max-width: calc(45 * var(--vw));
   flex: 0 0 auto;
   border-left: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   position: relative;
   overflow: hidden;
-  transition: width 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-#right-panel.resizing {
-  transition: none;
+/* ---------- Panels that can move (ui/panelDock.ts) ---------- */
+/* Shown only while a panel is in it. */
+#left-dock {
+  display: none;
+  position: relative;
+  flex: 0 0 auto;
+  width: 250px;
+  max-width: calc(30 * var(--vw));
+  min-height: 0;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+}
+
+#left-dock.in-use {
+  display: block;
+}
+
+.left-dock-column {
+  height: 100%;
+  overflow-y: auto;
+}
+
+/* Compare owns the panels while it is on, wherever they are. */
+#left-dock[hidden],
+#float-dock[hidden] {
+  display: none;
+}
+
+.dock-width-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 10;
+}
+
+#right-panel > .dock-width-handle {
+  left: 0;
+}
+
+#left-dock > .dock-width-handle {
+  right: 0;
+}
+
+.dock-width-handle:hover,
+.dock-width-handle:focus-visible,
+.resizing > .dock-width-handle {
+  background: var(--accent);
+  outline: none;
+}
+
+body.dock-resizing,
+body.dock-resizing * {
+  cursor: col-resize !important;
+}
+
+.dock-header {
+  cursor: grab;
+}
+
+body.dock-dragging,
+body.dock-dragging * {
+  cursor: grabbing !important;
+}
+
+/* Where a dragged panel would land. */
+.dock-target::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  pointer-events: none;
+  z-index: 11;
+}
+
+/* The left column may not be there yet: mark the edge it opens at. */
+#main-area.dock-target {
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+
+/* The title takes the slack, so the buttons sit together at the right. */
+.dock-header > :first-child {
+  flex: 1 1 auto;
+}
+
+.dock-btn {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.dock-btn[hidden] {
+  display: none;
+}
+
+.dock-btn:hover {
+  background: var(--panel);
+  color: var(--text);
+}
+
+/* Over the drawing, under every dialog and menu. The id outranks each panel's own
+   `#propertiesbar { … }` rule. */
+#float-dock > .floating-panel {
+  position: fixed;
+  z-index: 60;
+  min-width: 250px;
+  min-height: 90px;
+  max-width: calc(60 * var(--vw));
+  max-height: calc(80 * var(--vh));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+
+#float-dock > .floating-panel > :not(.dock-header, .dock-grip) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+#float-dock > .floating-panel.collapsed {
+  height: auto !important;
+  min-height: 0;
+}
+
+.dock-grip {
+  display: none;
+}
+
+#float-dock > .floating-panel:not(.collapsed) > .dock-grip {
+  display: block;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(135deg, transparent 60%, var(--text-dim) 60% 68%, transparent 68% 78%, var(--text-dim) 78% 86%, transparent 86%);
 }
 
 #right-tabs {
@@ -916,16 +1067,6 @@ button.cbtn.solve {
 
 #settingsbar.collapsed .settings-toggle {
   transform: rotate(-90deg);
-}
-
-.settings-resizer {
-  position: absolute;
-  left: -3px;
-  top: 0;
-  bottom: 0;
-  width: 6px;
-  cursor: col-resize;
-  z-index: 10;
 }
 
 .settings-header {

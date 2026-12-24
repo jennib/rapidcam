@@ -77,7 +77,6 @@ export class SettingsBar {
   private unitSelect!: HTMLSelectElement;
   private content!: HTMLElement;
   private isCollapsed = true;
-  private panelWidth = 200;
 
   private titleEl!: HTMLElement;
   private toggleBtn!: HTMLButtonElement;
@@ -136,11 +135,6 @@ export class SettingsBar {
   }
 
   private build(): void {
-    const resizer = document.createElement("div");
-    resizer.className = "settings-resizer";
-    this.host.appendChild(resizer);
-    this.bindResizer(resizer);
-
     const header = document.createElement("div");
     header.className = "settings-header";
     this.titleEl = document.createElement("div");
@@ -508,39 +502,6 @@ export class SettingsBar {
       pinVariableUnits(this.doc.variables, this.doc.displayUnit);
       this.doc.displayUnit = next;
       this.doc.emitChange();
-    });
-  }
-
-  private get panel(): HTMLElement {
-    return this.host.parentElement as HTMLElement;
-  }
-
-  private bindResizer(resizer: HTMLElement): void {
-    let startX = 0,
-      startWidth = 0;
-    const onMove = (e: PointerEvent) => {
-      const delta = startX - e.clientX;
-      this.panelWidth = Math.max(120, Math.min(600, startWidth + delta));
-      this.panel.style.width = `${this.panelWidth}px`;
-      window.dispatchEvent(new Event("resize"));
-    };
-    const onUp = (e: PointerEvent) => {
-      document.removeEventListener("pointermove", onMove);
-      document.removeEventListener("pointerup", onUp);
-      document.body.style.cursor = "";
-      this.panel.classList.remove("resizing");
-      resizer.releasePointerCapture(e.pointerId);
-    };
-    resizer.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0) return;
-      startX = e.clientX;
-      startWidth = this.panel.offsetWidth;
-      this.panel.classList.add("resizing");
-      resizer.setPointerCapture(e.pointerId);
-      document.addEventListener("pointermove", onMove);
-      document.addEventListener("pointerup", onUp);
-      document.body.style.cursor = "col-resize";
-      e.preventDefault();
     });
   }
 

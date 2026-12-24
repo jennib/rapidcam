@@ -3735,6 +3735,12 @@ export const zh: TranslationDictionary = {
     "stockSize": "{w} × {h} × {t} mm",
     "stockRotary": "圆柱毛坯：请在项目设置中设定",
     "stockChange": "在项目设置中修改",
+    "dockMove": "移动此面板",
+    "dockRight": "在右侧栏中",
+    "dockLeft": "在左侧",
+    "dockFloat": "浮动在图形上方",
+    "dockBack": "放回右侧栏",
+    "dockWidth": "拖动可加宽此栏。双击恢复原宽度。",
     "selectionNote": "已选 {n} 个 · 「+ 添加刀路」将加工这些图形"
   },
   "sender": {

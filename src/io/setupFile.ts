@@ -259,6 +259,7 @@ export const NOT_IN_SETUP: Record<Exclude<KeyName, SetupKey>, string> = {
   ncsenderUrl: "where programs are sent, and an address on one computer's network",
   senderApp: "which sender one computer has",
   uiScale: "depends on the screen",
+  panelLayout: "depends on the screen",
   locale: "follows the computer",
   toolpathDialogPosition: "depends on the screen",
   toolLibraryDialogPosition: "depends on the screen",

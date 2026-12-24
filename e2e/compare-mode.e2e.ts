@@ -221,6 +221,10 @@ function array(nudgeMM = 0): string {
 test("the change list names each change and takes over the right panel", async ({ page }) => {
   await openDoc(page, edited());
   await stubPicker(page, PLATE);
+  // A panel moved out of the column gives way too, and comes back with the rest.
+  await page.locator("#layersbar .dock-move").click();
+  await page.locator(".ctxmenu .fmenu-item", { hasText: "Floating over the drawing" }).click();
+  await expect(page.locator("#float-dock #layersbar")).toBeVisible();
   await openCompare(page);
 
   const list = page.locator("#comparelist");
@@ -236,9 +240,11 @@ test("the change list names each change and takes over the right panel", async (
 
   // Compare owns the panel while it is on, and gives it back on exit.
   await expect(page.locator("#right-tabs")).toBeHidden();
+  await expect(page.locator("#layersbar")).toBeHidden();
   await page.locator("#comparebar").getByRole("button", { name: "Exit Compare" }).click();
   await expect(list).toBeHidden();
   await expect(page.locator("#right-tabs")).toBeVisible();
+  await expect(page.locator("#layersbar")).toBeVisible();
 });
 
 /**

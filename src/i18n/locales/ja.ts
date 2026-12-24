@@ -3737,6 +3737,12 @@ export const ja: TranslationDictionary = {
     "stockSize": "{w} × {h} × {t} mm",
     "stockRotary": "回転の素材: プロジェクト設定で指定してください",
     "stockChange": "プロジェクト設定で変更",
+    "dockMove": "このパネルを移動",
+    "dockRight": "右の列",
+    "dockLeft": "左側",
+    "dockFloat": "図面の上に浮かせる",
+    "dockBack": "右の列に戻す",
+    "dockWidth": "ドラッグで列の幅を広げます。ダブルクリックで元の幅に戻します。",
     "selectionNote": "{n} 件選択中 · + ツールパスを追加 で切削します"
   },
   "sender": {
