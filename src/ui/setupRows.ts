@@ -21,6 +21,52 @@ export interface SetupRow {
   lines: { text: string; warn?: boolean }[];
 }
 
+/** Which program of a job of two this is, where that changes what to do at the machine. */
+export type ProgramPart =
+  | { kind: "side-a"; pins: number }
+  | { kind: "side-b"; axis: "h" | "v"; pins: number }
+  | { kind: "pocket" }
+  /** `needs`: how big its board must be at least, when the drawn stock is too small. */
+  | { kind: "plug"; needs?: { widthMM: number; heightMM: number; thicknessMM: number } };
+
+/**
+ * Side B's zero is side A's: the turned board lies in the same place, and only its
+ * new top face is somewhere else (cam/flip.ts mirrors the drawing, never the zero).
+ */
+function partLines(part: ProgramPart, doc: CADDocument): SetupRow["lines"] {
+  switch (part.kind) {
+    case "side-a":
+      return [
+        { text: t("setupSheet.sideA") },
+        ...(part.pins > 0 ? [{ text: t("setupSheet.sideAPins", { count: String(part.pins) }) }] : []),
+      ];
+    case "side-b":
+      return [
+        { text: t(part.axis === "h" ? "setupSheet.sideBLeftRight" : "setupSheet.sideBFrontBack") },
+        { text: t(part.pins > 0 ? "setupSheet.sideBPins" : "setupSheet.sideBNoPins") },
+        { text: t(doc.origin.z === "bed" ? "setupSheet.sideBZeroBed" : "setupSheet.sideBZeroTop") },
+      ];
+    case "pocket":
+      return [{ text: t("setupSheet.boardPocket") }];
+    case "plug":
+      return [
+        { text: t("setupSheet.boardPlug") },
+        ...(part.needs
+          ? [
+              {
+                text: t("setupSheet.boardPlugNeeds", {
+                  w: len(part.needs.widthMM, doc),
+                  h: len(part.needs.heightMM, doc),
+                  t: len(part.needs.thicknessMM, doc),
+                }),
+                warn: true,
+              },
+            ]
+          : []),
+      ];
+  }
+}
+
 /** Below this a cut is "exactly" through, or exactly at the edge: under what a bit can hold. */
 const LEVEL = 0.005;
 
@@ -132,9 +178,11 @@ export function setupRows(
   doc: CADDocument,
   ops: readonly CAMOperation[],
   facts: JobFacts | null,
+  part?: ProgramPart,
 ): SetupRow[] {
   const bare = surfacesSpoilboard(ops);
   const rows: SetupRow[] = [
+    ...(part ? [{ label: t("setupSheet.part"), lines: partLines(part, doc) }] : []),
     { label: t("setupSheet.stock"), lines: stockLines(doc, bare) },
     { label: t("setupSheet.zero"), lines: zeroLines(doc, bare) },
   ];

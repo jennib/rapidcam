@@ -8,6 +8,7 @@ import { formatExportName, timeStamp } from "../../cam/exportName";
 import { buildSideB, opFace, partitionOps } from "../../cam/flip";
 import { type GCodeOptions, generateGCode } from "../../cam/gcode";
 import { formatThumbnailBlocks, insertThumbnailBlock } from "../../cam/gcodeThumbnail";
+import { type MaleBoardMinimum, minimumMaleBoardForOp } from "../../cam/inlay";
 import { jobFacts } from "../../cam/jobFacts";
 import { fitLineLength } from "../../cam/lineLength";
 import {
@@ -32,7 +33,7 @@ import {
 import { sanitizeTuftMachine } from "../../cam/tufting/tuftMachine";
 import { checkProgram, type DrawingCheckSummary, summarize } from "../../cam/drawingCheck";
 import { type WhatIfResult, whatIfStock, whatIfThicknesses } from "../../cam/drawingCheckWhatIf";
-import { estimateGCodeTime, formatDuration, type TimeEstimate } from "../../cam/timeEstimate";
+import { estimateGCodeTime, formatDuration } from "../../cam/timeEstimate";
 import type { CAMOperation } from "../../cam/types";
 import { selectedOpsInOrder } from "../../cam/types";
 import { isFontResolvable } from "../../core/fontManager";
@@ -71,7 +72,14 @@ import { stockFootprint } from "../../model/document";
 import { TextEntity } from "../../model/entities";
 import { sheetName } from "../boardNames";
 import { busyOff, busyOn, nextPaint } from "../busy";
-import { type DrawingCheckView, drawingCheckMessageLines, openExportPreview } from "../exportPreviewDialog";
+import {
+  type DrawingCheckView,
+  drawingCheckMessageLines,
+  type ExportJob,
+  type ExportPreviewOptions,
+  openExportPreview,
+  openExportPreviews,
+} from "../exportPreviewDialog";
 import { applyLintFix, lintFixActions } from "../lintFixApply";
 import { lintFixLabel, lintMessage } from "../lintMessages";
 import { choiceDialog, confirmDialog } from "../modal";
@@ -79,7 +87,7 @@ import { type SendTarget, showSenderDialog } from "../senderDialog";
 import { showSerialControlDialog } from "../serialControlDialog";
 import { controllerHead, requireExportGates } from "../machineSetupDialog";
 import { maybeShowSharePrompt } from "../sharePrompt";
-import { setupRows } from "../setupRows";
+import { type ProgramPart, setupRows } from "../setupRows";
 import { toast } from "../toast";
 import { pluginManager } from "../../plugins";
 import { estimateOptsFromPrefs, gcodeOptionsFromPrefs } from "./gcodeOptions";
@@ -101,6 +109,26 @@ export interface CamExportContext {
    * the copy, and the file is named for what it holds.
    */
   copyOf?: { drawing: CADDocument; scope: string };
+}
+
+/** One program on its way to a file, as the export window shows it. */
+interface OutgoingProgram {
+  /** As posted, before a thumbnail is added to it. */
+  posted: string;
+  /** The file it is saved as. */
+  name: string;
+  ops: CAMOperation[];
+  /** The document it was posted from, when that is a copy (one sheet of a nest). */
+  doc?: CADDocument;
+  /** The GRBL program a post plugin wrote it from. */
+  ref?: PostReference;
+  /** What its tab is called, when the job is several programs. */
+  tab?: string;
+  part?: ProgramPart;
+  /** How far under the stock it may go on purpose (pin holes), mm. */
+  extraDepthBelowBottom?: number;
+  /** What the drawing check compares it with; absent when it is not checked. */
+  drawing?: { doc: CADDocument; ops: CAMOperation[] };
 }
 
 // The machine's options live in ./gcodeOptions (see there for why); re-exported so existing
@@ -197,12 +225,10 @@ export class CamExportService {
    */
   public async preflight(
     gcode: string,
-    ctxOpts?: { extraDepthBelowBottom?: number; est?: TimeEstimate },
+    ctxOpts?: { extraDepthBelowBottom?: number },
     drawing?: { doc: CADDocument; ops: CAMOperation[] },
-    /** The document the program was posted from, when it is not this one (one sheet of a nest). */
-    lintDoc: CADDocument = this.doc,
   ): Promise<boolean> {
-    const findings = lintGCode(gcode, buildLintContext(lintDoc, {
+    const findings = lintGCode(gcode, buildLintContext(this.doc, {
         ...ctxOpts,
         bed: getBed(),
         clampCeiling: getClampCeiling(),
@@ -221,9 +247,7 @@ export class CamExportService {
     // Surface the job's estimated run time alongside the findings — the same
     // estimator the export preview and G-code header use — so a flagged job also
     // tells the operator what it will cost to run.
-    // Reuse the caller's estimate when it already parsed this exact program —
-    // measured ~54ms per MB, and a relief posts tens of them.
-    const est = ctxOpts?.est ?? estimateGCodeTime(gcode, estimateOptsFromPrefs(this.doc));
+    const est = estimateGCodeTime(gcode, estimateOptsFromPrefs(this.doc));
     const lines: string[] = [
       t("preflight.estRunTime", {
         total: formatDuration(est.seconds),
@@ -248,14 +272,11 @@ export class CamExportService {
       this.doc.toolpathHighlightIds = new Set(highlightIds);
       this.doc.emitViewChange();
     }
-    // One-click fixes, as buttons under the text. Only for findings about THIS
-    // document: a nest sheet is linted as a copy, whose ids are not the owner's.
-    // Taking one stops this export; the toast says what changed, and the next
+    // One-click fixes, as buttons under the text. Taking one stops this export; the toast says what changed, and the next
     // export checks the result.
     // A holder, not a `let`: it is set inside a callback, which narrowing cannot see.
     const chosen = { fix: null as LintFix | null };
-    const fixes =
-      lintDoc === this.doc ? findings.flatMap((f) => (f.fix && lintFixLabel(f) !== null ? [f.fix] : [])) : [];
+    const fixes = findings.flatMap((f) => (f.fix && lintFixLabel(f) !== null ? [f.fix] : []));
     const actions = lintFixActions(fixes, this.doc, (fix) => {
       chosen.fix = fix;
     });
@@ -463,55 +484,35 @@ export class CamExportService {
     maybeShowSharePrompt();
   }
 
-  /**
-   * The confirm-before-you-cut window for one program: what the check found, what
-   * to set up at the machine, and the button that saves it. Every single program
-   * that is saved to a file passes through it.
-   *
-   * Resolves with the program as it goes out, null when the person stopped, or
-   * `again` when they changed the controller or took a fix: the job then has to be
-   * written again, and looked at again. It lists the toolpaths to write, because a
-   * fix can put a new toolpath in the place of the one that was asked for.
-   */
+  /** {@link reviewAll} for a job that is one program. */
   private async review(
     posted: string,
     ops: CAMOperation[],
     name: string,
   ): Promise<{ gcode: string } | { again: CAMOperation[] } | null> {
-    const isRotary = this.doc.isRotary;
+    const checked = await this.reviewAll(
+      [{ posted, name, ops, ref: this.postRefs.get(posted), drawing: { doc: this.doc, ops } }],
+      ops,
+    );
+    return checked && "gcodes" in checked ? { gcode: checked.gcodes[0] } : checked;
+  }
+
+  /**
+   * The confirm-before-you-cut window: what the check found in each program, what
+   * to set up at the machine for it, and the button that saves them all. Every
+   * program that is saved to a file passes through it.
+   *
+   * Resolves with the programs as they go out, null when the person stopped, or
+   * `again` when they changed the controller or took a fix: the job then has to be
+   * written again, and looked at again. It lists the toolpaths to write, because a
+   * fix can put a new toolpath in the place of the one that was asked for.
+   */
+  private async reviewAll(
+    programs: readonly OutgoingProgram[],
+    asked: readonly CAMOperation[],
+    job: ExportJob = {},
+  ): Promise<{ gcodes: string[] } | { again: CAMOperation[] } | null> {
     const before = new Set(this.doc.operations.map((op) => op.id));
-    // The drawing check reads the program before the thumbnail is added to it.
-    const drawingCheck = this.drawingCheckFor(posted, isRotary, ops);
-    const gcode = await this.thumbnailed(posted);
-    // The export preview is the confirm-before-you-cut screen: a backplot, the
-    // run-time estimate, the job summary, and the pre-flight findings in one place,
-    // with Export / Cancel. It replaces the plain pre-flight confirm on this path.
-    const foot = stockFootprint(this.doc);
-    // Rounded (not the raw values): a rotary job's wrapped dimension is
-    // Math.PI * diameter, an irrational number that otherwise printed its full
-    // float precision straight into the confirm-before-you-cut screen.
-    const fw = formatLength(foot.width, "mm");
-    const fh = formatLength(foot.height, "mm");
-    // A sheet for a laser, a frame of cloth for a tufting gun: neither has a
-    // thickness the program depends on.
-    const stockLabel =
-      this.doc.isLaser || this.doc.isTufting
-        ? `${fw} × ${fh}mm`
-        : `${fw} × ${fh} × ${formatLength(this.doc.stockThickness, "mm")}mm`;
-    const lintCtx = buildLintContext(this.doc, {
-      bed: getBed(),
-      clampCeiling: getClampCeiling(),
-      toolChangerAssumed: isToolChangerAssumed(),
-      motion: estimateOptsFromPrefs(this.doc).motion,
-      tufting: getTuftMachine(),
-      postReference: this.postRefs.get(gcode),
-    });
-    const findings = lintGCode(gcode, lintCtx);
-    // A tufting program is drawn as the machine runs it, which for a rug tufted
-    // from its back is mirrored — lettering in the preview reads backwards, and
-    // without a word about it that looks like a bug.
-    const tufting = this.doc.isTufting;
-    const mirrored = tufting && sanitizeTuftMachine(getTuftMachine()).mirror;
     // The controller line. Picking another one closes the preview; the job is then
     // written again from the top, for the new controller, and previewed again.
     const head = controllerHead(this.doc);
@@ -520,14 +521,107 @@ export class CamExportService {
     // the preview, and the job is written again and previewed again, so the next
     // screen shows the fixed toolpath and whatever is still wrong.
     const fixing = { fix: null as LintFix | null };
-    const proceed = await openExportPreview({
+    const gcodes: string[] = [];
+    const previews: ExportPreviewOptions[] = [];
+    for (const program of programs) {
+      const gcode = await this.thumbnailed(program.posted);
+      gcodes.push(gcode);
+      previews.push({
+        ...this.previewOf(program, gcode, programs.length > 1),
+        // Same canvas highlight the per-op path gives its findings (see preflight).
+        highlight: (ids) => {
+          this.shown.toolpathHighlightIds = ids ? new Set(ids) : null;
+          this.shown.emitViewChange();
+        },
+        // A sheet is a copy: a fix would change the copy, not the drawing.
+        ...(this.ctx.copyOf || program.doc
+          ? {}
+          : {
+              onFix: (f: LintFinding) => {
+                fixing.fix = f.fix ?? null;
+              },
+            }),
+        ...(head
+          ? {
+              controller: {
+                options:
+                  head === "mill"
+                    ? millControllers((name) => t("machineSetup.pluginPost", { name })).map(
+                        (c): [string, string] => [c.id, c.label],
+                      )
+                    : laserPostOptions(),
+                value: getPostFor(head),
+                onChange: (id: string) => {
+                  setPostFor(head, id);
+                  switched.to = id;
+                },
+              },
+            }
+          : {}),
+      });
+    }
+    const proceed = await openExportPreviews(previews, job);
+    if (switched.to !== null) {
+      track("controller_changed", { where: "export_preview", head: head ?? "", to: switched.to });
+      return { again: [...asked] };
+    }
+    if (fixing.fix) {
+      if (!applyLintFix(this.doc, fixing.fix, "preview", this.ctx.pushHistory)) return null;
+      const ids = new Set(asked.map((op) => op.id));
+      return { again: this.doc.operations.filter((op) => ids.has(op.id) || !before.has(op.id)) };
+    }
+    return proceed ? { gcodes } : null;
+  }
+
+  /** What the export window says about one program: the parts that are only about it. */
+  private previewOf(program: OutgoingProgram, gcode: string, several: boolean): ExportPreviewOptions {
+    const { ops, part } = program;
+    const doc = program.doc ?? this.doc;
+    const isRotary = doc.isRotary;
+    // The drawing check reads the program before the thumbnail is added to it.
+    const drawingCheck = this.drawingCheckFor(program, several);
+    const foot = stockFootprint(doc);
+    // Rounded (not the raw values): a rotary job's wrapped dimension is
+    // Math.PI * diameter, an irrational number that otherwise printed its full
+    // float precision straight into the confirm-before-you-cut screen.
+    const fw = formatLength(foot.width, "mm");
+    const fh = formatLength(foot.height, "mm");
+    // A sheet for a laser, a frame of cloth for a tufting gun: neither has a
+    // thickness the program depends on.
+    const stockLabel =
+      doc.isLaser || doc.isTufting
+        ? `${fw} × ${fh}mm`
+        : `${fw} × ${fh} × ${formatLength(doc.stockThickness, "mm")}mm`;
+    const estimateOpts = estimateOptsFromPrefs(this.doc);
+    const lintCtx = buildLintContext(doc, {
+      bed: getBed(),
+      clampCeiling: getClampCeiling(),
+      toolChangerAssumed: isToolChangerAssumed(),
+      motion: estimateOptsFromPrefs(this.doc).motion,
+      tufting: getTuftMachine(),
+      postReference: program.ref,
+      ...(program.extraDepthBelowBottom ? { extraDepthBelowBottom: program.extraDepthBelowBottom } : {}),
+    });
+    // The facts are measured from the real underside, not from how far below it this
+    // program is allowed to go.
+    const board = { ...lintCtx, zBottom: lintCtx.zBottom + (program.extraDepthBelowBottom ?? 0) };
+    // A tufting program is drawn as the machine runs it, which for a rug tufted
+    // from its back is mirrored — lettering in the preview reads backwards, and
+    // without a word about it that looks like a bug.
+    const tufting = doc.isTufting;
+    const mirrored = tufting && sanitizeTuftMachine(getTuftMachine()).mirror;
+    // Nothing says where the clamps stand on a board that has been turned over, or
+    // on the plug's board, so none are drawn there.
+    const clamps = part?.kind === "side-b" || part?.kind === "plug" ? [] : (lintCtx.fixtures ?? []);
+    return {
       gcode,
-      filename: name,
+      filename: program.name,
+      ...(program.tab ? { tab: program.tab } : {}),
       opCount: ops.length,
       stockLabel,
       ...(tufting ? { summaryKey: "exportPreview.summaryTufting" } : {}),
       ...(mirrored ? { note: t("exportPreview.tuftMirroredNote") } : {}),
-      findings,
+      findings: lintGCode(gcode, lintCtx),
       drawingCheck,
       // A tufting gun is set up from its own settings, not from a board and bits.
       ...(tufting
@@ -538,9 +632,10 @@ export class CamExportService {
               // A post plugin's program is read through the GRBL program it was
               // written from; the pre-flight holds the two to each other.
               rows: setupRows(
-                this.doc,
+                doc,
                 ops,
-                this.doc.isLaser ? null : jobFacts(this.postRefs.get(gcode)?.grbl ?? gcode, lintCtx),
+                doc.isLaser ? null : jobFacts(program.ref?.grbl ?? gcode, board),
+                part,
               ),
               ...(isRotary
                 ? {}
@@ -550,72 +645,33 @@ export class CamExportService {
                         min: { x: lintCtx.bounds.xMin, y: lintCtx.bounds.yMin },
                         max: { x: lintCtx.bounds.xMax, y: lintCtx.bounds.yMax },
                       },
-                      clamps: (lintCtx.fixtures ?? []).map((f) => f.poly),
+                      clamps: clamps.map((f) => f.poly),
                     },
                   }),
             },
           }),
-      estimateOpts: estimateOptsFromPrefs(this.doc),
-      // Same canvas highlight the per-op path gives its findings (see preflight).
-      highlight: (ids) => {
-        this.shown.toolpathHighlightIds = ids ? new Set(ids) : null;
-        this.shown.emitViewChange();
-      },
-      ...(this.ctx.copyOf
-        ? {}
-        : {
-            onFix: (f: LintFinding) => {
-              fixing.fix = f.fix ?? null;
-            },
-          }),
-      ...(head
-        ? {
-            controller: {
-              options:
-                head === "mill"
-                  ? millControllers((name) => t("machineSetup.pluginPost", { name })).map(
-                      (c): [string, string] => [c.id, c.label],
-                    )
-                  : laserPostOptions(),
-              value: getPostFor(head),
-              onChange: (id: string) => {
-                setPostFor(head, id);
-                switched.to = id;
-              },
-            },
-          }
-        : {}),
-    });
-    if (switched.to !== null) {
-      track("controller_changed", { where: "export_preview", head: head ?? "", to: switched.to });
-      return { again: ops };
-    }
-    if (fixing.fix) {
-      if (!applyLintFix(this.doc, fixing.fix, "preview", this.ctx.pushHistory)) return null;
-      const asked = new Set(ops.map((op) => op.id));
-      return { again: this.doc.operations.filter((op) => asked.has(op.id) || !before.has(op.id)) };
-    }
-    return proceed ? { gcode } : null;
+      estimateOpts,
+    };
   }
 
   /**
    * Experimental (Machine Settings): run the drawing check on the program this
    * export is about to write. Laser and rotary jobs are not checked yet, and a
    * program too large to check in the browser is not checked either; both say so
-   * in the preview rather than passing silently.
+   * in the preview rather than passing silently. So does a program it has nothing to
+   * compare with (a sheet of a nest, a board of an inlay).
    */
   private drawingCheckFor(
-    gcode: string,
-    isRotary: boolean,
-    ops: CAMOperation[],
+    { posted: gcode, drawing }: OutgoingProgram,
+    several: boolean,
   ): DrawingCheckView | undefined {
     if (!getDrawingCheck()) return undefined;
-    if (this.doc.isLaser || isRotary || this.doc.isTufting)
+    if (!drawing || this.doc.isLaser || this.doc.isRotary || this.doc.isTufting)
       return { notRunText: t("exportPreview.drawingCheckNotForJob") };
     const maxChars = 4_000_000;
     if (gcode.length > maxChars) return { notRunText: t("exportPreview.drawingCheckTooLarge") };
-    const subset = ops.length < this.doc.operations.length;
-    const summary = summarize(checkProgram(this.doc, gcode, ops));
+    const subset = several || drawing.ops.length < this.doc.operations.length;
+    const summary = summarize(checkProgram(drawing.doc, gcode, drawing.ops));
     track("drawing_check", {
       judged: summary.judged,
       total: summary.total,
@@ -804,18 +860,20 @@ export class CamExportService {
   /**
    * A job on several sheets, one program per sheet, zipped when there is more than
    * one. Each is posted from its own narrowed document (see cam/nest/nestSheets.ts)
-   * and pre-flighted against its own blank. `scope` names a subset of the toolpaths.
-   * Returns how long they all run, or null when nothing was written.
+   * and checked against its own blank, and all are shown in one window. `scope` names
+   * a subset of the toolpaths; `asked` is set when it is written again, so nothing is
+   * asked twice. Returns how long they all run, or null when nothing was written.
    */
   private async generateSheets(
     ops: readonly CAMOperation[] = this.doc.operations,
     scope?: string,
+    asked = false,
   ): Promise<number | null> {
     if (this.sheetsRefused(ops)) return null;
-    if (!(await this.confirmMissingFonts([...ops]))) return null;
-    if (!(await this.confirmOffSheets(ops))) return null;
+    if (!asked && !(await this.confirmMissingFonts([...ops]))) return null;
+    if (!asked && !(await this.confirmOffSheets(ops))) return null;
     const of = sheetRects(this.doc).length;
-    const files: { name: string; data: string }[] = [];
+    const programs: OutgoingProgram[] = [];
     const project = this.projectName();
     const stamp = timeStamp();
     const prefix = scope ? `${scope}-` : "";
@@ -833,24 +891,30 @@ export class CamExportService {
       }
       const posted = await this.posted(gcode);
       if (posted === null) return null;
-      gcode = posted;
-      const est = estimateGCodeTime(gcode, estimateOptsFromPrefs(this.doc));
-      seconds += est.seconds;
-      if (!(await this.preflight(gcode, { est }, undefined, sheet))) return null;
-      files.push({
+      seconds += estimateGCodeTime(posted, estimateOptsFromPrefs(this.doc)).seconds;
+      programs.push({
+        posted,
+        ref: this.postRefs.get(posted),
         name: formatExportName({
           project,
           scope: `${prefix}${sheetScope(this.doc, k)}`,
           stamp,
           ext: this.programExt(),
         }),
-        data: await this.thumbnailed(gcode),
+        ops: sheet.operations,
+        doc: sheet,
+        tab: sheetName(this.doc, k + 1, of, sheet.stockThickness),
       });
     }
-    if (files.length === 0) {
+    if (programs.length === 0) {
       toast(t("export.addToolpathFirst"));
       return null;
     }
+    const zipName = formatExportName({ project, scope: `${prefix}sheets`, stamp, ext: "zip" });
+    const checked = await this.reviewAll(programs, ops, { zip: zipName });
+    if (checked === null) return null;
+    if ("again" in checked) return this.generateSheets(checked.again, scope, true);
+    const files = programs.map(({ name }, i) => ({ name, data: checked.gcodes[i] }));
     track("gcode_generated", {
       operation_count: ops.length,
       sheets: files.length,
@@ -861,7 +925,6 @@ export class CamExportService {
       const file = this.download(files[0].data, files[0].name);
       toast(t("export.exportedFile", { file }));
     } else {
-      const zipName = formatExportName({ project, scope: `${prefix}sheets`, stamp, ext: "zip" });
       const bytes = zipStore(files.map((f) => ({ ...f, data: fitLineLength(f.data) })));
       const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/zip" }));
       const a = document.createElement("a");
@@ -920,38 +983,53 @@ export class CamExportService {
       this.gcodeOpts(),
       ops,
     );
-    if (warnings.length > 0) {
-      const proceed = await confirmDialog({
-        title: t("export.flipTitle"),
-        message: `${this.warningLines(warnings)}\n\n${t("export.question", { label: t("export.exportAnyway") })}`,
-        confirmLabel: t("export.exportAnyway"),
-        cancelLabel: t("export.reviewFirst"),
-      });
-      if (!proceed) return;
-    }
     const postedA = await this.posted(sideA);
     if (postedA === null) return;
+    const refA = this.postRefs.get(postedA);
     const postedB = await this.posted(sideB);
     if (postedB === null) return;
-    const gcodeA = await this.thumbnailed(postedA);
-    const gcodeB = await this.thumbnailed(postedB);
-    // Side A may bore the registration pins past the stock bottom by design —
-    // allow that depth rather than failing pre-flight on it.
-    if (
-      !(await this.preflight(
-        gcodeA,
-        hasPins ? { extraDepthBelowBottom: flip.pinDepth } : undefined,
-        this.flipSideAScope(ops),
-      ))
-    )
-      return;
-    if (!(await this.preflight(gcodeB, undefined, this.flipSideBScope(ops)))) return;
-    track("gcode_generated", { operation_count: ops.length, flip: true });
+    const refB = this.postRefs.get(postedB);
     const project = this.projectName();
     const stamp = timeStamp();
     const nameA = formatExportName({ project, scope: "sideA", stamp, ext: this.programExt() });
     const nameB = formatExportName({ project, scope: "sideB", stamp, ext: this.programExt() });
     const zipName = formatExportName({ project, scope: "two-sided", stamp, ext: "zip" });
+    const { top, bottom } = partitionOps(ops);
+    const pins = hasPins ? flip.pins.length : 0;
+    const checked = await this.reviewAll(
+      [
+        {
+          posted: postedA,
+          ref: refA,
+          name: nameA,
+          ops: top,
+          tab: t("setupSheet.tabSideA"),
+          part: { kind: "side-a", pins },
+          // Side A may bore the registration pins past the stock bottom by design —
+          // allow that depth rather than failing pre-flight on it.
+          ...(hasPins ? { extraDepthBelowBottom: flip.pinDepth } : {}),
+          drawing: this.flipSideAScope(ops),
+        },
+        {
+          posted: postedB,
+          ref: refB,
+          name: nameB,
+          ops: bottom,
+          tab: t("setupSheet.tabSideB"),
+          part: { kind: "side-b", axis: flip.axis, pins },
+          drawing: this.flipSideBScope(ops),
+        },
+      ],
+      ops,
+      { zip: zipName, cautions: warnings },
+    );
+    if (checked === null) return;
+    if ("again" in checked) {
+      await this.generateFlip(checked.again);
+      return;
+    }
+    const [gcodeA, gcodeB] = checked.gcodes;
+    track("gcode_generated", { operation_count: ops.length, flip: true });
     this.downloadPair(nameA, gcodeA, nameB, gcodeB, zipName, t("export.exportedFlip", { file: zipName }));
   }
 
@@ -961,31 +1039,73 @@ export class CamExportService {
   }
 
   /**
-   * Post `ops` (which must include an inlay) as its two boards, pre-flight each,
-   * and download the pair as a zip. `scope` names the zip and its two files.
+   * Post `ops` (which must include an inlay) as its two boards, show both in one
+   * window, and download the pair as a zip. `scope` names the zip and its two files.
    */
   private async exportInlayPrograms(ops: CAMOperation[], scope: string): Promise<void> {
     const boards = await generateInlayProgramsInWorker(this.doc, ops, this.gcodeOpts());
     const female = await this.posted(boards.female);
     if (female === null) return;
+    const refA = this.postRefs.get(female);
     const male = await this.posted(boards.male);
     if (male === null) return;
-    if (!(await this.preflight(female))) return;
-    if (!(await this.preflight(male))) return;
-    const a = await this.thumbnailed(female);
-    const b = await this.thumbnailed(male);
-    track("gcode_generated", { operation_count: ops.length, inlay: true });
+    const refB = this.postRefs.get(male);
     const project = this.projectName();
     const stamp = timeStamp();
     const zipName = formatExportName({ project, scope, stamp, ext: "zip" });
-    this.downloadPair(
-      formatExportName({ project, scope: `${scope}-female`, stamp, ext: this.programExt() }),
-      a,
-      formatExportName({ project, scope: `${scope}-male`, stamp, ext: this.programExt() }),
-      b,
-      zipName,
-      t("export.exportedInlay", { file: zipName }),
+    const nameA = formatExportName({ project, scope: `${scope}-female`, stamp, ext: this.programExt() });
+    const nameB = formatExportName({ project, scope: `${scope}-male`, stamp, ext: this.programExt() });
+    const checked = await this.reviewAll(
+      [
+        {
+          posted: female,
+          ref: refA,
+          name: nameA,
+          ops,
+          tab: t("setupSheet.tabPocket"),
+          part: { kind: "pocket" },
+        },
+        {
+          posted: male,
+          ref: refB,
+          name: nameB,
+          ops: ops.filter((op) => op.type === "inlay"),
+          tab: t("setupSheet.tabPlug"),
+          part: { kind: "plug", needs: this.plugNeeds(ops) },
+        },
+      ],
+      ops,
+      { zip: zipName },
     );
+    if (checked === null) return;
+    if ("again" in checked) {
+      await this.exportInlayPrograms(checked.again, scope);
+      return;
+    }
+    const [a, b] = checked.gcodes;
+    track("gcode_generated", { operation_count: ops.length, inlay: true });
+    this.downloadPair(nameA, a, nameB, b, zipName, t("export.exportedInlay", { file: zipName }));
+  }
+
+  /** The least board the plugs need, when that is more than the drawn stock. */
+  private plugNeeds(ops: readonly CAMOperation[]): MaleBoardMinimum | undefined {
+    const least = ops.flatMap((op) => {
+      const min = op.type === "inlay" ? minimumMaleBoardForOp(op, this.doc) : null;
+      return min ? [min] : [];
+    });
+    if (least.length === 0) return undefined;
+    // Each plug needs at least its own, so the board needs at least the most of each.
+    const needs = {
+      widthMM: Math.max(...least.map((m) => m.widthMM)),
+      heightMM: Math.max(...least.map((m) => m.heightMM)),
+      thicknessMM: Math.max(...least.map((m) => m.thicknessMM)),
+    };
+    const { width, height } = stockFootprint(this.doc);
+    const fits =
+      needs.widthMM <= width + 0.01 &&
+      needs.heightMM <= height + 0.01 &&
+      needs.thicknessMM <= this.doc.stockThickness + 0.01;
+    return fits ? undefined : needs;
   }
 
   /** Zip two programs and download the pair as one file. */

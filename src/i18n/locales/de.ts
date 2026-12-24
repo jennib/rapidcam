@@ -1057,6 +1057,24 @@ export const de: TranslationDictionary = {
     "fixStale": "Nichts geändert: Dieser Werkzeugweg wurde nach der Prüfung bearbeitet, daher passt die Korrektur nicht mehr."
   },
   "setupSheet": {
+    "printAll": "Einrichteblätter drucken",
+    "printAllTip": "Eine Seite pro Programm für die Maschine: Rohling, Nullpunkt, Fräser und was der Schnitt macht. Im Druckfenster lassen sie sich auch als PDF speichern.",
+    "part": "Dieses Programm",
+    "tabSideA": "Seite A (oben)",
+    "tabSideB": "Seite B (unten)",
+    "tabPocket": "Tasche (Platte A)",
+    "tabPlug": "Einsatz (Platte B)",
+    "sideA": "Seite A, die Oberseite, mit dem Rohling wie gezeichnet. Zuerst schneiden.",
+    "sideAPins": "Am Ende bohrt es {count} Stiftlöcher durch den Rohling. Bis dahin eingespannt lassen.",
+    "sideBLeftRight": "Seite B, die Unterseite. Den Rohling von links nach rechts wenden.",
+    "sideBFrontBack": "Seite B, die Unterseite. Den Rohling von vorne nach hinten wenden.",
+    "sideBPins": "Auf die Stifte setzen.",
+    "sideBNoPins": "Genau an dieselbe Stelle zurücklegen: Es gibt keine Stifte, die ihn ausrichten.",
+    "sideBZeroTop": "X- und Y-Null bleiben, wo sie sind. Z-Null neu setzen, auf der Fläche, die jetzt oben ist.",
+    "sideBZeroBed": "Der Nullpunkt bleibt, wo er ist, auch Z.",
+    "boardPocket": "Platte A: In diese wird die Tasche geschnitten.",
+    "boardPlug": "Platte B: der Einsatz, gespiegelt geschnitten, damit er beim Umdrehen in die Tasche passt. Einen zweiten Rohling auflegen.",
+    "boardPlugNeeds": "Der Einsatz braucht eine größere Platte als den gezeichneten Rohling: mindestens {w} × {h} × {t}.",
     "heading": "An der Maschine",
     "print": "Einrichteblatt drucken",
     "printTip": "Eine Seite für die Maschine: Rohling, Nullpunkt, Fräser und was der Schnitt macht. Im Druckfenster lässt sie sich auch als PDF speichern.",
@@ -1118,6 +1136,9 @@ export const de: TranslationDictionary = {
     "zeroTurn": "Die Drehstellung ist egal: {axis} auf 0 setzen, so wie der Zylinder steht."
   },
   "exportPreview": {
+    "programs": "{count} Programme, zusammen ~{time} → {file}",
+    "sharedCap": "Alle Programme: {errors}, {warnings}",
+    "programsLabel": "Die Programme des Auftrags",
     "summaryTufting": {
       "one": "{count} Werkzeugweg · Rahmen {stock} · Sticken {cut}, Verfahren {rapid}",
       "other": "{count} Werkzeugwege · Rahmen {stock} · Sticken {cut}, Verfahren {rapid}"

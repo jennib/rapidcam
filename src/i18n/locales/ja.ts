@@ -1030,6 +1030,24 @@ export const ja: TranslationDictionary = {
     "fixStale": "変更はありません。チェックの後でこのツールパスが編集されたため、この修正はもう適用できません。"
   },
   "setupSheet": {
+    "printAll": "段取りシートをまとめて印刷",
+    "printAllTip": "プログラムごとに 1 ページ、機械に持っていく用です。素材、原点、刃物、切削の内容が載っています。印刷画面から PDF として保存することもできます。",
+    "part": "このプログラム",
+    "tabSideA": "A 面（上）",
+    "tabSideB": "B 面（下）",
+    "tabPocket": "ポケット（板 A）",
+    "tabPlug": "栓（板 B）",
+    "sideA": "A 面（上の面）。素材は図面どおりの向きです。先に切削してください。",
+    "sideAPins": "最後に素材を貫通するピン穴を {count} 個あけます。それまで素材を固定したままにしてください。",
+    "sideBLeftRight": "B 面（下の面）。素材を左右に裏返してください。",
+    "sideBFrontBack": "B 面（下の面）。素材を前後に裏返してください。",
+    "sideBPins": "ピンの上に置いてください。",
+    "sideBNoPins": "まったく同じ位置に戻してください。位置を決めるピンはありません。",
+    "sideBZeroTop": "X と Y の原点はそのままにします。Z の原点は、今上になっている面で取り直してください。",
+    "sideBZeroBed": "原点は Z も含めてそのままにします。",
+    "boardPocket": "板 A：この板にポケットを彫ります。",
+    "boardPlug": "板 B：栓です。裏返してポケットにはまるよう、左右を反転して切削します。2 枚目の素材を載せてください。",
+    "boardPlugNeeds": "栓には図面の素材より大きい板が必要です。少なくとも {w} × {h} × {t}。",
     "heading": "機械での準備",
     "print": "段取りシートを印刷",
     "printTip": "機械に持っていく 1 ページです。素材、原点、刃物、切削の内容が載っています。印刷画面から PDF として保存することもできます。",
@@ -1091,6 +1109,9 @@ export const ja: TranslationDictionary = {
     "zeroTurn": "回転の向きは自由です。円柱をそのままにして {axis} を 0 に設定します。"
   },
   "exportPreview": {
+    "programs": "プログラム {count} 個、合計 ~{time} → {file}",
+    "sharedCap": "すべてのプログラム：{errors}、{warnings}",
+    "programsLabel": "このジョブのプログラム",
     "summaryTufting": {
       "other": "ツールパス {count} 件 · フレーム {stock} · 刺し {cut}、移動 {rapid}"
     },

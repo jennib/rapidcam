@@ -30,6 +30,8 @@ export type DrawingCheckView =
 export interface ExportPreviewOptions {
   /** The full posted program (optional if pre-computed segments are provided). */
   gcode?: string;
+  /** What its tab is called, when the job is several programs: "Sheet 2 of 3". */
+  tab?: string;
   /** Proposed download filename (shown, not editable). */
   filename: string;
   /** Number of toolpaths in the job. */
@@ -322,11 +324,6 @@ function setupBlock(rows: SetupRow[]): HTMLElement {
   return box;
 }
 
-/**
- * Show the export preview. Resolves true to export, false on Cancel / Escape /
- * backdrop-click. If any finding is an error, the primary button reads "Export
- * anyway" and is styled as destructive.
- */
 /** Millimetres for display: two decimals, no trailing zeros. */
 const mm = (n: number | undefined): string => (n === undefined ? "?" : String(Number(n.toFixed(2))));
 
@@ -528,23 +525,233 @@ function appendDrawingCheck(
   body.appendChild(box);
 }
 
-export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> {
+/** Pre-flight findings under a heading, each with its shapes to light and its one-click fix. */
+function findingsBox(
+  heading: string,
+  findings: readonly LintFinding[],
+  opts: Pick<ExportPreviewOptions, "highlight" | "onFix">,
+  close: () => void,
+): HTMLElement {
+  const box = document.createElement("div");
+  box.style.cssText =
+    "margin-top:12px;padding:8px 10px;border-radius:6px;border:1px solid var(--border,#2a2c33);" +
+    "background:rgba(0,0,0,0.15);display:flex;flex-direction:column;gap:5px;max-height:132px;overflow-y:auto;";
+  const cap = document.createElement("div");
+  cap.style.cssText =
+    "font-size:11px;text-transform:uppercase;letter-spacing:0.04em;opacity:0.6;";
+  cap.textContent = heading;
+  box.appendChild(cap);
+  for (const f of findings) {
+    // A finding that names shapes is a button: clicking it lights just those
+    // shapes, and it works from the keyboard. Other findings stay plain text.
+    const linked = !!opts.highlight && !!f.entityIds?.length;
+    const row = document.createElement(linked ? "button" : "div");
+    row.className = linked ? "export-finding export-finding--linked" : "export-finding";
+    row.style.cssText =
+      `font-size:12px;line-height:1.4;color:${f.severity === "error" ? "#ff6b6b" : "var(--warn)"};` +
+      (linked ? "background:none;border:0;padding:0;margin:0;text-align:left;cursor:pointer;font:inherit;" : "");
+    row.textContent = `${f.severity === "error" ? t("preflight.error") : t("preflight.warning")} · ${lintMessage(f)}`;
+    if (linked) {
+      (row as HTMLButtonElement).type = "button";
+      row.title = t("exportPreview.showShapesTip");
+      row.addEventListener("click", () => opts.highlight?.(new Set(f.entityIds)));
+    }
+    box.appendChild(row);
+    // Its own button, not part of the row: the row may itself be a button, and
+    // a button cannot hold another.
+    const fixLabel = opts.onFix ? lintFixLabel(f) : null;
+    if (fixLabel) {
+      const fixBtn = document.createElement("button");
+      fixBtn.type = "button";
+      fixBtn.className = "btn export-finding-fix";
+      fixBtn.style.cssText = "align-self:flex-start;font-size:12px;padding:2px 8px;";
+      fixBtn.textContent = fixLabel;
+      fixBtn.addEventListener("click", () => {
+        opts.onFix?.(f);
+        close();
+      });
+      box.appendChild(fixBtn);
+    }
+  }
+  return box;
+}
+
+/** The findings that are the same in every program: said once, about the whole job. */
+function sharedFindings(programs: readonly ExportPreviewOptions[]): LintFinding[] {
+  if (programs.length < 2) return [];
+  const [first, ...rest] = programs.map((p) => p.findings.map((f) => JSON.stringify(f)));
+  return programs[0].findings.filter((_, i) => rest.every((r) => r.includes(first[i])));
+}
+
+/** One program's part of the window: everything about it but the buttons. */
+interface Pane {
+  opts: ExportPreviewOptions;
+  el: HTMLElement;
+  errors: number;
+  warnings: number;
+  seconds: number;
+  /** The shapes its findings name, lit while it is the one on show. */
+  named: ReadonlySet<string>;
+  /** Draw the picture, the first time it is seen: it needs its width on screen. */
+  draw: () => void;
+}
+
+function programPane(opts: ExportPreviewOptions, close: () => void): Pane {
+  const errors = opts.findings.filter((f) => f.severity === "error").length;
+  const warnings = opts.findings.length - errors;
+  const est =
+    opts.estimatedSeconds !== undefined
+      ? {
+          seconds: opts.estimatedSeconds,
+          cutSeconds: opts.estimatedCutSeconds ?? opts.estimatedSeconds,
+          rapidSeconds: opts.estimatedRapidSeconds ?? 0,
+        }
+      : estimateGCodeTime(opts.gcode ?? "", opts.estimateOpts);
+
+  const body = document.createElement("div");
+  body.className = "export-pane";
+
+  // Backplot.
+  const canvas = document.createElement("canvas");
+  canvas.style.cssText =
+    "display:block;width:100%;border-radius:6px;border:1px solid var(--border,#2a2c33);";
+  body.appendChild(canvas);
+
+  // Legend + run time.
+  const meta = document.createElement("div");
+  meta.style.cssText =
+    "display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12px;gap:12px;flex-wrap:wrap;";
+  const legend = document.createElement("div");
+  legend.style.cssText = "display:flex;gap:14px;opacity:0.85;";
+  legend.innerHTML =
+    `<span style="color:${CUT_COLOR};">${t("exportPreview.cutLegend")}</span>` +
+    `<span style="color:${RAPID_COLOR};">${t("exportPreview.rapidLegend")}</span>`;
+  const runTime = document.createElement("div");
+  // inline-flex + an explicit svg size: an unsized inline <svg> renders at
+  // the 300×150 default. Same note as `.webgl-play-btn svg` in style.css.
+  runTime.style.cssText =
+    "font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:5px;";
+  setEstimateLabel(runTime, `~${formatDuration(est.seconds)}`);
+  // Say which kind of number this is: with the machine's speeds it is planned
+  // like a controller would; without them it assumes full speed throughout.
+  // Pre-computed seconds (a laser / binary post) bring no motion, so they get
+  // the plain wording too.
+  const planned = opts.estimatedSeconds === undefined && !!opts.estimateOpts?.motion;
+  runTime.title = t(planned ? "exportPreview.estimateTipMotion" : "exportPreview.estimateTip", {
+    cut: formatDuration(est.cutSeconds),
+    rapid: formatDuration(est.rapidSeconds),
+  });
+  meta.append(legend, runTime);
+  body.appendChild(meta);
+
+  // Summary line.
+  const summary = document.createElement("div");
+  summary.style.cssText = "margin-top:8px;font-size:12px;opacity:0.8;line-height:1.6;";
+  summary.textContent = tPlural(opts.summaryKey ?? "exportPreview.summary", opts.opCount, {
+    stock: opts.stockLabel,
+    cut: formatDuration(est.cutSeconds),
+    rapid: formatDuration(est.rapidSeconds),
+  });
+  body.appendChild(summary);
+  if (opts.note) {
+    const note = document.createElement("div");
+    note.className = "export-preview-note";
+    note.style.cssText = "margin-top:2px;font-size:12px;opacity:0.8;";
+    note.textContent = opts.note;
+    body.appendChild(note);
+  }
+  const fileRow = document.createElement("div");
+  fileRow.style.cssText = "margin-top:2px;font-size:12px;opacity:0.6;";
+  fileRow.textContent = `→ ${opts.filename}`;
+  body.appendChild(fileRow);
+
+  // Pre-flight findings.
+  if (opts.findings.length > 0) {
+    const cap = t("exportPreview.preflightCap", {
+      errors: tPlural("exportPreview.preflightErrors", errors),
+      warnings: tPlural("exportPreview.preflightWarnings", warnings),
+    });
+    body.appendChild(findingsBox(cap, opts.findings, opts, close));
+  }
+
+  if (opts.setup) body.appendChild(setupBlock(opts.setup.rows));
+
+  // Drawing check (experimental): its own block, under the pre-flight findings.
+  if (opts.drawingCheck) appendDrawingCheck(body, opts.drawingCheck, opts.highlight);
+
+  let drawn = false;
+  const draw = (): void => {
+    if (drawn) return;
+    drawn = true;
+    const cssW = canvas.clientWidth || 490;
+    const cssH = Math.round(cssW * 0.5);
+    if (opts.segments) {
+      drawToolpathSegments(canvas, opts.segments, opts.bounds ?? null, cssW, cssH, opts.setup?.scene);
+    } else if (opts.gcode) {
+      drawBackplot(canvas, opts.gcode, cssW, cssH, opts.setup?.scene);
+    }
+  };
+  const named = new Set(opts.findings.flatMap((f) => f.entityIds ?? []));
+  return { opts, el: body, errors, warnings, seconds: est.seconds, named, draw };
+}
+
+/** A tab's label: the program's name, and how much the check found in it. */
+function tabLabel(p: Pane): string {
+  const found =
+    p.errors > 0
+      ? tPlural("exportPreview.preflightErrors", p.errors)
+      : p.warnings > 0
+        ? tPlural("exportPreview.preflightWarnings", p.warnings)
+        : "";
+  return [p.opts.tab ?? p.opts.filename, found].filter(Boolean).join(" \u00b7 ");
+}
+
+/** What holds for the whole job, when it is several programs. */
+export interface ExportJob {
+  /** The file the programs are saved in together. */
+  zip?: string;
+  /** Said above the programs, and on every printed page. */
+  cautions?: string[];
+}
+
+/**
+ * Show the export preview. Resolves true to export, false on Cancel / Escape /
+ * backdrop-click. If any finding is an error, the primary button reads "Export
+ * anyway" and is styled as destructive.
+ */
+export const openExportPreview = (opts: ExportPreviewOptions): Promise<boolean> =>
+  openExportPreviews([opts]);
+
+/**
+ * The same for a job of several programs (sheets, two sides, the two boards of an
+ * inlay): one window with a tab for each, and one Export for all of them. It opens
+ * on the first program with an error, and every tab says what the check found in it.
+ * The controller is the job's, so the first program names it.
+ */
+export function openExportPreviews(
+  programs: ExportPreviewOptions[],
+  job: ExportJob = {},
+): Promise<boolean> {
   return new Promise((resolve) => {
-    const errors = opts.findings.filter((f) => f.severity === "error").length;
-    const warnings = opts.findings.length - errors;
-    const est =
-      opts.estimatedSeconds !== undefined
-        ? {
-            seconds: opts.estimatedSeconds,
-            cutSeconds: opts.estimatedCutSeconds ?? opts.estimatedSeconds,
-            rapidSeconds: opts.estimatedRapidSeconds ?? 0,
-          }
-        : estimateGCodeTime(opts.gcode ?? "", opts.estimateOpts);
+    const [first] = programs;
+    const controller = first.controller;
+    const close = (): void => finish(false);
+    // What is the same in every program is about the job, not about any one of them.
+    const shared = sharedFindings(programs);
+    const said = new Set(shared.map((f) => JSON.stringify(f)));
+    const own = (f: LintFinding): boolean => !said.has(JSON.stringify(f));
+    const panes = programs.map((opts) =>
+      programPane({ ...opts, findings: opts.findings.filter(own) }, close),
+    );
+    const sharedErrors = shared.filter((f) => f.severity === "error").length;
+    const sharedNamed = shared.flatMap((f) => f.entityIds ?? []);
+    const errors = panes.reduce((n, p) => n + p.errors, sharedErrors);
+    const named = (p: Pane): ReadonlySet<string> => new Set([...sharedNamed, ...p.named]);
+    const cautions = job.cautions ?? [];
 
     // Shapes the findings name, lit while the dialog is open. Peek mode (no dimming,
     // pointer events pass through the backdrop) only when there is something to light.
-    const named = new Set(opts.findings.flatMap((f) => f.entityIds ?? []));
-    const lights = !!opts.highlight && named.size > 0;
+    const lights = !!first.highlight && panes.some((p) => named(p).size > 0);
 
     const backdrop = document.createElement("div");
     backdrop.className = lights ? "tp-backdrop tp-backdrop--peek" : "tp-backdrop";
@@ -560,7 +767,7 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
     hdr.className = "tp-dialog-header";
     const h = document.createElement("h3");
     h.textContent = t("exportPreview.title");
-    if (opts.isExperimental) {
+    if (first.isExperimental) {
       const badge = document.createElement("span");
       badge.textContent = t("common.experimental");
       badge.style.cssText =
@@ -574,7 +781,7 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
     body.className = "tp-dialog-body";
     dialog.appendChild(body);
 
-    if (opts.isExperimental) {
+    if (first.isExperimental) {
       const expNotice = document.createElement("div");
       expNotice.style.cssText =
         "margin-bottom:12px;padding:8px 10px;border-radius:6px;border:1px solid rgba(245,158,11,0.4);" +
@@ -583,117 +790,89 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
       body.appendChild(expNotice);
     }
 
-    // Backplot.
-    const canvas = document.createElement("canvas");
-    canvas.style.cssText =
-      "display:block;width:100%;border-radius:6px;border:1px solid var(--border,#2a2c33);";
-    body.appendChild(canvas);
-
-    // Legend + run time.
-    const meta = document.createElement("div");
-    meta.style.cssText =
-      "display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12px;gap:12px;flex-wrap:wrap;";
-    const legend = document.createElement("div");
-    legend.style.cssText = "display:flex;gap:14px;opacity:0.85;";
-    legend.innerHTML =
-      `<span style="color:${CUT_COLOR};">${t("exportPreview.cutLegend")}</span>` +
-      `<span style="color:${RAPID_COLOR};">${t("exportPreview.rapidLegend")}</span>`;
-    const runTime = document.createElement("div");
-    // inline-flex + an explicit svg size: an unsized inline <svg> renders at
-    // the 300×150 default. Same note as `.webgl-play-btn svg` in style.css.
-    runTime.style.cssText =
-      "font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:5px;";
-    setEstimateLabel(runTime, `~${formatDuration(est.seconds)}`);
-    // Say which kind of number this is: with the machine's speeds it is planned
-    // like a controller would; without them it assumes full speed throughout.
-    // Pre-computed seconds (a laser / binary post) bring no motion, so they get
-    // the plain wording too.
-    const planned = opts.estimatedSeconds === undefined && !!opts.estimateOpts?.motion;
-    runTime.title = t(planned ? "exportPreview.estimateTipMotion" : "exportPreview.estimateTip", {
-      cut: formatDuration(est.cutSeconds),
-      rapid: formatDuration(est.rapidSeconds),
-    });
-    meta.append(legend, runTime);
-    body.appendChild(meta);
-
-    // Summary line.
-    const summary = document.createElement("div");
-    summary.style.cssText = "margin-top:8px;font-size:12px;opacity:0.8;line-height:1.6;";
-    summary.textContent = tPlural(opts.summaryKey ?? "exportPreview.summary", opts.opCount, {
-      stock: opts.stockLabel,
-      cut: formatDuration(est.cutSeconds),
-      rapid: formatDuration(est.rapidSeconds),
-    });
-    body.appendChild(summary);
-    if (opts.note) {
-      const note = document.createElement("div");
-      note.className = "export-preview-note";
-      note.style.cssText = "margin-top:2px;font-size:12px;opacity:0.8;";
-      note.textContent = opts.note;
-      body.appendChild(note);
-    }
-    const fileRow = document.createElement("div");
-    fileRow.style.cssText = "margin-top:2px;font-size:12px;opacity:0.6;";
-    fileRow.textContent = `→ ${opts.filename}`;
-    body.appendChild(fileRow);
-
-    // Pre-flight findings.
-    if (opts.findings.length > 0) {
+    if (cautions.length > 0) {
       const box = document.createElement("div");
-      box.style.cssText =
-        "margin-top:12px;padding:8px 10px;border-radius:6px;border:1px solid var(--border,#2a2c33);" +
-        "background:rgba(0,0,0,0.15);display:flex;flex-direction:column;gap:5px;max-height:132px;overflow-y:auto;";
-      const cap = document.createElement("div");
-      cap.style.cssText =
-        "font-size:11px;text-transform:uppercase;letter-spacing:0.04em;opacity:0.6;";
-      cap.textContent = t("exportPreview.preflightCap", {
-        errors: tPlural("exportPreview.preflightErrors", errors),
-        warnings: tPlural("exportPreview.preflightWarnings", warnings),
-      });
-      box.appendChild(cap);
-      for (const f of opts.findings) {
-        // A finding that names shapes is a button: clicking it lights just those
-        // shapes, and it works from the keyboard. Other findings stay plain text.
-        const linked = !!opts.highlight && !!f.entityIds?.length;
-        const row = document.createElement(linked ? "button" : "div");
-        row.className = linked ? "export-finding export-finding--linked" : "export-finding";
-        row.style.cssText =
-          `font-size:12px;line-height:1.4;color:${f.severity === "error" ? "#ff6b6b" : "var(--warn)"};` +
-          (linked ? "background:none;border:0;padding:0;margin:0;text-align:left;cursor:pointer;font:inherit;" : "");
-        row.textContent = `${f.severity === "error" ? t("preflight.error") : t("preflight.warning")} · ${lintMessage(f)}`;
-        if (linked) {
-          (row as HTMLButtonElement).type = "button";
-          row.title = t("exportPreview.showShapesTip");
-          row.addEventListener("click", () => opts.highlight?.(new Set(f.entityIds)));
-        }
-        box.appendChild(row);
-        // Its own button, not part of the row: the row may itself be a button, and
-        // a button cannot hold another.
-        const fixLabel = opts.onFix ? lintFixLabel(f) : null;
-        if (fixLabel) {
-          const fixBtn = document.createElement("button");
-          fixBtn.type = "button";
-          fixBtn.className = "btn export-finding-fix";
-          fixBtn.style.cssText = "align-self:flex-start;font-size:12px;padding:2px 8px;";
-          fixBtn.textContent = fixLabel;
-          fixBtn.addEventListener("click", () => {
-            opts.onFix?.(f);
-            finish(false);
-          });
-          box.appendChild(fixBtn);
-        }
+      box.className = "export-cautions";
+      for (const text of cautions) {
+        const p = document.createElement("p");
+        p.textContent = text;
+        box.appendChild(p);
       }
       body.appendChild(box);
     }
 
-    if (opts.setup) body.appendChild(setupBlock(opts.setup.rows));
+    if (shared.length > 0) {
+      const cap = t("exportPreview.sharedCap", {
+        errors: tPlural("exportPreview.preflightErrors", sharedErrors),
+        warnings: tPlural("exportPreview.preflightWarnings", shared.length - sharedErrors),
+      });
+      const box = findingsBox(cap, shared, first, close);
+      box.classList.add("export-shared");
+      body.appendChild(box);
+    }
+
+    const tabs: HTMLButtonElement[] = [];
+    const show = (pane: Pane, focus = false): void => {
+      panes.forEach((p, i) => {
+        const on = p === pane;
+        p.el.classList.toggle("export-pane--off", !on);
+        if (!tabs[i]) return;
+        tabs[i].setAttribute("aria-selected", String(on));
+        tabs[i].tabIndex = on ? 0 : -1;
+        if (on && focus) tabs[i].focus();
+      });
+      pane.draw();
+      if (lights) first.highlight?.(named(pane).size > 0 ? named(pane) : null);
+    };
+
+    if (panes.length > 1) {
+      const total = document.createElement("div");
+      total.className = "export-total";
+      total.textContent = t("exportPreview.programs", {
+        count: String(panes.length),
+        time: formatDuration(panes.reduce((n, p) => n + p.seconds, 0)),
+        file: job.zip ?? "",
+      });
+      const bar = document.createElement("div");
+      bar.className = "export-tabs";
+      bar.setAttribute("role", "tablist");
+      bar.setAttribute("aria-label", t("exportPreview.programsLabel"));
+      panes.forEach((pane, i) => {
+        const tab = document.createElement("button");
+        tab.type = "button";
+        tab.className = "export-tab";
+        if (pane.errors > 0) tab.classList.add("export-tab--error");
+        else if (pane.warnings > 0) tab.classList.add("export-tab--warn");
+        tab.id = `export-tab-${i}`;
+        tab.setAttribute("role", "tab");
+        tab.textContent = tabLabel(pane);
+        tab.addEventListener("click", () => show(pane));
+        tab.addEventListener("keydown", (e) => {
+          const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+          if (step === 0) return;
+          e.preventDefault();
+          show(panes[(i + step + panes.length) % panes.length], true);
+        });
+        pane.el.setAttribute("role", "tabpanel");
+        pane.el.setAttribute("aria-labelledby", tab.id);
+        tabs.push(tab);
+        bar.appendChild(tab);
+      });
+      body.append(total, bar);
+    }
+    // All in one grid cell, so the window keeps the size of the longest one and the
+    // tabs do not move away from under the pointer.
+    const stack = document.createElement("div");
+    stack.className = "export-panes";
+    stack.append(...panes.map((p) => p.el));
+    body.appendChild(stack);
 
     // The controller. Every CAM app names it where the program is saved (Vectric's
     // Save Toolpath form, Fusion's Post Process dialog); a silent default here is how
     // a GRBL machine came to be sent LinuxCNC's G5 splines.
     let controllerSelect: HTMLSelectElement | null = null;
-    if (opts.controller) {
-      const c = opts.controller;
+    if (controller) {
+      const c = controller;
       const row = document.createElement("div");
       row.className = "export-controller-row";
       row.title = t("machineSetup.exportControllerTip");
@@ -715,9 +894,6 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
       controllerSelect = sel;
     }
 
-    // Drawing check (experimental): its own block, under the pre-flight findings.
-    if (opts.drawingCheck) appendDrawingCheck(body, opts.drawingCheck, opts.highlight);
-
     // Footer.
     const ftr = document.createElement("div");
     ftr.className = "tp-dialog-footer";
@@ -727,26 +903,31 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
     const okBtn = document.createElement("button");
     okBtn.className = errors > 0 ? "btn tp-danger-btn" : "btn tp-apply-btn";
     okBtn.textContent = errors > 0 ? t("preflight.exportAnyway") : t("common.export");
-    const setup = opts.setup;
-    if (setup) {
+    const printable = panes.flatMap(({ opts, seconds }) =>
+      opts.setup ? [{ opts, seconds, setup: opts.setup }] : [],
+    );
+    if (printable.length > 0) {
+      const several = printable.length > 1;
       const printBtn = document.createElement("button");
       printBtn.className = "btn export-setup-print";
-      printBtn.textContent = t("setupSheet.print");
-      printBtn.title = t("setupSheet.printTip");
+      printBtn.textContent = t(several ? "setupSheet.printAll" : "setupSheet.print");
+      printBtn.title = t(several ? "setupSheet.printAllTip" : "setupSheet.printTip");
       printBtn.addEventListener("click", () => {
-        const c = opts.controller;
-        printSetupSheet({
-          project: setup.project,
-          filename: opts.filename,
-          controller: c?.options.find(([id]) => id === c.value)?.[1],
-          time: `~${formatDuration(est.seconds)}`,
-          rows: setup.rows,
-          picture: paperPicture(opts),
-          findings: opts.findings.map((f) => ({
-            text: lintMessage(f),
-            error: f.severity === "error",
+        printSetupSheet(
+          ...printable.map(({ opts, seconds, setup }) => ({
+            project: setup.project,
+            part: opts.tab,
+            filename: opts.filename,
+            controller: controller?.options.find(([id]) => id === controller.value)?.[1],
+            time: `~${formatDuration(seconds)}`,
+            rows: setup.rows,
+            picture: paperPicture(opts),
+            findings: [
+              ...cautions.map((text) => ({ text, error: false })),
+              ...[...shared, ...opts.findings].map((f) => ({ text: lintMessage(f), error: f.severity === "error" })),
+            ],
           })),
-        });
+        );
       });
       ftr.appendChild(printBtn);
     }
@@ -754,14 +935,14 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
     dialog.appendChild(ftr);
 
     let settled = false;
-    const finish = (result: boolean): void => {
+    function finish(result: boolean): void {
       if (settled) return;
       settled = true;
       dispose();
       backdrop.remove();
-      if (lights) opts.highlight?.(null);
+      if (lights) first.highlight?.(null);
       resolve(result);
-    };
+    }
     const dispose = registerModal(backdrop, () => finish(false));
 
     backdrop.addEventListener("click", (e) => {
@@ -771,22 +952,19 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
     okBtn.addEventListener("click", () => finish(true));
     controllerSelect?.addEventListener("change", () => {
       const id = controllerSelect?.value;
-      if (!id || !opts.controller) return;
-      opts.controller.onChange(id);
+      if (!id || !controller) return;
+      controller.onChange(id);
       finish(false);
     });
 
     document.body.appendChild(backdrop);
-    if (lights) opts.highlight?.(named);
+    const start = panes.find((p) => p.errors > 0) ?? panes[0];
+    for (const p of panes) p.el.classList.toggle("export-pane--off", p !== start);
+    if (lights && named(start).size > 0) first.highlight?.(named(start));
     // Draw after layout so the canvas has its final CSS width.
     requestAnimationFrame(() => {
-      const cssW = canvas.clientWidth || 490;
-      const cssH = Math.round(cssW * 0.5);
-      if (opts.segments) {
-        drawToolpathSegments(canvas, opts.segments, opts.bounds ?? null, cssW, cssH, opts.setup?.scene);
-      } else if (opts.gcode) {
-        drawBackplot(canvas, opts.gcode, cssW, cssH, opts.setup?.scene);
-      }
+      if (settled) return;
+      show(start);
       okBtn.focus();
     });
   });

@@ -1,6 +1,6 @@
 /**
- * The printed setup sheet: one page to take to the machine, whichever sender (or
- * USB stick) the program goes there with. It holds the same rows as the export
+ * The printed setup sheet: a page per program to take to the machine, whichever sender
+ * (or USB stick) the program goes there with. It holds the same rows as the export
  * window (ui/setupRows.ts), the picture with the board and zero marked, and what
  * the export check found.
  *
@@ -14,6 +14,8 @@ import type { SetupRow } from "./setupRows";
 export interface SetupSheet {
   /** The project's name, as the heading. */
   project: string;
+  /** Which of the job's programs this is, when it is several: "Sheet 2 of 3". */
+  part?: string;
   filename: string;
   controller?: string;
   time: string;
@@ -40,10 +42,11 @@ const CSS = `
   p { margin: 0 0 2pt; }
   .warn { font-weight: 700; }
   .notes { height: 18mm; }
+  section + section { break-before: page; }
 `;
 
-/** The sheet as a whole HTML page. Everything that came from the user is escaped. */
-export function setupSheetHtml(s: SetupSheet): string {
+/** One program's page. */
+function page(s: SetupSheet): string {
   const row = (label: string, lines: SetupRow["lines"], cls = "") =>
     `<tr><th scope="row">${esc(label)}</th><td${cls ? ` class="${cls}"` : ""}>` +
     lines.map((l) => `<p${l.warn ? ' class="warn"' : ""}>${esc(l.text)}</p>`).join("") +
@@ -56,9 +59,7 @@ export function setupSheetHtml(s: SetupSheet): string {
         }))
       : [{ text: t("setupSheet.noChecks") }];
   return (
-    `<!doctype html><html lang="${esc(getResolvedLocale())}"><head><meta charset="utf-8">` +
-    `<title>${esc(`${s.project} - ${t("setupSheet.sheetTitle")}`)}</title><style>${CSS}</style></head><body>` +
-    `<h1>${esc(s.project)}</h1>` +
+    `<section><h1>${esc(s.part ? `${s.project}: ${s.part}` : s.project)}</h1>` +
     `<p class="sub">${esc(t("setupSheet.sheetTitle"))} · ${esc(new Date().toLocaleString(getResolvedLocale()))}</p>` +
     (s.picture ? `<img alt="" src="${esc(s.picture)}">` : "") +
     "<table>" +
@@ -68,19 +69,32 @@ export function setupSheetHtml(s: SetupSheet): string {
     row(t("setupSheet.time"), [{ text: s.time }]) +
     row(t("setupSheet.checks"), checks) +
     row(t("setupSheet.notes"), [], "notes") +
-    "</table></body></html>"
+    "</table></section>"
   );
 }
 
-/** Open the browser's print window on the sheet. */
-export function printSetupSheet(s: SetupSheet): void {
+/**
+ * The sheets as a whole HTML document, a page for each program. Everything that came
+ * from the user is escaped.
+ */
+export function setupSheetHtml(...sheets: SetupSheet[]): string {
+  const title = `${sheets[0]?.project ?? ""} - ${t("setupSheet.sheetTitle")}`;
+  return (
+    `<!doctype html><html lang="${esc(getResolvedLocale())}"><head><meta charset="utf-8">` +
+    `<title>${esc(title)}</title><style>${CSS}</style></head><body>` +
+    `${sheets.map(page).join("")}</body></html>`
+  );
+}
+
+/** Open the browser's print window on the sheets, a page for each program. */
+export function printSetupSheet(...sheets: SetupSheet[]): void {
   const frame = document.createElement("iframe");
   frame.className = "setup-sheet-frame";
   // Off the screen, not `display:none`: Firefox prints an undisplayed frame blank.
   frame.style.cssText = "position:fixed;left:-10000px;top:0;width:800px;height:1100px;border:0;";
   frame.setAttribute("aria-hidden", "true");
   frame.tabIndex = -1;
-  frame.srcdoc = setupSheetHtml(s);
+  frame.srcdoc = setupSheetHtml(...sheets);
   frame.addEventListener("load", () => {
     const win = frame.contentWindow;
     if (!win) {

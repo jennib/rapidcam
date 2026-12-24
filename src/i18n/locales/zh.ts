@@ -1028,6 +1028,24 @@ export const zh: TranslationDictionary = {
     "fixStale": "未做更改：检查之后此刀路已被编辑，因此该修复不再适用。"
   },
   "setupSheet": {
+    "printAll": "打印全部装夹单",
+    "printAllTip": "每个程序一页，带到机器旁：毛坯、零点、刀具以及切削内容。也可以在打印窗口中保存为 PDF。",
+    "part": "本程序",
+    "tabSideA": "A 面（顶面）",
+    "tabSideB": "B 面（底面）",
+    "tabPocket": "母模（A 板）",
+    "tabPlug": "公模（B 板）",
+    "sideA": "A 面，即顶面，毛坯按图纸方向放置。先加工这一面。",
+    "sideAPins": "程序最后会钻 {count} 个贯穿毛坯的定位销孔。在此之前请勿松开毛坯。",
+    "sideBLeftRight": "B 面，即底面。将毛坯左右翻转。",
+    "sideBFrontBack": "B 面，即底面。将毛坯前后翻转。",
+    "sideBPins": "放到定位销上。",
+    "sideBNoPins": "准确放回原来的位置：没有定位销来对齐。",
+    "sideBZeroTop": "X 和 Y 零点保持不变。在现在朝上的一面重新设置 Z 零点。",
+    "sideBZeroBed": "零点保持不变，Z 也一样。",
+    "boardPocket": "A 板：在这块板上切出母模。",
+    "boardPlug": "B 板：公模，镜像加工，翻转后正好嵌入母模。请装上第二块毛坯。",
+    "boardPlugNeeds": "公模需要比图纸中的毛坯更大的板：至少 {w} × {h} × {t}。",
     "heading": "在机器上",
     "print": "打印装夹单",
     "printTip": "带到机器旁的一页纸：毛坯、零点、刀具以及切削内容。也可以在打印窗口中保存为 PDF。",
@@ -1089,6 +1107,9 @@ export const zh: TranslationDictionary = {
     "zeroTurn": "起始角度不限：圆柱保持原位，将 {axis} 设为 0。"
   },
   "exportPreview": {
+    "programs": "{count} 个程序，共 ~{time} → {file}",
+    "sharedCap": "所有程序：{errors}，{warnings}",
+    "programsLabel": "本作业的程序",
     "summaryTufting": {
       "other": "{count} 条刀路 · 绷框 {stock} · 缝制 {cut}，移动 {rapid}"
     },

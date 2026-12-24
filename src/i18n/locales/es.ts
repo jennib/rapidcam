@@ -1059,6 +1059,24 @@ export const es: TranslationDictionary = {
     "fixStale": "No se cambió nada: esa trayectoria se editó después de la comprobación, así que la corrección ya no se aplica."
   },
   "setupSheet": {
+    "printAll": "Imprimir hojas de preparación",
+    "printAllTip": "Una página por programa para llevar a la máquina: material, cero, fresas y qué hace el corte. La ventana de impresión también puede guardarlas como PDF.",
+    "part": "Este programa",
+    "tabSideA": "Cara A (superior)",
+    "tabSideB": "Cara B (inferior)",
+    "tabPocket": "Vaciado (tabla A)",
+    "tabPlug": "Macho (tabla B)",
+    "sideA": "Cara A, la superior, con el material como está dibujado. Córtala primero.",
+    "sideAPins": "Termina taladrando {count} agujeros para pasadores a través del material. Déjalo sujeto hasta entonces.",
+    "sideBLeftRight": "Cara B, la inferior. Da la vuelta al material de izquierda a derecha.",
+    "sideBFrontBack": "Cara B, la inferior. Da la vuelta al material de delante hacia atrás.",
+    "sideBPins": "Colócalo sobre los pasadores.",
+    "sideBNoPins": "Vuelve a ponerlo exactamente en el mismo sitio: no hay pasadores que lo alineen.",
+    "sideBZeroTop": "Deja los ceros X e Y donde están. Vuelve a poner el cero Z en la cara que ahora queda arriba.",
+    "sideBZeroBed": "Deja el cero donde está, también Z.",
+    "boardPocket": "Tabla A: en esta se corta el vaciado.",
+    "boardPlug": "Tabla B: el macho, cortado en espejo para que encaje al darle la vuelta sobre el vaciado. Pon una segunda pieza de material.",
+    "boardPlugNeeds": "El macho necesita una tabla más grande que el material del dibujo: al menos {w} × {h} × {t}.",
     "heading": "En la máquina",
     "print": "Imprimir hoja de preparación",
     "printTip": "Una página para llevar a la máquina: material, cero, fresas y qué hace el corte. La ventana de impresión también puede guardarla como PDF.",
@@ -1120,6 +1138,9 @@ export const es: TranslationDictionary = {
     "zeroTurn": "Sirve cualquier giro: pon {axis} en 0 tal como esté el cilindro."
   },
   "exportPreview": {
+    "programs": "{count} programas, ~{time} en total → {file}",
+    "sharedCap": "Todos los programas: {errors}, {warnings}",
+    "programsLabel": "Los programas del trabajo",
     "summaryTufting": {
       "one": "{count} trayectoria · bastidor {stock} · cosido {cut}, desplazamiento {rapid}",
       "other": "{count} trayectorias · bastidor {stock} · cosido {cut}, desplazamiento {rapid}"

@@ -582,7 +582,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Checking a cut against the drawing (experimental)",
-        body: "Turn this on in Machine Settings, under Experimental. When you export G-code (the whole job, one toolpath, a selection, or a flip job), RapidCAM reads the program back, simulates the cutter, and compares what it removes with the shapes you drew. The export preview, or the pre-flight dialog for a single toolpath, lists what it finds:  material the drawing keeps that would be cut, material the drawing removes that would be left uncut, and a wrong tab count, depth or cutter. It assumes a perfect machine, with no deflection, backlash or runout, so a clean result is not a guarantee. Placement errors under about half a millimetre may not show.",
+        body: "Turn this on in Machine Settings, under Experimental. When you export G-code (the whole job, one toolpath, a selection, or a flip job), RapidCAM reads the program back, simulates the cutter, and compares what it removes with the shapes you drew. The export preview lists what it finds: material the drawing keeps that would be cut, material the drawing removes that would be left uncut, and a wrong tab count, depth or cutter. It assumes a perfect machine, with no deflection, backlash or runout, so a clean result is not a guarantee. Placement errors under about half a millimetre may not show.",
         tips: [
           "Click a finding to light its shapes on the canvas.",
           "What if the stock were thicker or thinner? checks copies at 20% thicker and 20% thinner. A depth typed as a number, rather than as a formula of the stock, is the usual reason a profile stops cutting through when the stock changes.",
@@ -1144,6 +1144,8 @@ export const HELP_TOPICS: HelpTopic[] = [
         heading: "At the machine: what to set up, and the setup sheet",
         body: "The export preview says what to do before you press start. The picture shows the board, its clamps and the zero point. Under it: the stock and its size, where to set zero, each bit in the order it goes in and whether the program stops for you to change it, how deep the cut goes and how far into the board underneath, and how far the bit reaches past the edges of the stock. Print setup sheet puts the same on one page to take to the machine, with room for notes; your browser's print window can save it as a PDF.",
         tips: [
+          "A job that is several programs (parts nested on more than one sheet, a two-sided job, an inlay) opens one preview with a tab for each, and one Export button for all of them. A tab says if the check found something in its program. What is the same for all of them stands above the tabs. The setup sheets print together, one page per program.",
+          "For a two-sided job, side B's page says which way to turn the stock over and what to do with zero.",
           "The bits, the depth and the reach are read from the finished program, not from the toolpath settings.",
           "A bit the program does not stop for is shown as a warning. That happens when pausing for tool changes is turned off in Machine Settings.",
           "RapidCAM cannot see your machine. The sheet tells you where zero should be, not where you put it.",

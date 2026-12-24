@@ -4,7 +4,7 @@
  * constraint bar, which is there whatever is selected. Both are about layout and
  * focus, which only a real browser has.
  */
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { APP_URL, expect, test, waitForApp } from "./appFixture";
 
 async function newProject(page: Page): Promise<void> {

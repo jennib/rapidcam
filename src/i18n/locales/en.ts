@@ -1045,6 +1045,24 @@ export const en = {
     "fixStale": "Nothing changed: that toolpath was edited after the check, so the fix no longer applies to it."
   },
   "setupSheet": {
+    "printAll": "Print setup sheets",
+    "printAllTip": "One page per program to take to the machine: stock, zero, bits and what the cut does. The print window can also save them as a PDF.",
+    "part": "This program",
+    "tabSideA": "Side A (top)",
+    "tabSideB": "Side B (bottom)",
+    "tabPocket": "Pocket (board A)",
+    "tabPlug": "Plug (board B)",
+    "sideA": "Side A, the top, with the stock as drawn. Cut it first.",
+    "sideAPins": "It ends by boring {count} pin holes through the stock. Leave the stock clamped until then.",
+    "sideBLeftRight": "Side B, the bottom. Turn the stock over from left to right.",
+    "sideBFrontBack": "Side B, the bottom. Turn the stock over from front to back.",
+    "sideBPins": "Set it down on the pins.",
+    "sideBNoPins": "Put it back in exactly the same place: there are no pins to hold it to.",
+    "sideBZeroTop": "Leave X and Y zero where they are. Set Z zero again, on the face that is now on top.",
+    "sideBZeroBed": "Leave zero where it is, Z too.",
+    "boardPocket": "Board A: the pocket is cut into this one.",
+    "boardPlug": "Board B: the plug, cut mirrored so that it fits when you turn it over into the pocket. Put on a second piece of stock.",
+    "boardPlugNeeds": "The plug needs a bigger board than the stock in the drawing: at least {w} × {h} × {t}.",
     "heading": "At the machine",
     "print": "Print setup sheet",
     "printTip": "One page to take to the machine: stock, zero, bits and what the cut does. The print window can also save it as a PDF.",
@@ -1106,6 +1124,9 @@ export const en = {
     "zeroTurn": "Any turn will do: set {axis} to 0 as the cylinder stands."
   },
   "exportPreview": {
+    "programs": "{count} programs, ~{time} in total → {file}",
+    "sharedCap": "All programs: {errors}, {warnings}",
+    "programsLabel": "The job's programs",
     "summaryTufting": {
       "one": "{count} toolpath · frame {stock} · stitching {cut}, travel {rapid}",
       "other": "{count} toolpaths · frame {stock} · stitching {cut}, travel {rapid}"
