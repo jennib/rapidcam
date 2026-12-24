@@ -959,7 +959,7 @@ export function openExportPreviews(
 
     document.body.appendChild(backdrop);
     const start = panes.find((p) => p.errors > 0) ?? panes[0];
-    panes.forEach((p) => p.el.classList.toggle("export-pane--off", p !== start));
+    for (const p of panes) p.el.classList.toggle("export-pane--off", p !== start);
     if (lights && named(start).size > 0) first.highlight?.(named(start));
     // Draw after layout so the canvas has its final CSS width.
     requestAnimationFrame(() => {

@@ -2704,8 +2704,8 @@ button.cbtn.solve {
 }
 .export-tab[aria-selected="true"] {
   border-color: var(--accent);
+  /* Not bold: that makes it wider, and the tabs after it jump. */
   box-shadow: inset 0 -2px 0 var(--accent);
-  font-weight: 600;
 }
 .export-tab[aria-selected="true"]:not(.export-tab--warn, .export-tab--error) {
   color: var(--text);
