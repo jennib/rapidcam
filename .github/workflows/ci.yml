@@ -119,8 +119,12 @@ jobs:
         # wrapping flex column, and that spec is the guard. See playwright.config.ts.
         run: npx playwright install chromium firefox
 
+      # On a virtual screen: Firefox gives a page no WebGL at all on a runner without
+      # one, so the 3-D preview spec compared two empty frames and failed on every run
+      # (measured 2026-12-24, run 51652322612). It also needs `webgl.force-enabled`,
+      # which playwright.config.ts sets.
       - name: Run E2E tests
-        run: npm run test:e2e
+        run: xvfb-run -a npm run test:e2e
 
       - name: Upload Playwright report on failure
         uses: actions/upload-artifact@v7
