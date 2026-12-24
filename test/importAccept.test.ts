@@ -12,6 +12,7 @@ describe("the start screen's Import takes what a drop takes", () => {
     const kind = classifyDrop(`part${ext}`, "");
     expect(kind, `${ext} is offered by the picker but refused by the drop`).not.toBeNull();
     expect(kind).not.toBe("rcam");
+    expect(kind).not.toBe("setup");
   });
 
   test("the picker's accept attribute is exactly the same list", () => {

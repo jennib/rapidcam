@@ -27,6 +27,8 @@ function callbacks(calls: string[]): FileMenuCallbacks {
     onExportSvg: record("exportSvg"),
     onExportDxf: record("exportDxf"),
     onExportStl: record("exportStl"),
+    onSaveSetup: record("saveSetup"),
+    onLoadSetup: record("loadSetup"),
   };
 }
 
@@ -115,6 +117,18 @@ describe("File menu submenus", () => {
     hover(submenuRow("Export"));
     rowNamed(flyout()!, "Export DXF").click();
     expect(calls).toEqual(["exportDxf"]);
+  });
+
+  it("saves and loads the setup from My Setup", () => {
+    for (const [label, call] of [
+      ["Save My Setup…", "saveSetup"],
+      ["Load My Setup…", "loadSetup"],
+    ]) {
+      fileButton().click();
+      hover(submenuRow("My Setup"));
+      rowNamed(flyout()!, label).click();
+      expect(calls.pop()).toBe(call);
+    }
   });
 
   it("opens the chosen example", () => {

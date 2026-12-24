@@ -25,6 +25,9 @@
  * rescued existing users would also believe the next origin change is free.
  * It is not.
  *
+ * (The app went back to `rapidcam.app` on 2026-09-24, so there it does run on real
+ * pre-rename keys: those of whoever used the app before the rename.)
+ *
  * It stays because it is cheap and three things still depend on it: a local or
  * self-hosted build carries its keys across in place; `LegacyStorageKeys` is
  * the only written record of the four prefixes the values used to use, and the
@@ -42,6 +45,10 @@
  *   twice is a no-op, so this is safe to call unconditionally on every boot,
  *   and a user who has since changed a setting keeps the change rather than
  *   having the stale legacy value stamped back over it.
+ * - **Once per key.** Clearing a setting removes its key, and an empty address
+ *   looked like one nothing had been copied to yet: start G-code the owner had
+ *   deleted came back at the next launch, out of the legacy entry kept above. So
+ *   each legacy name is ticked off in `StorageKeys.migratedKeys` when it is dealt with.
  * - **Never throw.** Storage can be disabled or full. A failed migration must
  *   degrade to "this user looks new", which is survivable; an exception during
  *   boot is not.
@@ -56,6 +63,8 @@
  * `io/idb.ts` — inside `openDb()` itself, so the copy has completed before any
  * caller receives the handle. See the note there.
  */
+
+import { StorageKeys } from "./storageKeys";
 
 /**
  * Legacy address → current address, for every key that has moved.
@@ -102,6 +111,10 @@ export const LegacyStorageKeys: ReadonlyArray<readonly [legacy: string, current:
   // `stitchDialog.ts`, which is why it kept the `rapidcam:` prefix long after
   // the others were catalogued.
   ["rapidcam:stitch:settings", "rcam:stitch:settings"],
+  // Named constants in core/prefs.ts until the setup file needed them, where the
+  // guard against literal keys did not see them.
+  ["rcam_ruida_homing_corner", "rcam:machine:ruida-homing-corner"],
+  ["rcam_ruida_magic_byte", "rcam:machine:ruida-magic-byte"],
 ];
 
 /**
@@ -114,19 +127,39 @@ export const LegacyStorageKeys: ReadonlyArray<readonly [legacy: string, current:
  */
 export function migrateLegacyStorage(storage: Storage = localStorage): number {
   let moved = 0;
+  const done = migratedKeys(storage);
+  const before = done.size;
   for (const [legacy, current] of LegacyStorageKeys) {
     try {
-      // Read the destination first: an existing value there is newer than
-      // anything under the legacy name and must not be clobbered.
-      if (storage.getItem(current) !== null) continue;
+      if (done.has(legacy)) continue;
       const value = storage.getItem(legacy);
       if (value === null) continue;
-      storage.setItem(current, value);
-      moved++;
+      // An existing value at the new address is newer than anything under the
+      // legacy name and must not be clobbered.
+      if (storage.getItem(current) === null) {
+        storage.setItem(current, value);
+        moved++;
+      }
+      done.add(legacy);
     } catch {
       // Quota, private mode, or storage disabled outright. Skip this key and
       // keep going — a partial migration still beats abandoning the rest.
     }
   }
+  try {
+    if (done.size > before) storage.setItem(StorageKeys.migratedKeys, JSON.stringify([...done]));
+  } catch {
+    // The next boot looks again, which copies nothing over a value that is there.
+  }
   return moved;
+}
+
+/** The legacy names already dealt with here. */
+function migratedKeys(storage: Storage): Set<string> {
+  try {
+    const list: unknown = JSON.parse(storage.getItem(StorageKeys.migratedKeys) ?? "[]");
+    return new Set(Array.isArray(list) ? list.filter((k): k is string => typeof k === "string") : []);
+  } catch {
+    return new Set();
+  }
 }

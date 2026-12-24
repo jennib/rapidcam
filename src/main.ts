@@ -144,7 +144,9 @@ function bootApp(): void {
         if (await app.project.openDropped(file)) closeWelcomeScreen();
         return;
       }
+      // The start screen is a browser-level modal: nothing can be shown over it.
       closeWelcomeScreen();
+      if (kind === "setup") return app.loadSetupFile(file);
       await app.project.importFile(kind, file);
     },
   });

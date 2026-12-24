@@ -2673,6 +2673,44 @@ button.cbtn.solve {
   line-height: 1.4;
   color: var(--text-dim);
 }
+/* Load My Setup (ui/setupFileDialog.ts). */
+.setup-file-dialog {
+  width: 520px;
+  max-width: calc(100vw - 32px);
+}
+.setup-file-text,
+.setup-file-note,
+.setup-file-warn {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.setup-file-note {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.setup-file-warn {
+  padding-left: 10px;
+  border-left: 3px solid var(--warn);
+}
+.setup-file-section:has(input:disabled) {
+  cursor: default;
+  opacity: 0.65;
+}
+.setup-file-code {
+  margin: 0;
+  padding: 8px 10px;
+  max-height: 160px;
+  flex: 0 0 auto;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: 12px/1.5 ui-monospace, monospace;
+}
 /* The controller line on the export screen. */
 /* A job of several programs: a tab for each (ui/exportPreviewDialog.ts). */
 .export-total {

@@ -1606,7 +1606,7 @@ export class ProjectManager {
    * Import one dropped or picked file with the importer for its kind. The drop and
    * the start screen's Import both come here, so each kind has one call site.
    */
-  async importFile(kind: Exclude<DropKind, "rcam">, file: File): Promise<void> {
+  async importFile(kind: Exclude<DropKind, "rcam" | "setup">, file: File): Promise<void> {
     if (kind === "svg") await this.svgImport(file);
     else if (kind === "dxf") await this.dxfImport(file);
     else if (kind === "stl") await this.stlImport(file);
@@ -1618,7 +1618,7 @@ export class ProjectManager {
     const file = await pickFile(IMPORT_ACCEPT);
     if (!file) return;
     const kind = classifyDrop(file.name, file.type);
-    if (kind === null || kind === "rcam") {
+    if (kind === null || kind === "rcam" || kind === "setup") {
       toast(t("fileDrop.unsupported", { name: file.name }), 7000);
       return;
     }
