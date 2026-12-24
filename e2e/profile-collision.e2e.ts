@@ -49,10 +49,10 @@ test("an outside profile too close to its neighbour is refused at pre-flight", a
   await dlg.locator("button", { hasText: "Apply" }).click();
   await expect(dlg).toHaveCount(0);
 
-  // Export this one toolpath — pre-flight gates the download.
+  // Export this one toolpath: the export preview gates the download.
   await page.locator("button[title='Export this toolpath']").first().click();
 
-  const preflight = page.locator(".tp-dialog", { hasText: "Pre-flight check" });
+  const preflight = page.locator(".tp-dialog", { hasText: "Export preview" });
   await expect(preflight).toBeVisible();
   // The message has to be actionable: which cut, which tool, and by how much it
   // misses. A bare "collision" would not tell anyone what to change.
@@ -62,6 +62,7 @@ test("an outside profile too close to its neighbour is refused at pre-flight", a
   // An error, not a warning — it colours the confirm red and cuts a real part away.
   await expect(preflight).toContainText("Error");
 
-  await preflight.locator("button", { hasText: "Review first" }).click();
+  await expect(preflight.locator("button", { hasText: "Export anyway" })).toBeVisible();
+  await preflight.locator("button", { hasText: "Cancel" }).click();
   await expect(preflight).toHaveCount(0);
 });

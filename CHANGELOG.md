@@ -21,6 +21,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Bolted Joint.** Insert ▸ **Bolted Joint** draws two boards that bolt together at a right angle and come apart again: tabs on one, slots and bolt holes in the other, and a slot that holds each nut so you need only one spanner. Pick M3 to M8 and how many, and the dialog picks a bolt length and says if yours is too short. The slots follow the board's thickness and the project's Joint clearance. Not yet cut on a real machine.
 
+- **What to set up at the machine, before you export.** The export preview now shows the board, its clamps and zero in the picture, and says in words where to set zero, which bits go in and in what order, whether the program stops for each, how deep it cuts into the board underneath, and how far the bit reaches past the stock. **Print setup sheet** puts it on one page to take to the machine. Exporting one toolpath or a selection opens the same preview.
+
 - **You are told when a change leaves a joint out.** Go to a thicker board and the bolt of a Bolted Joint can be too short for it, which leaves two plain boards. A notice now says so at once, with the bolt length to use, and the export check reports it as an error until it is mended. Cross-Lap Boards that lose their slots and Hardware Holes that lose their recess say so too. Mend the part with **Edit…**, or go back to the thinner board, and its toolpaths cut the joint again: before, they stayed empty.
 
 - **A Variables button.** The **ƒx** button at the left end of the constraint bar opens the Variables panel from either tab, whatever is selected, and puts the cursor in the first value.

@@ -1027,6 +1027,67 @@ export const zh: TranslationDictionary = {
     },
     "fixStale": "未做更改：检查之后此刀路已被编辑，因此该修复不再适用。"
   },
+  "setupSheet": {
+    "heading": "在机器上",
+    "print": "打印装夹单",
+    "printTip": "带到机器旁的一页纸：毛坯、零点、刀具以及切削内容。也可以在打印窗口中保存为 PDF。",
+    "sheetTitle": "装夹单",
+    "program": "程序",
+    "controller": "控制器",
+    "time": "时间",
+    "checks": "检查",
+    "noChecks": "导出检查没有发现问题。",
+    "notes": "备注",
+    "zeroMark": "零点",
+    "stock": "毛坯",
+    "zero": "零点",
+    "bits": "刀具",
+    "cut": "切削",
+    "noStock": "无。这是铣平垫板：请取下毛坯和压板。",
+    "cylinder": "圆柱，直径 {diameter}，长度 {length}",
+    "zeroSpoilboard": "垫板的左前角，Z0 在垫板表面。",
+    "zeroAt": {
+      "left-front": "毛坯的左前角",
+      "center-front": "毛坯前边的中点",
+      "right-front": "毛坯的右前角",
+      "left-center": "毛坯左边的中点",
+      "center-center": "毛坯的中心",
+      "right-center": "毛坯右边的中点",
+      "left-back": "毛坯的左后角",
+      "center-back": "毛坯后边的中点",
+      "right-back": "毛坯的右后角"
+    },
+    "zeroTop": "Z0 在毛坯顶面",
+    "zeroBed": "Z0 在放置毛坯的台面",
+    "zeroCylinderTop": "Z0 在圆柱顶部",
+    "zeroAxis": "Z0 在圆柱的旋转轴上。在圆柱顶部对刀，并把 Z 设为 {radius}。",
+    "dragKnife": "拖刀",
+    "bit": "{bit}：{when}。切深 {depth}。用于 {toolpaths}",
+    "bitFirst": "开始前装好",
+    "bitChanger": "由自动换刀装置装入",
+    "bitStops": "程序会停下让你装刀",
+    "bitRunsOn": "需要手动装刀，但程序不会为此停下",
+    "depth": "深 {depth}",
+    "depthBelow": "深 {depth}，切入下面的板 {below}",
+    "depthLeft": "深 {depth}，留下 {left}",
+    "depthThrough": "深 {depth}，刚好切穿毛坯",
+    "inside": "不超出毛坯边缘。",
+    "reaches": "刀具会超出毛坯：{sides}。请勿在那里放压板。",
+    "past": {
+      "left": "左侧 {reach}",
+      "right": "右侧 {reach}",
+      "front": "前方 {reach}",
+      "back": "后方 {reach}"
+    },
+    "zeroEnd": {
+      "left": "圆柱的左端",
+      "center": "圆柱长度的中点",
+      "right": "圆柱的右端",
+      "front": "圆柱的前端",
+      "back": "圆柱的后端"
+    },
+    "zeroTurn": "起始角度不限：圆柱保持原位，将 {axis} 设为 0。"
+  },
   "exportPreview": {
     "summaryTufting": {
       "other": "{count} 条刀路 · 绷框 {stock} · 缝制 {cut}，移动 {rapid}"

@@ -92,3 +92,52 @@ test("Cancel resolves false; errors show findings and an 'Export anyway' button"
   await page.locator(".tp-dialog-footer button", { hasText: "Cancel" }).click();
   await expect.poll(() => page.evaluate(() => window.__result)).toBe(false);
 });
+
+test("Print setup sheet prints a page of its own, with the picture and the rows", async ({ page }) => {
+  // Runs in the sheet's frame too: note what would have gone to the printer.
+  await page.addInitScript(() => {
+    window.print = () => {
+      const img = document.querySelector("img");
+      (window.parent as unknown as { __printed: unknown }).__printed = {
+        text: document.body.innerText,
+        picture: img ? img.naturalWidth : 0,
+        inFrame: window !== window.parent,
+      };
+    };
+  });
+  await page.goto("/e2e/fixtures/export-preview-harness.html");
+  await expect.poll(() => page.evaluate(() => window.__harnessReady === true)).toBe(true);
+  await page.evaluate(
+    (g) =>
+      window.__openPreview!({
+        gcode: g,
+        filename: "part.nc",
+        opCount: 1,
+        stockLabel: "60 × 50mm",
+        findings: [],
+        setup: {
+          project: "Shelf",
+          rows: [{ label: "Zero", lines: [{ text: "Front left corner of the stock" }] }],
+          scene: { stock: { min: { x: 0, y: 0 }, max: { x: 60, y: 50 } }, clamps: [] },
+        },
+      }),
+    RECT_GCODE,
+  );
+  await page.locator(".tp-dialog-footer button", { hasText: "Print setup sheet" }).click();
+  const printed = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { __printed?: { text: string; picture: number; inFrame: boolean } })
+          .__printed ?? null,
+    );
+  await expect.poll(printed).not.toBeNull();
+  const sheet = (await printed())!;
+  expect(sheet.inFrame).toBe(true);
+  expect(sheet.picture).toBeGreaterThan(500);
+  for (const text of ["Shelf", "Front left corner of the stock", "part.nc"]) {
+    expect(sheet.text).toContain(text);
+  }
+  // Printing is not exporting: the window stays, and nothing has been decided.
+  await expect(page.locator(".tp-dialog")).toBeVisible();
+  expect(await page.evaluate(() => window.__result)).toBeUndefined();
+});

@@ -18,6 +18,9 @@ import type { WhatIfResult } from "../cam/drawingCheckWhatIf";
 import { setEstimateLabel } from "./camBar/opEstimateManager";
 import { t, tPlural } from "../i18n";
 import { lintFixLabel, lintMessage } from "./lintMessages";
+import type { Vec2 } from "../core/vec2";
+import type { SetupRow } from "./setupRows";
+import { printSetupSheet } from "./setupSheet";
 
 /** The drawing check's result, as the export preview shows it. */
 export type DrawingCheckView =
@@ -82,18 +85,65 @@ export interface ExportPreviewOptions {
     value: string;
     onChange: (id: string) => void;
   };
+  /**
+   * What to do at the machine (ui/setupRows.ts), with a button that prints it.
+   * `scene` puts the board, its clamps and zero in the picture; absent on a
+   * cylinder, which the flat picture does not show.
+   */
+  setup?: { project: string; rows: SetupRow[]; scene?: PlotScene };
+}
+
+/** The board as the program sees it: millimetres from work zero. */
+export interface PlotScene {
+  stock: ToolpathBounds;
+  clamps: Vec2[][];
 }
 
 const CUT_COLOR = "#5aa0ff";
 const RAPID_COLOR = "rgba(150,150,162,0.55)";
 
+interface PlotInk {
+  paper: string;
+  cut: string;
+  rapid: string;
+  note: string;
+  stock: string;
+  clamp: string;
+  zero: string;
+  /** Size of the zero mark. The paper picture is drawn large and printed small. */
+  mark: number;
+}
+const SCREEN: PlotInk = {
+  paper: "#15161a",
+  cut: CUT_COLOR,
+  rapid: RAPID_COLOR,
+  note: "rgba(200,200,210,0.6)",
+  stock: "rgba(214,178,120,0.9)",
+  clamp: "rgba(240,120,90,0.55)",
+  zero: "#ffd34d",
+  mark: 1,
+};
+/** For the printed sheet: dark lines on white, still told apart without colour. */
+const PAPER: PlotInk = {
+  paper: "#ffffff",
+  cut: "#0b3f91",
+  rapid: "#9a9a9a",
+  note: "#444444",
+  stock: "#000000",
+  clamp: "rgba(0,0,0,0.3)",
+  zero: "#c00000",
+  mark: 1.8,
+};
+
 /** Draw toolpath segments into `canvas`, fit to bounds (Y-up → screen Y-down). */
 function drawToolpathSegments(
   canvas: HTMLCanvasElement,
   segments: ToolpathSegment[],
-  bounds: ToolpathBounds | null,
+  moved: ToolpathBounds | null,
   cssW: number,
   cssH: number,
+  scene?: PlotScene,
+  ink: PlotInk = SCREEN,
 ): void {
   const dpr = window.devicePixelRatio || 1;
   canvas.width = Math.round(cssW * dpr);
@@ -103,11 +153,11 @@ function drawToolpathSegments(
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = "#15161a";
+  ctx.fillStyle = ink.paper;
   ctx.fillRect(0, 0, cssW, cssH);
 
   const note = (text: string): void => {
-    ctx.fillStyle = "rgba(200,200,210,0.6)";
+    ctx.fillStyle = ink.note;
     ctx.font = "13px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(text, cssW / 2, cssH / 2);
@@ -118,12 +168,22 @@ function drawToolpathSegments(
     return;
   }
 
-  if (!bounds) {
+  if (!moved) {
     note(t("exportPreview.noMotion"));
     return;
   }
 
-  const pad = 14;
+  // The whole board and zero are always in the picture, even where nothing is cut.
+  const all = [
+    moved.min,
+    moved.max,
+    ...(scene ? [scene.stock.min, scene.stock.max, { x: 0, y: 0 }] : []),
+  ];
+  const bounds = {
+    min: { x: Math.min(...all.map((p) => p.x)), y: Math.min(...all.map((p) => p.y)) },
+    max: { x: Math.max(...all.map((p) => p.x)), y: Math.max(...all.map((p) => p.y)) },
+  };
+  const pad = scene ? 22 * ink.mark : 14;
   const bw = Math.max(1e-6, bounds.max.x - bounds.min.x);
   const bh = Math.max(1e-6, bounds.max.y - bounds.min.y);
   const scale = Math.min((cssW - 2 * pad) / bw, (cssH - 2 * pad) / bh);
@@ -131,6 +191,19 @@ function drawToolpathSegments(
   const oy = (cssH - bh * scale) / 2;
   const tx = (p: { x: number }): number => ox + (p.x - bounds.min.x) * scale;
   const ty = (p: { y: number }): number => cssH - (oy + (p.y - bounds.min.y) * scale);
+
+  if (scene) {
+    ctx.fillStyle = ink.clamp;
+    for (const clamp of scene.clamps) {
+      ctx.beginPath();
+      for (const p of clamp) ctx.lineTo(tx(p), ty(p));
+      ctx.fill();
+    }
+    const { min, max } = scene.stock;
+    ctx.strokeStyle = ink.stock;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(tx(min), ty(max), (max.x - min.x) * scale, (max.y - min.y) * scale);
+  }
 
   // Rapids underneath (dashed), cuts on top (solid) so the part reads clearly.
   for (const rapidPass of [true, false]) {
@@ -143,21 +216,50 @@ function drawToolpathSegments(
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     if (rapidPass) {
-      ctx.strokeStyle = RAPID_COLOR;
+      ctx.strokeStyle = ink.rapid;
       ctx.lineWidth = 1;
       ctx.setLineDash([3, 3]);
     } else {
-      ctx.strokeStyle = CUT_COLOR;
+      ctx.strokeStyle = ink.cut;
       ctx.lineWidth = 1.5;
       ctx.setLineDash([]);
     }
     ctx.stroke();
   }
   ctx.setLineDash([]);
+
+  if (scene) {
+    // Zero, on top of everything: a ringed cross, with the word beside it on
+    // whichever side has the room.
+    const zx = tx({ x: 0 });
+    const zy = ty({ y: 0 });
+    const m = ink.mark;
+    ctx.strokeStyle = ink.zero;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(zx, zy, 5 * m, 0, 2 * Math.PI);
+    ctx.moveTo(zx - 10 * m, zy);
+    ctx.lineTo(zx + 10 * m, zy);
+    ctx.moveTo(zx, zy - 10 * m);
+    ctx.lineTo(zx, zy + 10 * m);
+    ctx.stroke();
+    const right = zx < cssW / 2;
+    ctx.fillStyle = ink.zero;
+    ctx.font = `600 ${12 * m}px system-ui, sans-serif`;
+    ctx.textAlign = right ? "left" : "right";
+    ctx.fillText(t("setupSheet.zeroMark"), zx + (right ? 9 : -9) * m, zy < 24 * m ? zy + 16 * m : zy - 8 * m);
+  }
 }
 
 /** Draw the toolpath into `canvas`, fit to its bounds (Y-up → screen Y-down). */
-function drawBackplot(canvas: HTMLCanvasElement, gcode: string, cssW: number, cssH: number): void {
+function drawBackplot(
+  canvas: HTMLCanvasElement,
+  gcode: string,
+  cssW: number,
+  cssH: number,
+  scene?: PlotScene,
+  ink: PlotInk = SCREEN,
+): void {
   const dpr = window.devicePixelRatio || 1;
   canvas.width = Math.round(cssW * dpr);
   canvas.height = Math.round(cssH * dpr);
@@ -166,11 +268,11 @@ function drawBackplot(canvas: HTMLCanvasElement, gcode: string, cssW: number, cs
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = "#15161a";
+  ctx.fillStyle = ink.paper;
   ctx.fillRect(0, 0, cssW, cssH);
 
   const note = (text: string): void => {
-    ctx.fillStyle = "rgba(200,200,210,0.6)";
+    ctx.fillStyle = ink.note;
     ctx.font = "13px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(text, cssW / 2, cssH / 2);
@@ -182,7 +284,42 @@ function drawBackplot(canvas: HTMLCanvasElement, gcode: string, cssW: number, cs
   }
 
   const { segments, bounds } = parseGcodePath(gcode);
-  drawToolpathSegments(canvas, segments, bounds, cssW, cssH);
+  drawToolpathSegments(canvas, segments, bounds, cssW, cssH, scene, ink);
+}
+
+/** The picture for the printed sheet, or null when there is none to draw. */
+function paperPicture(opts: ExportPreviewOptions): string | null {
+  const canvas = document.createElement("canvas");
+  const { gcode, segments, bounds, setup } = opts;
+  if (segments) {
+    drawToolpathSegments(canvas, segments, bounds ?? null, 1000, 520, setup?.scene, PAPER);
+  } else if (gcode && gcode.length <= 2_500_000) {
+    drawBackplot(canvas, gcode, 1000, 520, setup?.scene, PAPER);
+  } else return null;
+  return canvas.toDataURL("image/png");
+}
+
+/** The "At the machine" rows, each label beside its lines. */
+function setupBlock(rows: SetupRow[]): HTMLElement {
+  const box = document.createElement("section");
+  box.className = "export-setup";
+  const cap = document.createElement("h4");
+  cap.textContent = t("setupSheet.heading");
+  const list = document.createElement("dl");
+  for (const row of rows) {
+    const dt = document.createElement("dt");
+    dt.textContent = row.label;
+    const dd = document.createElement("dd");
+    for (const line of row.lines) {
+      const p = document.createElement("p");
+      if (line.warn) p.className = "export-setup-warn";
+      p.textContent = line.text;
+      dd.appendChild(p);
+    }
+    list.append(dt, dd);
+  }
+  box.append(cap, list);
+  return box;
 }
 
 /**
@@ -500,33 +637,6 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
     fileRow.textContent = `→ ${opts.filename}`;
     body.appendChild(fileRow);
 
-    // The controller. Every CAM app names it where the program is saved (Vectric's
-    // Save Toolpath form, Fusion's Post Process dialog); a silent default here is how
-    // a GRBL machine came to be sent LinuxCNC's G5 splines.
-    let controllerSelect: HTMLSelectElement | null = null;
-    if (opts.controller) {
-      const c = opts.controller;
-      const row = document.createElement("div");
-      row.className = "export-controller-row";
-      row.title = t("machineSetup.exportControllerTip");
-      const sel = document.createElement("select");
-      sel.className = "unit";
-      sel.id = "export-controller";
-      for (const [id, label] of c.options) {
-        const o = document.createElement("option");
-        o.value = id;
-        o.textContent = label;
-        sel.appendChild(o);
-      }
-      sel.value = c.value;
-      const lab = document.createElement("label");
-      lab.htmlFor = sel.id;
-      lab.textContent = t("machineSetup.exportController");
-      row.append(lab, sel);
-      body.appendChild(row);
-      controllerSelect = sel;
-    }
-
     // Pre-flight findings.
     if (opts.findings.length > 0) {
       const box = document.createElement("div");
@@ -576,6 +686,35 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
       body.appendChild(box);
     }
 
+    if (opts.setup) body.appendChild(setupBlock(opts.setup.rows));
+
+    // The controller. Every CAM app names it where the program is saved (Vectric's
+    // Save Toolpath form, Fusion's Post Process dialog); a silent default here is how
+    // a GRBL machine came to be sent LinuxCNC's G5 splines.
+    let controllerSelect: HTMLSelectElement | null = null;
+    if (opts.controller) {
+      const c = opts.controller;
+      const row = document.createElement("div");
+      row.className = "export-controller-row";
+      row.title = t("machineSetup.exportControllerTip");
+      const sel = document.createElement("select");
+      sel.className = "unit";
+      sel.id = "export-controller";
+      for (const [id, label] of c.options) {
+        const o = document.createElement("option");
+        o.value = id;
+        o.textContent = label;
+        sel.appendChild(o);
+      }
+      sel.value = c.value;
+      const lab = document.createElement("label");
+      lab.htmlFor = sel.id;
+      lab.textContent = t("machineSetup.exportController");
+      row.append(lab, sel);
+      body.appendChild(row);
+      controllerSelect = sel;
+    }
+
     // Drawing check (experimental): its own block, under the pre-flight findings.
     if (opts.drawingCheck) appendDrawingCheck(body, opts.drawingCheck, opts.highlight);
 
@@ -588,6 +727,29 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
     const okBtn = document.createElement("button");
     okBtn.className = errors > 0 ? "btn tp-danger-btn" : "btn tp-apply-btn";
     okBtn.textContent = errors > 0 ? t("preflight.exportAnyway") : t("common.export");
+    const setup = opts.setup;
+    if (setup) {
+      const printBtn = document.createElement("button");
+      printBtn.className = "btn export-setup-print";
+      printBtn.textContent = t("setupSheet.print");
+      printBtn.title = t("setupSheet.printTip");
+      printBtn.addEventListener("click", () => {
+        const c = opts.controller;
+        printSetupSheet({
+          project: setup.project,
+          filename: opts.filename,
+          controller: c?.options.find(([id]) => id === c.value)?.[1],
+          time: `~${formatDuration(est.seconds)}`,
+          rows: setup.rows,
+          picture: paperPicture(opts),
+          findings: opts.findings.map((f) => ({
+            text: lintMessage(f),
+            error: f.severity === "error",
+          })),
+        });
+      });
+      ftr.appendChild(printBtn);
+    }
     ftr.append(cancelBtn, okBtn);
     dialog.appendChild(ftr);
 
@@ -621,9 +783,9 @@ export function openExportPreview(opts: ExportPreviewOptions): Promise<boolean> 
       const cssW = canvas.clientWidth || 490;
       const cssH = Math.round(cssW * 0.5);
       if (opts.segments) {
-        drawToolpathSegments(canvas, opts.segments, opts.bounds ?? null, cssW, cssH);
+        drawToolpathSegments(canvas, opts.segments, opts.bounds ?? null, cssW, cssH, opts.setup?.scene);
       } else if (opts.gcode) {
-        drawBackplot(canvas, opts.gcode, cssW, cssH);
+        drawBackplot(canvas, opts.gcode, cssW, cssH, opts.setup?.scene);
       }
       okBtn.focus();
     });

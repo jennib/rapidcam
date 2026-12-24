@@ -2674,6 +2674,38 @@ button.cbtn.solve {
   color: var(--text-dim);
 }
 /* The controller line on the export screen. */
+/* "At the machine": what to set up, in the export window (ui/setupRows.ts). */
+.export-setup {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.export-setup h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.export-setup dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+.export-setup dt {
+  color: var(--text-dim);
+}
+.export-setup dd,
+.export-setup p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.export-setup-warn {
+  color: var(--warn);
+}
+.export-setup-print {
+  margin-right: auto;
+}
+
 .export-controller-row {
   display: flex;
   align-items: center;
