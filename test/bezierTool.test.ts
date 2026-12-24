@@ -184,9 +184,46 @@ describe("a bezier's handles ARE part of the constraint system", () => {
         ],
       }),
     );
+    // The point can't move and neither can the curve's ends, so only the handle can.
+    doc.addConstraint(makeConstraint("fixed", { entities: [p.id] }));
+    for (const [key, at] of [
+      ["p0", b.p0],
+      ["p3", b.p3],
+    ] as const)
+      doc.addConstraint(
+        makeConstraint("fixedPoint", {
+          points: [{ entityId: b.id, key }],
+          params: [at.x, at.y],
+        }),
+      );
     solve(doc);
-    // They meet: the handle moved off (30,40) and the point off (10,90).
-    expect(Math.hypot(b.p1.x - p.pos.x, b.p1.y - p.pos.y)).toBeLessThan(1e-4);
-    expect(Math.hypot(b.p1.x - 30, b.p1.y - 40)).toBeGreaterThan(1);
+    expect(Math.hypot(b.p1.x - 10, b.p1.y - 90)).toBeLessThan(1e-4);
+    expect(p.pos).toEqual({ x: 10, y: 90 });
+    expect(Math.hypot(b.p0.x, b.p0.y)).toBeLessThan(1e-4);
+    expect(Math.hypot(b.p3.x - 100, b.p3.y)).toBeLessThan(1e-4);
+  });
+
+  it("a loose point joined to a handle goes to it, and the curve keeps its shape", () => {
+    const doc = new CADDocument({ width: 300, height: 300 });
+    const b = doc.add(
+      new BezierEntity({ x: 0, y: 0 }, { x: 30, y: 40 }, { x: 70, y: -40 }, { x: 100, y: 0 }),
+    ) as BezierEntity;
+    const p = doc.add(new PointEntity({ x: 10, y: 90 })) as PointEntity;
+    doc.addConstraint(
+      makeConstraint("coincident", {
+        points: [
+          { entityId: b.id, key: "p1" },
+          { entityId: p.id, key: "p" },
+        ],
+      }),
+    );
+    solve(doc);
+    expect(Math.hypot(p.pos.x - 30, p.pos.y - 40)).toBeLessThan(1e-4);
+    expect([b.p0, b.p1, b.p2, b.p3]).toEqual([
+      { x: 0, y: 0 },
+      { x: 30, y: 40 },
+      { x: 70, y: -40 },
+      { x: 100, y: 0 },
+    ]);
   });
 });
