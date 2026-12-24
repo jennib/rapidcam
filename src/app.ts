@@ -35,7 +35,7 @@ import { type CAMOperation, getAssociatedOperations, OP_EXPECTED_TO_CUT } from "
 import { WebGLPreview } from "./cam/webglPreview";
 import { initBundledFonts } from "./core/fontManager";
 import { measure } from "./core/longTasks";
-import { getPostFor } from "./core/prefs";
+import { getDefaultOrigin, getPostFor } from "./core/prefs";
 import { singleBlockOf, translateBlock, zoomToSelectionBounds } from "./core/transform";
 import { formatLengthWithUnit } from "./core/units";
 import { dist, type Vec2 } from "./core/vec2";
@@ -342,6 +342,8 @@ export class App {
     },
   ) {
     this.doc = new CADDocument({ width: 200, height: 150 }, "mm");
+    // Drawing on, or importing into, this blank is a way to start a drawing too.
+    this.doc.origin = getDefaultOrigin();
     this.renderer = new Renderer(canvas);
 
     this.project = new ProjectManager(this.doc, {

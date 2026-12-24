@@ -19,6 +19,7 @@ import { machinePreset } from "../cam/machinePresets";
 import { DEFAULT_MILL_POST } from "../cam/postprocessors/controllers";
 import type { MachineMotion } from "../cam/timeEstimate";
 import type { TuftMachine } from "../cam/tufting/tuftMachine";
+import type { OriginDef } from "../model/document";
 import { StorageKeys } from "./storageKeys";
 
 const START_KEY = StorageKeys.gcodeCustomStart;
@@ -625,6 +626,45 @@ export function setClampCeiling(mm: number | null): void {
     } else localStorage.removeItem(CLAMP_CEILING_KEY);
   } catch {
     /* private mode / storage disabled — preference simply doesn't persist */
+  }
+}
+
+const ORIGIN_X: readonly unknown[] = ["left", "center", "right"];
+const ORIGIN_Y: readonly unknown[] = ["front", "center", "back"];
+const ORIGIN_Z: readonly unknown[] = ["top", "bed"];
+
+function asOrigin(o: { x?: unknown; y?: unknown; z?: unknown } | null | undefined): OriginDef | null {
+  if (!o || !ORIGIN_X.includes(o.x) || !ORIGIN_Y.includes(o.y) || !ORIGIN_Z.includes(o.z))
+    return null;
+  return { x: o.x, y: o.y, z: o.z } as OriginDef;
+}
+
+/**
+ * Where zero starts on a NEW drawing: the blank one the app opens with, and New
+ * Project. Never applied to a file, whose zero is where its owner set the machine.
+ *
+ * Before Machine Settings had this, "Save as default" in New Project kept a zero
+ * with the stock size; that one still counts until this is set.
+ */
+export function getDefaultOrigin(): OriginDef {
+  try {
+    const [x, y, z] = (localStorage.getItem(StorageKeys.machineDefaultOrigin) ?? "").split("-");
+    const set = asOrigin({ x, y, z });
+    if (set) return set;
+    const saved = JSON.parse(localStorage.getItem(StorageKeys.defaultProjectSettings) ?? "null");
+    const old = asOrigin(saved?.origin);
+    if (old) return old;
+  } catch {
+    /* storage disabled, or a corrupt value: treat as unset */
+  }
+  return { x: "left", y: "front", z: "top" };
+}
+
+export function setDefaultOrigin(o: OriginDef): void {
+  try {
+    localStorage.setItem(StorageKeys.machineDefaultOrigin, `${o.x}-${o.y}-${o.z}`);
+  } catch {
+    /* private mode / storage disabled: preference simply doesn't persist */
   }
 }
 

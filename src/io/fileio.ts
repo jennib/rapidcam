@@ -587,7 +587,9 @@ export function applyFile(doc: CADDocument, fileIn: RcamFile): void {
     stockRect: file.stockRect ?? null,
     nestSheets: file.nestSheets ?? null,
     boards: readBoards(file.boards),
-    origin: file.origin as DocSnapshot["origin"],
+    // Left out means front left top (the format's default), never the zero of
+    // whatever drawing was open.
+    origin: (file.origin ?? { x: "left", y: "front", z: "top" }) as DocSnapshot["origin"],
     machineKind: file.machineKind as DocSnapshot["machineKind"],
     endPosition: file.endPosition ?? null,
     toolChangePosition: file.toolChangePosition ?? null,

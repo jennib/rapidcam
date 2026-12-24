@@ -114,6 +114,8 @@ export const StorageKeys = {
    *  the lift is OFF — a rapid across a clamp is then only reported, never changed.
    *  A ceiling, never a target: we do not know their Z travel or tool length. */
   machineClampCeiling: "rcam:machine:clamp-ceiling",
+  /** Where zero is on a NEW drawing, as "left-front-top". A drawing that exists keeps its own. */
+  machineDefaultOrigin: "rcam:machine:default-origin",
   /** The tufting machine, as JSON (cam/tufting/tuftMachine.ts `TuftMachine`):
    *  needle Z positions, how the gun turns, how it is switched. Absent = the
    *  defaults. Read through `sanitizeTuftMachine`, never raw. */
