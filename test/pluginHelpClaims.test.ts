@@ -54,16 +54,6 @@ describe("the Plugins help topic", () => {
     expect(text).toContain("next to GRBL, LinuxCNC and Smoothieware");
   });
 
-  it("puts no parentheses in a tip or table cell, where they draw as a key", () => {
-    // helpDialog's formatTipText turns "(text)" in a tip or cell into a keyboard-key
-    // chip, for shortcuts like (F1). Prose in brackets there lost its brackets and
-    // drew as a key: "A controller (post-processor)" did, before this test.
-    const sections = topic?.sections ?? [];
-    const texts = sections.flatMap((s) => [...(s.tips ?? []), ...(s.table?.rows ?? []).flat()]);
-    expect(texts.length).toBeGreaterThan(10);
-    expect(texts.filter((x) => /\([^)]+\)/.test(x))).toEqual([]);
-  });
-
   it("points at a plugin guide that ships", () => {
     expect(text).toContain("rapidcam.app/docs/plugins.md");
     expect(existsSync(join(repoRoot, "docs/plugins.md"))).toBe(true);

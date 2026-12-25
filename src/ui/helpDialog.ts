@@ -9,6 +9,7 @@ import {
   type HelpTable,
   type HelpCodeSnippet,
 } from "../docs/helpContent";
+import { formatHelpText } from "./helpText";
 import { registerModal } from "./modal";
 import { STATE_ICONS } from "./stateIcons";
 
@@ -323,7 +324,7 @@ export function showHelpDialog(initialTopicId?: string): void {
         for (const tip of sec.tips) {
           const li = document.createElement("li");
           li.className = "help-tip-item";
-          li.innerHTML = formatTipText(tip);
+          li.innerHTML = formatHelpText(tip);
           ul.appendChild(li);
         }
         card.appendChild(ul);
@@ -381,7 +382,7 @@ export function showHelpDialog(initialTopicId?: string): void {
 
     const body = document.createElement("div");
     body.className = "help-callout-body";
-    body.innerHTML = formatTipText(callout.text);
+    body.innerHTML = formatHelpText(callout.text);
     box.appendChild(body);
 
     return box;
@@ -445,7 +446,7 @@ export function showHelpDialog(initialTopicId?: string): void {
       const tr = document.createElement("tr");
       for (const cell of row) {
         const td = document.createElement("td");
-        td.innerHTML = formatTipText(cell);
+        td.innerHTML = formatHelpText(cell);
         tr.appendChild(td);
       }
       tbody.appendChild(tr);
@@ -453,13 +454,6 @@ export function showHelpDialog(initialTopicId?: string): void {
     tbl.appendChild(tbody);
     container.appendChild(tbl);
     return container;
-  }
-
-  function formatTipText(text: string): string {
-    // Format glyph badges [glyph] and shortcut keys (key)
-    return text
-      .replace(/\[([^\]]+)\]/g, (_match, p1) => `<span class="help-glyph">${p1}</span>`)
-      .replace(/\(([^)]+)\)/g, (_match, p1) => `<kbd class="help-kbd">${p1}</kbd>`);
   }
 
   searchInput.addEventListener("input", (e) => {
