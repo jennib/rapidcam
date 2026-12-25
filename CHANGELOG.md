@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [3.2.0] — 2026-12-25
+
+RapidCAM can now cut threads, and it tells you when a job's tool no longer matches your Tool Library.
+
 ### Added
 
 - **Threads a screw turns straight into.** A new **Thread** toolpath cuts an inside thread with a single-point thread mill: M4 to M12, #8-32 to 1/2-13, or your own diameter and pitch, right- or left-hand.
