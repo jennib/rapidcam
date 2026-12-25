@@ -14,7 +14,6 @@ import { STARTER_THREAD_MILL, threadHoles, threadHoleSize, threadName } from "..
 import { THREAD_SIZES } from "../src/cam/thread";
 import { type CAMOperation, cutterKey, DEFAULTS, type ToolDef } from "../src/cam/types";
 import { StorageKeys } from "../src/core/storageKeys";
-import { readThreadSwitch, threadsOn } from "../src/core/threadSwitch";
 import { en } from "../src/i18n/locales/en";
 import { CADDocument } from "../src/model/document";
 import { CircleEntity } from "../src/model/entities";
@@ -73,8 +72,6 @@ const codes = (doc: CADDocument): string[] =>
   lintDocumentFast(buildLintContext(doc))
     .filter((f) => f.code.startsWith("thread"))
     .map((f) => `${f.code} ${f.severity}`);
-/** What a good job says, and nothing else. */
-const UNTRIED = "thread-untried warning";
 
 const post = (doc: CADDocument): string => generateGCode(doc.operations, doc);
 
@@ -113,7 +110,7 @@ describe("what is posted", () => {
     doc.rotary = { axisWord: "A", diameter: 60, wrapAxis: "y" };
     expect(doc.isRotary).toBe(true);
     expect(post(doc)).toMatch(/needs flat stock/);
-    expect(codes(doc)).toEqual(["thread-on-rotary error", UNTRIED]);
+    expect(codes(doc)).toEqual(["thread-on-rotary error"]);
   });
 
   it("uses the job's copy of the tool, neck and reach included", () => {
@@ -124,8 +121,8 @@ describe("what is posted", () => {
 });
 
 describe("pre-flight", () => {
-  it("control: a good job is told only that this is new", () => {
-    expect(codes(job([hole(), op({})]))).toEqual([UNTRIED]);
+  it("control: a good job is told nothing", () => {
+    expect(codes(job([hole(), op({})]))).toEqual([]);
   });
 
   it("a job without a thread is told nothing", () => {
@@ -147,26 +144,26 @@ describe("pre-flight", () => {
     ["the tool is an end mill", [hole(), op({ toolType: "end-mill" })], 5, "thread-needs-thread-mill error"],
     ["another toolpath uses the thread mill", [hole({ toolType: "thread-mill" }), op({})], 5, "thread-mill-other-toolpath error"],
   ])("%s", (_what, ops, across, code) => {
-    expect(codes(job(ops, across)).sort()).toEqual([code, UNTRIED].sort());
+    expect(codes(job(ops, across))).toEqual([code]);
   });
 
   it("asks for the real numbers while the example thread mill is still in", () => {
     const doc = job([hole(), op({ toolId: STARTER_THREAD_MILL.id })]);
     doc.tools.push({ ...STARTER_THREAD_MILL });
-    expect(codes(doc)).toEqual(["thread-starter-tool warning", UNTRIED]);
+    expect(codes(doc)).toEqual(["thread-starter-tool warning"]);
     doc.tools[0].neckDiameter = 2.1;
-    expect(codes(doc)).toEqual([UNTRIED]);
+    expect(codes(doc)).toEqual([]);
     // Somebody's own thread mill that happens to be the same size is theirs.
     const own = job([hole(), op({ toolId: "mine" })]);
     own.tools.push({ ...STARTER_THREAD_MILL, id: "mine" });
-    expect(codes(own)).toEqual([UNTRIED]);
+    expect(codes(own)).toEqual([]);
   });
 
   it("a drill's point does not count as depth", () => {
     const drill = (depth: number) => hole({ type: "drill", side: "outside", toolType: "drill", diameter: 5, tipAngle: 118, depth });
     // The tool goes 8.6 down; a 5 mm drill's point is 1.5 long.
     expect(codes(job([drill(-9), op({})]))).toContain("thread-hole-short error");
-    expect(codes(job([drill(-10.5), op({})]))).toEqual([UNTRIED]);
+    expect(codes(job([drill(-10.5), op({})]))).toEqual([]);
   });
 
   it("a thread does not excuse a drill of the wrong size", () => {
@@ -276,24 +273,14 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("the switch", () => {
-  it("is off until the address turns it on, and stays as it was otherwise", () => {
-    readThreadSwitch("");
-    expect(threadsOn()).toBe(false);
-    readThreadSwitch("?threads=on");
-    readThreadSwitch("");
-    expect(threadsOn()).toBe(true);
-    readThreadSwitch("?threads=off");
-    expect(threadsOn()).toBe(false);
-  });
-
-  it("off, neither the toolpath nor the thread mill is offered", () => {
+describe("offered to everybody", () => {
+  it("the toolpath and the thread mill are in the lists of a fresh browser", () => {
     const dialog = openDialog(picked(5));
-    expect(offers(dialog, "op-type-select")).not.toContain("thread");
-    expect(offers(dialog, "tool-type-select")).not.toContain("thread-mill");
+    expect(offers(dialog, "op-type-select")).toContain("thread");
+    expect(offers(dialog, "tool-type-select")).toContain("thread-mill");
   });
 
-  it("off, a job that came with a thread still opens it for editing, unchanged", () => {
+  it("a job that came with a thread opens it for editing, unchanged", () => {
     const doc = picked(5, [op({ threadHand: "left" })]);
     const before = { ...doc.operations[0] };
     const dialog = openDialog(doc, true);
@@ -305,8 +292,6 @@ describe("the switch", () => {
 });
 
 describe("the Thread toolpath in the dialog", () => {
-  beforeEach(() => localStorage.setItem(StorageKeys.threads, "1"));
-
   it("starts on the thread whose hole is the circle picked", () => {
     const doc = picked(6.8);
     const dialog = openDialog(doc);
@@ -436,5 +421,5 @@ describe("the Thread toolpath in the dialog", () => {
 
 it("every thread finding has its own words in the dictionary", () => {
   const said = Object.keys(en.lintFindings).filter((k) => k.startsWith("thread-"));
-  expect(said).toHaveLength(15);
+  expect(said).toHaveLength(14);
 });

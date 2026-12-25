@@ -132,8 +132,6 @@ export interface Generator {
    * draws must be keyed: one kind of hole is never paired with another.
    */
   placement?: "centre" | "stock" | "part";
-  /** Whether to offer it. Omitted = yes. For one that is being tried out ({@link offeredGenerators}). */
-  shown?: () => boolean;
   /**
    * Draw the feature into `s`; return the handles that form its output.
    *
@@ -216,11 +214,6 @@ export const GENERATORS: Record<string, Generator> = {
   [threadedHole.id]: threadedHole,
   [threadTest.id]: threadTest,
 };
-
-/** The built-in parts to offer. One that is held back still opens and rebuilds in a file that has it. */
-export function offeredGenerators(): Generator[] {
-  return Object.values(GENERATORS).filter((g) => g.shown?.() ?? true);
-}
 
 /**
  * Generators added by installed plugins, keyed by their full id

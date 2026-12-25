@@ -14,8 +14,7 @@ import { THREAD_SIZES } from "../src/cam/thread";
 import { STARTER_THREAD_MILL, threadHoles } from "../src/cam/threadOp";
 import { loadLibrary } from "../src/cam/toolLibrary";
 import type { ToolDef } from "../src/cam/types";
-import { StorageKeys } from "../src/core/storageKeys";
-import { GENERATORS, offeredGenerators, regenerateFeature, runGenerator } from "../src/generators/index";
+import { GENERATORS, regenerateFeature, runGenerator } from "../src/generators/index";
 import { buildOp } from "../src/generators/suggestOps";
 import { CADDocument } from "../src/model/document";
 import { CircleEntity, RectEntity } from "../src/model/entities";
@@ -93,7 +92,7 @@ describe("Threaded Hole", () => {
     expect(generateGCode(doc.operations, doc)).toMatch(/^G3 .*Z/m);
     // Its name has a long dash, and the program's has not: the way down the hole is still known.
     const said = lintGCode(generateGCode(doc.operations, doc), buildLintContext(doc));
-    expect(said.map((f) => f.code)).toEqual(["thread-starter-tool", "thread-untried"]);
+    expect(said.map((f) => f.code)).toEqual(["thread-starter-tool"]);
   });
 
   it.each(["mm", "in"] as const)("starts on a common size in %s", (unit) => {
@@ -220,7 +219,7 @@ describe("Thread Test Plate", () => {
     expect(errors(doc)).toEqual([]);
     // Said once for the job, not once a hole.
     const said = lintGCode(generateGCode(doc.operations, doc), buildLintContext(doc)).map((f) => f.code);
-    expect(said.filter((c) => c.startsWith("thread"))).toEqual(["thread-starter-tool", "thread-untried"]);
+    expect(said.filter((c) => c.startsWith("thread"))).toEqual(["thread-starter-tool"]);
   });
 
   it.each(THREAD_SIZES.map((s, i) => [s.label, i] as const))("%s: cuts on one plate without an error", (_, i) => {
@@ -239,16 +238,12 @@ describe("Thread Test Plate", () => {
   });
 });
 
-describe("the switch and the file", () => {
-  it("neither is offered while threads are off, and one already in a file still changes", () => {
-    const ids = () => offeredGenerators().map((g) => g.id);
-    expect(ids()).toContain("hardware-holes");
-    expect(ids().filter((id) => id.startsWith("thread"))).toEqual([]);
+describe("the menu and the file", () => {
+  it("one already in a file takes another screw", () => {
     const doc = plateDoc();
     const { feature } = insert(doc);
     expect(regenerateFeature(doc, feature.id, { threadSize: M8 })).toBeTruthy();
-    localStorage.setItem(StorageKeys.threads, "1");
-    expect(ids().filter((id) => id.startsWith("thread"))).toEqual(["threaded-hole", "thread-test"]);
+    expect(threads(doc)[0].threadDiameter).toBe(8);
   });
 
   it("a size is saved as its place in the list, so the list only ever grows at the end", () => {

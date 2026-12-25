@@ -1051,9 +1051,8 @@ regenerated in place.
   Those three are drawn from the part's lower-left corner, so `offset` is where
   that is, and `partWidth` and `partHeight` are the size of the part they were laid
   out on. The app measures those two; leave them out.
-- **`threaded-hole` and `thread-test` are experimental**, as the thread operation is
-  (see [Thread operations](#thread-operations)), and RapidCAM does not list them by
-  default. `threadSize` is the screw: `1` M4, `2` M5, `3` M6, `4` M8, `5` M10, `6` M12,
+- **`threaded-hole` and `thread-test` make holes with a screw thread in them** (see
+  [Thread operations](#thread-operations)). `threadSize` is the screw: `1` M4, `2` M5, `3` M6, `4` M8, `5` M10, `6` M12,
   `7` #8-32, `8` #10-24, `9` #10-32, `10` 1/4-20, `11` 5/16-18, `12` 3/8-16, `13`
   1/2-13. A `threaded-hole` goes on a part, laid out as `hardware-holes` is, with
   `holeEnds` `0` for through the board and `1` for just below the thread. A
@@ -1160,7 +1159,7 @@ mirrored about the flip axis. It is ignored when `flip` is absent.
 | `tuft-line` | **tufting only** (`machineKind: "tufting"`): tufts one row of yarn along each line — see [Tufting operations](#tufting-operations) |
 | `tuft-fill` | **tufting only**: fills each closed shape with rows of yarn, after tufting its outline; holes stay empty. See [Tufting operations](#tufting-operations) |
 | `drag-knife` | **mill only**: cuts thin sheet (vinyl, card, leather, gasket) with a swivel drag knife in the collet, **spindle off**, at `depth` and `feedrate` — the holder offset and swivelled so the blade's trailing tip follows the lines. Uses `dragKnifeOffset`, `dragKnifeAngle`, `dragKnifeSwivelDepth`; see [Drag knife operations](#drag-knife-operations) |
-| `thread` | **mill only, experimental**: cuts an inside screw thread with a **thread-mill** in the hole at each circle in `entityIds`. The circle is the hole at its own size, and an earlier operation has to make that hole. Uses `threadDiameter`, `threadPitch`, `threadHand`, `threadLarger`, `threadPasses`, `threadSpringPass`; see [Thread operations](#thread-operations) |
+| `thread` | **mill only**: cuts an inside screw thread with a **thread-mill** in the hole at each circle in `entityIds`. The circle is the hole at its own size, and an earlier operation has to make that hole. Uses `threadDiameter`, `threadPitch`, `threadHand`, `threadLarger`, `threadPasses`, `threadSpringPass`; see [Thread operations](#thread-operations) |
 | `relief-rough` | **Roughs** a greyscale **image** relief in flat Z-levels with a coarse flat / bull-nose tool: resamples the image at the tool's `stepover` (× diameter), and clears the bulk down to `finishAllowance` mm above the final relief surface in `stepdown` planes, leaving that allowance for the ball-nose relief **finish** pass (an `engrave` op on the same image) to carve. Runs the raster boustrophedon, **ramping into each cut** and hopping over uncut areas at a low clearance above the stock. Set its `depth` / `stepdown` / `stepover` / `reliefGamma` / `rasterInvert` to match the finish op, and order it **before** the finish op (a tool change between them). `restToolDiameter` turns it into a **rest pass**: name the larger tool that already roughed, and it cuts only the cells that tool left more than one `stepdown` of stock on — the narrow valleys a big cutter cannot drop into, which are otherwise handed to the finish bit at full width. The editor warns if a roughing op's depth (less its allowance) would cut past the finish op's surface — a gouge |
 
 `regions` (pocket/vcarve/inlay) is an alternative to explicit `entityIds`. While you can just list your boundary lines/arcs directly in `entityIds` (they will be chained into closed boundaries automatically) and list `islandIds` for any holes, the legacy/flood-fill way clears one or more **enclosed
@@ -1556,10 +1555,6 @@ long on along its first direction.
 
 ### Thread operations
 
-> **Experimental.** No thread has been cut on a real machine yet. RapidCAM does not
-> offer this operation by default, warns before it is exported, and the fields may
-> still change.
-
 A `thread` operation (mill documents, flat stock) cuts an inside screw thread with a
 `thread-mill`: a single 60° tooth on a thinner neck. Each circle in `entityIds` is a
 hole at its own size; anything that is not a circle is ignored. The operation does not
@@ -1635,7 +1630,7 @@ the major (widest) cutting diameter, `vAngle` the included taper angle, and
 the 3-D preview, and the scallop-to-stepover calculator, all follow from those
 three numbers.
 
-A `thread-mill` (experimental, see [Thread operations](#thread-operations)) is a single
+A `thread-mill` (see [Thread operations](#thread-operations)) is a single
 60° tooth, `diameter` across, on a neck `neckDiameter` wide. `reach` is how deep its end
 can go before the shank meets the surface, and `tipFlat` the width of the flat at the
 tooth's tip (0 or absent = a point), all mm. A thread is refused without `neckDiameter`

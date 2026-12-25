@@ -14,7 +14,6 @@ import { TextEntity } from "../src/model/entities";
 import { VCARVE_FLAT_DEPTH_LABEL } from "../src/cam/camTerms";
 import { CUT_SOURCE, PUBLISHED_CUTS } from "../src/cam/materials";
 import { DEFAULTS, TOOL_TYPE_LABELS } from "../src/cam/types";
-import { StorageKeys } from "../src/core/storageKeys";
 import { HELP_TOPICS } from "../src/docs/helpContent";
 import { allChords } from "../src/shell/appCommands";
 import { TOOL_SHORTCUTS } from "../src/tools/shortcuts";
@@ -645,15 +644,6 @@ describe("Help content stays true to the app", () => {
     // every real type must be listed.
     const library = topic.sections.find((s) => s.heading === "Tool Library Management")!;
     const labels = new Set(Object.values(TOOL_TYPE_LABELS));
-    // Not offered to everybody yet, so it is told in the section that is shown with it.
-    labels.delete(TOOL_TYPE_LABELS["thread-mill"]);
-    const threads = HELP_TOPICS.flatMap((t) => t.sections).filter((s) => /thread mill/i.test(JSON.stringify(s)));
-    expect(threads.map((s) => s.heading)).toEqual(["Thread: a hole a screw turns into"]);
-    localStorage.clear();
-    expect(threads[0].shown?.()).toBe(false);
-    localStorage.setItem(StorageKeys.threads, "1");
-    expect(threads[0].shown?.()).toBe(true);
-    localStorage.clear();
     const typeTips = (library.tips ?? [])
       .map((tip) => tip.split(":")[0].trim())
       .filter((head) => !/import|search|filter/i.test(head));

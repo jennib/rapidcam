@@ -4227,7 +4227,6 @@ export const en = {
     "thread-on-rotary": "\"{name}\" cuts nothing: threads can only be cut in flat stock, not in a cylinder.",
     "thread-needs-thread-mill": "\"{name}\" cuts nothing: a thread needs a thread mill. Choose one as this toolpath's tool.",
     "thread-starter-tool": "\"{name}\" still uses the example thread mill: {tool} mm across, a {neck} mm neck, reaching {reach} mm. Put in the numbers of the one you have. If they are wrong, it can break.",
-    "thread-untried": "Cutting threads is new, and has not been tried on a real machine yet. Cut one in scrap first, and try the screw in it before you thread a part.",
     "tuft-rapid-in-cloth": {
       "one": "{count} rapid move with the needle in the cloth (first at line {line}). The gun would drag through the cloth at full speed — the needle has to come out first.",
       "other": "{count} rapid moves with the needle in the cloth (first at line {line}). The gun would drag through the cloth at full speed — the needle has to come out first."

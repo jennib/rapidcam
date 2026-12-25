@@ -11,6 +11,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Threads a screw turns straight into.** A new **Thread** toolpath cuts an inside thread with a single-point thread mill: M4 to M12, #8-32 to 1/2-13, or your own diameter and pitch, right- or left-hand.
+  - Insert ▸ **Threaded Hole** draws the holes on the part you selected and adds both toolpaths, the hole and its thread.
+  - Insert ▸ **Thread Test Plate** cuts one screw size six times, each a little larger, so you can find the fit before you cut a part.
+  - Enter your thread mill in the Tool Library first: how wide its tooth is, how wide its neck is, and how far down it reaches. RapidCAM refuses a thread that cutter cannot make, and says why.
+  - It works in flat stock, not on a cylinder, and the 3D view does not draw threads. So far we have cut threads in wood.
+
 ### Fixed
 
 - **Drilled holes show in the export picture and on the setup sheet.** Only the travel between them was drawn, so a board with drilled holes looked as if they were missing. Each hole is now a ring the size of its drill with a dot in the middle, as on the drawing. The program itself always had them.

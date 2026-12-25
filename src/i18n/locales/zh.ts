@@ -4154,7 +4154,6 @@ export const zh: TranslationDictionary = {
     "thread-on-rotary": "“{name}”不会切削任何东西：螺纹只能在平板材料上切削，不能在圆柱上切削。",
     "thread-needs-thread-mill": "“{name}”不会切削任何东西：切螺纹需要螺纹铣刀。请为此刀路选择一把。",
     "thread-starter-tool": "“{name}”仍在使用示例螺纹铣刀：宽 {tool} mm，颈部 {neck} mm，可达深度 {reach} mm。请填写您自己那把的尺寸。尺寸不对，刀具可能会折断。",
-    "thread-untried": "切削螺纹是新功能，还没有在真实机器上试过。请先在废料上切一个，把螺丝拧进去试试，再在零件上切螺纹。",
     "tuft-rapid-in-cloth": {
       "other": "{count} 次快速移动时针仍在底布中（首次出现在第 {line} 行）。簇绒枪会以全速拖过底布 — 必须先将针退出。"
     },

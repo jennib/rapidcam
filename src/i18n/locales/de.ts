@@ -4240,7 +4240,6 @@ export const de: TranslationDictionary = {
     "thread-on-rotary": "„{name}“ schneidet nichts: Gewinde lassen sich nur in flaches Material schneiden, nicht in einen Zylinder.",
     "thread-needs-thread-mill": "„{name}“ schneidet nichts: Ein Gewinde braucht einen Gewindefräser. Wählen Sie einen als Werkzeug für diesen Werkzeugweg.",
     "thread-starter-tool": "„{name}“ benutzt noch den Beispiel-Gewindefräser: {tool} mm breit, Hals {neck} mm, Reichweite {reach} mm. Tragen Sie die Maße Ihres eigenen ein. Sind sie falsch, kann er brechen.",
-    "thread-untried": "Das Schneiden von Gewinden ist neu und wurde noch nicht auf einer echten Maschine ausprobiert. Schneiden Sie zuerst eines in ein Reststück und probieren Sie die Schraube, bevor Sie ein Teil mit Gewinde versehen.",
     "tuft-rapid-in-cloth": {
       "one": "{count} Eilgang mit der Nadel im Stoff (erstmals in Zeile {line}). Die Pistole würde mit voller Geschwindigkeit durch den Stoff schleifen — die Nadel muss zuerst heraus.",
       "other": "{count} Eilgänge mit der Nadel im Stoff (erstmals in Zeile {line}). Die Pistole würde mit voller Geschwindigkeit durch den Stoff schleifen — die Nadel muss zuerst heraus."

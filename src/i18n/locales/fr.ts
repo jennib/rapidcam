@@ -4233,7 +4233,6 @@ export const fr: TranslationDictionary = {
     "thread-on-rotary": "« {name} » n'usine rien : on ne peut fileter que dans un brut plat, pas dans un cylindre.",
     "thread-needs-thread-mill": "« {name} » n'usine rien : un filetage demande une fraise à fileter. Choisissez-en une comme outil de cette trajectoire.",
     "thread-starter-tool": "« {name} » utilise encore la fraise à fileter d'exemple : {tool} mm de large, un col de {neck} mm et {reach} mm de portée. Entrez les dimensions de la vôtre. Si elles sont fausses, elle peut casser.",
-    "thread-untried": "L'usinage de filets est nouveau et n'a pas encore été essayé sur une vraie machine. Faites-en d'abord un dans une chute, et essayez la vis avant de fileter une pièce.",
     "tuft-rapid-in-cloth": {
       "one": "{count} déplacement rapide avec l'aiguille dans la toile (le premier à la ligne {line}). Le pistolet traînerait dans la toile à pleine vitesse : l'aiguille doit d'abord sortir.",
       "other": "{count} déplacements rapides avec l'aiguille dans la toile (le premier à la ligne {line}). Le pistolet traînerait dans la toile à pleine vitesse : l'aiguille doit d'abord sortir."

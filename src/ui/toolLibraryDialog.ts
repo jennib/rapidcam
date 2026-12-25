@@ -8,7 +8,6 @@ import {
 } from "../cam/toolLibrary";
 import { TOOL_TYPE_LABELS, type ToolDef, type ToolType } from "../cam/types";
 import { StorageKeys } from "../core/storageKeys";
-import { threadsOn } from "../core/threadSwitch";
 import {
   formatFeed,
   formatLength,
@@ -906,9 +905,7 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
     // Type
     const typeSel = document.createElement("select");
     typeSel.className = "unit";
-    const threads = threadsOn() || tools.some((x) => x.toolType === "thread-mill");
     for (const [v] of Object.entries(TOOL_TYPE_LABELS) as [ToolType, string][]) {
-      if (v === "thread-mill" && !threads) continue;
       const o = document.createElement("option");
       o.value = v;
       o.textContent = getToolTypeLabel(v);

@@ -4,7 +4,7 @@
  * The cutter is a small 60° tooth on a thinner neck. It goes down the middle of a
  * hole that is already there, out to the wall, and round and up at one pitch a
  * turn. `cam/threadOp.ts` makes a toolpath of it and `cam/threadLint.ts` stands in
- * front of it; the app offers it only with the switch in `core/threadSwitch.ts` on.
+ * front of it.
  *
  * ## Why the path is not "thread diameter minus cutter diameter"
  *

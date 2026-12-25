@@ -79,9 +79,9 @@ describe("a generated through-cut follows the stock thickness", () => {
       const { doc, co } = generated(key, 6);
       doc.stockThickness = 12;
       co.onStockChanged();
-      // Said of every thread until one has been cut, whatever the blank does.
+      // Said of every thread until the real cutter is entered, whatever the blank does.
       const always = doc.operations.some((o) => o.type === "thread")
-        ? ["warning:thread-starter-tool", "warning:thread-untried"]
+        ? ["warning:thread-starter-tool"]
         : [];
       expect(lintDocumentFast(buildLintContext(doc)).map((f) => `${f.severity}:${f.code}`)).toEqual(
         always,

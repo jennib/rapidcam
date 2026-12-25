@@ -25,7 +25,6 @@ import { toast } from "../../toast";
 import { t } from "../../../i18n";
 import { opTypeDiagram } from "../opTypeDiagram";
 import { buildOpTypePicker } from "./opTypePicker";
-import { threadsOffered } from "../../../core/threadSwitch";
 import { blurbFor, labelFor, OP_TYPE_BY_COMBO, opTypesFor } from "../opTypeInfo";
 import { buildDialogShell, dField, type DialogBox } from "./dialogDom";
 import {
@@ -120,8 +119,7 @@ export function openOpDialog(options: OpDialogOptions): void {
   // `<select>` still backs it and still carries `data-testid="op-type-select"`,
   // so every existing consumer and spec drives the same element as before.
   const machine = headOf(doc.machineKind);
-  const threads = threadsOffered(doc);
-  const combos = opTypesFor(machine).filter((info) => info.combo !== "thread" || threads);
+  const combos = opTypesFor(machine);
   const typePicker = buildOpTypePicker({
     testId: "op-type-select",
     value: state.combo,
