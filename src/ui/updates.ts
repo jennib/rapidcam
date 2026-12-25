@@ -27,7 +27,10 @@ export interface UpdatableProject extends OpenProject {
 
 /** After start-up, so the check never competes with it. */
 const FIRST_CHECK_MS = 5000;
-/** How often a desktop app left open looks again. It asks the network once a day at most. */
+/**
+ * How often a desktop app left open sees whether a check is due: once a day, or the
+ * next time round after one that reached nobody (io/updateCheck.ts).
+ */
 const DESKTOP_RECHECK_MS = 60 * 60 * 1000;
 
 const notice = new UpdateNotice();
@@ -45,9 +48,9 @@ export function startUpdateChecks(open: UpdatableProject): () => void {
 // ─── Desktop ─────────────────────────────────────────────────────────────────
 
 function watchDesktop(bridge: DesktopBridge): () => void {
-  const check = () => void checkDesktop(bridge, false).catch(() => {});
-  const first = setTimeout(check, FIRST_CHECK_MS);
-  const again = setInterval(check, DESKTOP_RECHECK_MS);
+  const check = (starting: boolean) => void checkDesktop(bridge, { starting }).catch(() => {});
+  const first = setTimeout(() => check(true), FIRST_CHECK_MS);
+  const again = setInterval(() => check(false), DESKTOP_RECHECK_MS);
   return () => {
     clearTimeout(first);
     clearInterval(again);
@@ -57,12 +60,15 @@ function watchDesktop(bridge: DesktopBridge): () => void {
 /** Help ▸ Check for Updates. Asks now, and always answers. */
 export async function checkForUpdatesNow(): Promise<void> {
   const bridge = desktopBridge();
-  if (bridge) await checkDesktop(bridge, true);
+  if (bridge) await checkDesktop(bridge, { asked: true });
 }
 
-async function checkDesktop(bridge: DesktopBridge, asked: boolean): Promise<void> {
+async function checkDesktop(
+  bridge: DesktopBridge,
+  { asked = false, starting = false }: { asked?: boolean; starting?: boolean },
+): Promise<void> {
   if (busy) return;
-  const { update, reached } = await lookForDesktopUpdate(__APP_VERSION__, { asked });
+  const { update, reached } = await lookForDesktopUpdate(__APP_VERSION__, { asked, starting });
   // The user can have pressed Update during a slow check.
   if (busy) return;
   if (update) offer(bridge, update);

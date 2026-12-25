@@ -15,8 +15,8 @@ import { UpdateNotice } from "../src/ui/updateNotice";
 /**
  * The desktop app's check for a newer version. What must hold: it never runs on
  * the web; a Store copy asks the Store and nobody else; any other asks the HUB (an
- * address we own) and only falls back to GitHub; at most once a day; silent on any
- * failure; "Later" silences that version only; and the hub can't send people
+ * address we own) and only falls back to GitHub; at every start, then once a day while
+ * it stays open; a failure is silent and does not use up the day; "Later" silences that version only; and the hub can't send people
  * anywhere unsafe. What the user then sees is test/updatesFlow.test.ts.
  */
 
@@ -206,7 +206,7 @@ describe("findDesktopUpdate", () => {
     expect((await findDesktopUpdate("2.0.1", NOW, f))?.url).toBe(DOWNLOAD);
   });
 
-  test("asks at most once a day, but keeps announcing what it learned", async () => {
+  test("left open, asks at most once a day, but keeps announcing what it learned", async () => {
     asDesktop({ platform: "darwin", appInfo: async () => ({ store: false }) });
     const f = net({ hub: { body: { version: "2.0.2", url: DOWNLOAD, message: null } } });
     await findDesktopUpdate("2.0.1", NOW, f);
@@ -214,6 +214,44 @@ describe("findDesktopUpdate", () => {
     expect(f).toHaveBeenCalledTimes(1);
     await findDesktopUpdate("2.0.1", NOW + CHECK_INTERVAL_MS, f);
     expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  test("a start asks again, however recent the last check: a release since then is announced", async () => {
+    asDesktop(direct);
+    await findDesktopUpdate("3.0.0", NOW, net({ hub: { body: { version: "3.0.0" } } }));
+    const f = net({ hub: { body: { version: "3.1.0" } } });
+    const later = NOW + 60 * 60 * 1000;
+    expect(await findDesktopUpdate("3.0.0", later, f)).toBeNull(); // left open: not due yet
+    expect(f).not.toHaveBeenCalled();
+    const { update } = await lookForDesktopUpdate("3.0.0", { now: later, fetchFn: f, starting: true });
+    expect(update?.version).toBe("3.1.0");
+  });
+
+  test("a start does not bring back a version they said Later to", async () => {
+    asDesktop(direct);
+    dismissUpdate("2.0.2");
+    const f = net({ hub: { body: { version: "2.0.2" } } });
+    expect((await lookForDesktopUpdate("2.0.1", { now: NOW, fetchFn: f, starting: true })).update).toBeNull();
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  test("a check that reached nobody does not use up the day, and keeps what was known", async () => {
+    asDesktop(direct);
+    await findDesktopUpdate("2.0.1", NOW, net({ hub: { body: { version: "2.0.2" } } }));
+    const offline = { now: NOW + 1000, fetchFn: net({}), starting: true };
+    expect(await lookForDesktopUpdate("2.0.1", offline)).toMatchObject({
+      reached: false,
+      update: { version: "2.0.2" },
+    });
+    const back = net({ hub: { body: { version: "2.0.3" } } });
+    expect((await findDesktopUpdate("2.0.1", NOW + 2000, back))?.version).toBe("2.0.3");
+  });
+
+  test("a clock set back does not put the next check off", async () => {
+    asDesktop(direct);
+    await findDesktopUpdate("2.0.1", NOW, net({ hub: { body: { version: "2.0.1" } } }));
+    const f = net({ hub: { body: { version: "2.0.2" } } });
+    expect((await findDesktopUpdate("2.0.1", NOW - CHECK_INTERVAL_MS * 30, f))?.version).toBe("2.0.2");
   });
 
   test("an older shell without appInfo still checks (it can't be the Store build)", async () => {
