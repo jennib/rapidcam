@@ -35,11 +35,11 @@ export function hubLatestUrl(current: string, platform: string): string {
 export const LATEST_RELEASE_API =
   "https://api.github.com/repos/jennib/rapidcam-releases/releases/latest";
 
-/** Check at most this often. */
+/** While the app stays open, ask this often. Every start asks too. */
 export const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 export interface UpdateCheckState {
-  /** When the check last ran (ms since epoch). */
+  /** When a source last answered (ms since epoch); absent after a check that reached nobody. */
   checkedAt?: number;
   /** The latest version reported then, without a leading "v". */
   latest?: string;
@@ -156,17 +156,22 @@ export interface UpdateLook {
 }
 
 /**
- * Look for a newer version: at most once a day, unless the user `asked` (Help ▸
- * Check for Updates), who also gets told about a version they said "Later" to.
+ * Look for a newer version: when the app is `starting`, once a day while it stays
+ * open, and when the user `asked` (Help ▸ Check for Updates), who also gets told
+ * about a version they said "Later" to. A start asks however recent the last check
+ * was: someone who opened yesterday's version this morning should hear about today's
+ * release the next time they open it, not tomorrow. A check that reached nobody
+ * leaves the next one due.
  * Never throws: an update check must never be why the app misbehaves.
  */
 export async function lookForDesktopUpdate(
   current: string,
   {
     asked = false,
+    starting = false,
     now = Date.now(),
     fetchFn = fetch,
-  }: { asked?: boolean; now?: number; fetchFn?: typeof fetch } = {},
+  }: { asked?: boolean; starting?: boolean; now?: number; fetchFn?: typeof fetch } = {},
 ): Promise<UpdateLook> {
   const bridge = desktopBridge();
   if (!bridge) return { update: null, reached: false }; // a browser tab: io/webUpdate.ts
@@ -180,7 +185,9 @@ export async function lookForDesktopUpdate(
 
   let state = readUpdateState();
   let reached = true;
-  if (asked || !state.checkedAt || now - state.checkedAt >= CHECK_INTERVAL_MS) {
+  // How long ago; negative when the clock was set back, which counts as due.
+  const age = state.checkedAt ? now - state.checkedAt : Number.POSITIVE_INFINITY;
+  if (asked || starting || age < 0 || age >= CHECK_INTERVAL_MS) {
     const sources: (() => Promise<Answer>)[] =
       method === "store"
         ? [() => askStore(bridge.updates?.storeVersion)]
@@ -205,7 +212,7 @@ export async function lookForDesktopUpdate(
           url: answer.url,
           message: answer.message,
         }
-      : { ...state, checkedAt: now };
+      : { ...state, checkedAt: undefined };
     writeUpdateState(state);
   }
   const version = versionToAnnounce(current, state.latest, asked ? undefined : state.dismissed);

@@ -200,8 +200,8 @@ export const StorageKeys = {
   hubAuth: "rcam:hub-auth",
   /**
    * Desktop app only: `{ checkedAt, latest, dismissed }` for the "a newer
-   * version is available" notice — see io/updateCheck.ts. `checkedAt` throttles
-   * the request to once a day; `dismissed` is the version the user said
+   * version is available" notice — see io/updateCheck.ts. `checkedAt` spaces
+   * the checks of an app left open a day apart; `dismissed` is the version the user said
    * "Later" to, so that version never nags again (a newer one still does).
    */
   updateCheck: "rcam:update-check",

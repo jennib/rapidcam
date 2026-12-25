@@ -77,8 +77,10 @@ leaves Electron's support window. Decide then whether to keep shipping it.
 
 ## How it updates
 
-Once a day the app looks for a newer version and says so in a notice. Help ▸
-**Check for Updates…** looks at once. Nothing downloads, closes or reloads until
+Every time it starts, and once a day while it stays open, the app looks for a
+newer version and says so in a notice; a check that reached nobody is tried again
+an hour later. (3.1.0 and older asked at most once in 24 hours, even across
+restarts.) Help ▸ **Check for Updates…** looks at once. Nothing downloads, closes or reloads until
 the user presses the button for it, and `src/ui/leaveForUpdate.ts` runs first:
 save, or go on with a draft kept, or cancel; and never while a program is being
 sent to the machine over USB.

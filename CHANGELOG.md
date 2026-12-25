@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **The desktop app looks for a new version every time it starts.** It asked at most once in 24 hours, so a release could go unmentioned for a day however often you opened the app. It also looks once a day while it stays open, and tries again an hour later if it could not connect. **Later** still means you are not told about that version again.
 - **Cancel in the toolpath dialog undoes Load from Library.** Loading a tool the job already used changed every other toolpath on that tool at once, and neither Cancel nor Undo put them back. Now nothing changes until you apply, Undo works, and the dialog says how many other toolpaths will change.
 - **Drilled holes show in the export picture and on the setup sheet.** Only the travel between them was drawn, so a board with drilled holes looked as if they were missing. Each hole is now a ring the size of its drill with a dot in the middle, as on the drawing. The program itself always had them.
 

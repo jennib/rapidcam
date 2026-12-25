@@ -141,6 +141,28 @@ describe("desktop: from the notice to the installer", () => {
     expect(document.querySelectorAll(".update-notice")).toHaveLength(1);
   });
 
+  it("asks at every start, then once a day while it stays open", async () => {
+    const asked = () => vi.mocked(fetch).mock.calls.length;
+    await startDesktop("installer");
+    expect(asked()).toBe(1);
+    stop();
+    await startDesktop("installer"); // closed and opened again, seconds later
+    expect(asked()).toBe(2);
+    await vi.advanceTimersByTimeAsync(23 * 60 * 60 * 1000);
+    expect(asked()).toBe(2);
+    await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000);
+    expect(asked()).toBe(3);
+  });
+
+  it("started offline: tries again within the hour, not the next day", async () => {
+    vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
+    await startDesktop("installer");
+    expect(box()).toBeNull();
+    vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify(HUB_REPLY)));
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+    expect(box()?.textContent).toContain("RapidCAM 99.0.0 is available");
+  });
+
   it("Update now downloads, shows how far along it is, and then asks before closing", async () => {
     const { f, project } = await startDesktop("installer");
     press("Update now");
