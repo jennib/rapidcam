@@ -3,7 +3,8 @@
  *
  * Where it appears, and why there: a quiet button in the top bar
  * (ui/desktopAppButton.ts), the Help menu and the About dialog (where
- * Figma, Slack, Discord and Notion's web apps put "Get the desktop app"), and
+ * Figma, Slack, Discord and Notion's web apps put "Get the desktop app"),
+ * File ▸ Open in Desktop App (ui/openInDesktopDialog.ts), for whoever has it, and
  * the two "Web Serial is not supported" messages. Direct USB needs Web Serial,
  * which Safari and older browsers lack. Chrome and Edge have it; so does Firefox
  * (checked: `navigator.serial` exists in Firefox 153, and the user connects over

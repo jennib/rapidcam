@@ -590,6 +590,7 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
       onExportSvg: () => {},
       onExportDxf: () => {},
       onExportStl: () => {},
+      onOpenInDesktop: () => {},
       onSaveSetup: () => {},
       onLoadSetup: () => {},
     });

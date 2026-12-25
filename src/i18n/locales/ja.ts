@@ -129,6 +129,7 @@ export const ja: TranslationDictionary = {
     "copyClipboard": "ファイルをクリップボードにコピー",
     "copyShareLink": "共有リンクをコピー",
     "saveToHub": "rcamhub に保存…",
+    "openInDesktop": "デスクトップアプリで開く…",
     "import": "読み込み",
     "export": "書き出し",
     "exportStl": "3D メッシュを書き出し (STL)…",
@@ -172,6 +173,7 @@ export const ja: TranslationDictionary = {
     "copyClipboardTip": "デザインファイル全体をテキストとしてコピーし、メッセージや他のプログラムに貼り付け",
     "copyShareLinkTip": "デザイン全体を含むリンクをコピー。開いた人は自分用のコピーを受け取ります。",
     "saveToHubTip": "このデザインを rcamhub.com のアカウントに保存",
+    "openInDesktopTip": "お使いのコンピューターの RapidCAM で開くために、このデザインのコピーを保存します",
     "importImageTip": "写真や画像を取り込んでトレースや彫刻に使う",
     "exportStlTip": "加工結果を3Dメッシュとして保存(3Dプリントや他の3Dソフト用)",
     "privacyTip": "RapidCAM が収集する利用データの確認と変更",
@@ -198,11 +200,21 @@ export const ja: TranslationDictionary = {
     "untitled": "無題",
     "machine": "マシン",
     "desktopApp": "デスクトップアプリ",
-    "desktopAppTip": "お使いのコンピューター用の RapidCAM をダウンロードします。新しいタブで開きます。",
+    "desktopAppTip": "お使いのコンピューター用の RapidCAM をダウンロードします。新しいタブで開きます。インストール済みの場合は、ファイル ▸ デスクトップアプリで開く でこのデザインを渡せます。",
     "rcamhubTooltip": "rcamhub.com でデザインを閲覧・公開",
     "language": "言語",
     "languageTooltip": "言語を選択 / Choisir la langue / 选择语言",
     "autoLanguage": "システムの既定（自動: {detected}）"
+  },
+  "openInDesktop": {
+    "title": "デスクトップアプリで開く",
+    "saved": "コピーを {name} として保存しました。ブラウザーのダウンロード一覧から開くと、お使いのコンピューターの RapidCAM で開きます。",
+    "firefox": "次回からすぐに開くには、Firefox のダウンロード一覧でファイルを右クリックし、同様のファイルを常に開く項目を選びます。",
+    "fallback": "別のプログラムで開いてしまう場合は、デスクトップアプリの ファイル ▸ 開く… を使ってください。",
+    "separate": "これ以降、コピーは 2 つになります。一方での変更は、もう一方には反映されません。",
+    "setup": "ツールライブラリとマシン設定は含まれません。移すには ファイル ▸ マイ設定 を使います。",
+    "without": "まだアプリをお持ちでない場合：",
+    "again": "コピーをもう一度保存"
   },
   "statusBar": {
     "zoom": "拡大率",

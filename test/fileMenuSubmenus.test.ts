@@ -18,6 +18,7 @@ function callbacks(calls: string[]): FileMenuCallbacks {
     onCopyFile: record("copyFile"),
     onShareLink: record("shareLink"),
     onSaveToHub: record("saveToHub"),
+    onOpenInDesktop: record("openInDesktop"),
     onOpenRecent: record("openRecent"),
     onOpenExample: (entry) => calls.push(`example:${entry.name}`),
     onImportSvg: record("importSvg"),

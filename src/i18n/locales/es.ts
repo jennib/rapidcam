@@ -134,6 +134,7 @@ export const es: TranslationDictionary = {
     "copyClipboard": "Copiar archivo al portapapeles",
     "copyShareLink": "Copiar enlace para compartir",
     "saveToHub": "Guardar en rcamhub…",
+    "openInDesktop": "Abrir en la app de escritorio…",
     "import": "Importar",
     "export": "Exportar",
     "exportStl": "Exportar malla 3D (STL)…",
@@ -177,6 +178,7 @@ export const es: TranslationDictionary = {
     "copyClipboardTip": "Copiar todo el archivo del diseño como texto, para pegarlo en un mensaje u otro programa",
     "copyShareLinkTip": "Copiar un enlace que contiene todo el diseño. Quien lo abra obtiene su propia copia.",
     "saveToHubTip": "Guardar este diseño en tu cuenta de rcamhub.com",
+    "openInDesktopTip": "Guardar una copia de este diseño para abrirla con RapidCAM en tu ordenador",
     "importImageTip": "Traer una foto o imagen para calcarla o tallarla",
     "exportStlTip": "Guardar el resultado tallado como malla 3D, para impresión 3D u otros programas 3D",
     "privacyTip": "Ver y cambiar qué datos de uso recoge RapidCAM",
@@ -203,11 +205,21 @@ export const es: TranslationDictionary = {
     "untitled": "Sin título",
     "machine": "Máquina",
     "desktopApp": "App de escritorio",
-    "desktopAppTip": "Descarga RapidCAM para tu ordenador. Se abre en una pestaña nueva.",
+    "desktopAppTip": "Descarga RapidCAM para tu ordenador. Se abre en una pestaña nueva. ¿Ya la tienes? Archivo ▸ Abrir en la app de escritorio le pasa este diseño.",
     "rcamhubTooltip": "Explora y publica diseños en rcamhub.com",
     "language": "Idioma",
     "languageTooltip": "Seleccionar idioma / Select language / Choisir la langue",
     "autoLanguage": "Predeterminado del sistema (Auto: {detected})"
+  },
+  "openInDesktop": {
+    "title": "Abrir en la app de escritorio",
+    "saved": "Se ha guardado una copia como {name}. Ábrela desde la lista de descargas del navegador y se abrirá en RapidCAM en tu ordenador.",
+    "firefox": "Para que la próxima se abra directamente, haz clic derecho sobre ella en las descargas de Firefox y elige abrir siempre archivos similares.",
+    "fallback": "Si se abre con otro programa, usa Archivo ▸ Abrir… en la app de escritorio.",
+    "separate": "A partir de ahora hay dos copias. Lo que cambies en una no aparece en la otra.",
+    "setup": "Tu biblioteca de herramientas y los ajustes de máquina no van incluidos. Para pasarlos, usa Archivo ▸ Mi configuración.",
+    "without": "¿Aún no tienes la app?",
+    "again": "Guardar la copia otra vez"
   },
   "statusBar": {
     "zoom": "Zoom",

@@ -132,6 +132,7 @@ export const de: TranslationDictionary = {
     "copyClipboard": "Datei in die Zwischenablage kopieren",
     "copyShareLink": "Freigabelink kopieren",
     "saveToHub": "In rcamhub speichern…",
+    "openInDesktop": "In der Desktop-App öffnen…",
     "import": "Importieren",
     "export": "Exportieren",
     "exportStl": "3D-Netz exportieren (STL)…",
@@ -175,6 +176,7 @@ export const de: TranslationDictionary = {
     "copyClipboardTip": "Die ganze Designdatei als Text kopieren, um sie in eine Nachricht oder ein anderes Programm einzufügen",
     "copyShareLinkTip": "Einen Link kopieren, der das ganze Design enthält. Wer ihn öffnet, bekommt eine eigene Kopie.",
     "saveToHubTip": "Dieses Design in deinem Konto auf rcamhub.com speichern",
+    "openInDesktopTip": "Eine Kopie dieses Designs speichern, die RapidCAM auf Ihrem Computer öffnet",
     "importImageTip": "Ein Foto oder Bild zum Nachzeichnen oder Schnitzen einfügen",
     "exportStlTip": "Das gefräste Ergebnis als 3D-Netz speichern, für den 3D-Druck oder andere 3D-Programme",
     "privacyTip": "Ansehen und ändern, welche Nutzungsdaten RapidCAM erfasst",
@@ -201,11 +203,21 @@ export const de: TranslationDictionary = {
     "untitled": "Unbenannt",
     "machine": "Maschine",
     "desktopApp": "Desktop-App",
-    "desktopAppTip": "RapidCAM für Ihren Computer herunterladen. Öffnet in einem neuen Tab.",
+    "desktopAppTip": "RapidCAM für Ihren Computer herunterladen. Öffnet in einem neuen Tab. Schon installiert? Datei ▸ In der Desktop-App öffnen übergibt dieses Design.",
     "rcamhubTooltip": "Entwürfe auf rcamhub.com ansehen und veröffentlichen",
     "language": "Sprache",
     "languageTooltip": "Sprache wählen / Select language / Choisir la langue / 选择语言",
     "autoLanguage": "Systemstandard (Auto: {detected})"
+  },
+  "openInDesktop": {
+    "title": "In der Desktop-App öffnen",
+    "saved": "Eine Kopie wurde als {name} gespeichert. Öffnen Sie sie in der Download-Liste Ihres Browsers, dann öffnet sie sich in RapidCAM auf Ihrem Computer.",
+    "firefox": "Damit sich die nächste gleich öffnet: In den Downloads von Firefox mit der rechten Maustaste darauf klicken und wählen, dass ähnliche Dateien immer geöffnet werden.",
+    "fallback": "Öffnet sie sich in einem anderen Programm, nehmen Sie stattdessen Datei ▸ Öffnen… in der Desktop-App.",
+    "separate": "Ab jetzt gibt es zwei Kopien. Änderungen in der einen erscheinen nicht in der anderen.",
+    "setup": "Ihre Werkzeugbibliothek und die Maschineneinstellungen sind nicht dabei. Diese übertragen Sie mit Datei ▸ Meine Einrichtung.",
+    "without": "Noch keine App?",
+    "again": "Kopie erneut speichern"
   },
   "statusBar": {
     "zoom": "Zoom",

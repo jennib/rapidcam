@@ -366,14 +366,30 @@ export function serializeDoc(doc: CADDocument, name: string, opts?: SerializeDoc
 
 export function saveFile(doc: CADDocument, name: string): void {
   const file = serializeDoc(doc, name);
-  const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
+  downloadRcam(file, name, "application/json");
+  pushRecent({ name, savedAt: Date.now(), data: file });
+}
+
+/**
+ * Download a copy to open somewhere else; what is open here stays as it is.
+ * Answers with the file's name.
+ *
+ * Its type is the one the desktop installers register, not JSON's: a browser told
+ * to always open files like this one must not start opening every JSON file.
+ */
+export function downloadCopy(doc: CADDocument, name: string): string {
+  return downloadRcam(serializeDoc(doc, name), name, "application/x-rcam+json");
+}
+
+function downloadRcam(file: RcamFile, name: string, type: string): string {
+  const blob = new Blob([JSON.stringify(file, null, 2)], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = name.endsWith(".rcam") ? name : `${name}.rcam`;
   a.click();
   URL.revokeObjectURL(url);
-  pushRecent({ name, savedAt: Date.now(), data: file });
+  return a.download;
 }
 
 /**

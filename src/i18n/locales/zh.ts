@@ -127,6 +127,7 @@ export const zh: TranslationDictionary = {
     "copyClipboard": "复制文件到剪贴板",
     "copyShareLink": "复制分享链接",
     "saveToHub": "保存至 rcamhub…",
+    "openInDesktop": "在桌面应用中打开…",
     "import": "导入",
     "export": "导出",
     "exportStl": "导出 3D 网格 (STL)…",
@@ -170,6 +171,7 @@ export const zh: TranslationDictionary = {
     "copyClipboardTip": "将整个设计文件作为文本复制,以粘贴到消息或其他程序中",
     "copyShareLinkTip": "复制包含整个设计的链接。打开者会得到自己的副本。",
     "saveToHubTip": "将此设计保存到你在 rcamhub.com 的账户",
+    "openInDesktopTip": "保存此设计的副本，供电脑上的 RapidCAM 打开",
     "importImageTip": "导入照片或图片用于描摹或雕刻",
     "exportStlTip": "将雕刻结果保存为三维网格,用于 3D 打印或其他三维软件",
     "privacyTip": "查看并更改 RapidCAM 收集的使用数据",
@@ -196,11 +198,21 @@ export const zh: TranslationDictionary = {
     "untitled": "未命名设计",
     "machine": "机床",
     "desktopApp": "桌面应用",
-    "desktopAppTip": "下载适用于您电脑的 RapidCAM。在新标签页中打开。",
+    "desktopAppTip": "下载适用于您电脑的 RapidCAM。在新标签页中打开。已经安装？使用 文件 ▸ 在桌面应用中打开 即可传送此设计。",
     "rcamhubTooltip": "在 rcamhub.com 上浏览与发布设计",
     "language": "语言",
     "languageTooltip": "选择语言 / Select language",
     "autoLanguage": "跟随系统 (自动: {detected})"
+  },
+  "openInDesktop": {
+    "title": "在桌面应用中打开",
+    "saved": "已将副本保存为 {name}。在浏览器的下载列表中打开它，就会在您电脑上的 RapidCAM 中打开。",
+    "firefox": "如需下次直接打开，请在 Firefox 的下载列表中右键点击该文件，并选择始终打开类似文件。",
+    "fallback": "如果它用其他程序打开，请改用桌面应用中的 文件 ▸ 打开…。",
+    "separate": "从现在起有两份副本。在其中一份中的更改不会出现在另一份中。",
+    "setup": "刀具库和机床设置不会一起传送。请使用 文件 ▸ 我的配置 来转移。",
+    "without": "还没有安装应用？",
+    "again": "再次保存副本"
   },
   "statusBar": {
     "zoom": "缩放",

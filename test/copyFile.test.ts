@@ -62,6 +62,7 @@ describe("Copy File to Clipboard feature", () => {
       },
       onShareLink: () => {},
     onSaveToHub: () => {},
+      onOpenInDesktop: () => {},
       onOpenRecent: () => {},
       onOpenExample: () => {},
       onImportSvg: () => {},

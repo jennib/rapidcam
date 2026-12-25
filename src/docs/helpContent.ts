@@ -1325,6 +1325,9 @@ export const HELP_TOPICS: HelpTopic[] = [
       {
         heading: "Why a file",
         body: "RapidCAM keeps your tools and machine settings in the browser you use, or in the desktop app. Each has its own, and clearing a browser's site data removes them. A setup file is your backup, and the way to have the same setup in both. Your designs are separate: they are .rcam files.",
+        tips: [
+          "To carry on with the open design in the desktop app, use File ▸ Open in Desktop App… in the browser. It saves a copy of the design; open that from the browser's downloads and it opens in the desktop app. The two copies are separate from then on.",
+        ],
       },
       {
         heading: "Save it: File ▸ My Setup ▸ Save My Setup…",

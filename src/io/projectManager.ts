@@ -84,6 +84,7 @@ import {
   openFile,
   parseRcam,
   pushRecent,
+  downloadCopy,
   saveFile,
   serializeDoc,
 } from "./fileio";
@@ -684,6 +685,15 @@ export class ProjectManager {
       p.name = p.name.replace(/\.nc$/, `.${r.extension}`);
     }
     return result;
+  }
+
+  /**
+   * Download a copy for the desktop app to open; answers with the file's name.
+   * Not a save: this design keeps its own file, and its unsaved marker.
+   */
+  downloadForDesktop(): string {
+    track("opened_in_desktop");
+    return downloadCopy(this.doc, this.currentFileName);
   }
 
   /** Copy the serialized .rcam project JSON to the clipboard. */
