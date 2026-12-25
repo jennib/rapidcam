@@ -92,6 +92,16 @@ const KINDS: [RegExp, BitLoad["kind"]][] = [
   [/^Thread Mill/, "thread-mill"],
 ];
 
+const kindOf = (label: string): BitLoad["kind"] =>
+  KINDS.find(([re]) => re.test(label))?.[1] ?? "end-mill";
+
+/** The bit named on a toolpath's header line, or null when `line` is not one. */
+export function headerBit(line: string): { kind: BitLoad["kind"]; diameter?: number } | null {
+  const at = TOOLPATH.exec(line);
+  if (!at) return null;
+  return { kind: kindOf(at[4]), ...(at[3] ? { diameter: Number(at[3]) } : {}) };
+}
+
 /** Rounded to the program's own three decimals, so sums do not print as 0.30000000000000004. */
 const r3 = (v: number): number => Math.round(v * 1000) / 1000 || 0;
 
@@ -168,7 +178,7 @@ function loads(gcode: string): {
       return;
     }
     const [, name, tool, diameter, label] = at;
-    const kind = KINDS.find(([re]) => re.test(label))?.[1] ?? "end-mill";
+    const kind = kindOf(label);
     const last = out.at(-1)?.bit;
     if (last && !changer && !byHand) {
       last.ops.push(name);

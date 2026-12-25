@@ -9,7 +9,12 @@
  */
 
 import { registerModal } from "./modal";
-import { parseGcodePath, type ToolpathSegment, type ToolpathBounds } from "../cam/gcodePath";
+import {
+  type GcodeToolpath,
+  parseGcodePath,
+  type ToolpathSegment,
+  type ToolpathBounds,
+} from "../cam/gcodePath";
 import { estimateGCodeTime, formatDuration, type TimeEstimateOptions } from "../cam/timeEstimate";
 import type { LintFinding } from "../cam/lint";
 import type { CheckKind, CheckRow, DrawingCheckSummary, ReasonKey } from "../cam/drawingCheck";
@@ -140,8 +145,7 @@ const PAPER: PlotInk = {
 /** Draw toolpath segments into `canvas`, fit to bounds (Y-up → screen Y-down). */
 function drawToolpathSegments(
   canvas: HTMLCanvasElement,
-  segments: ToolpathSegment[],
-  moved: ToolpathBounds | null,
+  { segments, holes, bounds: moved }: GcodeToolpath,
   cssW: number,
   cssH: number,
   scene?: PlotScene,
@@ -180,6 +184,10 @@ function drawToolpathSegments(
     moved.min,
     moved.max,
     ...(scene ? [scene.stock.min, scene.stock.max, { x: 0, y: 0 }] : []),
+    ...holes.flatMap(({ at, diameter = 0 }) => [
+      { x: at.x - diameter / 2, y: at.y - diameter / 2 },
+      { x: at.x + diameter / 2, y: at.y + diameter / 2 },
+    ]),
   ];
   const bounds = {
     min: { x: Math.min(...all.map((p) => p.x)), y: Math.min(...all.map((p) => p.y)) },
@@ -229,6 +237,19 @@ function drawToolpathSegments(
     ctx.stroke();
   }
   ctx.setLineDash([]);
+
+  // Drilled holes, as the canvas marks them: a ring the size of the bit and a dot
+  // in its middle, kept large enough to see on a big board.
+  ctx.strokeStyle = ink.cut;
+  ctx.fillStyle = ink.cut;
+  for (const { at, diameter = 0 } of holes) {
+    ctx.beginPath();
+    ctx.arc(tx(at), ty(at), Math.max((diameter / 2) * scale, 3.5 * ink.mark), 0, 2 * Math.PI);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(tx(at), ty(at), 1.4 * ink.mark, 0, 2 * Math.PI);
+    ctx.fill();
+  }
 
   if (scene) {
     // Zero, on top of everything: a ringed cross, with the word beside it on
@@ -285,8 +306,7 @@ function drawBackplot(
     return;
   }
 
-  const { segments, bounds } = parseGcodePath(gcode);
-  drawToolpathSegments(canvas, segments, bounds, cssW, cssH, scene, ink);
+  drawToolpathSegments(canvas, parseGcodePath(gcode), cssW, cssH, scene, ink);
 }
 
 /** The picture for the printed sheet, or null when there is none to draw. */
@@ -294,7 +314,8 @@ function paperPicture(opts: ExportPreviewOptions): string | null {
   const canvas = document.createElement("canvas");
   const { gcode, segments, bounds, setup } = opts;
   if (segments) {
-    drawToolpathSegments(canvas, segments, bounds ?? null, 1000, 520, setup?.scene, PAPER);
+    const path = { segments, holes: [], bounds: bounds ?? null };
+    drawToolpathSegments(canvas, path, 1000, 520, setup?.scene, PAPER);
   } else if (gcode && gcode.length <= 2_500_000) {
     drawBackplot(canvas, gcode, 1000, 520, setup?.scene, PAPER);
   } else return null;
@@ -687,7 +708,8 @@ function programPane(opts: ExportPreviewOptions, close: () => void): Pane {
     const cssW = canvas.clientWidth || 490;
     const cssH = Math.round(cssW * 0.5);
     if (opts.segments) {
-      drawToolpathSegments(canvas, opts.segments, opts.bounds ?? null, cssW, cssH, opts.setup?.scene);
+      const path = { segments: opts.segments, holes: [], bounds: opts.bounds ?? null };
+      drawToolpathSegments(canvas, path, cssW, cssH, opts.setup?.scene);
     } else if (opts.gcode) {
       drawBackplot(canvas, opts.gcode, cssW, cssH, opts.setup?.scene);
     }
