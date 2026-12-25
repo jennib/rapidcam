@@ -35,7 +35,8 @@ import { checkProgram, type DrawingCheckSummary, summarize } from "../../cam/dra
 import { type WhatIfResult, whatIfStock, whatIfThicknesses } from "../../cam/drawingCheckWhatIf";
 import { estimateGCodeTime, formatDuration } from "../../cam/timeEstimate";
 import type { CAMOperation } from "../../cam/types";
-import { selectedOpsInOrder } from "../../cam/types";
+import { drillBottom } from "../../cam/drillTip";
+import { resolveOpTool, selectedOpsInOrder } from "../../cam/types";
 import { isFontResolvable } from "../../core/fontManager";
 import {
   getBed,
@@ -1617,7 +1618,7 @@ export class CamExportService {
   private depthSummary(ops: CAMOperation[]): string {
     // Neither a beam nor a tufting gun cuts to a depth.
     if (this.doc.isLaser || this.doc.isTufting) return "";
-    const depths = ops.map((o) => Math.abs(o.depth)).filter((d) => d > 0);
+    const depths = ops.map((o) => Math.abs(drillBottom(resolveOpTool(o, this.doc.tools)))).filter((d) => d > 0);
     if (depths.length === 0) return "";
     const du = this.doc.displayUnit;
     const min = Math.min(...depths);

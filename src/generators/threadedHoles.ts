@@ -43,14 +43,6 @@ const roomBelow = (t: ThreadSize): number => 1.5 * t.pitch;
 /** How deep a drill has to go for it: its point is not as wide as the hole. */
 const drilledDepth = (t: ThreadSize, depth: number): number => depth + roomBelow(t) + 0.31 * t.hole;
 
-/**
- * Let the hole be drilled, where the board has room for the drill's point below the
- * thread. A drill stops with its point at the underside, so in a thinner board the
- * cutter would run into the cone it leaves; there the hole is milled at its full width.
- */
-const drillIf = (t: ThreadSize, depth: number, board: number): { drillDiameter?: number } =>
-  board > 0 && drilledDepth(t, depth) > board ? {} : { drillDiameter: t.hole };
-
 /** Two screw diameters is all the grip a screw can use; less where the board is thinner. */
 function askDepth(s: Sketch, t: ThreadSize): number {
   const board = s.stock.thickness;
@@ -106,7 +98,7 @@ export const threadedHole: Generator = {
       kind: "profile-inside",
       targets: holes,
       depth: through ? "through" : -blind,
-      ...drillIf(size, depth, board),
+      drillDiameter: size.hole,
       ...bitFor(size.hole),
     });
     s.suggestOp({
@@ -164,7 +156,7 @@ export const threadTest: Generator = {
       kind: "profile-inside",
       targets: holes,
       depth: "through",
-      ...drillIf(size, depth, s.stock.thickness),
+      drillDiameter: size.hole,
       ...bitFor(size.hole),
     });
     larger.forEach((by, i) => {

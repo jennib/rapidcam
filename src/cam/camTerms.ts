@@ -40,6 +40,8 @@ export const CAM_TERMS = {
   feedRate: "How fast the tool moves sideways while cutting.",
   peckDepth:
     "Drill in short plunges, retracting between them, so chips clear and the bit stays cool. 0 drills in one go.",
+  drillTipThrough:
+    "A drill ends in a point, so a hole is only its full width some way above where the drill stops. With this on, Depth is where the hole is still full width and the point goes below it. Use it for holes that go right through, with a spoilboard under the work.",
   startDepth:
     "Where the cut begins, measured down from the top of the stock like Depth is. Use it to machine into a floor an earlier toolpath already cleared — lettering on a pocket floor, say — so the tool does not waste its travel cutting air above it. 0 starts at the surface.",
   finishAllowance:

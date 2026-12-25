@@ -236,6 +236,8 @@ export function buildOp(
     drill.type = "drill";
     drill.toolType = "drill";
     drill.tipAngle = DEFAULTS.tipAngle;
+    // Through the board means full width at the underside: a screw has to pass.
+    if (spec.depth === "through") drill.drillTipThrough = true;
     const bit = libraryToolFor(spec, drill, inJob, doc.displayUnit);
     if (bit) linkOpToTool(drill, adoptTool(doc.tools, bit, doc.material));
     return drill;

@@ -501,6 +501,9 @@ Pairs with ${info.pairsWith}`
       stepdown: state.stepdown,
       stepover: state.stepover,
       peckDepth: type === "drill" && state.peckDepth > 0 ? state.peckDepth : undefined,
+      // Only with a drill bit: an end mill has no point to send through.
+      drillTipThrough:
+        type === "drill" && state.toolType === "drill" && state.drillTipThrough ? true : undefined,
       finishPass: (type === "profile" || type === "pocket") && state.finishPass ? true : undefined,
       // Outside profiles on a mill only: the emitter ignores it anywhere else, and
       // a field that does nothing must not be saved looking like it does.

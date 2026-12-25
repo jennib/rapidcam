@@ -201,7 +201,7 @@ export function kitchenSinkDoc(): CADDocument {
       reliefSteepPass: true,
     },
     {
-      // drill: peckDepth, tipAngle, coolant
+      // drill: peckDepth, drillTipThrough, tipAngle, coolant
       id: "op-drill",
       name: "Drill",
       type: "drill",
@@ -212,6 +212,7 @@ export function kitchenSinkDoc(): CADDocument {
       tipAngle: 118,
       ...base,
       peckDepth: 2,
+      drillTipThrough: true,
       coolant: "mist",
     },
     {

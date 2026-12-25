@@ -110,5 +110,7 @@ export function lintFixLabel(f: { fix?: LintFix }): string | null {
   switch (f.fix.kind) {
     case "drill-to-profile-inside":
       return tPlural("preflight.fixDrillToProfile", f.fix.entityIds.length);
+    case "drill-tip-through":
+      return t("preflight.fixDrillTip");
   }
 }

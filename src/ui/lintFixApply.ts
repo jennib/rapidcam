@@ -9,7 +9,7 @@
  */
 import { track } from "../analytics";
 import type { LintFix } from "../cam/lint";
-import { applyDrillToProfileInside, planDrillToProfileInside } from "../cam/lintFix";
+import { applyDrillToProfileInside, planDrillTipThrough, planDrillToProfileInside } from "../cam/lintFix";
 import { t, tPlural } from "../i18n";
 import type { CADDocument } from "../model/document";
 import { AUTO_NAME_RE, autoName } from "./camBarHelpers";
@@ -31,6 +31,7 @@ export function applyLintFix(
   where: LintFixSurface,
   pushHistory?: () => void,
 ): boolean {
+  if (fix.kind === "drill-tip-through") return applyTipThrough(doc, fix, where, pushHistory);
   const plan = fix.kind === "drill-to-profile-inside" ? planDrillToProfileInside(doc, fix) : null;
   if (!plan) {
     toast(t("preflight.fixStale"), 4200);
@@ -51,6 +52,25 @@ export function applyLintFix(
     }),
     4200,
   );
+  return true;
+}
+
+function applyTipThrough(
+  doc: CADDocument,
+  fix: LintFix,
+  where: LintFixSurface,
+  pushHistory?: () => void,
+): boolean {
+  const op = planDrillTipThrough(doc, fix);
+  if (!op) {
+    toast(t("preflight.fixStale"), 4200);
+    return false;
+  }
+  pushHistory?.();
+  op.drillTipThrough = true;
+  doc.emitChange();
+  track("lint_fix", { kind: fix.kind, where });
+  toast(t("preflight.fixedDrillTip", { name: op.name }), 4200);
   return true;
 }
 

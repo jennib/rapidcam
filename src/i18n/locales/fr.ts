@@ -1048,6 +1048,8 @@ export const fr: TranslationDictionary = {
       "one": "Usiner {count} trou à sa taille avec Contour (intérieur)",
       "other": "Usiner {count} trous à leur taille avec Contour (intérieur)"
     },
+    "fixDrillTip": "Faire traverser la pointe du foret",
+    "fixedDrillTip": "\"{name}\" fait maintenant traverser la pointe du foret : les trous ont leur pleine largeur de part en part. Annuler rétablit l'état précédent.",
     "fixFor": "« {name} » : {label}",
     "fixedDrillToProfile": {
       "one": "{count} trou déplacé de « {from} » vers « {to} », un Contour (intérieur) qui l'usine à la taille dessinée. Annuler le remet en place.",
@@ -1568,6 +1570,9 @@ export const fr: TranslationDictionary = {
       "other": "{count} dents"
     },
     "peckDepth": "Profondeur de débourrage ({unit}, 0 = désactivé)",
+    "drillTipThrough": "Pointe du foret à travers le fond",
+    "drillTipGoes": "Le trou a sa pleine largeur jusqu'à Profondeur. La pointe du foret descend {point} plus bas.",
+    "drillTipShort": "La pointe du foret s'arrête à la face inférieure du brut : le trou y est donc plus étroit.",
     "stepover": "Pas latéral (0–1)",
     "halftone": "Demi-teintes en V (photo en rainures en V)",
     "cuspHeight": "Hauteur de crête ({unit})",
@@ -1927,6 +1932,7 @@ export const fr: TranslationDictionary = {
     "plungeRate": "Vitesse d'enfoncement vertical de l'outil dans la matière.",
     "feedRate": "Vitesse de déplacement latéral de l'outil pendant l'usinage.",
     "peckDepth": "Perçage par débourrage avec retraits successifs pour évacuer les copeaux et refroidir le foret. 0 perce d'un seul trait.",
+    "drillTipThrough": "Un foret se termine en pointe : un trou n'a donc sa pleine largeur qu'un peu au-dessus de l'endroit où le foret s'arrête. Avec cette option, Profondeur est l'endroit jusqu'où le trou garde sa pleine largeur, et la pointe descend plus bas. À utiliser pour les trous débouchants, avec un martyr sous la pièce.",
     "startDepth": "Point de départ de la coupe mesuré depuis le haut du brut. Permet d'usiner au fond d'une poche déjà dégagée sans usiner dans le vide. 0 commence en surface.",
     "finishAllowance": "Surépaisseur laissée pour la passe de finition afin que l'ébauche usine rapidement sans fixer la surface finale.",
     "finishPass": "Passe finale légère rectifiant la surface à sa cote définitive.",
@@ -4325,6 +4331,7 @@ export const fr: TranslationDictionary = {
       "one": "{count} trajectoire de dégagement de zone ({names}) est chargée avec un outil qui n'a pas un fond plat. Les lignes sont espacées pour le diamètre plein ci-dessus, mais une fraise en V ou hémisphérique n'a cette largeur qu'à son point le plus large — les passes moins profondes ne se chevaucheront pas, laissant des crêtes sur le fond. Utilisez une fraise droite, ou réglez le diamètre à la largeur réellement coupée à cette profondeur.",
       "other": "{count} trajectoires de dégagement de zone ({names}) sont chargées avec un outil qui n'a pas un fond plat. Les lignes sont espacées pour le diamètre plein ci-dessus, mais une fraise en V ou hémisphérique n'a cette largeur qu'à son point le plus large — les passes moins profondes ne se chevaucheront pas, laissant des crêtes sur le fond. Utilisez une fraise droite, ou réglez le diamètre à la largeur réellement coupée à cette profondeur."
     },
+    "drill-point-short": "\"{name}\" : le foret s'arrête avec sa pointe à la face inférieure du brut, donc les derniers {short}mm du trou sont plus étroits que ⌀{tool}mm. Activez \"Pointe du foret à travers le fond\" pour qu'il ait sa pleine largeur de part en part ; la pointe entre alors dans le martyr.",
     "drill-size-mismatch": {
       "one": "« {name} » : {count} cercle choisi est {sizes}, mais cette trajectoire perce avec un outil de ⌀{tool}mm : le trou fera donc ⌀{tool}mm, pas la taille dessinée. Utilisez un outil de {sizes}, ou usinez le trou à sa taille avec Contour (intérieur).",
       "other": "« {name} » : {count} cercles choisis ({sizes}) ne font pas le ⌀{tool}mm de l'outil de cette trajectoire, et un perçage donne un trou aussi large que l'outil, pas que le cercle. Utilisez des outils adaptés, ou usinez ces trous à leur taille avec Contour (intérieur)."

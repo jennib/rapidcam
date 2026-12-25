@@ -10,7 +10,7 @@ import { CircleEntity } from "../model/entities";
 import type { CADDocument } from "../model/document";
 import { uniqueId } from "../model/ids";
 import type { LintFix } from "./lint";
-import type { CAMOperation } from "./types";
+import { type CAMOperation, resolveOpTool } from "./types";
 
 /** What {@link applyDrillToProfileInside} will do, checked against the live document. */
 export interface DrillToProfilePlan {
@@ -48,8 +48,8 @@ export function planDrillToProfileInside(doc: CADDocument, fix: LintFix): DrillT
  *
  * The new toolpath is a copy of the drill: the same tool, feeds, depth (and the
  * formula behind it, so a through hole stays through), face, pattern-following
- * and coolant. Only what makes it a profile changes, and the one drill-only
- * field, the peck, is dropped. When every circle moves, the drill is replaced
+ * and coolant. Only what makes it a profile changes, and the drill-only
+ * fields, the peck and the point, are dropped. When every circle moves, the drill is replaced
  * by it, in the same place in the list.
  */
 export function applyDrillToProfileInside(
@@ -65,6 +65,7 @@ export function applyDrillToProfileInside(
   profile.side = "inside";
   profile.entityIds = [...ids];
   delete profile.peckDepth;
+  delete profile.drillTipThrough;
   delete profile.islandIds;
   delete profile.regions;
   if (profile.paramExprs) {
@@ -80,4 +81,15 @@ export function applyDrillToProfileInside(
     doc.operations.splice(at + 1, 0, profile);
   }
   return profile;
+}
+
+/**
+ * The Drill toolpath a `drill-tip-through` fix is for, or null when it no longer
+ * applies: it is gone, has another bit, or already does it.
+ */
+export function planDrillTipThrough(doc: CADDocument, fix: LintFix): CAMOperation | null {
+  if (fix.kind !== "drill-tip-through") return null;
+  const op = doc.operations.find((o) => o.id === fix.opId);
+  if (op?.type !== "drill" || op.drillTipThrough === true) return null;
+  return resolveOpTool(op, doc.tools).toolType === "drill" ? op : null;
 }

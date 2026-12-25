@@ -10,6 +10,7 @@
 import { formatLength, type Unit } from "../core/units";
 import type { CADDocument } from "../model/document";
 import { CircleEntity } from "../model/entities";
+import { drillBottom, drillPointLength } from "./drillTip";
 import { machinableEntityMap } from "./machinable";
 import { expandOpPatternTargets } from "./patternExpand";
 import { n } from "./postprocessors/base";
@@ -149,13 +150,7 @@ export function threadGcode(
 
 /** How deep a toolpath leaves a hole at its full width, mm, or null when it does not make holes. */
 export function holeDepth(op: CAMOperation): number | null {
-  if (op.type === "drill") {
-    const point =
-      op.toolType === "drill"
-        ? op.diameter / 2 / Math.tan(((op.tipAngle ?? DEFAULTS.tipAngle) * Math.PI) / 360)
-        : 0;
-    return Math.abs(op.depth) - point;
-  }
+  if (op.type === "drill") return Math.abs(drillBottom(op)) - drillPointLength(op);
   if (op.type === "pocket" || (op.type === "profile" && op.side === "inside")) return Math.abs(op.depth);
   return null;
 }

@@ -1056,6 +1056,8 @@ export const es: TranslationDictionary = {
       "one": "Cortar {count} orificio a medida con Perfil (interior)",
       "other": "Cortar {count} orificios a medida con Perfil (interior)"
     },
+    "fixDrillTip": "Pasar la punta de la broca por el fondo",
+    "fixedDrillTip": "\"{name}\" ahora hace pasar la punta de la broca por el fondo, así que los agujeros tienen su ancho completo de lado a lado. Deshacer lo deja como estaba.",
     "fixFor": "\"{name}\": {label}",
     "fixedDrillToProfile": {
       "one": "Se movió {count} orificio de \"{from}\" a \"{to}\", un Perfil (interior) que lo corta al tamaño dibujado. Deshacer lo devuelve a su sitio.",
@@ -1576,6 +1578,9 @@ export const es: TranslationDictionary = {
       "other": "{count} filos"
     },
     "peckDepth": "Profundidad de picoteo ({unit}, 0=desactivado)",
+    "drillTipThrough": "Punta de broca a través del fondo",
+    "drillTipGoes": "El agujero tiene su ancho completo hasta Profundidad. La punta de la broca baja {point} más.",
+    "drillTipShort": "La punta de la broca se detiene en la cara inferior del material, así que el agujero es más estrecho ahí.",
     "stepover": "Paso lateral (0–1)",
     "halftone": "Semitono en V (foto como ranuras en V)",
     "cuspHeight": "Altura de cresta ({unit})",
@@ -1935,6 +1940,7 @@ export const es: TranslationDictionary = {
     "plungeRate": "Velocidad de avance con la que la herramienta penetra verticalmente en el material.",
     "feedRate": "Velocidad de avance lateral mientras la herramienta está cortando el material.",
     "peckDepth": "Taladrado con retracciones intermedias para partir viruta y refrigerar la broca. 0 taladra de una sola pasada.",
+    "drillTipThrough": "Una broca termina en punta, así que un agujero solo tiene su ancho completo un poco por encima de donde se detiene la broca. Con esto activado, Profundidad es hasta donde el agujero conserva su ancho completo y la punta baja más. Úsalo para agujeros pasantes, con un tablero de sacrificio debajo de la pieza.",
     "startDepth": "Dónde empieza el corte, medido hacia abajo desde la superficie del material igual que la profundidad. Úsala para mecanizar sobre un fondo que una trayectoria anterior ya vació (por ejemplo, un rótulo sobre el fondo de un vaciado) para que la herramienta no pierda recorrido cortando aire por encima. 0 empieza en la superficie.",
     "finishAllowance": "Material remanente reservado para la pasada de acabado, permitiendo un desbaste rápido y seguro.",
     "finishPass": "Pasada ligera final que repasa la superficie hasta sus dimensiones exactas.",
@@ -4333,6 +4339,7 @@ export const es: TranslationDictionary = {
       "one": "{count} trayectoria de vaciado ({names}) tiene asignada una herramienta que no es de fondo plano. Las filas están espaciadas para el diámetro completo indicado arriba, pero una fresa en V o esférica solo tiene esa anchura en su punto más ancho: las pasadas más someras no se solaparán, dejando crestas en el fondo. Usa una fresa plana, o fija el diámetro en el ancho que la fresa corta realmente a esta profundidad.",
       "other": "{count} trayectorias de vaciado ({names}) tienen asignadas herramientas que no son de fondo plano. Las filas están espaciadas para el diámetro completo indicado arriba, pero una fresa en V o esférica solo tiene esa anchura en su punto más ancho: las pasadas más someras no se solaparán, dejando crestas en el fondo. Usa una fresa plana, o fija el diámetro en el ancho que la fresa corta realmente a esta profundidad."
     },
+    "drill-point-short": "\"{name}\": la broca se detiene con la punta en la cara inferior del material, así que los últimos {short}mm del agujero son más estrechos que ⌀{tool}mm. Activa \"Punta de broca a través del fondo\" para que tenga su ancho completo de lado a lado; la punta entrará entonces en el tablero de sacrificio.",
     "drill-size-mismatch": {
       "one": "\"{name}\": {count} círculo seleccionado mide {sizes}, pero esta trayectoria taladra con una broca de ⌀{tool}mm, por lo que creará un orificio de ⌀{tool}mm. Usa una broca de {sizes} o corta a medida con Perfil (interior).",
       "other": "\"{name}\": {count} círculos seleccionados ({sizes}) no coinciden con el ⌀{tool}mm de la broca de esta trayectoria. Usa brocas coincidentes o corta a medida con Perfil (interior)."
