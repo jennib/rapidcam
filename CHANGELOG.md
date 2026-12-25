@@ -11,6 +11,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A message at the bottom of the screen no longer blocks clicks.** "Plugin update available" stays up for eight seconds and could lie over a menu item, which then did nothing when clicked. Clicks now reach what is under it.
+
+- **The Help guide draws only real keys as keys.** Any words in brackets used to appear as a keyboard key, such as "outside" or "endpoints connected". They now read as ordinary text.
+
 ## [3.0.0] — 2026-12-24
 
 For people who make parts that have to fit: joints that follow your real board, a parts list and nesting that respects the grain, holes for real hardware, and a printed sheet to set the machine up from.

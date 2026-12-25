@@ -585,6 +585,27 @@ test("on start-up, an update is found once a day and the user is told where to g
   expect(asked).toBe(1);
 });
 
+// "Plugin update available" stays up for 8 seconds and can lie over the Insert
+// menu's last items, so a click on Plugins… stopped at the message and did nothing.
+test("a click on a message reaches what is under it", async ({ page }) => {
+  await newProject(page);
+  await page.evaluate(async () => {
+    const path = "/src/ui/toast.ts";
+    const { toast } = (await import(/* @vite-ignore */ path)) as { toast: (m: string, ms: number) => void };
+    toast("A message long enough to lie over something", 60_000);
+  });
+  const message = page.locator(".toast");
+  await expect(message).toBeVisible();
+  const box = (await message.boundingBox())!;
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const whatTakesTheClick = await page.evaluate(
+    ({ x, y }) => document.elementFromPoint(x, y)?.closest(".toast, #app")?.className ?? "nothing",
+    at,
+  );
+  expect(whatTakesTheClick).not.toContain("toast");
+  expect(whatTakesTheClick).not.toBe("nothing");
+});
+
 test("the Plugins menu installs from a file, lists what the plugin adds, and inserts its part", async ({
   page,
 }) => {

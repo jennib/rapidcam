@@ -56,10 +56,6 @@ describe("the help's Joint clearance section", () => {
     expect(slot1.max.x - slot1.min.x).toBeCloseTo(6, 9);
     expect(text).toContain("starting at the clipped corner, which marks the tightest");
   });
-
-  test("has no bracketed prose, which the guide draws as key chips", () => {
-    for (const tip of [section?.body ?? "", ...(section?.tips ?? [])]) expect(tip).not.toMatch(/\([^)]+\)/);
-  });
 });
 
 describe("the Joint clearance tooltip", () => {

@@ -26,6 +26,9 @@ export function toast(message: string, ms = 2600): void {
     "font:13px/1.5 system-ui,sans-serif",
     "max-width:min(480px, calc(100vw - 32px))",
     "transition:opacity 0.2s ease",
+    // It holds nothing to click, and it can lie over a menu item or a dialog's
+    // buttons for several seconds, so a click goes to what is under it.
+    "pointer-events:none",
   ].join(";");
 
   document.body.appendChild(t);
