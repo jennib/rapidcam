@@ -61,9 +61,11 @@ export class DesignStock {
     link.className = "design-stock-link";
     link.textContent = t("panels.stockChange");
     link.addEventListener("click", () => {
-      // The Toolpaths tab is where Project Settings lives. Switch to it, then
-      // ask the settings bar to open (it starts collapsed).
-      document.querySelector<HTMLButtonElement>('.rtab[data-tab="cam"]')?.click();
+      // Unless it was moved out, Project Settings lives on the Toolpaths tab. Switch
+      // to it, then ask the settings bar to open (it starts collapsed).
+      if (document.querySelector(".rtab-content #settingsbar")) {
+        document.querySelector<HTMLButtonElement>('.rtab[data-tab="cam"]')?.click();
+      }
       window.dispatchEvent(new Event("rcam:open-project-settings"));
     });
 

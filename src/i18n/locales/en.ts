@@ -2525,7 +2525,7 @@ export const en = {
     "circle": "Circle",
     "line": "Line",
     "drop": "or drop a file here: .rcam, SVG, DXF, STL or a picture",
-    "next": "Then: {tab} tab → {add} → {generate}"
+    "next": "Then: {tab} → {add} → {generate}"
   },
   "mobileGate": {
     "lead": "Parametric CAD/CAM for desktop CNC machines and lasers.",

@@ -1,11 +1,12 @@
 /**
- * Where Properties, Variables and Layers sit, and how wide the side columns are.
+ * Where the side panels sit, and how wide the side columns are.
  *
- * Each of the three panels is in one of three places: the right-hand column (where
+ * Each panel is in one of three places: its own tab in the right-hand column (where
  * it starts), a column on the left beside the design tree, or floating over the
- * drawing. The arrow button in its title offers all three, and its title drags:
- * out of a column it floats, onto a column it docks. A panel out of the right-hand
- * column shows on both of that column's tabs, since it is no longer in either.
+ * drawing. The button in its title offers all three, and its title drags: out of a
+ * column it floats, onto a column it docks. A panel out of the right-hand column
+ * shows whichever tab is open. A tab with no panels left is hidden, and so is the
+ * whole column once both are.
  *
  * The panels themselves know nothing of this. Their host element is MOVED, never
  * rebuilt, so listeners, scroll and open sections come along.
@@ -24,8 +25,18 @@ import { uiScaleFactor } from "./overlayPlacement";
 export type PanelPlace = "right" | "left" | "float";
 
 /** Top to bottom, the order they keep in a column. */
-export const DOCK_PANELS = ["propertiesbar", "variablesbar", "layersbar"] as const;
+export const DOCK_PANELS = ["propertiesbar", "variablesbar", "layersbar", "settingsbar", "cambar"] as const;
 export type DockPanel = (typeof DOCK_PANELS)[number];
+
+export type DockTab = "draw" | "cam";
+/** The tab each panel belongs to while it is in the right-hand column. */
+const HOME: Record<DockPanel, DockTab> = {
+  propertiesbar: "draw",
+  variablesbar: "draw",
+  layersbar: "draw",
+  settingsbar: "cam",
+  cambar: "cam",
+};
 
 /** A column never gets narrower than the width its rows are laid out for. */
 export const MIN_COLUMN = 250;
@@ -33,8 +44,8 @@ export const MAX_COLUMN = 700;
 const MIN_FLOAT_HEIGHT = 90;
 /** How far a title must move before it is a drag and not a click. */
 const DRAG_START = 6;
-/** Dropping within this many pixels of the drawing's left edge docks left. */
-const LEFT_EDGE = 24;
+/** Dropping within this many pixels of the drawing's edge docks there. */
+const EDGE = 24;
 
 interface PanelState {
   place: PanelPlace;
@@ -79,11 +90,7 @@ export function parsePanelLayout(raw: string | null): PanelLayout {
   return {
     rightWidth: columnWidth(v?.rightWidth),
     leftWidth: columnWidth(v?.leftWidth),
-    panels: {
-      propertiesbar: panel("propertiesbar"),
-      variablesbar: panel("variablesbar"),
-      layersbar: panel("layersbar"),
-    },
+    panels: Object.fromEntries(DOCK_PANELS.map((id) => [id, panel(id)])) as Record<DockPanel, PanelState>,
   };
 }
 
@@ -97,8 +104,8 @@ function readLayout(): PanelLayout {
 
 export interface PanelDockDom {
   rightPanel: HTMLElement;
-  /** The Design tab's content, inside {@link rightPanel}. */
-  rightColumn: HTMLElement;
+  /** The tabs of {@link rightPanel}: the button, and what it shows. */
+  tabs: Record<DockTab, { button: HTMLElement; content: HTMLElement }>;
   leftDock: HTMLElement;
   leftColumn: HTMLElement;
   floatLayer: HTMLElement;
@@ -120,6 +127,7 @@ export class PanelDock {
     onLocaleChange(() => this.relabel());
     this.applyWidths();
     for (const id of DOCK_PANELS) this.place(id);
+    this.updateTabs();
     window.addEventListener("resize", () => {
       for (const id of DOCK_PANELS) this.keepOnScreen(id);
     });
@@ -142,6 +150,7 @@ export class PanelDock {
     }
     state.place = to;
     this.place(id);
+    this.updateTabs(id);
     this.save();
   }
 
@@ -261,7 +270,7 @@ export class PanelDock {
     const el = this.dom.panels[id];
     const state = this.layout.panels[id];
     const parent = {
-      right: this.dom.rightColumn,
+      right: this.dom.tabs[HOME[id]].content,
       left: this.dom.leftColumn,
       float: this.dom.floatLayer,
     }[state.place];
@@ -283,6 +292,27 @@ export class PanelDock {
     const back = this.buttons.get(id)?.back;
     if (back) back.hidden = state.place === "right";
     this.dom.leftDock.classList.toggle("in-use", this.dom.leftColumn.childElementCount > 0);
+  }
+
+  /**
+   * Hide a tab with no panels left, and the column when both are. All that would remain
+   * is the stock size on Design, which Project Settings has too. A panel just `moved` to
+   * the column brings its tab forward, or it would vanish behind the other one. Tabs are
+   * switched by clicking them, so one place does it (main.ts).
+   */
+  private updateTabs(moved?: DockPanel): void {
+    const { tabs, rightPanel } = this.dom;
+    const empty = (tab: DockTab) =>
+      DOCK_PANELS.every((id) => HOME[id] !== tab || this.placeOf(id) !== "right");
+    for (const tab of ["draw", "cam"] as const) tabs[tab].button.hidden = empty(tab);
+    rightPanel.classList.toggle("unused", empty("draw") && empty("cam"));
+    if (moved && this.placeOf(moved) === "right") {
+      tabs[HOME[moved]].button.click();
+      return;
+    }
+    const open: DockTab = tabs.cam.button.classList.contains("active") ? "cam" : "draw";
+    const other: DockTab = open === "cam" ? "draw" : "cam";
+    if (empty(open) && !empty(other)) tabs[other].button.click();
   }
 
   /** Apply a floating panel's position, with enough of its title inside the window to grab. */
@@ -359,19 +389,24 @@ export class PanelDock {
         if (!dragging) return;
         state.place = drop;
         this.place(id);
+        this.updateTabs(id);
         this.save();
       },
     );
   }
 
   private dropPlace(x: number): PanelPlace {
-    if (x >= this.dom.rightPanel.getBoundingClientRect().left) return "right";
-    if (x <= this.dom.mainArea.getBoundingClientRect().left + LEFT_EDGE) return "left";
+    const right = this.dom.rightPanel.getBoundingClientRect().left;
+    // With the column gone, the edge it opens at.
+    if (x >= Math.min(right, window.innerWidth - EDGE)) return "right";
+    if (x <= this.dom.mainArea.getBoundingClientRect().left + EDGE) return "left";
     return "float";
   }
 
   private showDrop(to: PanelPlace): void {
-    this.dom.rightPanel.classList.toggle("dock-target", to === "right");
+    const there = !this.dom.rightPanel.classList.contains("unused");
+    this.dom.rightPanel.classList.toggle("dock-target", to === "right" && there);
+    this.dom.mainArea.classList.toggle("dock-target-right", to === "right" && !there);
     const open = this.dom.leftDock.classList.contains("in-use");
     this.dom.leftDock.classList.toggle("dock-target", to === "left" && open);
     this.dom.mainArea.classList.toggle("dock-target", to === "left" && !open);

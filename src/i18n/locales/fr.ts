@@ -2531,7 +2531,7 @@ export const fr: TranslationDictionary = {
     "circle": "Cercle",
     "line": "Ligne",
     "drop": "ou déposez un fichier ici : .rcam, SVG, DXF, STL ou une image",
-    "next": "Ensuite : onglet {tab} → {add} → {generate}"
+    "next": "Ensuite : {tab} → {add} → {generate}"
   },
   "mobileGate": {
     "lead": "CAO/FAO paramétrique pour fraiseuses CNC et lasers de bureau.",

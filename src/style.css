@@ -854,6 +854,17 @@ button.cbtn.solve {
 }
 
 /* ---------- Panels that can move (ui/panelDock.ts) ---------- */
+/* Nothing in it: gone, but still at the window's edge, where dialogs measure from it.
+   Compare puts its change list in the column, so it comes back for that. */
+#right-panel.unused:not(:has(> #comparelist:not([hidden]))) {
+  width: 0 !important;
+  border: none;
+}
+
+#right-panel.unused:not(:has(> #comparelist:not([hidden]))) > * {
+  display: none;
+}
+
 /* Shown only while a panel is in it. */
 #left-dock {
   display: none;
@@ -930,9 +941,13 @@ body.dock-dragging * {
   z-index: 11;
 }
 
-/* The left column may not be there yet: mark the edge it opens at. */
+/* A column that is not there yet: mark the edge it opens at. */
 #main-area.dock-target {
   box-shadow: inset 4px 0 0 var(--accent);
+}
+
+#main-area.dock-target-right {
+  box-shadow: inset -4px 0 0 var(--accent);
 }
 
 /* The title takes the slack, so the buttons sit together at the right. */

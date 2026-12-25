@@ -1,5 +1,5 @@
 /**
- * Properties, Variables and Layers moved out of the right-hand column, and the column
+ * Side panels moved out of the right-hand column, and the column
  * made wider: ui/panelDock.ts. All of it is dragging and layout, which only a real
  * browser has; test/panelDock.test.ts covers what is stored.
  */
@@ -138,6 +138,88 @@ test("the menu docks on the left, a drag docks on either side, and one click put
     "variablesbar",
     "layersbar",
   ]);
+});
+
+test("with every panel out the Design tab goes, and comes back with the first one", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await newProject(page);
+  const design = page.locator('.rtab[data-tab="draw"]');
+  const move = async (panel: string, to: string) => {
+    await page.locator(`${panel} .dock-move`).click();
+    await page.locator(".ctxmenu .fmenu-item", { hasText: to }).click();
+  };
+  await move("#propertiesbar", "On the left");
+  await move("#variablesbar", "On the left");
+  // One left: nothing changes yet.
+  await expect(design).toHaveClass(/active/);
+  await move("#layersbar", "Floating over the drawing");
+  await expect(design).toBeHidden();
+  await expect(page.locator(".design-stock")).toBeHidden();
+  await expect(page.locator("#cambar")).toBeVisible();
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForApp(page);
+  await expect(design).toBeHidden();
+  await expect(page.locator("#cambar")).toBeVisible();
+
+  // Opening a design leaves the start screen; then a panel is put back, and is in view.
+  await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+  await page.locator("#layersbar .dock-back").click();
+  await expect(design).toHaveClass(/active/);
+  await expect(page.locator(".rtab-content #layersbar")).toBeVisible();
+
+  // Dropped on the column while it shows Toolpaths, it does not vanish behind them.
+  await page.locator('.rtab[data-tab="cam"]').click();
+  const right = await box(page, "#right-panel");
+  await drag(page, await title(page, "#propertiesbar"), { x: right.x + 60, y: 400 });
+  await expect(page.locator(".rtab-content #propertiesbar")).toBeVisible();
+});
+
+test("Project Settings and Toolpaths move too, work out there, and the empty column goes", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await newProject(page);
+  const move = async (panel: string, to: string) => {
+    await page.locator(`${panel} .dock-move`).click();
+    await page.locator(".ctxmenu .fmenu-item", { hasText: to }).click();
+  };
+  const cam = page.locator('.rtab[data-tab="cam"]');
+  await cam.click();
+  await move("#settingsbar", "On the left");
+  await move("#cambar", "Floating over the drawing");
+  // The Toolpaths tab has nothing left, so Design is showing.
+  await expect(cam).toBeHidden();
+  await expect(page.locator("#propertiesbar")).toBeVisible();
+  // The stock link opens Project Settings where it is now.
+  await page.locator(".design-stock-link").click();
+  await expect(page.locator("#left-dock #settingsbar .settings-content")).toBeVisible();
+  await expect(page.locator("#propertiesbar")).toBeVisible();
+
+  const canvasBefore = (await box(page, "#canvas-host")).width;
+  for (const p of ["#propertiesbar", "#variablesbar", "#layersbar"]) await move(p, "On the left");
+  expect((await page.locator("#right-panel").boundingBox())?.width ?? 0).toBe(0);
+  await expect.poll(async () => (await box(page, "#canvas-host")).width).toBeCloseTo(canvasBefore + 250, -1);
+
+  // Add a toolpath from the floating panel: its dialog opens on screen.
+  await page.locator("#cambar button", { hasText: "Add Toolpath" }).first().click();
+  const dialog = page.locator(".tp-dialog").first();
+  await expect(dialog).toBeVisible();
+  const d = (await dialog.boundingBox())!;
+  expect(d.x).toBeGreaterThan(500);
+  expect(d.x + d.width).toBeLessThanOrEqual(1400);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForApp(page);
+  expect((await page.locator("#right-panel").boundingBox())?.width ?? 0).toBe(0);
+  await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
+  await page.locator("#npd-backdrop .tp-apply-btn").click();
+  // Dropped on the window's right edge, the column opens again, on Toolpaths.
+  await drag(page, await title(page, "#cambar"), { x: 1392, y: 400 });
+  expect((await box(page, "#right-panel")).width).toBe(250);
+  await expect(page.locator(".rtab-content #cambar")).toBeVisible();
+  await expect(page.locator('.rtab[data-tab="draw"]')).toBeHidden();
 });
 
 test("floating at the larger interface size follows the pointer, and Variables finds its panel", async ({ page }) => {

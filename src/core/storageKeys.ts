@@ -87,7 +87,7 @@ export const StorageKeys = {
   postMill: "rcam:machine:post-mill",
   /** Post-processor for a beam head. See {@link postMill}. */
   postLaser: "rcam:machine:post-laser",
-  /** Where Properties, Variables and Layers sit and how wide the side columns are,
+  /** Where the side panels sit and how wide the side columns are,
    *  as JSON (ui/panelDock.ts). Absent: all on the right, 250 px. */
   panelLayout: "rcam:panel-layout",
   /** Pre-rename keys already carried across, as a JSON array (core/storageMigration.ts). */

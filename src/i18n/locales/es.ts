@@ -2539,7 +2539,7 @@ export const es: TranslationDictionary = {
     "circle": "Círculo",
     "line": "Línea",
     "drop": "o arrastra un archivo aquí: .rcam, SVG, DXF, STL o una imagen",
-    "next": "Luego: pestaña {tab} → {add} → {generate}"
+    "next": "Luego: {tab} → {add} → {generate}"
   },
   "mobileGate": {
     "lead": "CAD/CAM paramétrico para fresadoras CNC de escritorio y láser.",
