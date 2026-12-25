@@ -832,6 +832,7 @@ export const de: TranslationDictionary = {
     "noPins": "Keine Stifte gesetzt."
   },
   "toolTypes": {
+    "threadMill": "Gewindefräser",
     "endMill": "Schaftfräser",
     "ballNose": "Kugelfräser",
     "vBit": "V-Fräser",
@@ -1459,6 +1460,9 @@ export const de: TranslationDictionary = {
     "insertToolResume": "Werkzeug Nr. {tool} einsetzen und dann unten auf „Schneiden fortsetzen“ klicken."
   },
   "toolpath": {
+    "neckDiameter": "Hals-⌀ ({unit})",
+    "reach": "Reichweite ({unit})",
+    "tipFlat": "Zahnspitze, Breite ({unit})",
     "faceTop": "Oben (Seite A — wie gezeichnet)",
     "faceBottom": "Unten (Seite B — gespiegelt)",
     "inlayClearance": "{gap} Spiel bei einem {angle}°-Fräser = {space} Klebespalt pro Seite",
@@ -1692,6 +1696,7 @@ export const de: TranslationDictionary = {
       "one": "{n} weitere anzeigen ▾",
       "other": "{n} weitere anzeigen ▾"
     },
+    "placedBeforeThread": "Vor „{thread}“ eingereiht: Das Loch muss da sein, bevor sein Gewinde geschnitten wird.",
     "placedBeforeOutline": "Vor „{outline}“ eingereiht: Das Teil bleibt gehalten, während dies schneidet.",
     "showAdvancedTip": "Die Einstellungen anzeigen, die die meisten Aufträge unverändert lassen",
     "hideAdvancedTip": "Die Einstellungen ausblenden, die die meisten Aufträge unverändert lassen",
@@ -1830,6 +1835,10 @@ export const de: TranslationDictionary = {
     }
   },
   "opType": {
+    "thread": {
+      "label": "Gewinde (innen, für eine Schraube)",
+      "blurb": "Schneidet ein Gewinde in die Wand eines Lochs, mit einem Gewindefräser, der im Kreis nach oben fährt. Wählen Sie den Kreis des Lochs und machen Sie das Loch vorher mit Bohren oder Kontur (innen)."
+    },
     "tuft-fill": {
       "label": "Tufting-Füllung (Fläche)",
       "blurb": "Füllt jede geschlossene Form mit Garnreihen, nachdem ihr Umriss getuftet ist. Löcher — die Mitte eines O — bleiben leer."
@@ -1898,6 +1907,17 @@ export const de: TranslationDictionary = {
     }
   },
   "camTerms": {
+    "threadSize": "Die Größe, die auf der Schraube steht. M6 x 1 ist 6 mm breit, mit 1 mm von einer Windung zur nächsten; 1/4-20 ist einen Viertelzoll breit, mit 20 Windungen pro Zoll.",
+    "threadDiameter": "Wie breit die Schraube außen über ihr Gewinde ist. Das ist mehr als das Loch, das Sie dafür machen.",
+    "threadPitch": "Der Abstand von einer Windung des Gewindes zur nächsten.",
+    "threadDepth": "Wie tief die Schraube hineingehen kann, gemessen von der Oberseite des Materials. Das Werkzeug selbst fährt etwas tiefer, das Loch muss also tiefer sein als dieser Wert.",
+    "threadHand": "Rechtsgewinde ist das übliche: Es wird im Uhrzeigersinn angezogen. Linksgewinde ist für die wenigen Teile, die sich sonst lösen würden.",
+    "threadLarger": "Wenn die Schraube zu stramm geht, das Gewinde um so viel weiter schneiden und noch einmal probieren. Mit 0,05 mm anfangen.",
+    "threadPasses": "In wie vielen Schritten das Werkzeug das volle Gewinde erreicht. Mehr Schritte schonen den kleinen Zahn: in Metall mehr als in Holz.",
+    "threadSpringPass": "Noch eine Runde auf voller Größe, ohne weiter nach außen zu gehen. Ein dünnes Werkzeug biegt sich beim Schneiden weg, und diese Runde nimmt den Rest ab.",
+    "neckDiameter": "Wie breit das Werkzeug direkt hinter seinem Zahn ist. Der Hals darf das Loch nicht berühren, während der Zahn schneidet.",
+    "reach": "Wie tief das Ende des Werkzeugs gehen kann, bevor der dickere Schaft die Oberseite des Materials erreicht.",
+    "tipFlat": "Die Breite der flachen Stelle ganz vorn am Zahn. Bei einem spitzen Zahn 0 stehen lassen. Der Hersteller des Werkzeugs gibt sie an.",
     "tuftStitchSpeed": "Wie schnell die Pistole beim Tuften fährt. Langsamer setzt die Stiche dichter; stimmen Sie sie auf die Stichzahl Ihrer Pistole ab.",
     "tuftRowSpacing": "Der Abstand zwischen benachbarten Garnreihen: die Teilung. Engere Reihen ergeben einen dichteren Flor und brauchen mehr Garn.",
     "tuftFillDirection": "In welche Richtung die Reihen laufen, im Entwurf wie gezeichnet. Jede Reihe wird so gestochen, wie Ihre Maschine es erlaubt: Fährt Y nur aufwärts, laufen senkrechte Reihen immer von unten nach oben. Mit Auf der Stelle drehen (Maschineneinstellungen) sind waagerechte Reihen am schnellsten: Die Pistole fährt hin und her, ohne abzuheben.",
@@ -3701,6 +3721,7 @@ export const de: TranslationDictionary = {
     "trayDivider": "Die Teilerstärke ist zu breit für {n} Taschen."
   },
   "preview3d": {
+    "threadNote": "Die 3D-Ansicht kann kein Gewinde zeichnen, darum ist das Loch ohne Gewinde zu sehen.",
     "tuftingNote": "Eine Tufting-Pistole fügt Garn hinzu und trägt nichts ab, darum gibt es hier keinen Schnitt zu zeigen. Die Stichwege sind auf der Zeichnung eingezeichnet.",
     "noMaterial": "Diese Werkzeugwege entfernen kein Material — prüfen Sie ihre Schnitttiefe und die Geometrie, auf die sie zielen.",
     "addToolpathLaser": "Fügen Sie im CAM-Reiter einen Werkzeugweg hinzu, um ihn hier gelasert zu sehen.",
@@ -3992,6 +4013,22 @@ export const de: TranslationDictionary = {
     "pointOnLine": "Punkt auf Linie",
     "nearest": "nächster Punkt"
   },
+  "thread": {
+    "title": "Gewinde",
+    "size": "Größe",
+    "ownSize": "Andere Größe",
+    "holeNote": "Machen Sie vorher das Loch {hole} breit.",
+    "holeOther": "Der gewählte Kreis hat {hole}.",
+    "diameter": "Schrauben-⌀ ({unit})",
+    "pitch": "Steigung ({unit})",
+    "depth": "Gewindetiefe ({unit})",
+    "hand": "Richtung",
+    "right": "Rechtsgewinde (üblich)",
+    "left": "Linksgewinde",
+    "larger": "Weiter schneiden um ({unit})",
+    "passes": "Durchgänge",
+    "springPass": "Zusätzliche Runde auf voller Größe"
+  },
   "dragKnife": {
     "title": "Schleppmesser",
     "note": "Die Spindel bleibt aus. Das Messer mit nach rechts (+X) zeigender Klinge einsetzen.",
@@ -4057,6 +4094,24 @@ export const de: TranslationDictionary = {
     "yarnChangeTip": "Wie das Programm das nächste Garn anfordert. Pause hält mit M0 vor jedem Werkzeugweg außer dem ersten an, damit Sie das Garn wechseln und den Zyklus neu starten. Werkzeugwechsel schreibt T1 M6, T2 M6 … und nummeriert die Garne der Reihe nach, das erste eingeschlossen — für eine Steuerung mit eigener Werkzeugwechsel-Routine. Ein Werkzeugweg ohne Häkchen bei „Vorher zum Garnwechsel anhalten“ behält das vorige Garn."
   },
   "lintFindings": {
+    "thread-bad-size": "„{name}“ schneidet nichts: Ein Maß fehlt oder kann nicht stimmen. Prüfen Sie Durchmesser, Steigung und Tiefe des Gewindes sowie Durchmesser, Hals und Reichweite des Gewindefräsers. Der Hals muss dünner sein als der Zahn.",
+    "thread-cutter-too-wide": "„{name}“ schneidet nichts: Der Gewindefräser ist {tool} mm breit und passt nicht in ein Loch von {hole} mm. Nehmen Sie einen schmaleren. Das Loch für dieses Gewinde hat {right} mm.",
+    "thread-hole-too-wide": "„{name}“ schneidet nichts: Ein Loch von {hole} mm ist zu weit für dieses Gewinde, es bliebe zu wenig Material, um eine Schraube zu halten. Machen Sie das Loch {right} mm groß.",
+    "thread-tip-too-wide": "„{name}“ schneidet nichts: Der Zahn dieses Gewindefräsers ist zu stumpf für eine Steigung von {pitch} mm, die Schraube säße locker. Nehmen Sie einen mit schärferer Spitze und prüfen Sie die eingetragene Breite der Zahnspitze.",
+    "thread-neck-rubs": "„{name}“ schneidet nichts: Der {neck} mm dicke Hals des Gewindefräsers würde am {hole}-mm-Loch reiben, bevor das Gewinde tief genug ist. Nehmen Sie einen mit längerem Zahn oder dünnerem Hals.",
+    "thread-too-deep": "„{name}“ schneidet nichts: Der Gewindefräser muss {need} mm tief hinein und reicht nur {reach} mm. Machen Sie das Gewinde kürzer oder nehmen Sie einen mit größerer Reichweite.",
+    "thread-no-hole": {
+      "one": "„{name}“: Kein Werkzeugweg davor macht das Loch. Ein Gewindefräser kann sein Loch nicht selbst schneiden und würde brechen. Fügen Sie in der Liste darüber Bohren oder Kontur (innen) ein. Ist das Loch schon im Teil, ist alles in Ordnung.",
+      "other": "„{name}“: Kein Werkzeugweg davor macht die Löcher. Ein Gewindefräser kann sein Loch nicht selbst schneiden und würde brechen. Fügen Sie in der Liste darüber Bohren oder Kontur (innen) ein. Sind die Löcher schon im Teil, ist alles in Ordnung."
+    },
+    "thread-hole-short": "„{name}“: Der Gewindefräser fährt {need} mm tief, das Loch ist in voller Breite aber nur {made} mm tief, das Ende des Werkzeugs würde also auf den Boden stoßen. Machen Sie das Loch tiefer, auch wenn es durchgeht, oder das Gewinde kürzer.",
+    "thread-hole-small": "„{name}“: Ein Loch von {hole} mm ist enger als der Kern der Schraube, sie geht nicht hinein. Machen Sie das Loch {right} mm groß.",
+    "thread-few-turns": "„{name}“: Nur {turns} Gewindegänge halten die Schraube, sie reißt leicht aus. Machen Sie das Gewinde tiefer, wenn das Material es zulässt.",
+    "thread-mill-other-toolpath": "„{name}“ benutzt einen Gewindefräser. Er hat einen einzigen kleinen Zahn an einem dünnen Hals und schneidet nur Gewinde. Wählen Sie für diesen Werkzeugweg ein anderes Werkzeug.",
+    "thread-on-rotary": "„{name}“ schneidet nichts: Gewinde lassen sich nur in flaches Material schneiden, nicht in einen Zylinder.",
+    "thread-needs-thread-mill": "„{name}“ schneidet nichts: Ein Gewinde braucht einen Gewindefräser. Wählen Sie einen als Werkzeug für diesen Werkzeugweg.",
+    "thread-starter-tool": "„{name}“ benutzt noch den Beispiel-Gewindefräser: {tool} mm breit, Hals {neck} mm, Reichweite {reach} mm. Tragen Sie die Maße Ihres eigenen ein. Sind sie falsch, kann er brechen.",
+    "thread-untried": "Das Schneiden von Gewinden ist neu und wurde noch nicht auf einer echten Maschine ausprobiert. Schneiden Sie zuerst eines in ein Reststück und probieren Sie die Schraube, bevor Sie ein Teil mit Gewinde versehen.",
     "tuft-rapid-in-cloth": {
       "one": "{count} Eilgang mit der Nadel im Stoff (erstmals in Zeile {line}). Die Pistole würde mit voller Geschwindigkeit durch den Stoff schleifen — die Nadel muss zuerst heraus.",
       "other": "{count} Eilgänge mit der Nadel im Stoff (erstmals in Zeile {line}). Die Pistole würde mit voller Geschwindigkeit durch den Stoff schleifen — die Nadel muss zuerst heraus."

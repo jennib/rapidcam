@@ -397,6 +397,15 @@ const OP_PARAMS: Record<string, OpParamSpec> = {
   dragKnifeOffset: flat("dragKnifeOffset", atLeast(0)),
   dragKnifeAngle: flat("dragKnifeAngle", within(1, 180)),
   dragKnifeSwivelDepth: flat("dragKnifeSwivelDepth", (v) => -Math.abs(v)),
+  // Threads. "Larger" is signed: a loose fit is tightened with a minus. The top of
+  // the passes is cam/thread.ts's own.
+  tipFlat: flat("tipFlat", atLeast(0)),
+  neckDiameter: flat("neckDiameter", atLeast(0.1)),
+  reach: flat("reach", atLeast(0.1)),
+  threadDiameter: flat("threadDiameter", atLeast(1)),
+  threadPitch: flat("threadPitch", atLeast(0.2)),
+  threadLarger: flat("threadLarger", within(-1, 1)),
+  threadPasses: flat("threadPasses", (v) => Math.min(50, Math.max(1, Math.round(v)))),
   // Mill relief. Both were plain inputs for a while and so bindable from
   // neither a formula nor a file, while `llms.txt` and the format guide both
   // promised "an expression per numeric op field". The ranges are the ones the

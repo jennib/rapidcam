@@ -89,6 +89,7 @@ const KINDS: [RegExp, BitLoad["kind"]][] = [
   [/^Drill/, "drill"],
   [/^Tapered Ball Nose/, "tapered-ball-nose"],
   [/^End Mill/, "end-mill"],
+  [/^Thread Mill/, "thread-mill"],
 ];
 
 /** Rounded to the program's own three decimals, so sums do not print as 0.30000000000000004. */

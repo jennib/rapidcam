@@ -5,6 +5,8 @@ describe("previewStatusMessage (3D preview overlay wording)", () => {
   it("says nothing when the block shows cuts", () => {
     expect(previewStatusMessage(true, false)).toBeNull();
     expect(previewStatusMessage(true, true)).toBeNull();
+    // A thread on its own: the board note says the view cannot draw it.
+    expect(previewStatusMessage(false, "not-drawn")).toBeNull();
   });
 
   it("gives a friendly next step (not an error) when there are no toolpaths", () => {

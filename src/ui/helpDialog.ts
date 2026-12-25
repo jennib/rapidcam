@@ -4,6 +4,7 @@
 
 import {
   HELP_TOPICS,
+  type HelpSection,
   type HelpTopic,
   type HelpCallout,
   type HelpTable,
@@ -12,6 +13,8 @@ import {
 import { formatHelpText } from "./helpText";
 import { registerModal } from "./modal";
 import { STATE_ICONS } from "./stateIcons";
+
+const isShown = (s: HelpSection): boolean => s.shown?.() ?? true;
 
 /**
  * Inline SVG icons for the Help viewer, drawn in the same 24x24 currentColor
@@ -197,7 +200,7 @@ export function showHelpDialog(initialTopicId?: string): void {
         t.title.toLowerCase().includes(cleanTerm) ||
         t.summary.toLowerCase().includes(cleanTerm) ||
         t.keywords.some((k) => k.toLowerCase().includes(cleanTerm)) ||
-        t.sections.some(
+        t.sections.filter(isShown).some(
           (s) =>
             s.heading.toLowerCase().includes(cleanTerm) ||
             s.body.toLowerCase().includes(cleanTerm) ||
@@ -286,7 +289,7 @@ export function showHelpDialog(initialTopicId?: string): void {
     contentArea.appendChild(topicHeader);
 
     // Section Cards
-    for (const sec of activeTopic.sections) {
+    for (const sec of activeTopic.sections.filter(isShown)) {
       const card = document.createElement("div");
       card.className = "help-section-card";
 

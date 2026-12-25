@@ -752,13 +752,16 @@ export function previewHasCuts(hm: Pick<HeightMap, "data" | "stockT" | "laser">)
   return minH < hm.stockT - (hm.laser ? 0.05 : 0.01);
 }
 
+/** "not-drawn": there are toolpaths, and all of them cut what a height map cannot hold. */
+export type PreviewToolpaths = boolean | "not-drawn";
+
 export function previewStatusMessage(
   hasCuts: boolean,
-  hasToolpaths: boolean,
+  hasToolpaths: PreviewToolpaths,
   isLaser = false,
   text: PreviewText = PREVIEW_TEXT_EN,
 ): string | null {
-  if (hasCuts) return null;
+  if (hasCuts || hasToolpaths === "not-drawn") return null;
   return hasToolpaths ? text.noMaterial : isLaser ? text.addToolpathLaser : text.addToolpathMill;
 }
 
@@ -802,6 +805,9 @@ type MarkerTool = {
   vAngle?: number;
   tipDiameter?: number;
   tipAngle?: number;
+  tipFlat?: number;
+  neckDiameter?: number;
+  reach?: number;
 };
 
 /** Machine-seconds of cutting the reveal plays per real second (10× real time). */
@@ -903,6 +909,22 @@ export function markerProfile(tool: MarkerTool | undefined, laserMode: boolean):
       const h = tipR + (R - tipR) / Math.max(halfTan, 0.05);
       pts.push([h, R]);
       return withShank(pts);
+    }
+    case "thread-mill": {
+      // One 60° tooth on its neck, with the shank above: the neck is the part to watch.
+      const flat = Math.max(0, tool.tipFlat ?? 0);
+      const neckR = Math.min(R * 0.95, Math.max(0.1, (tool.neckDiameter || R * 1.2) / 2));
+      const side = (R - neckR) * Math.tan(Math.PI / 6);
+      const top = Math.max(tool.reach || R * 6, side * 2 + flat + R);
+      return [
+        [0, neckR],
+        [side, R],
+        [side + flat, R],
+        [side * 2 + flat, neckR],
+        [top, neckR],
+        [top, shankR],
+        [top + shankH, shankR],
+      ];
     }
     default:
       // end-mill (and any unrecognised type): flat-bottomed flutes + shank.
@@ -1017,7 +1039,7 @@ export class WebGLPreview {
    */
   private lastHm: HeightMap | null = null;
   private lastRotary: RotaryView | null = null;
-  private lastHasToolpaths = false;
+  private lastHasToolpaths: PreviewToolpaths = false;
 
   // Last rendered height map dimensions (for uniform upload)
   private gridW = 0;
@@ -1328,7 +1350,7 @@ export class WebGLPreview {
     }
   }
 
-  render(hm: HeightMap, rotary: RotaryView | null = null, hasToolpaths = false): void {
+  render(hm: HeightMap, rotary: RotaryView | null = null, hasToolpaths: PreviewToolpaths = false): void {
     if (this.disposed) return;
     const gl = this.gl;
     if (!gl) return;
@@ -1467,6 +1489,9 @@ export class WebGLPreview {
       vAngle?: number;
       tipDiameter?: number;
       tipAngle?: number;
+      tipFlat?: number;
+      neckDiameter?: number;
+      reach?: number;
     },
     baseData?: Float32Array,
   ): void {

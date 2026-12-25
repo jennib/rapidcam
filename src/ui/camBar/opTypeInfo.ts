@@ -200,6 +200,14 @@ const TABLE = {
       "Skims a surface flat: the top of the blank, the spoilboard, or just the area inside a shape you draw, to bring a high spot down level with the rest. The blank and the spoilboard need no geometry selected.",
     machines: ["mill"],
   },
+  // cam/threadOp.ts: every circle is a hole made earlier; nothing here makes one.
+  thread: {
+    name: "Thread",
+    label: "Thread (inside, for a screw)",
+    blurb:
+      "Cuts a screw thread in the wall of a hole, with a thread mill going round and up. Pick the hole's circle, and make the hole first with Drill or Profile (inside).",
+    machines: ["mill"],
+  },
   // cam/dragKnife.ts: holder offset forward by the blade offset, a swivel about
   // every corner sharper than the tolerance angle, spindle never started.
   "drag-knife": {

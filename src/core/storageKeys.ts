@@ -230,4 +230,6 @@ export const StorageKeys = {
    * core/disclaimer.ts.
    */
   disclaimerAccepted: "rcam:disclaimer-accepted",
+  /** "1" shows cutting threads, which is off until it has been tried on a machine: core/threadSwitch.ts. */
+  threads: "rcam:threads",
 } as const;

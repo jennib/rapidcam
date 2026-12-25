@@ -73,6 +73,7 @@ import { facePlan, faceRegionPlan, type Rect, regionFacePasses, regionFaceSpan }
 import { inlayMarginForOp, inlayParamsForOp, inlayRegions } from "./inlay";
 import { generateLaserGCode } from "./lasergcode";
 import { BLADE_LOADED, type BladeState, dragKnifeGcode, dragKnifeOffset } from "./dragKnife";
+import { holesOf, threadGcode } from "./threadOp";
 import { generateTuftGCode } from "./tuftgcode";
 import { opLinePaths } from "./linePaths";
 import { openSideSign, profileOpenLinePaths } from "./openOffset";
@@ -1056,6 +1057,7 @@ const OP_HEADER_LABEL = {
   "tuft-line": "Tuft Line",
   "tuft-fill": "Tuft Fill",
   "drag-knife": "Drag Knife",
+  thread: "Thread",
 } satisfies Record<CAMOpType, string>;
 
 /**
@@ -2754,6 +2756,10 @@ function toolpathBody(
   // so the trailing tip lands on the drawing — nothing below applies to it.
   if (op.type === "drag-knife") return dragKnifeGcode(op, doc, ox, oy, zOff, blade);
 
+  // Inside threads, in holes another toolpath makes first (cam/threadOp.ts).
+  if (op.type === "thread")
+    return threadGcode(op, holesOf(op, doc), doc.isRotary, ox, oy, zOff);
+
   // A chamfer needs a V-bit (the bevel angle comes from the tool) and a width.
   if (op.type === "chamfer") {
     if (op.toolType !== "v-bit") return [`; NOTE: chamfer requires a V-bit tool — skipped`];
@@ -3470,7 +3476,9 @@ function emitProgram(
               ? "Drill"
               : op.toolType === "tapered-ball-nose"
                 ? "TaperedBallNose"
-                : "EndMill";
+                : op.toolType === "thread-mill"
+                  ? "ThreadMill"
+                  : "EndMill";
       return `T${t} ⌀${op.diameter}mm ${tl} ${op.spindleSpeed}rpm`;
     })
     .join(", ");
@@ -3601,7 +3609,9 @@ function emitProgram(
             ? `Drill(tip ${op.tipAngle ?? 118}°)`
             : op.toolType === "tapered-ball-nose"
               ? "Tapered Ball Nose"
-              : "End Mill";
+              : op.toolType === "thread-mill"
+                ? "Thread Mill"
+                : "End Mill";
     lines.push(
       knife
         ? `; --- ${typeLabel} "${op.name}"  T${op.toolNumber} ${toolLabel}  depth:${op.depth}mm ---`

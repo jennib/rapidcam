@@ -178,7 +178,10 @@ export function libraryInJob(
 }
 
 /** What makes two cutters one, for numbering. */
-export type CutterShape = Pick<CAMOperation, "toolType" | "diameter" | "vAngle" | "tipDiameter"> & {
+export type CutterShape = Pick<
+  CAMOperation,
+  "toolType" | "diameter" | "vAngle" | "tipDiameter" | "tipFlat" | "neckDiameter" | "reach"
+> & {
   toolId?: string;
 };
 
@@ -242,6 +245,9 @@ export function linkOpToTool(op: CAMOperation, tool: ToolDef): void {
   if (tool.vAngle !== undefined) op.vAngle = tool.vAngle;
   if (tool.tipAngle !== undefined) op.tipAngle = tool.tipAngle;
   if (tool.tipDiameter !== undefined) op.tipDiameter = tool.tipDiameter;
+  if (tool.tipFlat !== undefined) op.tipFlat = tool.tipFlat;
+  if (tool.neckDiameter !== undefined) op.neckDiameter = tool.neckDiameter;
+  if (tool.reach !== undefined) op.reach = tool.reach;
   op.feedrate = tool.feedrate;
   op.plungeRate = tool.plungeRate;
   op.spindleSpeed = tool.spindleSpeed;

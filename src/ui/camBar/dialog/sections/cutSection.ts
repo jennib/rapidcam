@@ -1387,11 +1387,20 @@ export function buildCutSection(
     updateChamferVisibility();
     updateReliefVisibility();
 
+    if (state.combo === "thread") {
+      // Hand back first: a saved thread switched away from and back again has its
+      // own thread mill waiting, and a fresh one would lose its neck and reach.
+      if (state.toolType !== "thread-mill") events.emitReleaseToolType();
+      if (state.toolType !== "thread-mill") events.emitSetToolType("thread-mill");
+    }
     // Chamfer and v-carve both need a V-bit (the cut angle comes from the tool).
-    if ((state.combo === "chamfer" || state.combo === "vcarve") && state.toolType !== "v-bit") {
+    else if ((state.combo === "chamfer" || state.combo === "vcarve") && state.toolType !== "v-bit") {
       events.emitSetToolType("v-bit");
-    } else if (RELEASES_A_FORCED_TOOL.has(state.combo)) {
+    } else if (RELEASES_A_FORCED_TOOL.has(state.combo) || state.toolType === "thread-mill") {
       events.emitReleaseToolType();
+      // One tooth on a thin neck: it breaks doing anything but a thread. Still loaded
+      // here means it was the saved toolpath's own, so there is nothing to hand back.
+      if (state.toolType === "thread-mill") events.emitSetToolType("end-mill");
     }
     events.emitCutGeometryChanged();
     // Last: the count must be taken AFTER every row above has been gated in or

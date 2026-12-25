@@ -32,6 +32,7 @@ const TOOL_TYPE_KEYS: Record<ToolType, string> = {
   "v-bit": "toolTypes.vBit",
   drill: "toolTypes.drill",
   "tapered-ball-nose": "toolTypes.taperedBallNose",
+  "thread-mill": "toolTypes.threadMill",
 };
 
 /**

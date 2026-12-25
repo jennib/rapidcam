@@ -8,6 +8,7 @@ import { opPatternTargetCount } from "../../cam/patternExpand";
 import { shareReliefImage } from "../../cam/reliefOps";
 import { formatDuration } from "../../cam/timeEstimate";
 import { dragKnifeOffset } from "../../cam/dragKnife";
+import { threadName } from "../../cam/threadOp";
 import { isTuftOp, tuftFillAngle, tuftRowSpacing } from "../../cam/tuftgcode";
 import {
   type CAMOperation,
@@ -58,6 +59,7 @@ const OP_BADGE: Record<CAMOpType, string> = {
   "tuft-line": "TLN",
   "tuft-fill": "TFL",
   "drag-knife": "KNF",
+  thread: "THR",
 };
 
 export interface OpItemCallbacks {
@@ -326,6 +328,8 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
     : op.type === "drag-knife"
     ? // A knife has no diameter or spindle; its offset is what sets it apart.
       `T${op.toolNumber} ${t("opItem.dragKnife", { offset: `${lenU(dragKnifeOffset(op))} ${doc.displayUnit}` })}  ${lenU(op.depth)}`
+    : op.type === "thread"
+    ? `T${op.toolNumber} ${toolLabel} · ${threadName(op, doc.displayUnit)}  ${lenU(op.depth)}`
     : `T${op.toolNumber} ⌀${lenU(op.diameter)} ${toolLabel}  ${lenU(op.depth)}` +
       // A cut starting below the surface reads as a RANGE, so the list has to
       // show both ends. Without this the row says "6mm" whether the op removes

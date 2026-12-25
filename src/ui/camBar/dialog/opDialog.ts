@@ -25,6 +25,7 @@ import { toast } from "../../toast";
 import { t } from "../../../i18n";
 import { opTypeDiagram } from "../opTypeDiagram";
 import { buildOpTypePicker } from "./opTypePicker";
+import { threadsOffered } from "../../../core/threadSwitch";
 import { blurbFor, labelFor, OP_TYPE_BY_COMBO, opTypesFor } from "../opTypeInfo";
 import { buildDialogShell, dField, type DialogBox } from "./dialogDom";
 import {
@@ -35,6 +36,7 @@ import {
 } from "./opDialogState";
 import { buildCutSection } from "./sections/cutSection";
 import { buildDragKnifeSection } from "./sections/dragKnifeSection";
+import { buildThreadSection } from "./sections/threadSection";
 import { buildGeometrySection } from "./sections/geometrySection";
 import { buildInlaySection } from "./sections/inlaySection";
 import { buildLaserSection } from "./sections/laserSection";
@@ -118,7 +120,8 @@ export function openOpDialog(options: OpDialogOptions): void {
   // `<select>` still backs it and still carries `data-testid="op-type-select"`,
   // so every existing consumer and spec drives the same element as before.
   const machine = headOf(doc.machineKind);
-  const combos = opTypesFor(machine);
+  const threads = threadsOffered(doc);
+  const combos = opTypesFor(machine).filter((info) => info.combo !== "thread" || threads);
   const typePicker = buildOpTypePicker({
     testId: "op-type-select",
     value: state.combo,
@@ -207,6 +210,8 @@ Pairs with ${info.pairsWith}`
   // updateAllSections); it is a mill type, so a laser or tufting job never shows it.
   const knife = buildDragKnifeSection(doc, state);
   knife.root.style.display = "none";
+  const thread = buildThreadSection(doc, state, events);
+  thread.root.style.display = "none";
   // Every other section decides its own visibility in `update()` from the op
   // type, which a tufting job never calls (see updateAllSections) — so a section
   // that happens to start visible stayed visible. The inlay fit did: a tufting
@@ -241,6 +246,7 @@ Pairs with ${info.pairsWith}`
   body.appendChild(cut.root);
   // Where Tool and Cut stand — a knife shows it instead of them.
   body.appendChild(knife.root);
+  body.appendChild(thread.root);
   body.appendChild(inlay.root);
   body.appendChild(rough.root);
   body.appendChild(laser.root);
@@ -334,6 +340,11 @@ Pairs with ${info.pairsWith}`
       if (isKnife) cut.root.style.display = "none";
       knife.root.style.display = isKnife ? "" : "none";
       if (isKnife) knife.update();
+      // A thread keeps the tool and swaps only Cut for its own rows.
+      const isThread = state.combo === "thread";
+      if (isThread) cut.root.style.display = "none";
+      thread.root.style.display = isThread ? "" : "none";
+      if (isThread) thread.update();
     }
     geom.updateModeVisibility();
   };
@@ -457,6 +468,13 @@ Pairs with ${info.pairsWith}`
           : undefined,
       tipDiameter: state.toolType === "tapered-ball-nose" ? state.tipDiameter : undefined,
       tipAngle: state.toolType === "drill" ? state.tipAngle : undefined,
+      ...(state.toolType === "thread-mill"
+        ? {
+            tipFlat: state.tipFlat,
+            neckDiameter: state.neckDiameter || undefined,
+            reach: state.reach || undefined,
+          }
+        : {}),
       feedrate: state.feedrate,
       plungeRate: state.plungeRate,
       spindleSpeed: state.spindleSpeed,
@@ -466,7 +484,9 @@ Pairs with ${info.pairsWith}`
           ? -Math.abs(state.pocketDepth)
           : type === "drag-knife"
             ? -Math.abs(state.dragKnifeDepth)
-            : state.depth,
+            : type === "thread"
+              ? -Math.abs(state.threadDepth)
+              : state.depth,
       // Omitted unless it is doing something, so a saved file gains the field
       // only where it changes the cut — and so an op type that ignores it (or a
       // laser job) cannot carry a number that looks like it works. `cam/lint.ts`
@@ -629,6 +649,16 @@ Pairs with ${info.pairsWith}`
       dragKnifeOffset: type === "drag-knife" ? state.dragKnifeOffset : undefined,
       dragKnifeAngle: type === "drag-knife" ? state.dragKnifeAngle : undefined,
       dragKnifeSwivelDepth: type === "drag-knife" ? state.dragKnifeSwivelDepth : undefined,
+      ...(type === "thread"
+        ? {
+            threadDiameter: state.threadDiameter,
+            threadPitch: state.threadPitch,
+            threadHand: state.threadHand === "left" ? ("left" as const) : undefined,
+            threadLarger: state.threadLarger !== 0 ? state.threadLarger : undefined,
+            threadPasses: state.threadPasses,
+            threadSpringPass: state.threadSpringPass ? undefined : false,
+          }
+        : {}),
       paramExprs: Object.keys(state.paramExprs).length > 0 ? { ...state.paramExprs } : undefined,
     };
 
@@ -644,7 +674,11 @@ Pairs with ${info.pairsWith}`
       // agree. An edit keeps its place: the user may have set it.
       const at = insertIndexForNewOp(doc, op);
       if (at < doc.operations.length) {
-        placedNote = t("toolpath.placedBeforeOutline", { outline: doc.operations[at].name });
+        const next = doc.operations[at];
+        placedNote =
+          next.type === "thread"
+            ? t("toolpath.placedBeforeThread", { thread: next.name })
+            : t("toolpath.placedBeforeOutline", { outline: next.name });
       }
       doc.operations.splice(at, 0, op);
     }
