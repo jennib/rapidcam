@@ -195,6 +195,63 @@ describe("shelf heights", () => {
       expect(size(keyed(own, `dado-left-${i}`))).toEqual(size(keyed(even, `dado-left-${i}`)));
   });
 
+  describe("set back from the front", () => {
+    // Benchmark job 6: shelves 240 deep in a cabinet 250 deep.
+    const JOB = { height: 900, depth: 250, thickness: 18, shelfWidth: 764, dadoDepth: 6, shelfCount: 2 };
+    const at = (s: ReturnType<typeof build>, key: string) => size(keyed(s, key));
+
+    test("the shelves are that much shallower, the top and bottom are not", () => {
+      const s = build("cabinet-shelf", { ...JOB, shelfSetback: 10 });
+      expect([at(s, "shelf-1").w, at(s, "shelf-1").h]).toEqual([776, 240]);
+      expect(at(s, "shelf-2").h).toBe(240);
+      expect(at(s, "panel-bottom").h).toBe(250);
+      expect(at(s, "panel-top").h).toBe(250);
+      expect(at(s, "side-left").w).toBe(250);
+      expect(s.noteMessages.find((n) => n.key === "shelfSetback")?.text).toContain("240");
+    });
+
+    test("a slot starts at its shelf's front edge and runs out at the back", () => {
+      const s = build("cabinet-shelf", { ...JOB, shelfSetback: 10, blindDado: 0 });
+      const side = at(s, "side-left");
+      const slot = at(s, "dado-left-1");
+      expect(slot.x - side.x).toBe(10);
+      expect(slot.x + slot.w).toBe(side.x + 250);
+      expect(at(s, "dado-left-0").x - side.x, "the bottom's runs the whole depth").toBe(0);
+    });
+
+    test("a blind slot's inset is measured from the shelf, not from the side", () => {
+      const s = build("cabinet-shelf", { ...JOB, shelfSetback: 10, blindDado: 1, blindInset: 15 });
+      const side = at(s, "side-left");
+      expect(at(s, "dado-left-1").x - side.x).toBe(25);
+      expect(at(s, "dado-left-0").x - side.x).toBe(15);
+    });
+
+    test("on a mirrored right side it is the other edge that stands back", () => {
+      const s = build("cabinet-shelf", { ...JOB, shelfSetback: 10, blindDado: 0, shelfPlacement: 1 });
+      const side = at(s, "side-right");
+      const slot = at(s, "dado-right-1");
+      expect(slot.x).toBe(side.x);
+      expect(side.x + side.w - (slot.x + slot.w)).toBe(10);
+    });
+
+    test("a deeper cabinet keeps the setback, so its shelves get deeper too", () => {
+      const s = build("cabinet-shelf", { ...JOB, depth: 400, shelfSetback: 10 });
+      expect(at(s, "shelf-1").h).toBe(390);
+    });
+
+    test("none is the cabinet drawn before there was a setting", () => {
+      const s = build("cabinet-shelf", JOB);
+      expect(at(s, "shelf-1").h).toBe(250);
+      expect(s.noteMessages.some((n) => n.key === "shelfSetback")).toBe(false);
+    });
+
+    test("more than the cabinet has room for still leaves a shelf", () => {
+      const s = build("cabinet-shelf", { ...JOB, shelfSetback: 1000 });
+      expect(at(s, "shelf-1").h).toBe(62.5);
+      expect(at(s, "dado-left-1").w).toBeGreaterThan(18);
+    });
+  });
+
   test("shelves on top of each other are said, not drawn in silence", () => {
     const keys = (p: Record<string, number>) =>
       build("cabinet-shelf", { shelfPlacement: 1, ...p }).noteMessages.map((n) => n.key);

@@ -1500,6 +1500,7 @@ describe("generator notes", () => {
       ["sliding-box", {}],
       ["cabinet-shelf", {}],
       ["cabinet-shelf", { shelfPlacement: 1, shelfAt1: 200, shelfAt2: 201 }],
+      ["cabinet-shelf", { shelfSetback: 10 }],
       ["cross-lap", {}],
       ["cross-lap", { crosswise: 12 }],
       ["cross-lap", { thickness: 110 }],

@@ -14,6 +14,12 @@
  * the sides, and from side to side on the shelves, top and bottom, however wide
  * or tall the cabinet is.
  *
+ * Shelves can stand back from the front, to clear a door or a hinge; the top and
+ * bottom do not. It is asked as a setback and not as a shelf depth, because a
+ * depth typed once would be wrong as soon as the cabinet's depth changed. The
+ * slots start where the shelves do, so none shows in front of a shelf, and a
+ * blind slot's inset is from the shelf's own front edge.
+ *
  * Centred on the origin; the runner places it in the work area.
  */
 
@@ -93,6 +99,12 @@ export const shelf: Generator = {
       min: 50,
       label: "Shelf width span",
     });
+    const shelfSetback = s.param("shelfSetback", 0, {
+      unit: "len",
+      min: 0,
+      max: depth * 0.75,
+      label: "Shelf setback from the front",
+    });
     const dadoDepth = s.param("dadoDepth", 9, { unit: "len", min: 1, label: "Dado pocket depth" });
     const blindDado = s.param("blindDado", 1, {
       choices: [
@@ -115,8 +127,7 @@ export const shelf: Generator = {
     });
 
     const isBlind = blindDado === 1 && blindInset > 0;
-    const actualBlindInset = isBlind ? Math.min(blindInset, depth / 3) : 0;
-    const dadoLength = depth - actualBlindInset;
+    const insetOf = (boardDepth: number) => (isBlind ? Math.min(blindInset, boardDepth / 3) : 0);
 
     const g = Math.max(2 * t, 12);
 
@@ -142,6 +153,14 @@ export const shelf: Generator = {
     } else {
       const list = openings.map((o) => s.len(o)).join(", ");
       s.note(`Clear heights, bottom to top: ${list}.`, { key: "shelfOpenings", params: { list } });
+    }
+
+    if (shelfSetback > 0) {
+      const params = { shelf: s.len(depth - shelfSetback), full: s.len(depth) };
+      s.note(`Shelves are ${params.shelf} deep. The top and bottom stay ${params.full}.`, {
+        key: "shelfSetback",
+        params,
+      });
     }
 
     const sidePanelOutline = rectPoly(0, 0, depth, height);
@@ -176,16 +195,17 @@ export const shelf: Generator = {
       const isTopBottom = topBottomRabbet === 1 && (i === 0 || i === totalShelvesToCut - 1);
       // Notched whenever the side's slot is blind — and the rabbets ARE blind
       // when the dados are: they are cut by the same loop below, stopped the
-      // same `actualBlindInset` short of the front. An unnotched top or bottom
+      // same `insetOf` short of the board's front. An unnotched top or bottom
       // ran its full-depth ends into that solid stop at all four corners
       // (test/generatorAssemblyFit.test.ts, the default settings).
+      const boardDepth = isTopBottom ? depth : depth - shelfSetback;
       const shelfPts = isBlind
-        ? notchedShelf(cutShelfW, depth, actualBlindInset, dadoDepth)
-        : rectPoly(0, 0, cutShelfW, depth);
+        ? notchedShelf(cutShelfW, boardDepth, insetOf(boardDepth), dadoDepth)
+        : rectPoly(0, 0, cutShelfW, boardDepth);
 
       const label = isTopBottom ? (i === 0 ? "panel-bottom" : "panel-top") : `shelf-${i}`;
       const board = keyed(label, shift(shelfPts, xShelf, yPos));
-      board.entity.grain = cutShelfW > depth - SAME_SIZE_MM ? "length" : "width";
+      board.entity.grain = cutShelfW > boardDepth - SAME_SIZE_MM ? "length" : "width";
       profiles.push(board);
     }
 
@@ -202,11 +222,14 @@ export const shelf: Generator = {
       const sy =
         shelfYPositions[i] - (bottomRabbet ? 0 : topRabbet ? clearance : clearance / 2);
       const w = t + clearance;
-      // Left side dado (front is on left X = 0, so through from right to blindInset)
-      const leftDadoPts = rectPoly(actualBlindInset, sy, dadoLength, w);
+      // How far behind the side's front edge this slot starts.
+      const setback = bottomRabbet || topRabbet ? 0 : shelfSetback;
+      const start = setback + insetOf(depth - setback);
+      // Left side dado (front is on left X = 0, so from its start through to the back)
+      const leftDadoPts = rectPoly(start, sy, depth - start, w);
       // Right side: the same part again, or its mirror image (front on the right)
       // when the heights are the user's and turning it over would invert them.
-      const rightDadoPts = rectPoly(shelfPlacement === 1 ? 0 : actualBlindInset, sy, dadoLength, w);
+      const rightDadoPts = rectPoly(shelfPlacement === 1 ? 0 : start, sy, depth - start, w);
 
       dadoPockets.push(
         keyed(`dado-left-${i}`, shift(leftDadoPts, xSideLeft, 0)),
