@@ -57,6 +57,7 @@ vi.mock("electron", () => {
     app: {
       // Packaged, so main.ts does not try to start the dev-only live MCP server.
       isPackaged: true,
+      getPath: () => "no-such-folder",
       requestSingleInstanceLock: () => true,
       on: noop,
       whenReady: () => Promise.resolve(),

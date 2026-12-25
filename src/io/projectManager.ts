@@ -218,6 +218,8 @@ export class ProjectManager {
   private autosaveTimeout: number | null = null;
   /** Latches once autosave loses its file grant, so the warning is said once. */
   private autosaveToFileFailed = false;
+  /** See {@link allowLeaving}. */
+  private leavingAllowed = false;
 
   constructor(
     private doc: CADDocument,
@@ -1261,7 +1263,7 @@ export class ProjectManager {
    */
   installLifecycleGuards(): () => void {
     const onBeforeUnload = (e: BeforeUnloadEvent): void => {
-      if (!this.isDirty) return;
+      if (!this.isDirty || this.leavingAllowed) return;
       e.preventDefault();
       // Legacy browsers gate the prompt on returnValue being set, not on
       // preventDefault. Harmless where it is ignored.
@@ -1276,6 +1278,15 @@ export class ProjectManager {
       window.removeEventListener("beforeunload", onBeforeUnload);
       document.removeEventListener("visibilitychange", onVisibility);
     };
+  }
+
+  /**
+   * The user has just answered for the unsaved work in a dialog of ours (refreshing
+   * for a new version, ui/updates.ts), so the browser must not ask a second time.
+   * The document stays dirty: nothing was saved, and nothing here says it was.
+   */
+  allowLeaving(): void {
+    this.leavingAllowed = true;
   }
 
   async performAutosave(): Promise<void> {

@@ -1,27 +1,25 @@
 /**
- * "A newer RapidCAM is available" — for the desktop app's DIRECT downloads.
+ * "Is there a newer RapidCAM?" for the desktop app.
  *
  * The desktop app bundles its own copy of the web app, so a fix that ships to
- * rapidcam.app reaches a desktop user only when they install a new version —
- * and nothing used to tell them one existed. This asks rcamhub.com's
- * `/api/desktop/latest` and, when the latest release is newer than this build,
- * shows a quiet notice linking to the download page.
+ * rapidcam.app reaches a desktop user only when they install a new version. This
+ * asks whoever this copy came from: rcamhub.com's `/api/desktop/latest` for a
+ * direct download, the Microsoft Store for a Store install. The two are rarely at
+ * the same version (the Store certifies each one, days later), so a Store user is
+ * never told about a version the Store does not have yet.
  *
  * WHY THE HUB FIRST: this URL is baked into every installed copy for good. The
- * hub is an address we own, so where releases live, the download link, a
+ * hub is an address we own, so the version to announce, the download link, a
  * message, or switching the notice off are server-side changes (rcamhub
  * `lib/desktop-latest.ts`) — asking GitHub directly would have frozen all of
  * that into the installers. GitHub is kept only as a FALLBACK, for when the hub
  * is unreachable; if that address ever breaks, nothing depends on it alone.
  *
- * Deliberately NOT a real auto-updater (electron-updater): on macOS that needs
- * an Apple-signed app and ours is ad-hoc signed, so it would work on Windows
- * and not at all on a Mac. A notice works the same everywhere. See
- * electron/README.md.
- *
- * Never on the web (it always serves the latest), and never in the Microsoft
- * Store install — the Store updates that itself.
+ * This only finds out. Showing it, downloading and installing are ui/updates.ts
+ * and electron/updater.ts. A browser tab has its own check (io/webUpdate.ts).
  */
+import type { UpdateMethod } from "../../electron/updater";
+import { isNewerVersion } from "../../electron/version";
 import { StorageKeys } from "../core/storageKeys";
 import { desktopBridge } from "./desktopBridge";
 import { desktopDownloadUrl } from "./desktopDownload";
@@ -58,6 +56,8 @@ export interface DesktopUpdate {
   version: string;
   url: string;
   message: string | null;
+  /** How this copy of the app installs it. */
+  method: UpdateMethod;
 }
 
 /**
@@ -79,26 +79,6 @@ export function safeDownloadUrl(raw: unknown): string {
   }
 }
 
-/**
- * Whether `candidate` is a newer release than `current`: numeric, part by part
- * ("2.0.10" > "2.0.9"), a leading "v" ignored. Anything not a plain dotted
- * version is never "newer" — a malformed tag must not nag.
- */
-export function isNewerVersion(candidate: string, current: string): boolean {
-  const parse = (v: string): number[] | null => {
-    const m = /^v?(\d+(?:\.\d+)*)$/.exec(v.trim());
-    return m ? m[1].split(".").map(Number) : null;
-  };
-  const a = parse(candidate);
-  const b = parse(current);
-  if (!a || !b) return false;
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    const d = (a[i] ?? 0) - (b[i] ?? 0);
-    if (d !== 0) return d > 0;
-  }
-  return false;
-}
-
 export function readUpdateState(): UpdateCheckState {
   try {
     const raw = localStorage.getItem(StorageKeys.updateCheck);
@@ -118,7 +98,7 @@ export function writeUpdateState(state: UpdateCheckState): void {
 
 /**
  * The version to tell the user about, or null. Pure: what the notice decides,
- * given what GitHub said and what the user already dismissed.
+ * given what the source said and what the user already dismissed.
  */
 export function versionToAnnounce(
   current: string,
@@ -161,37 +141,62 @@ async function askGitHub(fetchFn: typeof fetch): Promise<Answer> {
   return { latest: body.tag_name.replace(/^v/, "") };
 }
 
+/** The Microsoft Store, for a copy that came from it. */
+async function askStore(storeVersion: (() => Promise<string | null>) | undefined): Promise<Answer> {
+  const latest = await storeVersion?.();
+  if (!latest) throw new Error("store: no version");
+  return { latest };
+}
+
+/** Whether there is something to announce, and whether anyone could be asked. */
+export interface UpdateLook {
+  update: DesktopUpdate | null;
+  /** False when a check was due and every source failed. */
+  reached: boolean;
+}
+
 /**
- * Check at most once a day — the hub first, GitHub if the hub can't answer —
- * and return what to announce (or null). Every failure is silent: an update
- * check must never be why the app misbehaves.
+ * Look for a newer version: at most once a day, unless the user `asked` (Help ▸
+ * Check for Updates), who also gets told about a version they said "Later" to.
+ * Never throws: an update check must never be why the app misbehaves.
  */
-export async function findDesktopUpdate(
+export async function lookForDesktopUpdate(
   current: string,
-  now = Date.now(),
-  fetchFn: typeof fetch = fetch,
-): Promise<DesktopUpdate | null> {
+  {
+    asked = false,
+    now = Date.now(),
+    fetchFn = fetch,
+  }: { asked?: boolean; now?: number; fetchFn?: typeof fetch } = {},
+): Promise<UpdateLook> {
   const bridge = desktopBridge();
-  if (!bridge) return null; // the web always serves the latest
+  if (!bridge) return { update: null, reached: false }; // a browser tab: io/webUpdate.ts
+  let method: UpdateMethod = "none";
   try {
-    if ((await bridge.appInfo?.())?.store) return null; // the Store updates itself
+    const info = await bridge.appInfo?.();
+    method = info?.update ?? (info?.store ? "store" : "none");
   } catch {
-    // An older shell without appInfo: carry on — it can't be the Store build,
-    // which ships with this preload.
+    // Not knowing how to install it only costs the button: the notice links out.
   }
 
   let state = readUpdateState();
-  if (!state.checkedAt || now - state.checkedAt >= CHECK_INTERVAL_MS) {
+  let reached = true;
+  if (asked || !state.checkedAt || now - state.checkedAt >= CHECK_INTERVAL_MS) {
+    const sources: (() => Promise<Answer>)[] =
+      method === "store"
+        ? [() => askStore(bridge.updates?.storeVersion)]
+        : [() => askHub(fetchFn, current, bridge.platform), () => askGitHub(fetchFn)];
     let answer: Answer | null = null;
-    try {
-      answer = await askHub(fetchFn, current, bridge.platform);
-    } catch {
+    for (const ask of sources) {
       try {
-        answer = await askGitHub(fetchFn);
+        answer = await ask();
+        break;
       } catch {
-        // Offline, or both unreachable: keep what we knew, try again tomorrow.
+        // Offline, or this one is unreachable: the next, or what we knew before.
       }
     }
+    reached = answer !== null;
+    // Read again: the user can have said "Later" while we waited.
+    state = readUpdateState();
     state = answer
       ? {
           ...state,
@@ -203,16 +208,21 @@ export async function findDesktopUpdate(
       : { ...state, checkedAt: now };
     writeUpdateState(state);
   }
-  const version = versionToAnnounce(current, state.latest, state.dismissed);
-  if (!version) return null;
+  const version = versionToAnnounce(current, state.latest, asked ? undefined : state.dismissed);
   return {
-    version,
-    url: safeDownloadUrl(state.url ?? desktopDownloadUrl()),
-    message: state.message ?? null,
+    reached,
+    update: version
+      ? {
+          version,
+          url: safeDownloadUrl(state.url ?? desktopDownloadUrl()),
+          message: state.message ?? null,
+          method,
+        }
+      : null,
   };
 }
 
-/** The user said "Later" to `version`: don't mention it again. */
+/** The user said "Later" to `version`: don't bring it up again unless they ask. */
 export function dismissUpdate(version: string): void {
   writeUpdateState({ ...readUpdateState(), dismissed: version });
 }

@@ -3640,7 +3640,8 @@ body.dock-dragging * {
  * is: these carry failure detail, sometimes a whole list, and a message that
  * fades is a message unread.
  */
-/* "RapidCAM x.y.z is available" (ui/updateNotice.ts): news, not a failure, so it
+/* "RapidCAM x.y.z is available", its download and its install (ui/updateNotice.ts,
+   ui/updates.ts): news, not a failure, so it
    sits bottom-RIGHT, clear of .error-notice at bottom-centre, and quieter. */
 .update-notice {
   position: fixed;
@@ -3665,7 +3666,24 @@ body.dock-dragging * {
   color: var(--text-dim);
   max-width: 320px;
 }
+.update-notice-link {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.update-notice-bar {
+  display: block;
+  width: 260px;
+  height: 6px;
+  margin-top: 6px;
+  accent-color: var(--accent);
+}
 .update-notice-get {
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  white-space: nowrap;
   color: #fff;
   background: var(--accent);
   padding: 4px 12px;
@@ -3712,8 +3730,10 @@ body.dock-dragging * {
   font-size: 13px;
   max-width: min(520px, calc(100vw - 32px));
 }
-.update-notice ~ .renest-notices {
-  bottom: 100px;
+/* Clear of its tallest state, the download. `:has`, not `~`: the update notice is
+   put on the page again at each step, so it can come after this in the page. */
+body:has(> .update-notice) > .renest-notices {
+  bottom: 140px;
 }
 .renest-notice-hint {
   margin-top: 2px;

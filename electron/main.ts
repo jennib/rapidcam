@@ -13,6 +13,7 @@
  * e2e suite only ever proves the app on Chromium. Electron ships Chromium on
  * all three platforms, so the tested engine is the shipped engine.
  */
+import { existsSync } from "node:fs";
 import { readFile, stat, writeFile } from "node:fs/promises";
 import {
   basename,
@@ -41,6 +42,7 @@ import {
 import { APP_ORIGIN, HOST, isAppUrl, SCHEME } from "./appOrigin.js";
 import { CONTENT_SECURITY_POLICY, sendsAppPolicy } from "./contentSecurityPolicy.js";
 import { appMayUse } from "./permissions.js";
+import { clearDownloads, latestStoreVersion, STORE_PAGE, Updater } from "./updater.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** The web build. `dist-electron/` sits beside `dist/` in the repo and in the package. */
@@ -160,10 +162,81 @@ ipcMain.handle("rcam:read-file", async (e, path: unknown) => {
 // Read-only, so it answers only the app window like the rest, but carries
 // nothing a page could misuse. `process.windowsStore` is Electron's own flag
 // for an MSIX/AppX install: that build is updated by the Store, so the
-// renderer's "newer version available" notice stays quiet there.
+// renderer asks the Store, not GitHub, whether there is a newer one.
 ipcMain.handle("rcam:app-info", (e) => {
   if (!fromApp(e)) throw new Error("rcam: bridge refused — not the app window");
-  return { store: Boolean(process.windowsStore) };
+  return { store: Boolean(process.windowsStore), update: updater().method };
+});
+
+// ─── Updates (updater.ts) ─────────────────────────────────────────────────────
+
+let theUpdater: Updater | null = null;
+
+function updater(): Updater {
+  theUpdater ??= new Updater({
+    facts: {
+      platform: process.platform,
+      arch: process.arch,
+      packaged: app.isPackaged,
+      store: Boolean(process.windowsStore),
+      appImage: process.env.APPIMAGE,
+      hasUninstaller: existsSync(
+        join(dirname(process.execPath), `Uninstall ${basename(process.execPath)}`),
+      ),
+      systemVersion: process.getSystemVersion(),
+    },
+    current: app.getVersion(),
+    tempDir: app.getPath("temp"),
+    // Electron's, not Node's: it goes through the system's proxy, as the page does.
+    fetch: (url, init) => net.fetch(url, init),
+    openPath: (file) => shell.openPath(file),
+    releaseLock: () => app.releaseSingleInstanceLock(),
+    quit: () => {
+      // The page asked about unsaved work before it asked for this, so its
+      // `beforeunload` guard must not ask again and hold the app open:
+      // `destroy()` skips it. Settings written a moment ago go to disk first.
+      session.defaultSession.flushStorageData();
+      mainWindow?.destroy();
+      app.quit();
+    },
+  });
+  return theUpdater;
+}
+
+/** Progress goes to the page this often at most: a download arrives in thousands of pieces. */
+const PROGRESS_MS = 100;
+
+ipcMain.handle("rcam:update-download", (e, version: unknown) => {
+  if (!fromApp(e)) throw new Error("rcam: bridge refused — not the app window");
+  let last = 0;
+  return updater().download(version, (p) => {
+    const now = Date.now();
+    if (now - last < PROGRESS_MS && p.received < p.total) return;
+    last = now;
+    mainWindow?.webContents.send("rcam:update-progress", p);
+  });
+});
+
+ipcMain.handle("rcam:update-cancel", (e) => {
+  if (!fromApp(e)) throw new Error("rcam: bridge refused — not the app window");
+  updater().cancel();
+});
+
+ipcMain.handle("rcam:update-install", (e) => {
+  if (!fromApp(e)) throw new Error("rcam: bridge refused — not the app window");
+  return updater().install();
+});
+
+ipcMain.handle("rcam:store-version", (e) => {
+  if (!fromApp(e)) throw new Error("rcam: bridge refused — not the app window");
+  return latestStoreVersion((url, init) => net.fetch(url, init));
+});
+
+// Its own handler, with the address fixed here: `openInBrowser` refuses every
+// scheme but http(s), and the page should not be able to name another.
+ipcMain.handle("rcam:open-store", async (e) => {
+  if (!fromApp(e)) throw new Error("rcam: bridge refused — not the app window");
+  await shell.openExternal(STORE_PAGE);
 });
 
 // ─── Web Serial ────────────────────────────────────────────────────────────────
@@ -430,6 +503,8 @@ if (!app.requestSingleInstanceLock()) {
     reportContentSecurityPolicy();
     installSerialChooser();
     createWindow();
+    // An installer the last update left behind. Before any new download.
+    void clearDownloads(app.getPath("temp"));
     // Windows and Linux pass the file on the command line.
     for (const p of rcamPathsIn(process.argv.slice(1))) void sendOpenFile(p);
 

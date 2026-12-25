@@ -7,9 +7,9 @@
  *
  * Macs on macOS 12 Monterey get the separate legacy build in
  * `electron-builder.legacy-mac.config.mjs`, pinned to the last Electron that
- * runs there. The two MUST stay distinguishable (different artifact names, and
- * different update channels once auto-update exists): an updater that offers
- * this build to a Monterey Mac installs an app macOS then refuses to open.
+ * runs there. The two MUST stay distinguishable by name: installed copies pick
+ * their update by it (electron/updater.ts `assetName`), and offering this build
+ * to a Monterey Mac installs an app macOS then refuses to open.
  * `test/desktopBuild.test.ts` guards both floors against the Electron version.
  */
 
@@ -54,7 +54,7 @@ export const base = {
       role: "Editor",
     },
   ],
-  // No auto-update feed yet; this is where its channel will be declared.
+  // No feed file: the app finds its own update on the release (electron/updater.ts).
   publish: null,
 };
 
