@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Drilled holes show in the export picture and on the setup sheet.** Only the travel between them was drawn, so a board with drilled holes looked as if they were missing. Each hole is now a ring the size of its drill with a dot in the middle, as on the drawing. The program itself always had them.
+
 ## [3.1.0] — 2026-12-25
 
 The desktop app can now update itself, and through holes come out full width at the underside of the board.

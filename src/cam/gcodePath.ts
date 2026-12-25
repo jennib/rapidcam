@@ -12,6 +12,7 @@
 
 import type { Vec2 } from "../core/vec2";
 import { wordMap } from "./gcodeWords";
+import { headerBit } from "./jobFacts";
 
 export interface ToolpathSegment {
   /** true = G0 traverse (drawn faint/dashed), false = a cutting move. */
@@ -27,6 +28,21 @@ export interface ToolpathSegment {
   pts: Vec2[];
 }
 
+/**
+ * Somewhere the bit goes straight down and comes out again without cutting
+ * sideways: a drilled hole. It is one point seen from above, so a picture made of
+ * lines leaves it out, and whoever draws one has to mark these.
+ */
+export interface ProgramHole {
+  at: Vec2;
+  /**
+   * How wide it comes out (mm), from the toolpath's header line. Absent when the
+   * program does not say, or when the bit is pointed or round-ended and the width
+   * depends on the depth.
+   */
+  diameter?: number;
+}
+
 export interface ToolpathBounds {
   min: Vec2;
   max: Vec2;
@@ -34,6 +50,8 @@ export interface ToolpathBounds {
 
 export interface GcodeToolpath {
   segments: ToolpathSegment[];
+  /** Drilled holes, in the order they are drilled. A pecked hole is one hole. */
+  holes: ProgramHole[];
   /** XY extent of all motion, or null when nothing moved. */
   bounds: ToolpathBounds | null;
 }
@@ -52,7 +70,23 @@ function sweptAngle(a0: number, a1: number, ccw: boolean): number {
 export function parseGcodePath(gcode: string): GcodeToolpath {
   let x = 0;
   let y = 0;
+  let z = Infinity; // unknown, so the first move down counts as down
   let motion: 0 | 1 | 2 | 3 | null = null;
+
+  const holes: ProgramHole[] = [];
+  /** Width of a hole the bit in use would drill. */
+  let bore: number | undefined;
+  // Since the last rapid: whether the bit was fed straight down, and whether it
+  // cut in any other way. Down and nothing else is a hole.
+  let down = false;
+  let across = false;
+  const endHole = (): void => {
+    const last = holes.at(-1);
+    const again = last?.at.x === x && last.at.y === y && last.diameter === bore;
+    if (down && !across && !again)
+      holes.push({ at: { x, y }, ...(bore === undefined ? {} : { diameter: bore }) });
+    down = across = false;
+  };
 
   const segments: ToolpathSegment[] = [];
   let cur: ToolpathSegment | null = null;
@@ -84,16 +118,26 @@ export function parseGcodePath(gcode: string): GcodeToolpath {
 
   for (const raw of gcode.split("\n")) {
     const w = wordMap(raw);
-    if (w.size === 0) continue;
+    if (w.size === 0) {
+      const bit = headerBit(raw.trimEnd());
+      if (bit) bore = bit.kind === "drill" || bit.kind === "end-mill" ? bit.diameter : undefined;
+      continue;
+    }
     if (w.has("G")) {
       const g = w.get("G")!;
       if (g === 0 || g === 1 || g === 2 || g === 3) motion = g;
     }
+    // Round a cylinder the cut can be a turn of A alone, which has no X or Y.
+    if (motion === 1 && w.has("A")) across = true;
     const hasMove = w.has("X") || w.has("Y") || w.has("Z") || w.has("I") || w.has("J");
     if (motion === null || !hasMove) continue;
 
     const nx = w.has("X") ? w.get("X")! : x;
     const ny = w.has("Y") ? w.get("Y")! : y;
+    const nz = w.has("Z") ? w.get("Z")! : z;
+    if (motion === 0) endHole();
+    else if (motion !== 1 || nx !== x || ny !== y) across = true;
+    else if (nz < z) down = true;
 
     if (motion === 2 || motion === 3) {
       const cx = x + (w.get("I") ?? 0);
@@ -137,9 +181,11 @@ export function parseGcodePath(gcode: string): GcodeToolpath {
 
     x = nx;
     y = ny;
+    z = nz;
   }
+  endHole();
 
   const bounds =
     minX <= maxX && minY <= maxY ? { min: { x: minX, y: minY }, max: { x: maxX, y: maxY } } : null;
-  return { segments, bounds };
+  return { segments, holes, bounds };
 }

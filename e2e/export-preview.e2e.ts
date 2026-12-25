@@ -63,6 +63,42 @@ test("draws a backplot, shows run time, and Export resolves true", async ({ page
   await expect.poll(() => page.evaluate(() => window.__result)).toBe(true);
 });
 
+// Three drilled holes and nothing else: every feed move is straight down, so the
+// program has no line to draw.
+const DRILL_GCODE = [
+  "G21",
+  "G90",
+  '; --- Drill "Holes"  T2 dia 6.35mm Drill(tip 118deg)  depth:-18mm ---',
+  "G0 Z5",
+  ...[45, 85, 125].flatMap((x) => [`G0 X${x} Y60`, "G1 Z-18 F400", "G0 Z5"]),
+  "M30",
+].join("\n");
+
+test("drilled holes are marked in the picture", async ({ page }) => {
+  await page.goto("/e2e/fixtures/export-preview-harness.html");
+  await expect.poll(() => page.evaluate(() => window.__harnessReady === true)).toBe(true);
+  await page.evaluate(
+    (g) =>
+      window.__openPreview!({
+        gcode: g,
+        filename: "holes.nc",
+        opCount: 1,
+        stockLabel: "170 × 120 × 18mm",
+        findings: [],
+        setup: {
+          project: "Holes",
+          rows: [],
+          scene: { stock: { min: { x: 0, y: 0 }, max: { x: 170, y: 120 } }, clamps: [] },
+        },
+      }),
+    DRILL_GCODE,
+  );
+  // Before the holes were marked, three specks, 8 pixels in all.
+  await expect
+    .poll(() => page.evaluate(() => window.__cutPixels!()), { timeout: 3000 })
+    .toBeGreaterThan(120);
+});
+
 test("Cancel resolves false; errors show findings and an 'Export anyway' button", async ({
   page,
 }) => {
