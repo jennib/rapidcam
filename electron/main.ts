@@ -284,11 +284,11 @@ function installSerialChooser(): void {
   // Our own page may use the permissions it asks for, and nothing else may
   // (electron/permissions.ts lists them). Chromium reports our origin as
   // "app://rapidcam" for a check; a request is judged by the window's own URL.
-  session.defaultSession.setPermissionCheckHandler((_wc, perm, origin) =>
-    appMayUse(perm, origin),
+  session.defaultSession.setPermissionCheckHandler((_wc, perm, origin, details) =>
+    appMayUse(perm, origin, details),
   );
-  session.defaultSession.setPermissionRequestHandler((wc, perm, callback) =>
-    callback(appMayUse(perm, wc.getURL())),
+  session.defaultSession.setPermissionRequestHandler((wc, perm, callback, details) =>
+    callback(appMayUse(perm, wc.getURL(), details)),
   );
   // No STANDING device grants: a port is usable only once the user picked it in
   // the chooser above, exactly as in Chrome. Granting by origin here made

@@ -11,12 +11,16 @@
  *                              (src/ui/topBar.ts, src/ui/viewMenu.ts)
  *   clipboard-sanitized-write  `navigator.clipboard.writeText()`, copying G-code and
  *                              snippets (src/ui/clipboard.ts, src/ui/helpDialog.ts)
+ *   fileSystem                 `showOpenFilePicker()` and `showSaveFilePicker()`: File ▸
+ *                              Open, Save, Save As and Save My Setup (src/io/fileio.ts,
+ *                              src/io/projectManager.ts, src/ui/setupFileDialog.ts).
+ *                              Only a file the OS opens (double-click) goes through
+ *                              `desktopBridge.ts` instead. It covers files the user
+ *                              picked in the system dialog; a folder is refused.
  *
- * Not granted, because nothing here asks for them: `fileSystem` (the desktop app opens
- * and saves through its own bridge, `desktopBridge.ts`, never the File System Access
- * picker), `notifications`, `geolocation`, `media`, `clipboard-read`, `pointerLock`,
- * `keyboardLock`, `openExternal`. Adding one is a deliberate change, and the test pins
- * this list.
+ * Not granted, because nothing here asks for them: `notifications`, `geolocation`,
+ * `media`, `clipboard-read`, `pointerLock`, `keyboardLock`, `openExternal`. Adding one
+ * is a deliberate change, and the test pins this list.
  *
  * Serial needs no standing grant here: `setDevicePermissionHandler` in main.ts refuses
  * it, so a port is usable only once the user has picked it in the chooser.
@@ -27,14 +31,20 @@ export const APP_PERMISSIONS: readonly string[] = [
   "serial",
   "fullscreen",
   "clipboard-sanitized-write",
+  "fileSystem",
 ];
 
 /**
  * Whether the app may use `permission` when requested from `url`. `url` is the
  * requesting page (the window's own URL for a request, the requesting origin for a
  * check). Anything from another origin, such as the sign-in popup, is refused even for
- * a listed permission.
+ * a listed permission. `details` is what Electron says about a `fileSystem` request.
  */
-export function appMayUse(permission: string, url: string): boolean {
+export function appMayUse(
+  permission: string,
+  url: string,
+  details?: object,
+): boolean {
+  if (details && "isDirectory" in details && details.isDirectory) return false;
   return isAppUrl(url) && APP_PERMISSIONS.includes(permission);
 }

@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { CONTENT_SECURITY_POLICY } from "../electron/contentSecurityPolicy";
 import { APP_PERMISSIONS } from "../electron/permissions";
@@ -15,13 +17,19 @@ import { APP_PERMISSIONS } from "../electron/permissions";
 const seen = vi.hoisted(() => ({
   permissionCheck: undefined as
     | undefined
-    | ((webContents: unknown, permission: string, origin: string) => boolean),
+    | ((
+        webContents: unknown,
+        permission: string,
+        origin: string,
+        details?: { isDirectory?: boolean },
+      ) => boolean),
   permissionRequest: undefined as
     | undefined
     | ((
         webContents: { getURL(): string },
         permission: string,
         callback: (granted: boolean) => void,
+        details?: { isDirectory?: boolean },
       ) => void),
   headerFilter: undefined as undefined | { urls: string[] },
   headerHandler: undefined as
@@ -111,10 +119,22 @@ function requestHandler() {
 }
 
 /** Ask the request handler the way Chromium does, and return what it answered. */
-function askForPermission(permission: string, pageUrl: string): Promise<boolean> {
+function askForPermission(
+  permission: string,
+  pageUrl: string,
+  details?: { isDirectory?: boolean },
+): Promise<boolean> {
   return new Promise((resolve) => {
-    requestHandler()({ getURL: () => pageUrl }, permission, resolve);
+    requestHandler()({ getURL: () => pageUrl }, permission, resolve, details);
   });
+}
+
+/** Every .ts file under `dir`, joined. */
+function sourceUnder(dir: string): string {
+  return readdirSync(dir, { recursive: true, encoding: "utf8" })
+    .filter((f) => f.endsWith(".ts"))
+    .map((f) => readFileSync(join(dir, f), "utf8"))
+    .join("\n");
 }
 
 const OTHER_PERMISSIONS = [
@@ -125,7 +145,6 @@ const OTHER_PERMISSIONS = [
   "pointerLock",
   "keyboardLock",
   "openExternal",
-  "fileSystem",
   "usb",
   "hid",
   "local-fonts",
@@ -142,9 +161,45 @@ const SIGN_IN_AND_OTHER_SITES = [
 ];
 
 describe("electron/main.ts: permissions", () => {
-  it("the allowlist is exactly the three permissions the app's code raises", () => {
+  it("the allowlist is exactly the permissions the app's code raises", () => {
     // Adding one is a change to what the app may ask the OS for. It should be a reviewed one.
-    expect([...APP_PERMISSIONS]).toEqual(["serial", "fullscreen", "clipboard-sanitized-write"]);
+    expect([...APP_PERMISSIONS]).toEqual([
+      "serial",
+      "fullscreen",
+      "clipboard-sanitized-write",
+      "fileSystem",
+    ]);
+  });
+
+  // Refused from 2.8.0 to 3.2.0, on the belief that the desktop app never used the
+  // browser's file picker. It does, for Open, Save and Save As, so a save failed with
+  // "Write permission for this file was not granted".
+  it("lets the app write the file the user picked, but never asks for a folder", async () => {
+    const page = "app://rapidcam/index.html";
+    const file = { isDirectory: false };
+    const folder = { isDirectory: true };
+    expect(checkHandler()(null, "fileSystem", "app://rapidcam", file)).toBe(true);
+    expect(await askForPermission("fileSystem", page, file)).toBe(true);
+    expect(checkHandler()(null, "fileSystem", "app://rapidcam", folder)).toBe(false);
+    expect(await askForPermission("fileSystem", page, folder)).toBe(false);
+    expect(await askForPermission("fileSystem", "https://rcamhub.com/", file)).toBe(false);
+  });
+
+  // The list is only right while it matches what `src/` calls. This is the direction
+  // that went wrong: the page used an API whose permission was not on the list.
+  it("lists the permission behind the browser APIs the page uses", () => {
+    const source = sourceUnder("src");
+    const raisedBy: [RegExp, string][] = [
+      [/\bshow(Open|Save)FilePicker\b/, "fileSystem"],
+      [/\bnavigator\b.*\bserial\b/, "serial"],
+      [/\brequestFullscreen\b/, "fullscreen"],
+      [/\bclipboard\??\.writeText\b/, "clipboard-sanitized-write"],
+    ];
+    for (const [api, permission] of raisedBy) {
+      expect(api.test(source), `src/ no longer uses ${api}: take "${permission}" off the list`).toBe(true);
+      expect(APP_PERMISSIONS, `src/ uses ${api}`).toContain(permission);
+    }
+    expect(/\bshowDirectoryPicker\b/.test(source), "electron/permissions.ts refuses folders").toBe(false);
   });
 
   it("grants the app's own permissions to the app's own page", async () => {
