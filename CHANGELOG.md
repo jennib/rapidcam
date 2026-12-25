@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [3.1.0] — 2026-12-25
+
+The desktop app can now update itself, and through holes come out full width at the underside of the board.
+
 ### Added
 
 - **Shelves set back from the front.** Insert ▸ **Cabinet Shelf / Dado** has a new size, **Shelf setback from the front**, for shelves that have to clear a door or a hinge. The shelves are cut that much shallower and their slots start at the shelf's front edge. The top and bottom stay full depth. Cabinets you already have do not change.
@@ -19,7 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - **From the Microsoft Store**, it now tells you when the Store has a newer version and opens the Store for you.
   - **In the browser**, a tab you left open tells you when there is a new version. It refreshes only when you click **Refresh**, and offers to save first.
   - On a Mac, the download opens and you drag RapidCAM to Applications as before. The Linux .deb still links to the download page. Updating on Mac and Linux has not been tried on real machines yet.
-  - Version 3.0.0 does not have this, so the next update is the last one you download yourself.
+  - Version 3.0.0 does not have this, so 3.1.0 is the last one you download yourself.
 
 - **Open in Desktop App.** In the browser, File ▸ **Open in Desktop App…** saves a copy of the open design; open it from the browser's downloads and it opens in RapidCAM on your computer. It works with the desktop app you already have. Your design in the browser stays as it was.
 
