@@ -434,6 +434,10 @@ describe("cabinet shelf / dado", () => {
     { blindDado: 0, topBottomRabbet: 0, shelfCount: 4 },
     { shelfPlacement: 1, shelfAt1: 150, shelfAt2: 420 },
     { shelfPlacement: 1, shelfAt1: 150, shelfAt2: 420, blindDado: 0, jointClearance: 0.3 },
+    { shelfSetback: 40 },
+    { shelfSetback: 40, blindDado: 0 },
+    { shelfSetback: 40, topBottomRabbet: 0 },
+    { shelfSetback: 40, shelfPlacement: 1, shelfAt1: 150, shelfAt2: 420 },
   ]) {
     test(`no two parts claim the same wood (${JSON.stringify(params)})`, () => {
       const cs = clashes(assemble(params).parts, 1);
@@ -443,7 +447,12 @@ describe("cabinet shelf / dado", () => {
 
   // The second set is lopsided on purpose: a right side turned end over end
   // would hold its shelves at 600 − 150 and 600 − 420.
-  test.each([{}, { shelfPlacement: 1, shelfAt1: 150, shelfAt2: 420 }])("every shelf end sits in its dado on both sides (%o)", (params) => {
+  test.each([
+    {},
+    { shelfPlacement: 1, shelfAt1: 150, shelfAt2: 420 },
+    { shelfSetback: 40 },
+    { shelfSetback: 40, shelfPlacement: 1, shelfAt1: 150, shelfAt2: 420 },
+  ])("every shelf end sits in its dado on both sides (%o)", (params) => {
     const { parts, dd, span, depth } = assemble(params as Record<string, number>);
     const shelves = parts.filter((p) => p.name.startsWith("shelf-") || p.name.startsWith("panel-"));
     expect(shelves.length).toBeGreaterThan(0);

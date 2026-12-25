@@ -13,6 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Shelves set back from the front.** Insert ▸ **Cabinet Shelf / Dado** has a new size, **Shelf setback from the front**, for shelves that have to clear a door or a hinge. The shelves are cut that much shallower and their slots start at the shelf's front edge. The top and bottom stay full depth. Cabinets you already have do not change.
+
 - **Open in Desktop App.** In the browser, File ▸ **Open in Desktop App…** saves a copy of the open design; open it from the browser's downloads and it opens in RapidCAM on your computer. It works with the desktop app you already have. Your design in the browser stays as it was.
 
 - **A file laid out for a bigger machine says so when you open it.** If the parts are spread wider than your machine can reach, a notice gives both sizes and offers to nest them onto sheets that fit, with your machine's size filled in. It needs the size of your machine in Machine Settings.

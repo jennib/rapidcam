@@ -289,6 +289,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         tips: [
           "Inside or outside: every box asks which one its sizes are for, and the dialog states the other. Choose Inside when something has to fit in it.",
           "Cabinet Shelf / Dado: set Shelf heights to At heights I set to place each shelf. A height is from the side's bottom edge to the middle of the shelf, and the dado is cut about that line. The dialog lists the clear height of each opening.",
+          "Shelf setback from the front makes the shelves of that cabinet shallower than its sides, to clear a door or a hinge. The slots start at the shelf's front edge, so none shows in front of it. The top and bottom keep the full depth.",
           "Spoilboard / Fixture Grid: Holes are for picks a threaded insert or a tee nut and drills the hole it needs. Makers differ, so check the packet and choose Custom size if yours asks for another.",
           "Closed Box has finger joints on every edge, lid and bottom included, and no grooves. It is the one to cut on a laser, which cannot stop part way through a board; the other boxes hold their bottom in a groove.",
           "Spoilboard T-tracks run half their width past the board's edges, so a round bit leaves square ends for the track to seat. Keep clamps clear of the ends, or set T-track ends to Stop at its edges.",
