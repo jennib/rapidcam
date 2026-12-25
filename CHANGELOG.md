@@ -11,7 +11,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [3.0.0] — 2026-12-24
+
+For people who make parts that have to fit: joints that follow your real board, a parts list and nesting that respects the grain, holes for real hardware, and a printed sheet to set the machine up from.
+
 ### Added
+
+- **Every joint fits the board you measured.** Type the board's real thickness in Project Settings and the boxes, box-joint panels, shelves and Finger Joint tool follow it. **Joint clearance**, beside it, is how much wider a slot is than the part that goes into it. Change either one and the parts, grooves and depths are redrawn to fit, where you put them. If a part grows into its neighbour, a notice says so and offers to nest again. In a formula, the clearance is `fit`.
+
+- **Fit Test Coupon.** Insert ▸ **Fit Test Coupon** draws a plate of slots, each a little wider than the last, and a key from the same board. Cut it, push the key into each slot from the clipped corner, and the first one it goes into by hand is your Joint clearance. For a router. Not yet cut on a real machine.
+
+- **Choose what you are cutting.** Set **Type** under Material in Project Settings, or **Material** in New Project, to softwood, hardwood, plastic or aluminium. Toolpaths then get the feed, plunge, spindle speed and depth per pass that Sienci Labs publishes for that material, for 1/8" and 1/4" end mills with one or two flutes and their 3 mm and 6 mm twins. Any other bit keeps its own numbers, and a message says which. It replaces what you typed, and one Undo puts it back. They are starting points for an average hobby machine. The check before export warns about a pass deeper than the published one.
+
+- **Toolpaths use the bits in your library.** Parts from the Insert menu, Suggest Toolpaths and new toolpaths now pick a tool you have, with its own number and feeds, and never one wider than the cut. They used to make up a 6 mm end mill and call it T1. If nothing in your library fits, RapidCAM says which toolpath needs what.
+
+- **A 3 mm and a 6 mm end mill** are now in the tool library, beside the 1/8" and 1/4". A drawing in millimetres starts on the metric ones.
+
+- **Closed Box.** Insert ▸ **Closed Box** draws a box with finger joints on every edge, lid and bottom included. It has no grooves, so a laser can cut it as well as a router. On a laser, Insert asks for the kerf width, so the parts come out the size they are drawn. Not yet cut on a real machine.
+
+- **Sizes the way you think of them.** The Finger-Joint Box and the Sliding-Lid Box ask whether your sizes are for the inside or the outside, and show the other. Cabinet Shelf / Dado takes the height of each shelf. Spoilboard / Fixture Grid has hole sizes for screw-in inserts and tee nuts, and T-tracks that repeat or run along an edge, with slots cut square to the ends of the board.
+
+- **A new toolpath starts as what you selected.** Select holes and it opens as Profile (inside), or as Drill when you have a drill of that size, with a bit that fits. It also goes ahead of the cut that frees the part, so the holes are cut while the board still holds it.
+
+- **Corner overcut for slots in the edge of a part.** It was hidden on an outside profile, where a slot that another board drops into needs it most.
+
+- **Cut a drilled hole to size with one click.** A drill makes a hole as wide as the bit, not as wide as the circle you drew. When an end mill is too small for the hole, the warning now has a button that cuts it as Profile (inside) with the same bit and depth. It is there when you export and when you open a file.
+
+- **An easier tool library.** Select several tools with Ctrl or Shift, drag them into the order you like, type a size as `1/8` or `3.175mm`, and give a tool its own stepdown and number of flutes. A number it can't use is refused, with the reason.
 
 - **Hardware Holes.** Insert ▸ **Hardware Holes** draws the hole a screw, a screw-in insert or a tee nut needs, on the part you have selected: one, a row or a grid. Pick M3 to M8 and the hole is filled in; for a screw with its head sunk in, so are the recess's width and depth. The toolpaths come with it, with a bit from your library that fits, and run before the part is cut out. Not yet cut on a real machine.
 
@@ -69,6 +95,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Joint clearance is now the total gap.** In boxes and box-joint panels it used to be left on both faces of a finger, so 0.10 mm made a joint 0.20 mm loose. Now 0.10 is 0.10 everywhere. Boxes in files you already have keep their fingers, and the bottom gets that much more room the next time the box is redrawn. New boxes at the same number come out tighter than before, so cut a Fit Test Coupon first.
+
+- **Parts from Insert land on the stock.** They are laid out where they can be cut, and a notice says how many don't fit. If you change the board, parts you haven't moved are laid out again.
+
+- **The rulers and the grid count from your zero**, the same as the status bar and the program. They used to count from the corner of the sheet.
+
+- **New spoilboards start with holes for M6 screw-in inserts**, 9.13 mm wide and with no counterbore. Holes are no longer drilled under a T-track. A spoilboard you already have keeps its sizes, but loses the holes under its tracks the next time it is redrawn.
+
 - **The constraint bar shows only what fits.** It used to show every constraint all the time, nearly all of them greyed out. Now you see the ones that fit what you have selected, each with its name beside the icon, and hovering one says what it does. The Align buttons appear once there is something to centre.
 
 - **Properties gives a circle's diameter, not its radius**, as drawing one already does. A formula you wrote for a radius still says Radius and works as before.
@@ -76,6 +110,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Circular Pattern starts at the middle of the part** the holes are in. Before, it started at the picked hole's own centre, which it then had to refuse.
 
 ### Fixed
+
+- **Hold-down tabs stay off finger joints**, where the stub left behind would stop the joint closing. Drawings from another program and boxes in files you already have get this too.
+
+- **Nesting a part with a pattern of holes could leave the holes in the wrong place.** When Nest turned the part, the next change laid its holes out the old way round. The pattern now turns with the part.
+
+- **Nest keeps a spoilboard in one piece**, and at its own size. It could take the board for the old sheet and pack its holes as parts. Clamps are no longer nested.
+
+- **New Project starts empty after a nested job.** It kept the sheets of the job before, so its program came out split over them.
+
+- **Editing a box's thickness changes the depth of its grooves too.** A depth you typed yourself is left alone.
+
+- **A built-in tool you delete stays deleted.** It used to come back the next time the library opened.
+
+- **"Bigger than the sheet" is only said of parts that are.** When it is Keep grain direction that stops a part from fitting, the message now says that.
 
 - **Reopening a recent file no longer says its settings were damaged.** A long message could name dozens of settings as "not numbers" and say they had been set to their defaults. They were only settings nobody had filled in, and the program they made was the same. When a file really is damaged, the message now names the first few settings, under the toolpath they belong to.
 
