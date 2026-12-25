@@ -89,8 +89,10 @@ take it all the way to G-code:
    multiple depth passes, with an arc lead-in/out and four **tabs** so the part
    stays attached to the stock until you're done.
 
-Both cut to Z−11 — 1 mm past the 10 mm stock for clean breakthrough into the
-spoilboard, which is the overcut the pre-flight check allows before it warns. The plate sits inside a 170 × 130 mm stock so the outside profile has
+The outline cuts to Z−11 — 1 mm past the 10 mm stock for clean breakthrough into the
+spoilboard, which is the overcut the pre-flight check allows before it warns. The holes
+have **Drill tip through bottom** on: they are full width right through the stock, and
+the drill's point goes 2.4 mm into the spoilboard. The plate sits inside a 170 × 130 mm stock so the outside profile has
 room to run. Edit the geometry and the toolpaths follow it; hit **Generate
 G-code** to export. The post-processor is NOT part of the file — it is a machine
 setting of yours (Settings › Machine), which is why the same design runs on

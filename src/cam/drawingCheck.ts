@@ -51,8 +51,9 @@ import {
   unionD,
 } from "clipper2-ts";
 import { type CADDocument, resolveOrigin } from "../model/document";
+import { drillBottom } from "./drillTip";
 import { tabsStayOn } from "./tabs";
-import type { CAMOperation } from "./types";
+import { type CAMOperation, resolveOpTool } from "./types";
 import { CircleEntity, type Entity, PolylineEntity, RectEntity } from "../model/entities";
 
 export interface P {
@@ -899,7 +900,8 @@ export function checkProgram(doc: CADDocument, program: string, ops: CAMOperatio
         : low;
     const n = g.w * g.h;
 
-    const floor = op.depth;
+    // Where the tool's end has to get to: below the depth for a drill whose point goes through.
+    const floor = drillBottom(resolveOpTool(op, doc.tools));
     const mustMask = fillMask(must, g);
     const mayMask = fillMask(may, g);
     const keptMask = op.type === "profile" ? fillMask(toProgram(keptPolys, ox, oy), g) : null;

@@ -245,7 +245,7 @@ export const camExample: Example = {
       revision: "A",
       notes:
         "The Tier 1 sketch with two ready-to-run toolpaths. Drill first, then profile: the outline is what frees the part, so it goes last. " +
-        "Both cut 1mm past the 10mm stock, which is enough to break through without gouging the spoilboard.",
+        "The outline cuts 1mm past the 10mm stock. The holes are full width right through it, so the drill's point goes 2.4mm into the spoilboard.",
     };
 
     doc.tools.push(
@@ -290,7 +290,9 @@ export const camExample: Example = {
         plungeRate: 120,
         spindleSpeed: 6000,
         safeZ: 5,
-        depth: through,
+        // Full width to the underside; the drill's point goes on below it.
+        depth: -STOCK,
+        drillTipThrough: true,
         stepdown: 3,
         stepover: 0.4,
       },

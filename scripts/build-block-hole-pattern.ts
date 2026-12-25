@@ -288,7 +288,9 @@ export const example: Example = {
       plungeRate: 150,
       spindleSpeed: 4000,
       safeZ: 5,
-      depth: -(STOCK + 1),
+      // Full width to the underside; the drill's point goes on below it.
+      depth: -STOCK,
+      drillTipThrough: true,
       stepdown: 3,
       stepover: 0.4,
       peckDepth: 3,
