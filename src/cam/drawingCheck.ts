@@ -52,6 +52,7 @@ import {
 } from "clipper2-ts";
 import { type CADDocument, resolveOrigin } from "../model/document";
 import { drillBottom } from "./drillTip";
+import { nameInProgram } from "./postprocessors/base";
 import { tabsStayOn } from "./tabs";
 import { type CAMOperation, resolveOpTool } from "./types";
 import { CircleEntity, type Entity, PolylineEntity, RectEntity } from "../model/entities";
@@ -845,8 +846,7 @@ function skip(op: CAMOperation, reason: string, status: "skipped" | "absent" = "
 export function checkProgram(doc: CADDocument, program: string, ops: CAMOperation[] = doc.operations): OpReport[] {
   const { ox, oy } = resolveOrigin(doc);
   const blocks = splitBlocks(parseProgram(program));
-  // The program writes its ASCII form: `°` becomes `deg` (toAsciiGcode).
-  const key = (s: string): string => s.replace(/°/g, "deg");
+  const key = nameInProgram;
   const opNames = ops.map((o) => key(o.name));
 
   // The kept area is the same for every operation in this check: build it once, here.

@@ -26,7 +26,7 @@ import type { PartProblem } from "../generators/sketch";
 import type { CADDocument } from "../model/document";
 import { runsThrough } from "../core/polygon";
 import { drillPastDepth } from "./drillTip";
-import { toAsciiGcode } from "./postprocessors/base";
+import { nameInProgram } from "./postprocessors/base";
 import { headOf, resolveOrigin, stockBox, stockFootprint, isLaser } from "../model/document";
 import { type Bounds, CircleEntity, type Entity, RasterImageEntity } from "../model/entities";
 import {
@@ -308,7 +308,7 @@ export function edgeAllowances(doc: CADDocument): Map<string, number> {
     // Two toolpaths can share a name; the program only says which name a move is
     // under, so take the larger allowance rather than guess. Under the name as
     // the program spells it: "Box panels — Profile" is written with a hyphen.
-    const name = toAsciiGcode(op.name);
+    const name = nameInProgram(op.name);
     const past = op.type === "pocket" ? slotOverrun(doc, op) - Math.max(0, op.diameter || 0) / 2 : 0;
     out.set(name, Math.max(out.get(name) ?? 0, allowance, past));
   }
@@ -401,7 +401,7 @@ function checkOutOfBounds(moves: Move[], ctx: LintContext): LintFinding | null {
 function pointAllowances(doc: CADDocument): Map<string, number> {
   const out = new Map<string, number>();
   for (const raw of doc.operations) {
-    const name = toAsciiGcode(raw.name);
+    const name = nameInProgram(raw.name);
     const past = drillPastDepth(resolveOpTool(raw, doc.tools));
     out.set(name, Math.min(out.get(name) ?? Infinity, past));
   }
@@ -462,8 +462,8 @@ function checkFastPlunge(moves: Move[], ctx: LintContext): LintFinding | null {
   // A thread mill goes down the middle of a hole that is already there and cuts nothing
   // on the way. A missing or short hole is cam/threadLint.ts's to report.
   const ops = ctx.doc?.operations ?? [];
-  const threads = new Set(ops.filter((o) => o.type === "thread").map((o) => toAsciiGcode(o.name)));
-  for (const o of ops) if (o.type !== "thread") threads.delete(toAsciiGcode(o.name));
+  const threads = new Set(ops.filter((o) => o.type === "thread").map((o) => nameInProgram(o.name)));
+  for (const o of ops) if (o.type !== "thread") threads.delete(nameInProgram(o.name));
   for (const m of moves) {
     if (m.op && threads.has(m.op)) continue;
     // Under G93 (inverse-time — a rotary combined-move job, cam/klein.ts) F is

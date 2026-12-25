@@ -27,6 +27,32 @@ export function toAsciiGcode(g: string): string {
     .replace(/[‘’]/g, "'");
 }
 
+/** Everything an editor, a sender or a controller may take for the end of a line. */
+const LINE_BREAK = /[\n\r\v\f\u0085\u2028\u2029]/;
+const LINE_BREAKS = /\s*[\n\r\v\f\u0085\u2028\u2029]\s*/g;
+
+/** Text somebody typed, on one line: each line break becomes a space. */
+export function oneLine(text: string): string {
+  return LINE_BREAK.test(text) ? text.replace(LINE_BREAKS, " ").trim() : text;
+}
+
+/** A toolpath's name as its program spells it, for finding its section again. */
+export function nameInProgram(name: string): string {
+  return toAsciiGcode(oneLine(name));
+}
+
+/**
+ * Keep every comment in `lines` on its own line. A comment ends where the line
+ * ends, so a line break in text it quotes (a name, the job's notes, the words of
+ * a text entity) would put the rest on a line the machine runs. Every generator
+ * calls this on its finished lines, so a new comment is covered without its
+ * author having to think of it. A comment BEHIND a command is not: that line may
+ * hold several on purpose, so text quoted there goes through {@link oneLine}.
+ */
+export function keepCommentsOnOneLine(lines: string[]): void {
+  for (let i = 0; i < lines.length; i++) if (lines[i].startsWith(";")) lines[i] = oneLine(lines[i]);
+}
+
 export function X(v: number, ox: number): string {
   return n(v - ox);
 }

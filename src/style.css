@@ -3248,10 +3248,11 @@ body.dock-dragging * {
   z-index: 50;
   width: max-content;
   min-width: 100%;
-  max-width: 300px;
+  max-width: 380px;
   max-height: 340px;
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-gutter: stable;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -3267,7 +3268,8 @@ body.dock-dragging * {
   border-radius: 3px;
   font-family: var(--mono);
   font-size: 12px;
-  white-space: nowrap;
+  /* A name too long for the list goes on to a second line; it was cut off. */
+  white-space: normal;
   cursor: pointer;
 }
 .tp-type-opt svg {
@@ -3484,6 +3486,15 @@ body.dock-dragging * {
 .tp-field.tp-stacked > .unit {
   flex: 0 0 auto;
   width: 100%;
+}
+
+/* What a formula comes to, "= 18 (Project Settings)": under the field when the
+   row has no room for it. German ran off the edge of the dialog. */
+.tp-field.gen-shows-value {
+  flex-wrap: wrap;
+}
+.tp-field.gen-shows-value > .gen-expr-value {
+  margin-left: auto;
 }
 
 /* New Project's origin pickers sit beside a diagram, with room for about 200px. An axis letter
@@ -4127,6 +4138,12 @@ body:has(> .update-notice) > .renest-notices {
   animation: welcomeFadeIn 0.25s ease-out;
 }
 
+/* Every card in this backdrop, not just the welcome screen's: eight other dialogs
+   use it, and without this they opened stretched down the top-left corner. */
+.welcome-backdrop > * {
+  margin: auto;
+}
+
 /* Subtle accent glow behind the card — sits above the dim backdrop but below
    the card, so the panel reads as a deliberate surface rather than a flat box. */
 .welcome-backdrop::before {
@@ -4149,7 +4166,6 @@ body:has(> .update-notice) > .renest-notices {
      buttons and a lot of nothing. Measured after: 9 of 21. */
   width: 1040px;
   max-width: 90%;
-  margin: auto; /* centres in the backdrop */
   /* Never taller than the window (the backdrop's 24px padding, top and
      bottom). Before, a populated screen ran past the bottom and the backdrop
      scrolled — the card's top slid off-screen — ON TOP of a scrolling Recent box
@@ -4317,6 +4333,27 @@ body:has(> .update-notice) > .renest-notices {
      e2e/gbe-visual.e2e.ts asserting Save stays in the viewport. */
   max-height: calc(100 * var(--vh) - 48px);
   overflow-y: auto;
+}
+/* Suggest Toolpaths: a list to read down, one row per proposed toolpath. */
+.suggest-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.suggest-row > input {
+  margin-top: 3px;
+}
+.suggest-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+.suggest-skipped {
+  font-size: 12px;
+  color: var(--text-dim);
+  padding: 3px 0;
 }
 .post-settings-title {
   margin: 0;
@@ -6109,14 +6146,11 @@ body.design-tree-open #design-tree-toggle {
 
 .help-category-filter {
   display: flex;
+  /* In rows, all in view. As one scrolling row with its scrollbar hidden, more
+     than half of the categories could not be reached with a mouse. */
+  flex-wrap: wrap;
   gap: 4px;
-  overflow-x: auto;
   padding-bottom: 2px;
-  scrollbar-width: none;
-}
-
-.help-category-filter::-webkit-scrollbar {
-  display: none;
 }
 
 .help-category-pill {

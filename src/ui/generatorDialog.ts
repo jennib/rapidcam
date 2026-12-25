@@ -560,6 +560,7 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
         const shown = read?.expr !== undefined ? exprValueHint(spec, read, doc) : null;
         hint.value.textContent = shown ?? "";
         hint.value.style.display = shown ? "" : "none";
+        hint.value.parentElement?.classList.toggle("gen-shows-value", shown !== null);
         if (hint.range) hint.range.style.display = shown ? "none" : "";
       }
     }
@@ -952,7 +953,7 @@ function addField(
   // Filled by the live re-probe while the field holds a formula.
   const valueHint = document.createElement("span");
   valueHint.className = "gen-expr-value";
-  valueHint.style.cssText = "opacity:.75;font-size:11px;margin-left:6px;display:none";
+  valueHint.style.cssText = "opacity:.75;font-size:11px;display:none";
   g.appendChild(valueHint);
   const hint = rangeHint(spec, unit);
   let range: HTMLElement | undefined;
