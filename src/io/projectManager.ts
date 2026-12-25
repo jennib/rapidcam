@@ -577,6 +577,7 @@ export class ProjectManager {
 
   /** Pick a file, adopt it as the open one, write it. */
   private async saveToNewFile(): Promise<void> {
+    const before = { handle: this.currentFileHandle, name: this.currentFileName };
     try {
       const handle = await (window as any).showSaveFilePicker({
         suggestedName: this.currentFileName.endsWith(".rcam")
@@ -604,6 +605,10 @@ export class ProjectManager {
       showError(
         t("project.saveFailed", { name: this.currentFileName, error: (e as Error).message }),
       );
+      // The project did not move to the file it could not write: the next Save must
+      // not go there, nor under that name.
+      this.currentFileHandle = before.handle;
+      this.currentFileName = before.name;
     }
   }
 

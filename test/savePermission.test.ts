@@ -176,3 +176,25 @@ test("a cancelled Save As leaves the open file alone", async () => {
   // Nothing was written, so the marker must still say so.
   expect(pm.isDirty).toBe(true);
 });
+
+/**
+ * A Save As that could not write used to leave the project pointing at the file it had
+ * failed to write: the next Save went to that file, under a name the title never showed.
+ */
+test("a Save As that cannot write leaves the project on the file it was on", async () => {
+  const pm = manager();
+  const open = handle("granted");
+  pm.currentFileHandle = open as never;
+  pm.currentFileName = "Original";
+  pm.markDirty();
+  const picker = stubPicker(handle("prompt", "denied", "Refused.rcam"));
+
+  await pm.fileSaveAs();
+
+  expect(picker).toHaveBeenCalledTimes(1);
+  expect(pm.currentFileHandle).toBe(open);
+  expect(pm.currentFileName).toBe("Original");
+  expect(pm.isDirty).toBe(true);
+  // The message still names the file that could not be written.
+  expect(document.body.textContent).toContain("Refused");
+});

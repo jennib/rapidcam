@@ -11,12 +11,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [3.2.1] — 2026-12-25
+
+The desktop app can open and save files again.
+
 ### Changed
 
 - **Suggest Toolpaths puts holes of one size in one toolpath.** A plate with four 5.5 mm holes got four identical drill toolpaths to go through; now it gets one, called "4 holes ⌀5.5 — Drill". All drilling comes before any part is cut free.
 
 ### Fixed
 
+- **The desktop app can open and save files again.** File ▸ Open said "Could not read the file", and Save As said "Write permission for this file was not granted". The refused save also left an empty file behind, even where you had picked a file with work in it. The desktop app was turning down its own request to use the file you had just picked, in every version from 2.8.0 to 3.2.0. The website was not affected, nor were files opened by double-clicking them. A Save As that fails for any other reason now also leaves the project on the file it was on.
 - **Text with a line break stays inside its comment in the G-code.** A program prints the job's name and notes, each toolpath's name, and the words of any text whose font is not loaded. If one of those held a line break, the rest of the text landed on a line of its own, where the controller would try to run it as a command. The likely way to meet it was text of two or more lines in a font the computer does not have. Everything printed in a comment is now kept on one line, for mills, lasers and tufting machines.
 - **The drawing check finds toolpaths with a dash or ⌀ in their name.** With **Check cuts against the drawing** on, toolpaths made by Suggest Toolpaths, Hardware Holes and the box tools were reported as "not in the program" and were not checked at all.
 - **Dialogs open in the middle of the window again.** Machine Settings, AI Assistant, Suggest Toolpaths, Save to rcamhub, Share, Send Feedback, Privacy and About opened stretched down the top left corner. The Suggest Toolpaths list also reads from the left now, with its tick boxes in a line.
