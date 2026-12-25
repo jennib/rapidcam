@@ -25,8 +25,28 @@ contextBridge.exposeInMainWorld("rcamDesktop", {
   writeFile: (path: string, text: string): Promise<void> =>
     ipcRenderer.invoke("rcam:write-file", path, text),
   /** Read-only facts about this install (e.g. the Store build, host OS locale). */
-  appInfo: (): Promise<{ store: boolean; systemLocale?: string }> =>
+  appInfo: (): Promise<{ store: boolean; update: string; systemLocale?: string }> =>
     ipcRenderer.invoke("rcam:app-info"),
+  /**
+   * Updating (updater.ts). The page names a version and nothing else; main decides
+   * what is downloaded, checks it, and refuses a version that is not newer.
+   */
+  updates: {
+    download: (version: string): Promise<unknown> =>
+      ipcRenderer.invoke("rcam:update-download", version),
+    cancel: (): Promise<void> => ipcRenderer.invoke("rcam:update-cancel"),
+    /** Starts the installer, then closes the app without asking about unsaved work. */
+    install: (): Promise<unknown> => ipcRenderer.invoke("rcam:update-install"),
+    onProgress(cb: (p: { received: number; total: number }) => void): () => void {
+      const listener = (_e: IpcRendererEvent, p: { received: number; total: number }) => cb(p);
+      ipcRenderer.on("rcam:update-progress", listener);
+      return () => {
+        ipcRenderer.removeListener("rcam:update-progress", listener);
+      };
+    },
+    storeVersion: (): Promise<string | null> => ipcRenderer.invoke("rcam:store-version"),
+    openStore: (): Promise<void> => ipcRenderer.invoke("rcam:open-store"),
+  },
   /** The rcamhub sign-in's redirect query, caught by main. Returns an unsubscribe. */
   onOAuthCallback(cb: (search: string) => void): () => void {
     const listener = (_e: IpcRendererEvent, search: string) => cb(String(search));

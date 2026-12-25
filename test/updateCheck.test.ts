@@ -1,31 +1,42 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { isNewerVersion } from "../electron/version";
 import {
   CHECK_INTERVAL_MS,
-  findDesktopUpdate,
+  dismissUpdate,
   hubLatestUrl,
-  isNewerVersion,
   LATEST_RELEASE_API,
+  lookForDesktopUpdate,
   safeDownloadUrl,
   versionToAnnounce,
 } from "../src/io/updateCheck";
-import { showUpdateNotice } from "../src/ui/updateNotice";
+import { UpdateNotice } from "../src/ui/updateNotice";
 
 /**
- * The desktop app's "a newer version is available" notice. What must hold:
- * it never runs on the web or in the Store build; it asks the HUB (an address
- * we own) and only falls back to GitHub; at most once a day; silent on any
+ * The desktop app's check for a newer version. What must hold: it never runs on
+ * the web; a Store copy asks the Store and nobody else; any other asks the HUB (an
+ * address we own) and only falls back to GitHub; at most once a day; silent on any
  * failure; "Later" silences that version only; and the hub can't send people
- * anywhere unsafe.
+ * anywhere unsafe. What the user then sees is test/updatesFlow.test.ts.
  */
 
-type Bridge = { platform: string; appInfo?: () => Promise<{ store: boolean }> };
+type Bridge = {
+  platform: string;
+  appInfo?: () => Promise<{ store: boolean; update?: string }>;
+  updates?: { storeVersion: () => Promise<string | null> };
+};
+/** The automatic check, as most of these tests want it. */
+const findDesktopUpdate = async (current: string, now: number, fetchFn: typeof fetch) =>
+  (await lookForDesktopUpdate(current, { now, fetchFn })).update;
 function asDesktop(bridge: Bridge | null): void {
   const w = window as unknown as { rcamDesktop?: Bridge };
   if (bridge) w.rcamDesktop = bridge;
   else delete w.rcamDesktop;
 }
-const direct: Bridge = { platform: "win32", appInfo: async () => ({ store: false }) };
+const direct: Bridge = {
+  platform: "win32",
+  appInfo: async () => ({ store: false, update: "installer" }),
+};
 
 const HUB = "https://rcamhub.com/api/desktop/latest";
 const DOWNLOAD = "https://rcamhub.com/download";
@@ -102,11 +113,56 @@ describe("findDesktopUpdate", () => {
     expect(f).not.toHaveBeenCalled();
   });
 
-  test("in the Microsoft Store build: asks nobody — the Store updates it", async () => {
-    asDesktop({ platform: "win32", appInfo: async () => ({ store: true }) });
-    const f = net({ hub: { body: { version: "9.9.9" } } });
-    expect(await findDesktopUpdate("2.0.1", NOW, f)).toBeNull();
+  test("a Microsoft Store copy: asks the Store, never the hub or GitHub, whose version is ahead", async () => {
+    const storeVersion = vi.fn(async () => "2.0.2");
+    asDesktop({
+      platform: "win32",
+      appInfo: async () => ({ store: true, update: "store" }),
+      updates: { storeVersion },
+    });
+    const f = net({ hub: { body: { version: "9.9.9" } }, github: { tag: "v9.9.9" } });
+    expect(await findDesktopUpdate("2.0.1", NOW, f)).toMatchObject({ version: "2.0.2", method: "store" });
+    expect(await findDesktopUpdate("2.0.1", NOW + 60_000, f)).toMatchObject({ version: "2.0.2" });
+    expect(storeVersion).toHaveBeenCalledTimes(1); // once a day, like the others
     expect(f).not.toHaveBeenCalled();
+  });
+
+  test("a Store that cannot be reached is not answered from anywhere else", async () => {
+    for (const storeVersion of [async () => null, async () => Promise.reject(new Error("offline"))]) {
+      localStorage.clear();
+      asDesktop({
+        platform: "win32",
+        appInfo: async () => ({ store: true, update: "store" }),
+        updates: { storeVersion },
+      });
+      const f = net({ hub: { body: { version: "9.9.9" } }, github: { tag: "v9.9.9" } });
+      expect(await lookForDesktopUpdate("2.0.1", { now: NOW, fetchFn: f })).toEqual({
+        update: null,
+        reached: false,
+      });
+      expect(f).not.toHaveBeenCalled();
+    }
+  });
+
+  test("asked for by the user: looks now, and mentions a version they said Later to", async () => {
+    asDesktop(direct);
+    const f = net({ hub: { body: { version: "2.0.2" } } });
+    await findDesktopUpdate("2.0.1", NOW, f);
+    dismissUpdate("2.0.2");
+    expect(await findDesktopUpdate("2.0.1", NOW + 1000, f)).toBeNull();
+    expect(f).toHaveBeenCalledTimes(1);
+    const asked = await lookForDesktopUpdate("2.0.1", { now: NOW + 1000, fetchFn: f, asked: true });
+    expect(asked).toMatchObject({ reached: true, update: { version: "2.0.2" } });
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  test("'Later' pressed while a check is running is not undone by it", async () => {
+    asDesktop(direct);
+    const f = vi.fn(async () => {
+      dismissUpdate("2.0.2");
+      return new Response(JSON.stringify({ version: "2.0.2" }));
+    }) as unknown as typeof fetch;
+    expect(await findDesktopUpdate("2.0.1", NOW, f)).toBeNull();
   });
 
   test("asks the HUB, sending its version and platform, and never GitHub when the hub answers", async () => {
@@ -119,6 +175,7 @@ describe("findDesktopUpdate", () => {
       version: "2.0.2",
       url: DOWNLOAD,
       message: "Fixes USB on GRBL boards.",
+      method: "installer",
     });
     expect(calls(f)).toEqual([hubLatestUrl("2.0.1", "win32")]);
     expect(calls(f)[0]).toBe(`${HUB}?v=2.0.1&platform=win32`);
@@ -171,26 +228,12 @@ describe("findDesktopUpdate", () => {
   });
 });
 
-describe("the notice", () => {
-  test("shows the version and the hub's line, links where told, and 'Later' silences that version", async () => {
-    asDesktop(direct);
-    const f = net({
-      hub: { body: { version: "2.0.2", url: DOWNLOAD, message: "<b>Fixes USB</b>" } },
-    });
-    const u = await findDesktopUpdate("2.0.1", NOW, f);
-    expect(u).not.toBeNull();
-    showUpdateNotice(u!);
-
-    const box = document.querySelector(".update-notice");
-    expect(box?.getAttribute("role")).toBe("status"); // news, not an alert
-    expect(box?.textContent).toContain("RapidCAM 2.0.2 is available");
-    // Server text is shown as TEXT, never parsed as markup.
-    expect(box?.querySelector(".update-notice-message")?.textContent).toBe("<b>Fixes USB</b>");
-    expect(box?.querySelector("b")).toBeNull();
-    expect(box?.querySelector<HTMLAnchorElement>("a")?.href).toBe(DOWNLOAD);
-
-    box?.querySelector<HTMLButtonElement>(".update-notice-later")?.click();
-    expect(document.querySelector(".update-notice")).toBeNull();
-    expect(await findDesktopUpdate("2.0.1", NOW + 1000, f)).toBeNull();
-  });
+test("a server's words in the notice are shown as text, never parsed as markup", () => {
+  const notice = new UpdateNotice();
+  notice.show({ title: "RapidCAM 2.0.2", detail: "<b>Fixes USB</b>" });
+  const box = document.querySelector(".update-notice");
+  expect(box?.querySelector(".update-notice-message")?.textContent).toBe("<b>Fixes USB</b>");
+  expect(box?.querySelector("b")).toBeNull();
+  notice.close();
+  expect(document.querySelector(".update-notice")).toBeNull();
 });

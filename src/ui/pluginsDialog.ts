@@ -17,7 +17,7 @@
  */
 
 import { t } from "../i18n";
-import { isNewerVersion } from "../io/updateCheck";
+import { isNewerVersion } from "../../electron/version";
 import type { PluginManifest } from "../plugins/definition";
 import type { PluginManager } from "../plugins/manager";
 import { readPluginPackage } from "../plugins/package";

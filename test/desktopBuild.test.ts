@@ -179,6 +179,22 @@ describe("desktop packaging: platforms and files", () => {
     expect(step).toMatch(/VITE_POSTHOG_KEY: \$\{\{ secrets\.VITE_POSTHOG_KEY \}\}/);
   });
 
+  it("an update does not ask again who RapidCAM is installed for", () => {
+    // electron-builder includes `installer.nsh` from the build folder by its name alone, so
+    // moving or renaming it, or the macro, silently brings the question back. Driven for
+    // real on 2026-12-25 with and without it (electron/README.md, "Verified vs not").
+    const nsh = readFileSync(join(repoRoot, mainConfig.directories?.buildResources ?? "", "installer.nsh"), "utf8");
+    expect(nsh).toMatch(/!macro customInstallMode\b/);
+    expect(nsh, "only on an update").toMatch(/\$\{if\} \$\{isUpdated\}/);
+    const template = readFileSync(
+      join(repoRoot, "node_modules/app-builder-lib/templates/nsis/multiUserUi.nsh"),
+      "utf8",
+    );
+    for (const name of ["customInstallMode", "isForceCurrentInstall", "isForceMachineInstall"]) {
+      expect(template.toLowerCase(), name).toContain(name.toLowerCase());
+    }
+  });
+
   it("the installer's own artwork is real 24-bit BMPs at the sizes NSIS draws them", () => {
     // NSIS reads only BMP; a PNG renamed .bmp, or a wrong size, shows as the
     // stock panel or a stretched smear — and only when someone runs the

@@ -102,6 +102,12 @@ export class HelpMenu {
     });
     if (shouldOfferDesktopApp()) {
       this.externalItem(t("menu.downloadDesktop"), desktopDownloadUrl());
+    } else {
+      // The desktop app only: in a browser, loading the page IS the update.
+      this.item(t("menu.checkUpdates"), () => {
+        this.close();
+        void import("./updates").then((u) => u.checkForUpdatesNow());
+      });
     }
 
     this.sep();

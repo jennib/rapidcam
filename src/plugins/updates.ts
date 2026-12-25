@@ -23,7 +23,7 @@
  */
 
 import { StorageKeys } from "../core/storageKeys";
-import { isNewerVersion } from "../io/updateCheck";
+import { isNewerVersion } from "../../electron/version";
 import { PLUGIN_ID, REPOSITORY } from "./definition";
 import type { StoredPlugin } from "./store";
 

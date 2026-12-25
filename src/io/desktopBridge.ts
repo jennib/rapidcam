@@ -13,6 +13,10 @@
  * that file exactly as they do to one picked in the dialog.
  */
 
+import type { UpdateMethod, UpdateProgress, UpdateResult } from "../../electron/updater";
+
+export type { UpdateFailure } from "../../electron/updater";
+
 export interface DesktopBridge {
   platform: string;
   onOpenFile(cb: (file: { path: string; name: string; text: string }) => void): void;
@@ -25,10 +29,23 @@ export interface DesktopBridge {
   onOAuthCallback?(cb: (search: string) => void): () => void;
   /**
    * Facts about this install that only the main process knows. `store`: this is
-   * the Microsoft Store (MSIX) build, which the Store updates itself, so the
-   * update notice stays quiet. Optional: shells before 2.0.1 don't have it.
+   * the Microsoft Store (MSIX) build. `update`: how this copy installs a new
+   * version. Optional: shells before 2.0.1 don't have it.
    */
-  appInfo?(): Promise<{ store: boolean }>;
+  appInfo?(): Promise<{ store: boolean; update?: UpdateMethod }>;
+  /** Updating from inside the app (electron/updater.ts). */
+  updates?: {
+    /** Fetch this version for this machine and check it. Resolves when it is ready to install. */
+    download(version: string): Promise<UpdateResult>;
+    cancel(): Promise<void>;
+    /** Start the install and close the app. Does NOT ask about unsaved work. */
+    install(): Promise<UpdateResult>;
+    onProgress(cb: (p: UpdateProgress) => void): () => void;
+    /** The version the Microsoft Store has, or null. Rejects when it can't be reached. */
+    storeVersion(): Promise<string | null>;
+    /** The Store app, on RapidCAM's page. */
+    openStore(): Promise<void>;
+  };
 }
 
 declare global {

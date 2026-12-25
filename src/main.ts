@@ -6,7 +6,7 @@ import { migrateLegacyStorage } from "./core/storageMigration";
 import { readThreadSwitch } from "./core/threadSwitch";
 import { applyUiScale, getUiScale } from "./core/uiScale";
 import { onLocaleChange, t } from "./i18n";
-import { desktopBridge, installDesktopFileOpen } from "./io/desktopBridge";
+import { installDesktopFileOpen } from "./io/desktopBridge";
 import { consumeOAuthCallback } from "./io/hubAuth";
 import { installFileDrop } from "./ui/fileDrop";
 import { currentScreenFacts, needsDesktopGate, showMobileGate } from "./ui/mobileGate";
@@ -173,21 +173,11 @@ function bootApp(): void {
     },
   });
   startAnalytics();
-  // Desktop direct downloads only: a quiet "RapidCAM x.y.z is available".
-  // Deferred so it never competes with startup, and loaded lazily so the web
-  // build doesn't carry it in the startup bundle. Silent on any failure.
-  if (desktopBridge()) {
-    setTimeout(() => {
-      void (async () => {
-        const [{ findDesktopUpdate }, { showUpdateNotice }] = await Promise.all([
-          import("./io/updateCheck"),
-          import("./ui/updateNotice"),
-        ]);
-        const update = await findDesktopUpdate(__APP_VERSION__);
-        if (update) showUpdateNotice(update);
-      })().catch(() => {});
-    }, 5000);
-  }
+  // "There is a newer RapidCAM", on the desktop and in a tab left open. Loaded
+  // after start-up so it is not in the startup bundle. Silent on any failure.
+  setTimeout(() => {
+    void import("./ui/updates").then((u) => u.startUpdateChecks(app.project)).catch(() => {});
+  }, 0);
   // Dev-only inspection hook for automated UI verification (stripped from prod builds).
   if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) {
     window.__app = app;

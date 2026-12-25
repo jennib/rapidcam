@@ -1,56 +1,120 @@
 /**
- * The quiet "RapidCAM x.y.z is available" notice (desktop direct downloads only;
- * see io/updateCheck.ts for when it appears).
+ * The box at the bottom right that says there is a newer RapidCAM, and on the
+ * desktop carries the update through: available, downloading, ready to install.
  *
  * Not `showError`: that one is `role="alert"` and interrupts a screen reader,
- * which is right for a failure and wrong for news. This is `role="status"`,
- * sits bottom-right out of the way of error notices (bottom-centre), and has
- * the two answers people give an update: get it, or not now.
+ * which is right for a failure and wrong for news. This is `role="status"`, out of
+ * the way of error notices (bottom-centre), and it waits: nothing downloads,
+ * closes or reloads until the user presses the button that says so.
  */
 
 import { t } from "../i18n";
-import { type DesktopUpdate, dismissUpdate } from "../io/updateCheck";
 
-export function showUpdateNotice(update: DesktopUpdate): void {
-  document.querySelector(".update-notice")?.remove();
+export interface NoticeAction {
+  label: string;
+  run: () => void;
+}
 
-  const box = document.createElement("div");
-  box.className = "update-notice";
-  box.setAttribute("role", "status");
+export interface NoticeContent {
+  title: string;
+  /** A second, quieter line. Text only — never markup, some of it comes from a server. */
+  detail?: string | null;
+  /** The filled button. A `href` opens in the user's browser. */
+  main?: NoticeAction | { label: string; href: string };
+  /** The plain button beside it. */
+  other?: NoticeAction;
+  /** A link under the text. */
+  link?: { label: string; href: string };
+  /** Shows a bar, driven by {@link UpdateNotice.progress}. */
+  progress?: boolean;
+}
 
-  const text = document.createElement("div");
-  text.className = "update-notice-text";
-  const title = document.createElement("div");
-  title.textContent = t("update.available", { version: update.version });
-  text.appendChild(title);
-  // An optional line set on the hub (DESKTOP_UPDATE_MESSAGE), e.g. why this
-  // update matters. Text only — never markup from a server.
-  if (update.message) {
-    const note = document.createElement("div");
-    note.className = "update-notice-message";
-    note.textContent = update.message;
-    text.appendChild(note);
+export class UpdateNotice {
+  private box: HTMLElement | null = null;
+  private bar: HTMLProgressElement | null = null;
+  private amount: HTMLElement | null = null;
+
+  get isOpen(): boolean {
+    return this.box?.isConnected ?? false;
   }
 
-  const get = document.createElement("a");
-  get.className = "update-notice-get";
-  get.href = update.url;
-  get.target = "_blank";
-  get.rel = "noopener noreferrer";
-  get.textContent = t("update.download");
-  // Leaving the notice up after the click would read as "that didn't work";
-  // the version isn't marked dismissed, so it returns if they don't install.
-  get.addEventListener("click", () => box.remove());
+  close(): void {
+    this.box?.remove();
+    this.box = null;
+  }
 
-  const later = document.createElement("button");
-  later.type = "button";
-  later.className = "update-notice-later";
-  later.textContent = t("export.later");
-  later.addEventListener("click", () => {
-    dismissUpdate(update.version);
-    box.remove();
-  });
+  show(c: NoticeContent): void {
+    this.close();
+    const box = document.createElement("div");
+    box.className = "update-notice";
+    box.setAttribute("role", "status");
 
-  box.append(text, get, later);
-  document.body.appendChild(box);
+    const text = document.createElement("div");
+    text.className = "update-notice-text";
+    const title = document.createElement("div");
+    title.textContent = c.title;
+    text.appendChild(title);
+    if (c.detail) {
+      const note = document.createElement("div");
+      note.className = "update-notice-message";
+      note.textContent = c.detail;
+      text.appendChild(note);
+    }
+    if (c.link) {
+      const a = externalLink(c.link.label, c.link.href);
+      a.className = "update-notice-link";
+      text.appendChild(a);
+    }
+    if (c.progress) {
+      this.bar = document.createElement("progress");
+      this.bar.className = "update-notice-bar";
+      this.bar.max = 1;
+      this.bar.setAttribute("aria-label", c.title);
+      this.amount = document.createElement("div");
+      this.amount.className = "update-notice-message";
+      // It changes ten times a second; the bar already says how far along it is.
+      this.amount.setAttribute("aria-hidden", "true");
+      text.append(this.bar, this.amount);
+    }
+    box.appendChild(text);
+
+    if (c.main && "href" in c.main) {
+      const a = externalLink(c.main.label, c.main.href);
+      a.className = "update-notice-get";
+      // Leaving the notice up after the click would read as "that didn't work".
+      a.addEventListener("click", () => this.close());
+      box.appendChild(a);
+    } else if (c.main) {
+      box.appendChild(button("update-notice-get", c.main));
+    }
+    if (c.other) box.appendChild(button("update-notice-later", c.other));
+
+    document.body.appendChild(box);
+    this.box = box;
+  }
+
+  progress(received: number, total: number): void {
+    if (!this.bar || !this.amount || total <= 0) return;
+    this.bar.value = received / total;
+    const mb = (bytes: number) => String(Math.round(bytes / 1_000_000));
+    this.amount.textContent = t("update.amount", { done: mb(received), total: mb(total) });
+  }
+}
+
+function button(className: string, action: NoticeAction): HTMLButtonElement {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = className;
+  b.textContent = action.label;
+  b.addEventListener("click", action.run);
+  return b;
+}
+
+function externalLink(label: string, href: string): HTMLAnchorElement {
+  const a = document.createElement("a");
+  a.href = href;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  a.textContent = label;
+  return a;
 }
