@@ -2538,7 +2538,7 @@ export const de: TranslationDictionary = {
     "circle": "Kreis",
     "line": "Linie",
     "drop": "oder legen Sie hier eine Datei ab: .rcam, SVG, DXF, STL oder ein Bild",
-    "next": "Dann: Reiter {tab} → {add} → {generate}"
+    "next": "Dann: {tab} → {add} → {generate}"
   },
   "mobileGate": {
     "lead": "Parametrisches CAD/CAM für CNC-Maschinen und Laser am Desktop-Computer.",

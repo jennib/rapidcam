@@ -2475,7 +2475,7 @@ export const zh: TranslationDictionary = {
     "circle": "圆",
     "line": "直线",
     "drop": "或把文件拖到这里：.rcam、SVG、DXF、STL 或图片",
-    "next": "然后：{tab}标签页 → {add} → {generate}"
+    "next": "然后：{tab} → {add} → {generate}"
   },
   "mobileGate": {
     "lead": "面向桌面数控机床和激光机的参数化 CAD/CAM。",

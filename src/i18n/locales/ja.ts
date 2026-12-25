@@ -2477,7 +2477,7 @@ export const ja: TranslationDictionary = {
     "circle": "円",
     "line": "線",
     "drop": "またはファイルをここにドロップ: .rcam、SVG、DXF、STL、画像",
-    "next": "次: {tab} タブ → {add} → {generate}"
+    "next": "次: {tab} → {add} → {generate}"
   },
   "mobileGate": {
     "lead": "デスクトップ CNC マシンとレーザー向けのパラメトリック CAD/CAM。",

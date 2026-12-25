@@ -150,6 +150,7 @@ export class SettingsBar {
     // not need to know this bar's collapse state.
     window.addEventListener("rcam:open-project-settings", () => {
       if (this.isCollapsed) this.toggleCollapse();
+      this.host.scrollIntoView({ block: "nearest" });
     });
     header.appendChild(this.toggleBtn);
     this.host.appendChild(header);

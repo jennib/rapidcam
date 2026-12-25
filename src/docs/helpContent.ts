@@ -104,7 +104,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Properties Panel (Right Sidebar): Real-time parameter inspector for selected entities, driving dimensions, constraint overrides, and layer styling.",
           "Toolpaths Tab (Right Sidebar): Configure stock dimensions, create toolpath operations (Profile, Pocket, V-Carve, Drill, Laser), manage the Tool Library, run 3D Simulation, and export G-Code.",
           "Make the right-hand column wider: Drag its left edge. Double-click the edge to reset it.",
-          "Move Properties, Variables or Layers: Drag the panel by its title out over the drawing and it floats there; drop it on the left edge of the drawing, or on the right-hand column, and it docks. The two-squares button in its title offers the same places. A panel you moved out stays in view on both the Design and Toolpaths tabs, and the arrow button beside it puts it back. The places are remembered on this computer.",
+          "Move a panel (Properties, Variables, Layers, Project Settings, Toolpaths): Drag it by its title out over the drawing and it floats there; drop it on the left edge of the drawing, or on the right-hand column, and it docks. The two-squares button in its title offers the same places. A panel you moved out stays in view on both the Design and Toolpaths tabs, and the arrow button beside it puts it back. A tab with no panels left is hidden until one comes back, and so is the whole column when both are empty. The places are remembered on this computer.",
         ],
       },
     ],

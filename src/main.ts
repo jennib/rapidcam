@@ -135,12 +135,21 @@ function bootApp(): void {
   // After App: the panels must have built their titles, and the stock card its place above them.
   new PanelDock({
     rightPanel: document.getElementById("right-panel")!,
-    rightColumn: document.querySelector<HTMLElement>('.rtab-content[data-panel="draw"]')!,
+    tabs: {
+      draw: {
+        button: document.querySelector<HTMLElement>('.rtab[data-tab="draw"]')!,
+        content: document.querySelector<HTMLElement>('.rtab-content[data-panel="draw"]')!,
+      },
+      cam: {
+        button: document.querySelector<HTMLElement>('.rtab[data-tab="cam"]')!,
+        content: document.querySelector<HTMLElement>('.rtab-content[data-panel="cam"]')!,
+      },
+    },
     leftDock: document.getElementById("left-dock")!,
     leftColumn: document.querySelector<HTMLElement>(".left-dock-column")!,
     floatLayer: document.getElementById("float-dock")!,
     mainArea: document.getElementById("main-area")!,
-    panels: { propertiesbar, variablesbar, layersbar },
+    panels: { propertiesbar, variablesbar, layersbar, settingsbar, cambar },
   });
   // Desktop app only: files opened from the OS (double-click, "Open with").
   installDesktopFileOpen(async (text, name, handle) => {
