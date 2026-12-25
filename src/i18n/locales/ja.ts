@@ -265,6 +265,19 @@ export const ja: TranslationDictionary = {
     "title": "ツールパス",
     "addToolpath": "+ ツールパスを追加",
     "manageTools": "工具を管理",
+    "libraryChanged": {
+      "other": "このジョブの {count} 本の工具が、工具ライブラリと異なります："
+    },
+    "libraryChangedUse": {
+      "other": "{count} 個のツールパスで使用"
+    },
+    "libraryUpdate": "更新",
+    "libraryUpdateTip": "この工具を使うすべてのツールパスで、ライブラリの値を使います。工具番号と、自分で入力したステップダウンはそのままです。元に戻すで戻せます。",
+    "libraryKeep": "このまま",
+    "libraryKeepTip": "このジョブを変えずに、値が変わるか RapidCAM を開き直すまでこの表示を隠します。",
+    "libraryUpdated": {
+      "other": "{tool}：{count} 個のツールパスを工具ライブラリから更新しました。元に戻すで戻せます。"
+    },
     "materialTest": "材料テスト",
     "materialTestTip": "出力×速度のテストグリッドを作成して、レーザー設定を調整",
     "presets": "プリセット",
@@ -1550,6 +1563,9 @@ export const ja: TranslationDictionary = {
     "materialCut": "{material}：{size} のエンドミル（{flutes}）について Sienci Labs が公開している値（Regular Speed）。一般的なホビー CNC 向けの出発点です。",
     "materialNoFlutes": "{material}：このエンドミルは刃数が未設定で、Sienci Labs の公開値は刃数によって異なります。工具ライブラリで刃数を設定し、ここで「ライブラリから読み込む」から読み込み直してください。",
     "materialNoCut": "{material}：この工具には公開値がないため、自分の値のままです。",
+    "reloadChangesOthers": {
+      "other": "適用すると、この工具を使うほかの {count} 個のツールパスも変わります。"
+    },
     "flutesCount": {
       "other": "{count} 枚刃"
     },

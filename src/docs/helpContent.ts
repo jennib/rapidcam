@@ -1070,8 +1070,21 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Parts from the Insert menu with Create toolpaths ticked, and Suggest Toolpaths, give each toolpath the library tool closest to the size the cut was planned for, never one wider than the cut can take. A hole is drilled only with a drill of the hole's own size.",
           "A tool in the unit you draw in comes first: in an inch job, a cut planned for 6 mm gets your 1/4\" End Mill, not the 6mm End Mill that is closer. A tool in the other unit is used only when none in yours fits.",
           "If nothing in your library fits one of a part's toolpaths, that toolpath uses a bit of the part's own size, on a tool number no library tool has, and a message names it. Add a tool that fits to your library, or pick one in the toolpath.",
-          "A tool this job already uses keeps the job's copy: a new toolpath on it does not change the feeds the others cut at. Load from Library is how you bring a job's copy up to date with your library.",
+          "A tool this job already uses keeps the job's copy: a new toolpath on it does not change the feeds the others cut at. Update in the Toolpaths panel, or Load from Library, brings a job's copy up to date with your library.",
           "A tool RapidCAM picks for you takes its own tool number, unless another cutter in this job already holds that number, as one can in a file made before toolpaths took their tools from the library. Then it gets a number nothing else uses, so two cutters never share one.",
+        ],
+      },
+      {
+        heading: "When you change a tool in the library",
+        body: "A job keeps its own copy of each tool, so changing a tool in the Tool Library never changes a toolpath by itself: a program you have already cut stays the way it was. When the two differ, the Toolpaths panel says so, with the tool's old and new numbers and how many toolpaths use it.",
+        tips: [
+          "Update takes the library's numbers into this job, for every toolpath on that tool. Undo puts it back.",
+          "Keep leaves the job as it is and hides the notice until the numbers change again or you reopen RapidCAM.",
+          "An update leaves tool numbers alone. A toolpath's Stepdown follows only while it is still the one the tool came with: one you typed, or a formula, stays.",
+          "A toolpath whose feed, speed or tool size you edited has its own numbers and is not updated.",
+          "With a material set, its published feeds and speeds stay, so changing those in the library shows no notice for a tool they cover.",
+          "Changed the tool's type in the library, or deleted it? The job keeps its copy and there is no notice.",
+          "Load from Library in the toolpath dialog does the same for one tool, and says how many other toolpaths change with it. Nothing changes until you click Apply.",
         ],
       },
       {

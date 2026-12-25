@@ -261,7 +261,7 @@ export function loadLibrary(): ToolDef[] {
     if (roundInch && roundInchBuiltins(parsed)) changed = true;
     const fillFlutes = localStorage.getItem(StorageKeys.toolLibraryFlutesBackfilled) === null;
     if (fillFlutes && backfillBuiltinFlutes(parsed)) changed = true;
-    if (changed) saveLibrary(parsed);
+    if (changed) writeLibrary(parsed);
     if (backfillNumbers) localStorage.setItem(StorageKeys.toolLibraryNumbersBackfilled, "1");
     if (roundInch) localStorage.setItem(StorageKeys.toolLibraryInchFeedsRounded, "1");
     if (fillFlutes) localStorage.setItem(StorageKeys.toolLibraryFlutesBackfilled, "1");
@@ -277,12 +277,36 @@ function seedDefaults(): ToolDef[] {
   localStorage.setItem(StorageKeys.toolLibraryNumbersBackfilled, "1");
   localStorage.setItem(StorageKeys.toolLibraryInchFeedsRounded, "1");
   localStorage.setItem(StorageKeys.toolLibraryFlutesBackfilled, "1");
-  saveLibrary(BUILTIN_DEFAULTS);
+  writeLibrary(BUILTIN_DEFAULTS);
   return [...BUILTIN_DEFAULTS];
 }
 
-export function saveLibrary(tools: ToolDef[]): void {
+const changeListeners = new Set<() => void>();
+
+/**
+ * Hear about every save of the library, from this tab or another one. Not about
+ * `loadLibrary` writing its own repairs back: a listener reads the library, and
+ * would be called from inside that read.
+ */
+export function onLibraryChange(fn: () => void): () => void {
+  const onStorage = (ev: StorageEvent): void => {
+    if (ev.key === STORAGE_KEY) fn();
+  };
+  changeListeners.add(fn);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    changeListeners.delete(fn);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function writeLibrary(tools: ToolDef[]): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(tools));
+}
+
+export function saveLibrary(tools: ToolDef[]): void {
+  writeLibrary(tools);
+  for (const fn of [...changeListeners]) fn();
 }
 
 export function addTool(def: ToolDef): void {

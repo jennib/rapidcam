@@ -26,6 +26,8 @@ import {
   imageToTuftingWorkflow,
 } from "./camBar/camWorkflows";
 import { openOpDialog } from "./camBar/dialog/opDialog";
+import { LibraryNotice } from "./camBar/libraryNotice";
+import { onLibraryChange } from "../cam/toolLibrary";
 import type { DialogBox } from "./camBar/dialog/dialogDom";
 import { buildOpItem, buildReliefGroupItem } from "./camBar/opItemBuilder";
 import { findReliefPair } from "../cam/reliefOps";
@@ -53,6 +55,8 @@ export class CamBar {
   /** The three whose enabled state depends on there being a toolpath to act on. */
   private addBtn: HTMLButtonElement | null = null;
   private selectionNote!: HTMLElement;
+  private libraryNotice: LibraryNotice;
+  private stopLibraryWatch: () => void;
   private genBtn: HTMLButtonElement | null = null;
   private sendBtn: HTMLButtonElement | null = null;
   private titleEl: HTMLElement | null = null;
@@ -91,6 +95,9 @@ export class CamBar {
     this.backplotManager = new CamBackplotManager(this.doc, () => this.exportService.gcodeOpts());
     this.highlighter = new CamHighlighter(this.doc);
     this.selectionManager = new CamSelectionManager();
+    this.libraryNotice = new LibraryNotice(this.doc, this.pushHistory, this.getProjectName);
+    // An edit in the Tool Library shows here at once, while its dialog is open.
+    this.stopLibraryWatch = onLibraryChange(() => this.libraryNotice.refresh());
 
     this.build();
     // Re-render the ops list whenever the document is replaced (file open, undo/redo).
@@ -136,6 +143,7 @@ export class CamBar {
     this.opsList = document.createElement("div");
     this.opsList.className = "cam-ops-list";
     this.content.appendChild(this.opsList);
+    this.content.appendChild(this.libraryNotice.root);
 
     // What "+ Add Toolpath" will cut, when shapes are picked. The dialog starts
     // from that selection, so say so before the click rather than after it.
@@ -504,6 +512,7 @@ export class CamBar {
     // colour follows the toolpath, not its position in the list.
     syncOpColors(this.doc);
     this.renderOpsList();
+    this.libraryNotice.refresh();
     this.estimateManager.scheduleOpEstimates();
     this.backplotManager.refresh();
   }
@@ -687,6 +696,7 @@ export class CamBar {
    * a `window` that are no longer there.
    */
   public dispose(): void {
+    this.stopLibraryWatch();
     this.estimateManager.dispose();
     this.backplotManager.dispose();
   }

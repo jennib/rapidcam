@@ -297,6 +297,22 @@ export const de: TranslationDictionary = {
     "suggestSkipPartlyCut": "Teilt sich eine Kontur mit einem Fräsweg, der sie bereits schneidet.",
     "suggestGlossVCarve": "Schnitzt die Schrift mit einem V-Fräser, Buchstaben gefüllt",
     "manageTools": "Werkzeuge verwalten",
+    "libraryChanged": {
+      "one": "Ein Werkzeug in diesem Auftrag weicht von Ihrer Werkzeugbibliothek ab:",
+      "other": "{count} Werkzeuge in diesem Auftrag weichen von Ihrer Werkzeugbibliothek ab:"
+    },
+    "libraryChangedUse": {
+      "one": "Von {count} Werkzeugweg verwendet",
+      "other": "Von {count} Werkzeugwegen verwendet"
+    },
+    "libraryUpdate": "Aktualisieren",
+    "libraryUpdateTip": "Die Werte der Bibliothek in diesem Auftrag verwenden, für jeden Werkzeugweg mit diesem Werkzeug. Werkzeugnummern bleiben, ebenso eine von Ihnen eingegebene Tiefenzustellung. Rückgängig stellt alles wieder her.",
+    "libraryKeep": "Behalten",
+    "libraryKeepTip": "Diesen Auftrag lassen, wie er ist, und den Hinweis ausblenden, bis sich die Werte ändern oder Sie RapidCAM neu öffnen.",
+    "libraryUpdated": {
+      "one": "{tool}: {count} Werkzeugweg aus Ihrer Werkzeugbibliothek aktualisiert. Rückgängig stellt ihn wieder her.",
+      "other": "{tool}: {count} Werkzeugwege aus Ihrer Werkzeugbibliothek aktualisiert. Rückgängig stellt sie wieder her."
+    },
     "materialTest": "Materialtest",
     "materialTestTip": "Ein Raster aus Leistung × Geschwindigkeit erzeugen, um die Lasereinstellungen zu finden",
     "presets": "Voreinstellungen",
@@ -1584,6 +1600,10 @@ export const de: TranslationDictionary = {
     "materialCut": "{material}: von Sienci Labs veröffentlichte Werte für einen {size}-Schaftfräser mit {flutes} (Regular Speed), ein Ausgangspunkt für eine durchschnittliche Hobby-CNC.",
     "materialNoFlutes": "{material}: Für diesen Schaftfräser ist keine Schneidenzahl angegeben, und die Werte von Sienci Labs hängen davon ab. Tragen Sie in der Werkzeugbibliothek die Schneiden ein und laden Sie ihn hier mit „Aus Bibliothek laden“ erneut.",
     "materialNoCut": "{material}: Für dieses Werkzeug ist nichts veröffentlicht, es behält seine eigenen Werte.",
+    "reloadChangesOthers": {
+      "one": "Beim Anwenden ändert sich auch {count} weiterer Werkzeugweg mit diesem Werkzeug.",
+      "other": "Beim Anwenden ändern sich auch {count} weitere Werkzeugwege mit diesem Werkzeug."
+    },
     "flutesCount": {
       "one": "{count} Schneide",
       "other": "{count} Schneiden"

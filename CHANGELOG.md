@@ -18,9 +18,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - Insert ▸ **Thread Test Plate** cuts one screw size six times, each a little larger, so you can find the fit before you cut a part.
   - Enter your thread mill in the Tool Library first: how wide its tooth is, how wide its neck is, and how far down it reaches. RapidCAM refuses a thread that cutter cannot make, and says why.
   - It works in flat stock, not on a cylinder, and the 3D view does not draw threads. So far we have cut threads in wood.
+- **The Toolpaths panel says when a tool in the job differs from your Tool Library.** A job keeps its own copy of each tool, so editing the library never changes a toolpath by itself. The notice shows what differs and how many toolpaths use the tool. **Update** takes the library's numbers for all of them, and Undo puts it back. **Keep** leaves the job as it is.
 
 ### Fixed
 
+- **Cancel in the toolpath dialog undoes Load from Library.** Loading a tool the job already used changed every other toolpath on that tool at once, and neither Cancel nor Undo put them back. Now nothing changes until you apply, Undo works, and the dialog says how many other toolpaths will change.
 - **Drilled holes show in the export picture and on the setup sheet.** Only the travel between them was drawn, so a board with drilled holes looked as if they were missing. Each hole is now a ring the size of its drill with a dot in the middle, as on the drawing. The program itself always had them.
 
 ## [3.1.0] — 2026-12-25
