@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [3.2.1] — 2026-12-25
+
+The desktop app can open and save files again.
+
 ### Changed
 
 - **Suggest Toolpaths puts holes of one size in one toolpath.** A plate with four 5.5 mm holes got four identical drill toolpaths to go through; now it gets one, called "4 holes ⌀5.5 — Drill". All drilling comes before any part is cut free.
