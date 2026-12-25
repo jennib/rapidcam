@@ -81,6 +81,7 @@ import type { TuftMachine } from "./tufting/tuftMachine";
 import { chainLinesIntoPolygons, chainOpenCurvesIntoLoops, collectClosedLoops } from "./loops";
 import { expandOpPatternTargets } from "./patternExpand";
 import { rasterRows, rasterRowsWithIslands } from "./pocket";
+import { drillBottom, drillPastDepth } from "./drillTip";
 import { depthPasses, n, type PostProcessor, toAsciiGcode, X, Y, Z } from "./postprocessors/base";
 import { Grbl } from "./postprocessors/grbl";
 import { DEFAULT_MILL_POST } from "./postprocessors/controllers";
@@ -2440,10 +2441,12 @@ function drillPoint(
   // means the top `|start|` mm is already gone. Both the peck ladder and the
   // single plunge measure from it, and the rapid below skips the air.
   const start = startDepthOf(op);
+  // The end of the drill's point, which is below `depth` when the toolpath asks for that.
+  const bottom = drillBottom(op);
   // The material this hole actually goes through. The peck increment is compared
   // against THIS, not the full depth: a 2mm peck on a 3mm hole starting 2mm down
   // has 1mm to cut and is a single plunge, not two.
-  const span = Math.abs(op.depth) - Math.abs(start);
+  const span = Math.abs(bottom) - Math.abs(start);
   // Rapid down through the cleared air to just above the start, so the plunge
   // feedrate is spent on material. Suppressed at the surface, where it would put
   // a redundant hop above the stock into every drill program ever posted.
@@ -2454,17 +2457,17 @@ function drillPoint(
   if (peck <= 0 || peck >= span) {
     // Single plunge to full depth.
     approach();
-    lines.push(`G1 Z${Z(op.depth, zOff)} F${n(op.plungeRate)}`);
+    lines.push(`G1 Z${Z(bottom, zOff)} F${n(op.plungeRate)}`);
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
     return lines;
   }
 
   // Peck: feed one increment, full-retract to safe Z to clear chips, rapid back
   // to just above the last bottom, repeat until full depth.
-  let z = start; // current bottom (descends toward op.depth, which is negative)
+  let z = start; // current bottom (descends toward `bottom`, which is negative)
   let first = true;
-  while (z > op.depth + 1e-9) {
-    const next = Math.max(op.depth, z - peck);
+  while (z > bottom + 1e-9) {
+    const next = Math.max(bottom, z - peck);
     // Every re-entry rapids back down to the last bottom; the first one rapids to
     // the start depth for the same reason, and only when there is air to skip.
     if (!first) lines.push(`G0 Z${Z(z + PECK_CLEAR, zOff)}`);
@@ -2943,6 +2946,8 @@ function toolpathBody(
       .filter((e): e is CircleEntity => e instanceof CircleEntity && !e.isConstruction);
 
     if (circles.length > 0) {
+      const past = drillPastDepth(op);
+      if (past > 0) lines.push(`; Drill point goes ${n(past)}mm below that depth, so the hole is full width down to it`);
       lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
       const orderedCircles = orderDrillPoints(circles, (c) => c.center, { x: ox, y: oy });
       for (const ent of orderedCircles) {

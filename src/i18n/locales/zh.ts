@@ -1027,6 +1027,8 @@ export const zh: TranslationDictionary = {
     "fixDrillToProfile": {
       "other": "用“轮廓 (内侧)”把 {count} 个孔切到所需尺寸"
     },
+    "fixDrillTip": "让钻尖穿过底面",
+    "fixedDrillTip": "“{name}”现在会让钻尖穿过底面，孔从上到下都是全宽。撤销可恢复。",
     "fixFor": "“{name}”：{label}",
     "fixedDrillToProfile": {
       "other": "已将 {count} 个孔从“{from}”移到“{to}”，这是一个“轮廓 (内侧)”刀路，会把孔切到图上画的尺寸。撤销即可恢复。"
@@ -1537,6 +1539,9 @@ export const zh: TranslationDictionary = {
       "other": "{count} 刃"
     },
     "peckDepth": "啄钻深度 ({unit}，0 = 关闭)",
+    "drillTipThrough": "钻尖穿过底面",
+    "drillTipGoes": "孔在“深度”以内都是全宽。钻尖再往下 {point}。",
+    "drillTipShort": "钻尖停在毛坯底面，所以孔在那里较窄。",
     "stepover": "行距 (0–1)",
     "halftone": "V型半色调雕刻 (照片点阵凹槽)",
     "cuspHeight": "残余波峰高度 ({unit})",
@@ -1895,6 +1900,7 @@ export const zh: TranslationDictionary = {
     "plungeRate": "刀具垂直向下切入材料的速度。",
     "feedRate": "刀具切削时侧向移动的速度。",
     "peckDepth": "短距离分段下刀并回退排屑以防止刀具过热。设为 0 表示一次性下刀打通。",
+    "drillTipThrough": "钻头末端是尖的，所以孔要在钻头停止位置上方一段距离才达到全宽。开启后，“深度”表示孔保持全宽的深度，钻尖会继续往下。适用于通孔，工件下面要垫废板。",
     "startDepth": "切削起始深度（从毛坯顶面起算）。常用于在已铣出的型腔底部继续雕刻，避免空走刀。0 表示从表面开始。",
     "finishAllowance": "为精加工留下的材料余量，使粗加工可以快速去除大宗材料。",
     "finishPass": "最后一道轻量切削走刀，将工件修整至最终尺寸。",
@@ -4222,6 +4228,7 @@ export const zh: TranslationDictionary = {
     "pocket-needs-flat-tool": {
       "other": "{count} 条区域清除刀路（{names}）使用了非平底刀具。行距是按上方的整个刀具直径设置的，但 V 型刀或球头刀只有在最宽处才达到该直径 — 较浅的走刀行距将无法重叠，导致底面出现凸脊。请改用平底立铣刀，或将直径设置为该深度下刀具实际的切削宽度。"
     },
+    "drill-point-short": "“{name}”：钻头停止时钻尖正好在毛坯底面，所以孔的最后 {short}mm 比 ⌀{tool}mm 窄。开启“钻尖穿过底面”可让孔从上到下都是全宽；钻尖会进入废板。",
     "drill-size-mismatch": {
       "one": "“{name}”：所选的 {count} 个圆是 {sizes}，但此刀路使用 ⌀{tool}mm 的刀具钻孔，因此钻出的孔是 ⌀{tool}mm，而不是图上画的尺寸。请改用 {sizes} 的刀具，或用“轮廓 (内侧)”把孔切到所需尺寸。",
       "other": "“{name}”：所选的 {count} 个圆（{sizes}）与此刀路刀具的 ⌀{tool}mm 不一致，而钻孔得到的孔与刀具同宽，不是与圆同宽。请使用匹配的刀具，或用“轮廓 (内侧)”把这些孔切到所需尺寸。"

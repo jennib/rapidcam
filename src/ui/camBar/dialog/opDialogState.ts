@@ -110,6 +110,8 @@ export interface OpState {
   startDepth: number;
   stepdown: number;
   peckDepth: number;
+  /** Drill: the point goes below `depth` (cam/drillTip.ts). */
+  drillTipThrough: boolean;
   pocketBoundaryMode: "regions" | "entities";
   finishPass: boolean;
   finishAllowance: number;
@@ -618,6 +620,7 @@ export function createInitialOpState(
     startDepth: finish?.startDepth ?? seed.startDepth,
     stepdown: finish?.stepdown ?? start?.stepdown ?? seed.stepdown,
     peckDepth: finish?.peckDepth ?? seed.peckDepth,
+    drillTipThrough: finish?.drillTipThrough === true,
     pocketBoundaryMode: (finish?.regions?.length ? "regions" : "entities") as
       | "regions"
       | "entities",

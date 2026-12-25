@@ -1054,6 +1054,8 @@ export const de: TranslationDictionary = {
       "one": "{count} Loch mit Kontur (innen) auf Maß schneiden",
       "other": "{count} Löcher mit Kontur (innen) auf Maß schneiden"
     },
+    "fixDrillTip": "Bohrerspitze durch den Boden führen",
+    "fixedDrillTip": "\"{name}\" führt die Bohrerspitze jetzt durch den Boden, sodass die Löcher durchgehend volle Breite haben. Rückgängig stellt es wieder her.",
     "fixFor": "„{name}“: {label}",
     "fixedDrillToProfile": {
       "one": "{count} Loch aus „{from}“ nach „{to}“ verschoben, einer Kontur (innen), die es auf die gezeichnete Größe schneidet. Rückgängig stellt den alten Stand wieder her.",
@@ -1574,6 +1576,9 @@ export const de: TranslationDictionary = {
       "other": "{count} Schneiden"
     },
     "peckDepth": "Pecktiefe ({unit}, 0 = aus)",
+    "drillTipThrough": "Bohrerspitze durch den Boden",
+    "drillTipGoes": "Das Loch hat bis zur Tiefe seine volle Breite. Die Bohrerspitze geht {point} weiter.",
+    "drillTipShort": "Die Bohrerspitze stoppt an der Unterseite des Rohlings, daher ist das Loch dort enger.",
     // The \u2060 after the dash keeps "(0–1)" on one line when the label wraps. test/i18n.test.ts strips it.
     "stepover": "Seitenzustellung (0–\u20601)",
     "halftone": "V-Gravur-Halbton (Foto als V-Rillen)",
@@ -1934,6 +1939,7 @@ export const de: TranslationDictionary = {
     "plungeRate": "Wie schnell das Werkzeug gerade nach unten ins Material eintaucht.",
     "feedRate": "Wie schnell sich das Werkzeug beim Schneiden seitlich bewegt.",
     "peckDepth": "Bohren in kurzen Stößen, zwischendurch zurückziehen, damit Späne abfließen und der Bohrer kühl bleibt. 0 bohrt in einem Zug.",
+    "drillTipThrough": "Ein Bohrer endet in einer Spitze, daher hat ein Loch erst ein Stück oberhalb der Stelle, an der der Bohrer stoppt, seine volle Breite. Ist dies eingeschaltet, ist Tiefe die Stelle, an der das Loch noch volle Breite hat, und die Spitze geht darunter. Für Löcher, die ganz durchgehen, mit einer Opferplatte unter dem Werkstück.",
     "startDepth": "Wo der Schnitt beginnt, gemessen nach unten von der Oberseite des Rohlings, wie bei der Tiefe. Damit fräsen Sie in einen Boden, den ein früherer Werkzeugweg bereits ausgeräumt hat — etwa eine Beschriftung auf einem Taschengrund —, sodass das Werkzeug seinen Weg nicht mit Luftschneiden darüber verschwendet. 0 beginnt an der Oberfläche.",
     "finishAllowance": "Material, das für den Schlichtdurchgang stehen bleibt, damit ein Schruppdurchgang schnell schneiden kann, ohne die endgültige Oberfläche festzulegen.",
     "finishPass": "Ein abschließender leichter Durchgang, der die Oberfläche auf ihr Endmaß abzieht.",
@@ -4332,6 +4338,7 @@ export const de: TranslationDictionary = {
       "one": "{count} flächenräumender Werkzeugweg ({names}) ist mit einem Werkzeug geladen, das keinen flachen Boden hat. Die Bahnen sind für den vollen Durchmesser oben abgestimmt, aber ein V-Fräser oder Kugelfräser ist nur an seiner breitesten Stelle so breit — flachere Durchgänge überlappen dann nicht, und es bleiben Grate am Boden. Verwenden Sie einen Schaftfräser oder stellen Sie den Durchmesser auf die Breite ein, die der Fräser in dieser Tiefe tatsächlich schneidet.",
       "other": "{count} flächenräumende Werkzeugwege ({names}) sind mit einem Werkzeug geladen, das keinen flachen Boden hat. Die Bahnen sind für den vollen Durchmesser oben abgestimmt, aber ein V-Fräser oder Kugelfräser ist nur an seiner breitesten Stelle so breit — flachere Durchgänge überlappen dann nicht, und es bleiben Grate am Boden. Verwenden Sie einen Schaftfräser oder stellen Sie den Durchmesser auf die Breite ein, die der Fräser in dieser Tiefe tatsächlich schneidet."
     },
+    "drill-point-short": "\"{name}\": Der Bohrer stoppt mit der Spitze an der Unterseite des Rohlings, daher sind die letzten {short}mm des Lochs enger als ⌀{tool}mm. Schalten Sie \"Bohrerspitze durch den Boden\" ein, damit es durchgehend volle Breite hat; die Spitze geht dann in die Opferplatte.",
     "drill-size-mismatch": {
       "one": "„{name}“: {count} gewählter Kreis hat {sizes}, dieser Werkzeugweg bohrt aber mit einem Werkzeug von ⌀{tool} mm, es entsteht also ein Loch von ⌀{tool} mm und nicht die gezeichnete Größe. Verwenden Sie ein Werkzeug mit {sizes} oder schneiden Sie das Loch mit Kontur (innen) auf Maß.",
       "other": "„{name}“: {count} gewählte Kreise ({sizes}) entsprechen nicht dem ⌀{tool} mm dieses Werkzeugs, und ein Bohrer macht ein Loch so breit wie das Werkzeug, nicht so breit wie der Kreis. Verwenden Sie passende Werkzeuge oder schneiden Sie diese Löcher mit Kontur (innen) auf Maß."

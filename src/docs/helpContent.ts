@@ -538,6 +538,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "V-Carve (3D Engraving): Create crisp lettering and decorative carvings with variable-depth 3D toolpaths using V-groove bits (60°, 90°, 120°).",
           "V-Carve Inlay: One design carved into two boards — a pocket in board A and a mirrored plug in board B — which you saw off, flip, and glue into the pocket.",
           "Drill Operation: Plunge or peck-drill holes at the centers of selected circles or points.",
+          "Drill tip through bottom: a drill ends in a point, so a hole that stops at the underside of the board is narrower there. With this on, Depth is where the hole is still full width and the point goes below it, into the spoilboard. The ⊥ stock button turns it on, and so do Insert parts and Suggest Toolpaths for holes that go through.",
           "Drag Knife: Cut vinyl, card, leather or gasket sheet with a swivel knife held in the spindle, which stays off.",
           "Laser Cut / Engrave: Power presets, kerf compensation, vector scoring, and raster image engraving.",
         ],

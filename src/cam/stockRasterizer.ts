@@ -43,6 +43,7 @@ import { opLinePaths } from "./linePaths";
 import { profileOpenLinePaths } from "./openOffset";
 import { facePlan, faceRegionPlan, regionFacePasses, regionFaceSpan } from "./facing";
 import { finishAllowance } from "./gcode";
+import { drillBottom } from "./drillTip";
 import { halfAngleRad, reliefSpacing } from "./halftone";
 import { inlayFitForOp } from "./inlay";
 import { laserFillGeometry } from "./lasergcode";
@@ -780,7 +781,7 @@ function rasterizeOp(
       if (ent instanceof CircleEntity) {
         const cx = ent.center.x * RES;
         const cy = ent.center.y * RES;
-        for (const z of depthPasses(op)) stamp(cx, cy, stockT + z);
+        for (const z of depthPasses({ ...op, depth: drillBottom(op) })) stamp(cx, cy, stockT + z);
       }
     } else if (op.type === "relief-rough") {
       if (ent instanceof RasterImageEntity) rasReliefRough(ent, op, doc, stamp, stockT);

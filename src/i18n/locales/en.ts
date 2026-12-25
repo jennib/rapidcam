@@ -1042,6 +1042,8 @@ export const en = {
       "one": "Cut {count} hole to size with Profile (inside)",
       "other": "Cut {count} holes to size with Profile (inside)"
     },
+    "fixDrillTip": "Drill the point through the bottom",
+    "fixedDrillTip": "\"{name}\" now sends the drill's point through the bottom, so the holes are full width all the way. Undo puts it back.",
     "fixFor": "\"{name}\": {label}",
     "fixedDrillToProfile": {
       "one": "Moved {count} hole out of \"{from}\" into \"{to}\", a Profile (inside) that cuts it to the size drawn. Undo puts it back.",
@@ -1562,6 +1564,9 @@ export const en = {
       "other": "{count} flutes"
     },
     "peckDepth": "Peck depth ({unit}, 0=off)",
+    "drillTipThrough": "Drill tip through bottom",
+    "drillTipGoes": "The hole is full width down to Depth. The drill's point goes {point} further.",
+    "drillTipShort": "The drill's point stops at the bottom of the stock, so the hole is narrower there.",
     "stepover": "Stepover (0–1)",
     "halftone": "V-carve halftone (photo as V-grooves)",
     "cuspHeight": "Cusp height ({unit})",
@@ -1921,6 +1926,7 @@ export const en = {
     "plungeRate": "How fast the tool drives straight down into the material.",
     "feedRate": "How fast the tool moves sideways while cutting.",
     "peckDepth": "Drill in short plunges, retracting between them, so chips clear and the bit stays cool. 0 drills in one go.",
+    "drillTipThrough": "A drill ends in a point, so a hole is only its full width some way above where the drill stops. With this on, Depth is where the hole is still full width and the point goes below it. Use it for holes that go right through, with a spoilboard under the work.",
     "startDepth": "Where the cut begins, measured down from the top of the stock like Depth is. Use it to machine into a floor an earlier toolpath already cleared — lettering on a pocket floor, say — so the tool does not waste its travel cutting air above it. 0 starts at the surface.",
     "finishAllowance": "Material left for the finishing pass, so a roughing pass can cut fast without deciding the final surface.",
     "finishPass": "A final light pass that shaves the surface to its finished size.",
@@ -4319,6 +4325,7 @@ export const en = {
       "one": "{count} area-clearing toolpath ({names}) is loaded with a tool that is not flat-bottomed. The rows are spaced for the full diameter above, but a V-bit or ball-nose is only that wide at its widest point — shallower passes will not overlap, leaving ridges on the floor. Use an end mill, or set the diameter to the width the bit actually cuts at this depth.",
       "other": "{count} area-clearing toolpaths ({names}) are loaded with a tool that is not flat-bottomed. The rows are spaced for the full diameter above, but a V-bit or ball-nose is only that wide at its widest point — shallower passes will not overlap, leaving ridges on the floor. Use an end mill, or set the diameter to the width the bit actually cuts at this depth."
     },
+    "drill-point-short": "\"{name}\": the drill stops with its point at the bottom of the stock, so the last {short}mm of the hole is narrower than ⌀{tool}mm. Turn on \"Drill tip through bottom\" to make it full width all the way; the point then goes into the spoilboard.",
     "drill-size-mismatch": {
       "one": "\"{name}\": {count} picked circle is {sizes}, but this toolpath drills with a ⌀{tool}mm tool, so it makes a ⌀{tool}mm hole, not the size drawn. Use a {sizes} tool, or cut the hole to size with Profile (inside).",
       "other": "\"{name}\": {count} picked circles ({sizes}) are not the ⌀{tool}mm of this toolpath's tool, and a drill makes a hole as wide as the tool, not as wide as the circle. Use matching tools, or cut those holes to size with Profile (inside)."

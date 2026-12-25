@@ -13,6 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A hole drilled through the board is its full width at the underside.** A drill ends in a point, and the toolpath stopped with that point at the bottom of the board, so the hole was too narrow there for its screw. A new setting in the Drill toolpath, **Drill tip through bottom**, sends the point through. It is on for holes from the Insert menu and Suggest Toolpaths, and when you set the depth to the full board. The point goes into the board underneath: 1.65 mm for a 5.5 mm drill. Your existing files cut as they did. The check before export points out holes like this and offers to fix them in one click.
+
 - **A message at the bottom of the screen no longer blocks clicks.** "Plugin update available" stays up for eight seconds and could lie over a menu item, which then did nothing when clicked. Clicks now reach what is under it.
 
 - **The Help guide draws only real keys as keys.** Any words in brackets used to appear as a keyboard key, such as "outside" or "endpoints connected". They now read as ordinary text.

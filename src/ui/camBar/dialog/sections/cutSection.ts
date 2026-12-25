@@ -3,6 +3,7 @@
  * chamfer, plunge ramp, finishing allowance, coolant, 3D relief).
  */
 
+import { drillPastDepth } from "../../../../cam/drillTip";
 import { regionFacePasses } from "../../../../cam/facing";
 import { halftonePlan } from "../../../../cam/halftone";
 import { EPS } from "../../../../cam/lint";
@@ -236,7 +237,13 @@ export function buildCutSection(
   throughBtn.textContent = t("toolpath.stockTop");
   throughBtn.title = t("toolpath.stockTopTip", { depth: lenU(doc.stockThickness, doc) });
   throughBtn.addEventListener("click", () => {
+    // Through the board means all of the hole, not only the end of the drill's point.
+    if (state.combo === "drill") {
+      state.drillTipThrough = true;
+      tipChk.checked = true;
+    }
     depthRow.setValue("-stock");
+    showTip();
   });
   depthRow.el.querySelector(".tp-fx-badge")?.after(throughBtn);
 
@@ -335,6 +342,42 @@ export function buildCutSection(
     { help: CAM_TERMS.peckDepth },
   );
   cutSec.appendChild(peckRow.el);
+
+  // The drill's point (cam/drillTip.ts). Only for a drill bit: nothing else has one.
+  const tipChk = document.createElement("input");
+  tipChk.type = "checkbox";
+  tipChk.className = "settings-checkbox";
+  tipChk.checked = state.drillTipThrough;
+  tipChk.dataset.testid = "drill-tip-through";
+  const tipRow = dField(t("toolpath.drillTipThrough"), tipChk, CAM_TERMS.drillTipThrough);
+  cutSec.appendChild(tipRow);
+  const tipNote = document.createElement("div");
+  tipNote.dataset.testid = "drill-tip-note";
+  tipNote.style.cssText = "font-size:11px;padding:3px 0 4px 0;display:none;";
+  cutSec.appendChild(tipNote);
+  const showTip = (): void => {
+    const offered = state.combo === "drill" && state.toolType === "drill";
+    tipRow.style.display = offered ? "" : "none";
+    const cut = { ...state, type: "drill" as const };
+    const point = drillPastDepth({ ...cut, drillTipThrough: true });
+    const reaches = Math.abs(state.depth) >= doc.stockThickness - EPS;
+    const short = Math.abs(state.depth) - point < doc.stockThickness - EPS;
+    const say = !offered || point <= 0 ? "" : state.drillTipThrough ? "on" : reaches && short ? "short" : "";
+    tipNote.style.display = say ? "" : "none";
+    tipNote.style.color = say === "short" ? "var(--warn)" : "var(--accent)";
+    tipNote.textContent =
+      say === "on"
+        ? t("toolpath.drillTipGoes", { point: lenU(point, doc) })
+        : say === "short"
+          ? t("toolpath.drillTipShort")
+          : "";
+  };
+  tipChk.addEventListener("change", () => {
+    state.drillTipThrough = tipChk.checked;
+    showTip();
+  });
+  events.onCutGeometryChanged(showTip);
+  events.onToolTypeChanged(showTip);
 
   const stepoverRow = paramRow(
     doc,
@@ -1327,6 +1370,7 @@ export function buildCutSection(
     stepRow.el.style.display =
       state.combo === "drill" || state.combo === "vcarve" || state.combo === "inlay" ? "none" : "";
     peckRow.el.style.display = state.combo === "drill" ? "" : "none";
+    showTip();
     stepoverRow.el.style.display = state.combo === "pocket" ? "" : "none";
     strategyRow.style.display = state.combo === "pocket" ? "" : "none";
 

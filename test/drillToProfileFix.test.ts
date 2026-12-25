@@ -87,7 +87,7 @@ describe("the drill-size warning offers a fix only where it is the right one", (
     const { doc, circles } = docWith([3, 5, 2]);
     const f = finding(doc);
     expect(f?.entityIds).toEqual([circles[1].id, circles[2].id]);
-    expect(f?.fix?.entityIds).toEqual([circles[1].id]);
+    expect(f?.fix).toMatchObject({ entityIds: [circles[1].id] });
   });
 
   it("offers none when every circle is smaller than the bit", () => {

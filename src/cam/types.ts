@@ -313,6 +313,13 @@ export interface CAMOperation {
    */
   peckDepth?: number;
   /**
+   * Drill with a drill bit: `depth` is how deep the hole is at its full width, and the
+   * drill's point goes below that (Fusion's "Drill tip through bottom"). Omitted/false
+   * = the point stops at `depth`, so a hole through the stock is narrower at the
+   * underside. See cam/drillTip.ts.
+   */
+  drillTipThrough?: boolean;
+  /**
    * Coolant for this operation: off | mist (M7) | flood (M8). Default off.
    * Only emitted when the machine is flagged as having coolant (a machine-wide
    * capability, see core/prefs); otherwise suppressed regardless of this value.

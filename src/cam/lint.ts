@@ -25,6 +25,7 @@ import { featureProblems, outgrownLayouts } from "../generators/index";
 import type { PartProblem } from "../generators/sketch";
 import type { CADDocument } from "../model/document";
 import { runsThrough } from "../core/polygon";
+import { drillPastDepth } from "./drillTip";
 import { toAsciiGcode } from "./postprocessors/base";
 import { headOf, resolveOrigin, stockBox, stockFootprint, isLaser } from "../model/document";
 import { type Bounds, CircleEntity, type Entity, RasterImageEntity } from "../model/entities";
@@ -133,14 +134,19 @@ export interface LintFinding {
 }
 
 /**
- * A fix a finding offers. One kind so far:
+ * A fix a finding offers:
  *
  * `drill-to-profile-inside`: move circles bigger than a Drill toolpath's end mill
  * out of it and into a new Profile (inside) toolpath with the same tool, which
  * cuts each hole to the size drawn. `entityIds` are the circles to move, `opId`
  * the drill they leave.
+ *
+ * `drill-tip-through`: send the drill's point through the bottom, so a hole drilled
+ * through the stock is its full width at the underside.
  */
-export type LintFix = { kind: "drill-to-profile-inside"; opId: string; entityIds: string[] };
+export type LintFix =
+  | { kind: "drill-to-profile-inside"; opId: string; entityIds: string[] }
+  | { kind: "drill-tip-through"; opId: string };
 
 export interface LintContext {
   /** Stock/work envelope in emitted (post-origin) XY coordinates. */
@@ -170,6 +176,11 @@ export interface LintContext {
    * See {@link edgeAllowances}.
    */
   edgeAllowance?: ReadonlyMap<string, number>;
+  /**
+   * How far (mm) below its own depth each toolpath sends a drill's point because it was
+   * asked to, keyed like `edgeAllowance`. That much is not "too deep".
+   */
+  pointAllowance?: ReadonlyMap<string, number>;
   /**
    * The program's tool-change setting is the app's default, not something the owner
    * chose (they have never saved Machine Settings). Read only by
@@ -382,6 +393,21 @@ function checkOutOfBounds(moves: Move[], ctx: LintContext): LintFinding | null {
   };
 }
 
+/**
+ * How far below its depth each toolpath's drill point is meant to go, by the name the
+ * program gives it. Two toolpaths that share a name share the smaller: a cut that is
+ * too deep must not be excused by a drill that is called the same.
+ */
+function pointAllowances(doc: CADDocument): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const raw of doc.operations) {
+    const name = toAsciiGcode(raw.name);
+    const past = drillPastDepth(resolveOpTool(raw, doc.tools));
+    out.set(name, Math.min(out.get(name) ?? Infinity, past));
+  }
+  return out;
+}
+
 /** WARNING: a cut move dips below the stock bottom — through-cut into the spoilboard. */
 function checkOverDeep(moves: Move[], ctx: LintContext): LintFinding | null {
   let first: Move | null = null,
@@ -389,7 +415,8 @@ function checkOverDeep(moves: Move[], ctx: LintContext): LintFinding | null {
   for (const m of moves) {
     if (m.machineFrame) continue; // machine-frame Z is not a depth into the stock
     if (m.motion === 0) continue; // rapids handled elsewhere
-    if (m.z < ctx.zBottom - OVERCUT_TOLERANCE) {
+    const point = (m.op !== undefined && ctx.pointAllowance?.get(m.op)) || 0;
+    if (m.z < ctx.zBottom - point - OVERCUT_TOLERANCE) {
       if (!first) first = m;
       deepest = Math.min(deepest, m.z);
     }
@@ -2761,6 +2788,49 @@ function checkDrillSizeMismatch(doc: CADDocument): LintFinding[] {
 }
 
 /**
+ * A hole drilled to the bottom of the stock whose drill stops with its point there.
+ *
+ * The hole is then a cone at the underside: a 5.5 mm drill leaves the last 1.65 mm
+ * narrower than the screw it is for. Every such hole was made that way before
+ * `drillTipThrough` existed, and an old file is not changed on its own, because the
+ * cut goes into whatever is under the stock. So it is said, with the fix to click.
+ *
+ * WARNING, and not for a hole another toolpath brings to size, nor for one that stops
+ * short of the bottom: that is a blind hole, where the cone is what was asked for.
+ */
+function checkDrillPointShort(doc: CADDocument): LintFinding[] {
+  if (doc.isLaser || doc.isRotary || doc.isTufting) return [];
+  const TOL = 0.1; // mm, on the depth
+  const findings: LintFinding[] = [];
+  for (const op of doc.operations) {
+    if (op.type !== "drill") continue;
+    const resolved = resolveOpTool(op, doc.tools);
+    if (Math.abs(resolved.depth) < doc.stockThickness - EPS) continue;
+    const short = doc.stockThickness - (holeDepth(resolved) ?? Infinity);
+    if (!(short > TOL)) continue;
+    const ids = op.entityIds.filter(
+      (id) =>
+        doc.entities.some((e) => e.id === id && e instanceof CircleEntity && !e.isConstruction) &&
+        !doc.operations.some((o) => o !== op && o.type !== "thread" && o.entityIds.includes(id)),
+    );
+    if (ids.length === 0) continue;
+    findings.push({
+      code: "drill-point-short",
+      severity: "warning",
+      message:
+        `"${op.name}": the drill stops with its point at the bottom of the stock, so the last ${r(short)}mm ` +
+        `of the hole is narrower than ⌀${r(resolved.diameter)}mm. Turn on "Drill tip through bottom" to make it ` +
+        `full width all the way; the point then goes into the spoilboard.`,
+      params: { name: op.name, short: r(short), tool: r(resolved.diameter) },
+      entityIds: ids,
+      opId: op.id,
+      fix: { kind: "drill-tip-through", opId: op.id },
+    });
+  }
+  return findings;
+}
+
+/**
  * A rotary toolpath whose shape runs further around the cylinder than one full turn.
  *
  * On a flat job a shape that runs off the stock is an ERROR ("N moves travel outside the stock"). A
@@ -2896,6 +2966,7 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
   findings.push(...checkDeeperThanPublished(doc));
   findings.push(...checkPocketNestedOutlines(doc));
   findings.push(...checkDrillSizeMismatch(doc));
+  findings.push(...checkDrillPointShort(doc));
   findings.push(...checkThreads(doc));
   findings.push(...checkRotaryWrapOverlap(doc));
   findings.push(checkReliefPassMismatch(doc));
@@ -3089,6 +3160,7 @@ export function buildLintContext(
     bed: doc.isRotary ? null : (opts.bed ?? null),
     clampCeiling: opts.clampCeiling ?? null,
     edgeAllowance: edgeAllowances(doc),
+    pointAllowance: pointAllowances(doc),
     toolChangerAssumed: opts.toolChangerAssumed ?? false,
     motion: opts.motion ?? null,
     machineKind: headOf(doc.machineKind),
