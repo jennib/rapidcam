@@ -3515,6 +3515,74 @@ export const fr: TranslationDictionary = {
         }
       }
     },
+    "threaded-hole": {
+      "name": "Trou fileté",
+      "description": "Des trous dans lesquels une vis se visse directement, sur la pièce sélectionnée, usinés avec une fraise à fileter.",
+      "params": {
+        "threadSize": "Vis",
+        "threadDepth": "Profondeur du filet",
+        "holeEnds": "Le trou va",
+        "threadLarger": "Élargir de",
+        "holeLayout": "Combien",
+        "countX": "Trous d'un côté à l'autre",
+        "spacingX": "Espacement d'un côté à l'autre",
+        "countY": "Trous d'avant en arrière",
+        "spacingY": "Espacement d'avant en arrière"
+      },
+      "choices": {
+        "threadSize": {
+          "1": "M4 x 0.7",
+          "2": "M5 x 0.8",
+          "3": "M6 x 1",
+          "4": "M8 x 1.25",
+          "5": "M10 x 1.5",
+          "6": "M12 x 1.75",
+          "7": "#8-32",
+          "8": "#10-24",
+          "9": "#10-32",
+          "10": "1/4-20",
+          "11": "5/16-18",
+          "12": "3/8-16",
+          "13": "1/2-13"
+        },
+        "holeEnds": {
+          "0": "À travers le panneau",
+          "1": "Juste sous le filet"
+        },
+        "holeLayout": {
+          "0": "Un trou",
+          "1": "Une rangée d'un côté à l'autre",
+          "2": "Une rangée d'avant en arrière",
+          "3": "Une grille"
+        }
+      }
+    },
+    "thread-test": {
+      "name": "Plaque d'essai de filetage",
+      "description": "Une taille de vis usinée six fois, chaque fois un peu plus grande : le premier trou où la vis se visse est le bon.",
+      "params": {
+        "threadSize": "Vis",
+        "threadDepth": "Profondeur du filet",
+        "step": "Pas entre les trous"
+      },
+      "choices": {
+        "threadSize": {
+          "1": "M4 x 0.7",
+          "2": "M5 x 0.8",
+          "3": "M6 x 1",
+          "4": "M8 x 1.25",
+          "5": "M10 x 1.5",
+          "6": "M12 x 1.75",
+          "7": "#8-32",
+          "8": "#10-24",
+          "9": "#10-32",
+          "10": "1/4-20",
+          "11": "5/16-18",
+          "12": "3/8-16",
+          "13": "1/2-13"
+        }
+      }
+    },
     "spoilboard-grid": {
       "name": "Martyr / grille de bridage",
       "description": "Une grille de martyr avec trous traversants pour inserts filetés, lamages et rainures en T.",
@@ -3690,6 +3758,9 @@ export const fr: TranslationDictionary = {
     "hardwarePacket": "Cela varie selon les fabricants : vérifiez l'emballage, et saisissez le trou demandé s'il est différent.",
     "recessTooNarrow": "Le lamage n'est pas plus large que le trou ; il est donc omis.",
     "recessThrough": "Le lamage traverse tout le panneau : la tête n'a plus rien sur quoi s'appuyer.",
+    "threadTooDeep": "Le filet va trop près de la face inférieure : le bout de la fraise entrerait dans ce qui est dessous. Faites-le moins profond.",
+    "threadTestHoles": "Depuis le coin coupé, les filets sont usinés plus grands de {list}.",
+    "threadTestHowTo": "Essayez la vis dans chaque trou en partant du coin coupé. Le premier où elle se visse à la main, sans forcer, indique de combien usiner plus grand. Entrez-le dans Élargir de.",
     "holesOverlap": "Les trous se chevauchent : espacez-les davantage.",
     "hingeCup": "Usinez la porte face arrière vers le haut. Ce sont les cotes de Blum, et les charnières diffèrent : vérifiez la fiche de la vôtre, surtout la distance de la cuvette au bord.",
     "hingePlate": "Donnez au côté la même valeur De charnière à charnière qu'à sa porte. Si la porte commence plus haut ou plus bas que le côté, le premier change d'autant. Pour une porte encastrée dans le meuble, ajoutez son épaisseur à la distance depuis le bord avant.",

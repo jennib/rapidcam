@@ -18,14 +18,12 @@
 
 import { CABINET_USE, cabinetHoles, isCabinetUse } from "./cabinetHoles";
 import { bitFor, HARDWARE, hardwareHole, SCREWS } from "./hardware";
+import { holePlaces } from "./holeLayout";
 import type { Generator } from "./index";
 import type { Handle, Sketch } from "./sketch";
 
 /** What the holes are for, with `CABINET_USE`. Persisted: append, never renumber. */
 const USE = { own: 0, screw: 1, sunkScrew: 2, insert: 3, teeNut: 4 } as const;
-
-/** Persisted, as above. */
-const LAYOUT = { one: 0, rowX: 1, rowY: 2, grid: 3 } as const;
 
 /** Hole, recess and recess depth for the use chosen, asked for in that order. */
 function sizes(s: Sketch, use: number): { hole: number; recess: number; recessDepth: number } {
@@ -110,42 +108,18 @@ export const hardwareHoles: Generator = {
     if (isCabinetUse(use)) return cabinetHoles(s, use);
     const { hole, recess, recessDepth } = sizes(s, use);
 
-    const layout = s.param("holeLayout", LAYOUT.one, {
-      choices: [
-        { value: LAYOUT.one, label: "One hole" },
-        { value: LAYOUT.rowX, label: "A row, side to side" },
-        { value: LAYOUT.rowY, label: "A row, front to back" },
-        { value: LAYOUT.grid, label: "A grid" },
-      ],
-      label: "How many",
-    });
-    const wide = layout === LAYOUT.rowX || layout === LAYOUT.grid;
-    const deep = layout === LAYOUT.rowY || layout === LAYOUT.grid;
-    const count = { int: true, min: 2, max: 50 } as const;
-    const apart = { unit: "len", min: 1 } as const;
-    const cols = wide ? s.param("countX", 2, { ...count, label: "Holes side to side" }) : 1;
-    const dx = wide ? s.param("spacingX", 40, { ...apart, label: "Spacing side to side" }) : 0;
-    const rows = deep ? s.param("countY", 2, { ...count, label: "Holes front to back" }) : 1;
-    const dy = deep ? s.param("spacingY", 40, { ...apart, label: "Spacing front to back" }) : 0;
-
-    const across = Math.max(hole, recess);
-    if ((wide && dx <= across) || (deep && dy <= across)) {
-      s.note("The holes run into each other: space them wider apart.", { key: "holesOverlap" });
-    }
+    const places = holePlaces(s, Math.max(hole, recess));
 
     const holes: Handle[] = [];
     const recesses: Handle[] = [];
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const at = { x: (c - (cols - 1) / 2) * dx, y: (r - (rows - 1) / 2) * dy };
-        s.key(`hole-${r}-${c}`);
-        holes.push(s.circle(at, hole / 2));
-        if (recess > 0) {
-          s.layer("Counterbores", "#3b82f6");
-          s.key(`recess-${r}-${c}`);
-          recesses.push(s.circle(at, recess / 2));
-          s.layer();
-        }
+    for (const at of places) {
+      s.key(`hole-${at.key}`);
+      holes.push(s.circle(at, hole / 2));
+      if (recess > 0) {
+        s.layer("Counterbores", "#3b82f6");
+        s.key(`recess-${at.key}`);
+        recesses.push(s.circle(at, recess / 2));
+        s.layer();
       }
     }
 

@@ -3509,6 +3509,74 @@ export const en = {
         }
       }
     },
+    "threaded-hole": {
+      "name": "Threaded Hole",
+      "description": "Holes a screw turns straight into, on the part you have selected, cut with a thread mill.",
+      "params": {
+        "threadSize": "Screw",
+        "threadDepth": "Thread depth",
+        "holeEnds": "Hole goes",
+        "threadLarger": "Cut larger by",
+        "holeLayout": "How many",
+        "countX": "Holes side to side",
+        "spacingX": "Spacing side to side",
+        "countY": "Holes front to back",
+        "spacingY": "Spacing front to back"
+      },
+      "choices": {
+        "threadSize": {
+          "1": "M4 x 0.7",
+          "2": "M5 x 0.8",
+          "3": "M6 x 1",
+          "4": "M8 x 1.25",
+          "5": "M10 x 1.5",
+          "6": "M12 x 1.75",
+          "7": "#8-32",
+          "8": "#10-24",
+          "9": "#10-32",
+          "10": "1/4-20",
+          "11": "5/16-18",
+          "12": "3/8-16",
+          "13": "1/2-13"
+        },
+        "holeEnds": {
+          "0": "Through the board",
+          "1": "Just below the thread"
+        },
+        "holeLayout": {
+          "0": "One hole",
+          "1": "A row, side to side",
+          "2": "A row, front to back",
+          "3": "A grid"
+        }
+      }
+    },
+    "thread-test": {
+      "name": "Thread Test Plate",
+      "description": "One screw size cut six times, each a little larger: the first hole the screw turns into is the one to use.",
+      "params": {
+        "threadSize": "Screw",
+        "threadDepth": "Thread depth",
+        "step": "Step between holes"
+      },
+      "choices": {
+        "threadSize": {
+          "1": "M4 x 0.7",
+          "2": "M5 x 0.8",
+          "3": "M6 x 1",
+          "4": "M8 x 1.25",
+          "5": "M10 x 1.5",
+          "6": "M12 x 1.75",
+          "7": "#8-32",
+          "8": "#10-24",
+          "9": "#10-32",
+          "10": "1/4-20",
+          "11": "5/16-18",
+          "12": "3/8-16",
+          "13": "1/2-13"
+        }
+      }
+    },
     "spoilboard-grid": {
       "name": "Spoilboard / Fixture Grid",
       "description": "A machine wasteboard grid with threaded insert through-holes, counterbores, and T-track channels.",
@@ -3684,6 +3752,9 @@ export const en = {
     "hardwarePacket": "Makers differ: check the packet, and type the hole it asks for if that is another.",
     "recessTooNarrow": "The recess is no wider than the hole, so it is left out.",
     "recessThrough": "The recess goes right through the board, so the head has nothing to pull on.",
+    "threadTooDeep": "The thread goes too near the underside: the cutter's end would go into what is below. Make it less deep.",
+    "threadTestHoles": "From the clipped corner, the threads are cut larger by {list}.",
+    "threadTestHowTo": "Try the screw in each hole, starting at the clipped corner. The first one it turns into by hand, without forcing, is how much larger to cut. Put it in Cut larger by.",
     "holesOverlap": "The holes run into each other: space them wider apart.",
     "hingeCup": "Cut the door with its back up. These are Blum's sizes, and hinges differ: check your hinge's sheet, above all for how far the cup is from the edge.",
     "hingePlate": "Give the side the same Hinge to hinge as its door. If the door starts higher or lower than the side, the first one differs by that much. For a door set inside the cabinet, add its thickness to the distance from the front edge.",

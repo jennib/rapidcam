@@ -54,7 +54,7 @@ function rectPts(x: number, y: number, w: number, h: number): Pt[] {
  * Decimals that show every gap exactly in `unit`, so the number read off the
  * dialog is the number cut: 0.025 mm steps need three places, not two.
  */
-function decimalsFor(gapsMm: readonly number[], unit: "mm" | "in"): number {
+export function decimalsFor(gapsMm: readonly number[], unit: "mm" | "in"): number {
   const base = unit === "in" ? 3 : 2;
   for (let d = base; d < base + 3; d++) {
     const exact = gapsMm.every((g) => {

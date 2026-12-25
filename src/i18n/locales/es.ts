@@ -3523,6 +3523,74 @@ export const es: TranslationDictionary = {
         }
       }
     },
+    "threaded-hole": {
+      "name": "Orificio roscado",
+      "description": "Orificios en los que un tornillo se enrosca directamente, en la pieza que has seleccionado, cortados con una fresa de roscar.",
+      "params": {
+        "threadSize": "Tornillo",
+        "threadDepth": "Profundidad de la rosca",
+        "holeEnds": "El orificio llega",
+        "threadLarger": "Cortar más ancha en",
+        "holeLayout": "Cuántos",
+        "countX": "Orificios de lado a lado",
+        "spacingX": "Espaciado de lado a lado",
+        "countY": "Orificios de delante a atrás",
+        "spacingY": "Espaciado de delante a atrás"
+      },
+      "choices": {
+        "threadSize": {
+          "1": "M4 x 0.7",
+          "2": "M5 x 0.8",
+          "3": "M6 x 1",
+          "4": "M8 x 1.25",
+          "5": "M10 x 1.5",
+          "6": "M12 x 1.75",
+          "7": "#8-32",
+          "8": "#10-24",
+          "9": "#10-32",
+          "10": "1/4-20",
+          "11": "5/16-18",
+          "12": "3/8-16",
+          "13": "1/2-13"
+        },
+        "holeEnds": {
+          "0": "Al otro lado del tablero",
+          "1": "Justo por debajo de la rosca"
+        },
+        "holeLayout": {
+          "0": "Un orificio",
+          "1": "Una fila, de lado a lado",
+          "2": "Una fila, de delante a atrás",
+          "3": "Una rejilla"
+        }
+      }
+    },
+    "thread-test": {
+      "name": "Placa de prueba de roscas",
+      "description": "Una medida de tornillo cortada seis veces, cada una un poco más grande: el primer orificio en el que entra el tornillo es el que debes usar.",
+      "params": {
+        "threadSize": "Tornillo",
+        "threadDepth": "Profundidad de la rosca",
+        "step": "Paso entre orificios"
+      },
+      "choices": {
+        "threadSize": {
+          "1": "M4 x 0.7",
+          "2": "M5 x 0.8",
+          "3": "M6 x 1",
+          "4": "M8 x 1.25",
+          "5": "M10 x 1.5",
+          "6": "M12 x 1.75",
+          "7": "#8-32",
+          "8": "#10-24",
+          "9": "#10-32",
+          "10": "1/4-20",
+          "11": "5/16-18",
+          "12": "3/8-16",
+          "13": "1/2-13"
+        }
+      }
+    },
     "spoilboard-grid": {
       "name": "Rejilla de mártir / Placa de fijación",
       "description": "Rejilla para mesa de sacrificio con orificios para insertos roscados, avellanados y ranuras para guías en T.",
@@ -3698,6 +3766,9 @@ export const es: TranslationDictionary = {
     "hardwarePacket": "Cada fabricante pide lo suyo: mira el envase y escribe el orificio que pida si es otro.",
     "recessTooNarrow": "El avellanado no es más ancho que el orificio, así que se omite.",
     "recessThrough": "El avellanado atraviesa todo el tablero, así que la cabeza no tiene dónde apoyarse.",
+    "threadTooDeep": "La rosca llega demasiado cerca de la cara inferior: la punta de la fresa entraría en lo que hay debajo. Hazla menos profunda.",
+    "threadTestHoles": "Desde la esquina recortada, las roscas se cortan más grandes en {list}.",
+    "threadTestHowTo": "Prueba el tornillo en cada orificio, empezando por la esquina recortada. El primero en el que entra girando a mano, sin forzar, te dice cuánto más grande cortar. Ponlo en Cortar más ancha en.",
     "holesOverlap": "Los orificios se tocan entre sí: sepáralos más.",
     "hingeCup": "Corta la puerta con la cara trasera hacia arriba. Estas son las medidas de Blum, y las bisagras varían: consulta la hoja de la tuya, sobre todo la distancia de la cazoleta al borde.",
     "hingePlate": "Da al lateral el mismo valor De bisagra a bisagra que a su puerta. Si la puerta empieza más arriba o más abajo que el lateral, el primero cambia en esa misma medida. Si la puerta va dentro del armario, suma su grosor a la distancia desde el borde delantero.",

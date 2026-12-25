@@ -413,8 +413,10 @@ for (const [id, gen] of Object.entries(GENERATORS)) {
     const cutoutAt = doc.operations
       .map((o, i) => (seversOutline(o, stock) ? i : -1))
       .filter((i) => i >= 0);
+    // A thread comes after the cut that makes its hole, which is no cutout of the part;
+    // test/threadedHoles.test.ts holds those to their order.
     const otherAt = doc.operations
-      .map((o, i) => (seversOutline(o, stock) ? -1 : i))
+      .map((o, i) => (seversOutline(o, stock) || o.type === "thread" ? -1 : i))
       .filter((i) => i >= 0);
     if (cutoutAt.length && otherAt.length) {
       expect(Math.min(...cutoutAt), `${id}: a cutout runs before other work`).toBeGreaterThan(

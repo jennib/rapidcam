@@ -139,6 +139,7 @@ export function checkThreads(doc: CADDocument): LintFinding[] {
     out.push({ ...f, entityIds: ids, opId: raw.id });
   };
   let any = false;
+  let saidStarter = false;
   for (const raw of doc.operations) {
     const op = resolveOpTool(raw, doc.tools);
     if (op.type !== "thread") {
@@ -171,7 +172,8 @@ export function checkThreads(doc: CADDocument): LintFinding[] {
       });
       continue;
     }
-    if (isStarter(raw, op)) {
+    if (!saidStarter && isStarter(raw, op)) {
+      saidStarter = true;
       const p = { tool: mm(op.diameter), neck: mm(op.neckDiameter ?? 0), reach: mm(op.reach ?? 0) };
       say(raw, {
         code: "thread-starter-tool",

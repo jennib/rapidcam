@@ -1051,6 +1051,13 @@ regenerated in place.
   Those three are drawn from the part's lower-left corner, so `offset` is where
   that is, and `partWidth` and `partHeight` are the size of the part they were laid
   out on. The app measures those two; leave them out.
+- **`threaded-hole` and `thread-test` are experimental**, as the thread operation is
+  (see [Thread operations](#thread-operations)), and RapidCAM does not list them by
+  default. `threadSize` is the screw: `1` M4, `2` M5, `3` M6, `4` M8, `5` M10, `6` M12,
+  `7` #8-32, `8` #10-24, `9` #10-32, `10` 1/4-20, `11` 5/16-18, `12` 3/8-16, `13`
+  1/2-13. A `threaded-hole` goes on a part, laid out as `hardware-holes` is, with
+  `holeEnds` `0` for through the board and `1` for just below the thread. A
+  `thread-test` is six holes, each threaded `step` larger than the one before.
 - **`cross-lap` draws boards that slot into each other** at right angles. `length`,
   `width` and `height` are the whole thing's size, `lengthwise` and `crosswise` how
   many boards run each way (1 to 20). Every board is slotted half its height, and
