@@ -120,6 +120,7 @@ export const en = {
     "copyClipboard": "Copy File to Clipboard",
     "copyShareLink": "Copy Share Link",
     "saveToHub": "Save to rcamhub…",
+    "openInDesktop": "Open in Desktop App…",
     "import": "Import",
     "export": "Export",
     "exportStl": "Export 3D Mesh (STL)…",
@@ -163,6 +164,7 @@ export const en = {
     "copyClipboardTip": "Copy the whole design file as text, to paste into a message or another program",
     "copyShareLinkTip": "Copy a link that holds the whole design. Whoever opens it gets their own copy.",
     "saveToHubTip": "Save this design to your account on rcamhub.com",
+    "openInDesktopTip": "Save a copy of this design for RapidCAM on your computer to open",
     "importImageTip": "Bring in a photo or picture to trace or carve",
     "exportStlTip": "Save the carved result as a 3D mesh, for 3D printing or other 3D programs",
     "privacyTip": "See and change what usage data RapidCAM collects",
@@ -189,11 +191,21 @@ export const en = {
     "untitled": "Untitled",
     "machine": "Machine",
     "desktopApp": "Desktop app",
-    "desktopAppTip": "Download RapidCAM for your computer. Opens in a new tab.",
+    "desktopAppTip": "Download RapidCAM for your computer. Opens in a new tab. Already have it? File ▸ Open in Desktop App sends this design there.",
     "rcamhubTooltip": "Browse and publish designs on rcamhub.com",
     "language": "Language",
     "languageTooltip": "Select language / Choisir la langue / 选择语言",
     "autoLanguage": "System default (Auto: {detected})"
+  },
+  "openInDesktop": {
+    "title": "Open in the desktop app",
+    "saved": "A copy was saved as {name}. Open it from your browser's list of downloads, and it opens in RapidCAM on your computer.",
+    "firefox": "To open the next one straight away, right-click it in Firefox's downloads and choose Always Open Similar Files.",
+    "fallback": "If it opens in something else, use File ▸ Open… in the desktop app instead.",
+    "separate": "From now on there are two copies. What you change in one does not show in the other.",
+    "setup": "Your tool library and machine settings do not come with it. File ▸ My Setup moves those.",
+    "without": "Don't have the app yet?",
+    "again": "Save the copy again"
   },
   "statusBar": {
     "zoom": "Zoom",

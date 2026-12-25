@@ -7,6 +7,7 @@ import { getExamples } from "../io/examples";
 
 import { placeAt, placeUnder } from "./overlayPlacement";
 import { t } from "../i18n";
+import { shouldOfferDesktopApp } from "../io/desktopDownload";
 export interface FileMenuCallbacks {
   onNew: () => void;
   onStartScreen: () => void;
@@ -17,6 +18,7 @@ export interface FileMenuCallbacks {
   onCopyFile: () => void;
   onShareLink: () => void;
   onSaveToHub: () => void;
+  onOpenInDesktop: () => void;
   onOpenRecent: (entry: RecentEntry) => void;
   onOpenExample: (entry: ExampleEntry) => void;
   onImportSvg: () => void;
@@ -136,6 +138,12 @@ export class FileMenu {
       this.close();
       this.cb.onSaveToHub();
     }).title = t("menu.saveToHubTip");
+    if (shouldOfferDesktopApp()) {
+      this.item(t("menu.openInDesktop"), "", () => {
+        this.close();
+        this.cb.onOpenInDesktop();
+      }).title = t("menu.openInDesktopTip");
+    }
     this.sep();
     this.submenuRow(t("menu.import"), [
       { label: t("menu.importSvg"), onClick: () => this.cb.onImportSvg() },

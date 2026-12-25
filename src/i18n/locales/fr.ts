@@ -126,6 +126,7 @@ export const fr: TranslationDictionary = {
     "copyClipboard": "Copier le fichier dans le presse-papier",
     "copyShareLink": "Copier le lien de partage",
     "saveToHub": "Enregistrer sur rcamhub…",
+    "openInDesktop": "Ouvrir dans l'app de bureau…",
     "import": "Importer",
     "export": "Exporter",
     "exportStl": "Exporter le maillage 3D (STL)…",
@@ -169,6 +170,7 @@ export const fr: TranslationDictionary = {
     "copyClipboardTip": "Copier tout le fichier du dessin en texte, pour le coller dans un message ou un autre programme",
     "copyShareLinkTip": "Copier un lien qui contient tout le dessin. Qui l'ouvre obtient sa propre copie.",
     "saveToHubTip": "Enregistrer ce dessin dans votre compte rcamhub.com",
+    "openInDesktopTip": "Enregistrer une copie de ce dessin à ouvrir avec RapidCAM sur votre ordinateur",
     "importImageTip": "Importer une photo ou une image à décalquer ou à sculpter",
     "exportStlTip": "Enregistrer le résultat usiné en maillage 3D, pour l'impression 3D ou d'autres logiciels 3D",
     "privacyTip": "Voir et modifier les données d'utilisation que RapidCAM collecte",
@@ -195,11 +197,21 @@ export const fr: TranslationDictionary = {
     "untitled": "Sans titre",
     "machine": "Machine",
     "desktopApp": "App de bureau",
-    "desktopAppTip": "Télécharger RapidCAM pour votre ordinateur. S'ouvre dans un nouvel onglet.",
+    "desktopAppTip": "Télécharger RapidCAM pour votre ordinateur. S'ouvre dans un nouvel onglet. Déjà installée ? Fichier ▸ Ouvrir dans l'app de bureau lui transmet ce dessin.",
     "rcamhubTooltip": "Parcourir et publier des créations sur rcamhub.com",
     "language": "Langue",
     "languageTooltip": "Choisir la langue / Select language",
     "autoLanguage": "Système par défaut (Auto : {detected})"
+  },
+  "openInDesktop": {
+    "title": "Ouvrir dans l'app de bureau",
+    "saved": "Une copie a été enregistrée sous le nom {name}. Ouvrez-la depuis la liste des téléchargements du navigateur : elle s'ouvre dans RapidCAM sur votre ordinateur.",
+    "firefox": "Pour que la prochaine s'ouvre directement, faites un clic droit dessus dans les téléchargements de Firefox et choisissez de toujours ouvrir les fichiers similaires.",
+    "fallback": "Si elle s'ouvre avec un autre programme, passez par Fichier ▸ Ouvrir… dans l'app de bureau.",
+    "separate": "Il y a désormais deux copies. Ce que vous modifiez dans l'une n'apparaît pas dans l'autre.",
+    "setup": "Votre bibliothèque d'outils et les réglages machine ne suivent pas. Pour les transférer, utilisez Fichier ▸ Ma configuration.",
+    "without": "Vous n'avez pas encore l'app ?",
+    "again": "Enregistrer à nouveau la copie"
   },
   "statusBar": {
     "zoom": "Zoom",

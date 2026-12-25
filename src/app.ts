@@ -115,6 +115,7 @@ import { AlignBar } from "./ui/alignBar";
 import { busyOff, busyOn } from "./ui/busy";
 import { CamBar } from "./ui/camBar";
 import { openRenestDialog } from "./ui/nestDialog";
+import { openInDesktopApp } from "./ui/openInDesktopDialog";
 import type { PartInfo, PartRow } from "./cam/parts";
 import { onSeveralSheets, sheetDocument, sheetRects } from "./cam/nest/nestSheets";
 import { sheetName } from "./ui/boardNames";
@@ -560,6 +561,7 @@ export class App {
           });
         },
         onExportSvg: () => this.project.svgExport(),
+        onOpenInDesktop: () => openInDesktopApp(() => this.project.downloadForDesktop()),
         onSaveSetup: () => void import("./ui/setupFileDialog").then((m) => m.saveSetup()),
         onLoadSetup: () => void import("./ui/setupFileDialog").then((m) => m.pickSetup(this.setupFileOptions())),
       },
