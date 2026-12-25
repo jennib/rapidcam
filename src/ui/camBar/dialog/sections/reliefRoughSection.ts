@@ -6,6 +6,7 @@
 import { CAM_TERMS } from "../../../../cam/camTerms";
 import type { CADDocument } from "../../../../model/document";
 import { type OpState, OpDialogEvents } from "../opDialogState";
+import type { ToolReloads } from "../toolReloads";
 import { buildToolSection } from "./toolSection";
 import { dSection, dField, paramRow } from "../dialogDom";
 import { t } from "../../../../i18n";
@@ -18,6 +19,7 @@ export interface ReliefRoughSectionController {
 export function buildReliefRoughSection(
   doc: CADDocument,
   state: OpState,
+  reloads: ToolReloads,
 ): ReliefRoughSectionController {
   const sec = dSection(t("toolpath.roughingTitle"));
   // Marks the whole stage so a lookup can say which half of the dialog it means.
@@ -42,7 +44,7 @@ export function buildReliefRoughSection(
 
   if (rr) {
     body.appendChild(
-      buildToolSection(doc, rr, roughEvents, t("toolpath.roughingTool"), "rough-tool-type-select"),
+      buildToolSection(doc, rr, roughEvents, reloads, t("toolpath.roughingTool"), "rough-tool-type-select"),
     );
     body.appendChild(
       paramRow(

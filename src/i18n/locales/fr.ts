@@ -291,6 +291,22 @@ export const fr: TranslationDictionary = {
     "suggestSkipPartlyCut": "Partage un contour avec une trajectoire qui le découpe déjà.",
     "suggestGlossVCarve": "Grave les lettres avec une fraise en V, lettres pleines",
     "manageTools": "Gérer les outils",
+    "libraryChanged": {
+      "one": "Un outil de ce travail diffère de votre bibliothèque d'outils :",
+      "other": "{count} outils de ce travail diffèrent de votre bibliothèque d'outils :"
+    },
+    "libraryChangedUse": {
+      "one": "Utilisé par {count} trajectoire",
+      "other": "Utilisé par {count} trajectoires"
+    },
+    "libraryUpdate": "Mettre à jour",
+    "libraryUpdateTip": "Utiliser les valeurs de la bibliothèque dans ce travail, pour chaque trajectoire avec cet outil. Les numéros d'outil restent, ainsi qu'une profondeur de passe que vous avez saisie. Annuler remet tout comme avant.",
+    "libraryKeep": "Conserver",
+    "libraryKeepTip": "Laisser ce travail tel quel et masquer ce message jusqu'à ce que les valeurs changent ou que vous rouvriez RapidCAM.",
+    "libraryUpdated": {
+      "one": "{tool} : {count} trajectoire mise à jour depuis votre bibliothèque d'outils. Annuler la remet comme avant.",
+      "other": "{tool} : {count} trajectoires mises à jour depuis votre bibliothèque d'outils. Annuler les remet comme avant."
+    },
     "materialTest": "Test matériau",
     "materialTestTip": "Générer une grille test puissance×vitesse pour régler le laser",
     "presets": "Préréglages",
@@ -1578,6 +1594,10 @@ export const fr: TranslationDictionary = {
     "materialCut": "{material} : valeurs publiées par Sienci Labs pour une fraise droite de {size} à {flutes} (Regular Speed), un point de départ pour une CNC de loisir moyenne.",
     "materialNoFlutes": "{material} : cette fraise n'a pas de nombre de dents, et les valeurs de Sienci Labs en dépendent. Indiquez ses dents dans la bibliothèque d'outils, puis rechargez-la ici avec « Charger depuis la bibliothèque ».",
     "materialNoCut": "{material} : rien de publié pour cet outil, il garde donc ses propres valeurs.",
+    "reloadChangesOthers": {
+      "one": "Appliquer modifie aussi {count} autre trajectoire avec cet outil.",
+      "other": "Appliquer modifie aussi {count} autres trajectoires avec cet outil."
+    },
     "flutesCount": {
       "one": "{count} dent",
       "other": "{count} dents"

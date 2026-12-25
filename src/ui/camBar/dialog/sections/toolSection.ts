@@ -5,7 +5,7 @@
 import { CAM_TERMS } from "../../../../cam/camTerms";
 import { needsFluteCount, publishedCutFor } from "../../../../cam/materials";
 import { addTool, loadLibrary } from "../../../../cam/toolLibrary";
-import { adoptTool, embedTool, firstToolOfType, libraryInJob, toolNumberInJob } from "../../../../cam/toolPick";
+import { adoptTool, firstToolOfType, libraryInJob, toolNumberInJob } from "../../../../cam/toolPick";
 import { STARTER_THREAD_MILL } from "../../../../cam/threadOp";
 import { DEFAULTS, TOOL_TYPE_LABELS, type ToolDef, type ToolType } from "../../../../cam/types";
 import { formatFeed, formatNativeLength, type Unit } from "../../../../core/units";
@@ -17,11 +17,13 @@ import { getToolTypeLabel } from "../../../modelLabels";
 import { toast } from "../../../toast";
 import { dField, dSection, paramRow } from "../dialogDom";
 import { type OpDialogEvents, threadMillFields, type ToolState } from "../opDialogState";
+import type { ToolReloads } from "../toolReloads";
 
 export function buildToolSection(
   doc: CADDocument,
   state: ToolState,
   events: OpDialogEvents,
+  reloads: ToolReloads,
   title = "Tool",
   /**
    * Test handle for this section's tool-type select. A 3-D Relief job builds this
@@ -119,7 +121,17 @@ export function buildToolSection(
   const materialNote = document.createElement("div");
   materialNote.dataset.testid = "toolpath-material-note";
   materialNote.style.cssText = "font-size:11px;color:var(--text-dim);margin:2px 0 6px;line-height:1.35;";
+  /** A tool loaded from the library changes every toolpath on it, so say how many. */
+  const reloadNote = document.createElement("div");
+  reloadNote.className = "tp-reload-note";
+  reloadNote.dataset.testid = "toolpath-reload-note";
+  const refreshReloadNote = () => {
+    const n = reloads.othersChanged(state.toolId);
+    reloadNote.hidden = n === 0;
+    reloadNote.textContent = n === 0 ? "" : tPlural("toolpath.reloadChangesOthers", n);
+  };
   const refreshMaterialNote = () => {
+    refreshReloadNote();
     const m = doc.material;
     const tool = state.toolId ? doc.tools.find((x) => x.id === state.toolId) : undefined;
     if (!m || !tool || doc.isLaser || doc.isTufting) {
@@ -166,6 +178,7 @@ export function buildToolSection(
   });
   toolSec.appendChild(toolSummary);
   toolSec.appendChild(materialNote);
+  toolSec.appendChild(reloadNote);
 
   // --- library row ---
   const libRow = document.createElement("div");
@@ -516,12 +529,12 @@ export function buildToolSection(
    */
   const applyToolDef = (picked: ToolDef, deliberate = true) => {
     // In the document so the file is self-contained and one tool can drive many
-    // operations. Loaded by hand, the library's copy replaces the job's, as it
-    // always has; imposed by a gate, the job's copy stands (`adoptTool`).
+    // operations. Loaded by hand, the library's copy replaces the job's, for good
+    // once the dialog is applied (`ToolReloads`); imposed by a gate, the job's copy stands (`adoptTool`).
     // Either way `t` is the job's copy, the one every toolpath on it posts: with
     // a material set it carries the published numbers, so the fields below show
     // what will be cut, not the library's numbers.
-    const t = deliberate ? embedTool(doc.tools, picked, doc.material) : adoptTool(doc.tools, picked, doc.material);
+    const t = deliberate ? reloads.load(picked) : adoptTool(doc.tools, picked, doc.material);
     state.toolId = t.id;
     state.toolUnit = t.unit ?? doc.displayUnit;
     state.toolType = t.toolType;

@@ -299,6 +299,22 @@ export const es: TranslationDictionary = {
     "suggestSkipPartlyCut": "Comparte un contorno con una trayectoria que ya lo corta.",
     "suggestGlossVCarve": "Graba las letras con una fresa en V, letras rellenas",
     "manageTools": "Gestionar herramientas",
+    "libraryChanged": {
+      "one": "Una herramienta de este trabajo difiere de tu biblioteca de herramientas:",
+      "other": "{count} herramientas de este trabajo difieren de tu biblioteca de herramientas:"
+    },
+    "libraryChangedUse": {
+      "one": "La usa {count} trayectoria",
+      "other": "La usan {count} trayectorias"
+    },
+    "libraryUpdate": "Actualizar",
+    "libraryUpdateTip": "Usar los valores de la biblioteca en este trabajo, en todas las trayectorias con esta herramienta. Los números de herramienta se mantienen, y también un paso vertical que hayas escrito. Deshacer lo devuelve a como estaba.",
+    "libraryKeep": "Conservar",
+    "libraryKeepTip": "Dejar este trabajo como está y ocultar este aviso hasta que cambien los valores o vuelvas a abrir RapidCAM.",
+    "libraryUpdated": {
+      "one": "{tool}: {count} trayectoria actualizada desde tu biblioteca de herramientas. Deshacer la devuelve a como estaba.",
+      "other": "{tool}: {count} trayectorias actualizadas desde tu biblioteca de herramientas. Deshacer las devuelve a como estaban."
+    },
     "materialTest": "Test de material",
     "materialTestTip": "Genera una matriz de prueba de potencia × velocidad para ajustar parámetros láser",
     "presets": "Ajustes predefinidos",
@@ -1586,6 +1602,10 @@ export const es: TranslationDictionary = {
     "materialCut": "{material}: valores publicados por Sienci Labs para una fresa plana de {size} con {flutes} (Regular Speed), un punto de partida para una CNC de aficionado media.",
     "materialNoFlutes": "{material}: esta fresa no tiene número de filos, y los valores de Sienci Labs dependen de él. Indica sus filos en la biblioteca de herramientas y vuelve a cargarla aquí con «Cargar de la biblioteca».",
     "materialNoCut": "{material}: no hay nada publicado para esta herramienta, así que conserva sus propios valores.",
+    "reloadChangesOthers": {
+      "one": "Al aplicar también cambia {count} trayectoria más con esta herramienta.",
+      "other": "Al aplicar también cambian {count} trayectorias más con esta herramienta."
+    },
     "flutesCount": {
       "one": "{count} filo",
       "other": "{count} filos"

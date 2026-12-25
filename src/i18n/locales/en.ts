@@ -285,6 +285,22 @@ export const en = {
     "suggestSkipPartlyCut": "Shares an outline with a toolpath that already cuts it.",
     "suggestGlossVCarve": "Carves the lettering with a V-bit, so the letters are filled",
     "manageTools": "Manage Tools",
+    "libraryChanged": {
+      "one": "A tool in this job differs from your Tool Library:",
+      "other": "{count} tools in this job differ from your Tool Library:"
+    },
+    "libraryChangedUse": {
+      "one": "Used by {count} toolpath",
+      "other": "Used by {count} toolpaths"
+    },
+    "libraryUpdate": "Update",
+    "libraryUpdateTip": "Use the library's numbers in this job, for every toolpath on this tool. Tool numbers stay, and so does a stepdown you typed. Undo puts it back.",
+    "libraryKeep": "Keep",
+    "libraryKeepTip": "Leave this job as it is, and hide this until the numbers change or you open RapidCAM again.",
+    "libraryUpdated": {
+      "one": "{tool}: {count} toolpath updated from your Tool Library. Undo puts it back.",
+      "other": "{tool}: {count} toolpaths updated from your Tool Library. Undo puts them back."
+    },
     "materialTest": "Material Test",
     "materialTestTip": "Generate a power×speed test grid to dial in laser settings",
     "presets": "Presets",
@@ -1572,6 +1588,10 @@ export const en = {
     "materialCut": "{material}: Sienci Labs' published numbers for a {size} end mill with {flutes} (Regular speed), a starting point for an average hobby CNC.",
     "materialNoFlutes": "{material}: this end mill has no flute count, and Sienci Labs' numbers depend on it. Set its Flutes in the Tool Library, then load it again here with Load from Library.",
     "materialNoCut": "{material}: nothing published for this tool, so it keeps its own numbers.",
+    "reloadChangesOthers": {
+      "one": "Applying this also changes {count} other toolpath on this tool.",
+      "other": "Applying this also changes {count} other toolpaths on this tool."
+    },
     "flutesCount": {
       "one": "{count} flute",
       "other": "{count} flutes"

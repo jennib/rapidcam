@@ -45,6 +45,7 @@ import { buildReliefRoughSection } from "./sections/reliefRoughSection";
 import { buildTabsSection } from "./sections/tabsSection";
 import { buildToolSection } from "./sections/toolSection";
 import { buildTuftSection } from "./sections/tuftSection";
+import { ToolReloads } from "./toolReloads";
 import { openImageTuftDialog } from "../../imageTuftDialog";
 
 export interface OpDialogOptions {
@@ -57,9 +58,14 @@ export interface OpDialogOptions {
   drawingBox?: () => DialogBox | null;
 }
 
+/** Closes the toolpath dialog that is up, if one is. */
+let closeOpenDialog: (() => void) | null = null;
+
 export function openOpDialog(options: OpDialogOptions): void {
   const { doc, existing, pushHistory, renderOps, highlightOp, drawingBox } = options;
-  document.getElementById("tp-dialog-backdrop")?.remove();
+  // The panel stays clickable under the dialog, so a second one can be asked for.
+  // That is a Cancel of the first, with everything a Cancel puts back.
+  closeOpenDialog?.();
   highlightOp?.(null);
 
   const isNew = existing === null;
@@ -82,10 +88,15 @@ export function openOpDialog(options: OpDialogOptions): void {
   );
 
   const events = new OpDialogEvents();
+  const pair = existing ? findReliefPair(existing, doc) : null;
+  const reloads = new ToolReloads(doc, new Set([existing, pair].flatMap((o) => (o ? [o.id] : []))));
   let geomCleanup: () => void = () => {};
   let unregisterModal: () => void = () => {};
 
   const closeDialog = () => {
+    if (closeOpenDialog === closeDialog) closeOpenDialog = null;
+    // Nothing left to put back once applied: `keep` has settled it.
+    reloads.putBack();
     geomCleanup();
     doc.regionPickHandler = null;
     doc.regionHoverHandler = null;
@@ -96,6 +107,8 @@ export function openOpDialog(options: OpDialogOptions): void {
     unregisterModal();
     document.getElementById("tp-dialog-backdrop")?.remove();
   };
+
+  closeOpenDialog = closeDialog;
 
   // --- backdrop + draggable dialog shell ---
   const { backdrop, dialog, body } = buildDialogShell(isNew, closeDialog, drawingBox);
@@ -182,7 +195,7 @@ Pairs with ${info.pairsWith}`
   // Tool section (collapsible — starts collapsed, showing a one-line summary).
   // Hidden for a laser (no spindle/Z/tool-library concept); the laser section
   // below carries the feed instead.
-  const toolSec = buildToolSection(doc, state, events);
+  const toolSec = buildToolSection(doc, state, events, reloads);
   if (isLaser || isTufting) toolSec.style.display = "none";
 
   const cut = buildCutSection(doc, state, events);
@@ -190,7 +203,7 @@ Pairs with ${info.pairsWith}`
   // V-carve inlay fit — the four numbers that make a plug seat in a pocket.
   const inlay = buildInlaySection(doc, state, events);
   // Roughing stage — a 3-D Relief's second tool + stepdown/stepover/allowance.
-  const rough = buildReliefRoughSection(doc, state);
+  const rough = buildReliefRoughSection(doc, state, reloads);
   const laser = buildLaserSection(doc, state, events);
   if (!isLaser) laser.root.style.display = "none";
   const tabs = buildTabsSection(doc, state, events);
@@ -417,6 +430,8 @@ Pairs with ${info.pairsWith}`
       ids = check.validIds;
     }
 
+    // The undo step has to hold the tools as they were before this dialog.
+    reloads.putBack();
     pushHistory?.();
 
     // One table, both directions: `comboOf` reads it back. See OP_SHAPE_OF_COMBO.
@@ -747,6 +762,8 @@ Pairs with ${info.pairsWith}`
         doc.operations = doc.operations.filter((o) => o.id !== existingRough.id);
       }
     }
+    const applied = [op.id, findReliefPair(op, doc)?.id];
+    reloads.keep(new Set(doc.operations.filter((o) => applied.includes(o.id)).map((o) => o.toolId)));
     doc.emitChange();
     renderOps?.();
     closeDialog();

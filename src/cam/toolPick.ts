@@ -233,13 +233,10 @@ export function toolNumberInJob(
 }
 
 /**
- * Make `op` run `tool`: link it, mirror the tool's geometry and feeds into the
- * op's own fields (the fallback `resolveOpTool` reads if the link is ever lost),
- * and seed the T-number and pass depth the way loading it by hand does. A seed:
- * neither is touched where a formula drives it.
+ * Mirror a tool's geometry and feeds into the operation's own fields: the
+ * fallback `resolveOpTool` reads if the link is ever lost.
  */
-export function linkOpToTool(op: CAMOperation, tool: ToolDef): void {
-  op.toolId = tool.id;
+export function mirrorToolOntoOp(op: CAMOperation, tool: ToolDef): void {
   op.toolType = tool.toolType;
   op.diameter = tool.diameter;
   if (tool.vAngle !== undefined) op.vAngle = tool.vAngle;
@@ -252,6 +249,16 @@ export function linkOpToTool(op: CAMOperation, tool: ToolDef): void {
   op.plungeRate = tool.plungeRate;
   op.spindleSpeed = tool.spindleSpeed;
   op.safeZ = tool.safeZ;
+}
+
+/**
+ * Make `op` run `tool`: link it, mirror the tool onto it (`mirrorToolOntoOp`),
+ * and seed the T-number and pass depth the way loading it by hand does. A seed:
+ * neither is touched where a formula drives it.
+ */
+export function linkOpToTool(op: CAMOperation, tool: ToolDef): void {
+  op.toolId = tool.id;
+  mirrorToolOntoOp(op, tool);
   if (typeof tool.number === "number" && op.paramExprs?.toolNumber === undefined) op.toolNumber = tool.number;
   if (typeof tool.stepdown === "number" && tool.stepdown > 0 && op.paramExprs?.stepdown === undefined) {
     op.stepdown = tool.stepdown;

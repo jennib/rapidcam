@@ -286,6 +286,19 @@ export const zh: TranslationDictionary = {
     "suggestSkipPartlyCut": "与已有刀路切割的轮廓共用边线。",
     "suggestGlossVCarve": "用 V 形刀雕刻文字，字形填实",
     "manageTools": "刀具管理",
+    "libraryChanged": {
+      "other": "此作业中有 {count} 把刀具与您的刀具库不同："
+    },
+    "libraryChangedUse": {
+      "other": "{count} 条刀路使用"
+    },
+    "libraryUpdate": "更新",
+    "libraryUpdateTip": "在此作业中，使用这把刀具的所有刀路都采用刀具库的数值。刀具编号保持不变，您手动输入的每次下刀深度也保持不变。撤销可恢复。",
+    "libraryKeep": "保留",
+    "libraryKeepTip": "此作业保持原样，并隐藏此提示，直到数值再次改变或您重新打开 RapidCAM。",
+    "libraryUpdated": {
+      "other": "{tool}：已从刀具库更新 {count} 条刀路。撤销可恢复。"
+    },
     "materialTest": "材料测试",
     "materialTestTip": "生成功率×速度测试矩阵以微调激光设置",
     "presets": "预设",
@@ -1548,6 +1561,9 @@ export const zh: TranslationDictionary = {
     "materialCut": "{material}：Sienci Labs 为 {size} 平底铣刀（{flutes}）公布的数值（Regular Speed），是普通业余 CNC 的起点。",
     "materialNoFlutes": "{material}：这把铣刀未设置刃数，而 Sienci Labs 的数值取决于刃数。请在刀具库中设置刃数，然后在此处用“从刀具库加载”重新加载。",
     "materialNoCut": "{material}：这把刀具没有公布的数值，因此保留自己的数值。",
+    "reloadChangesOthers": {
+      "other": "应用后，使用这把刀具的另外 {count} 条刀路也会改变。"
+    },
     "flutesCount": {
       "other": "{count} 刃"
     },
