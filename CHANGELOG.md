@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **A file laid out for a bigger machine says so when you open it.** If the parts are spread wider than your machine can reach, a notice gives both sizes and offers to nest them onto sheets that fit, with your machine's size filled in. It needs the size of your machine in Machine Settings.
+
 ### Fixed
 
 - **A hole drilled through the board is its full width at the underside.** A drill ends in a point, and the toolpath stopped with that point at the bottom of the board, so the hole was too narrow there for its screw. A new setting in the Drill toolpath, **Drill tip through bottom**, sends the point through. It is on for holes from the Insert menu and Suggest Toolpaths, and when you set the depth to the full board. The point goes into the board underneath: 1.65 mm for a 5.5 mm drill. Your existing files cut as they did. The check before export points out holes like this and offers to fix them in one click.

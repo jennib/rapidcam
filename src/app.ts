@@ -35,7 +35,7 @@ import { type CAMOperation, getAssociatedOperations, OP_EXPECTED_TO_CUT } from "
 import { WebGLPreview } from "./cam/webglPreview";
 import { initBundledFonts } from "./core/fontManager";
 import { measure } from "./core/longTasks";
-import { getDefaultOrigin, getPostFor } from "./core/prefs";
+import { getBed, getDefaultOrigin, getPostFor } from "./core/prefs";
 import { singleBlockOf, translateBlock, zoomToSelectionBounds } from "./core/transform";
 import { formatLengthWithUnit } from "./core/units";
 import { dist, type Vec2 } from "./core/vec2";
@@ -120,7 +120,12 @@ import { onSeveralSheets, sheetDocument, sheetRects } from "./cam/nest/nestSheet
 import { sheetName } from "./ui/boardNames";
 import { openCutPartDialog } from "./ui/cutPartDialog";
 import { movePartsToBoard } from "./ui/putOnBoard";
-import { showPartProblemNotice, showRenestNotice, showStrandedNotice } from "./ui/renestNotice";
+import {
+  showPartProblemNotice,
+  showRenestNotice,
+  showStrandedNotice,
+  showTooBigNotice,
+} from "./ui/renestNotice";
 import { crowdedParts } from "./cam/nest/outgrown";
 import type { DialogBox } from "./ui/camBar/dialog/dialogDom";
 import { CompareBar, type DiffToggleKey } from "./ui/compareBar";
@@ -363,6 +368,7 @@ export class App {
         // dialog open over the new document — it would act on geometry that's gone.
         closeAllModals();
       },
+      onOpened: () => showTooBigNotice(this.doc, getBed(), (sheet) => this.openRenest(sheet)),
       onDiagnostics: (diags) => {
         this.dxfDiagnostics = diags?.length
           ? diags.map((d) => ({ pos: d.pos, kind: d.kind }))
@@ -1518,13 +1524,14 @@ export class App {
    * holding a context that pretends to know where the pointer is.
    */
   /** The Nest Parts on Sheets dialog, as the CAM bar's button opens it. */
-  private openRenest(): void {
+  private openRenest(sheet?: { width: number; height: number }): void {
     const ctx = this.commandContext();
     openRenestDialog({
       doc: this.doc,
       pushHistory: () => ctx.pushHistory(),
       undo: () => ctx.undo(),
       solve: () => ctx.solve(),
+      sheet,
     });
   }
 

@@ -2961,6 +2961,12 @@ export const fr: TranslationDictionary = {
     },
     "offStockHint": "L'imbrication peut tourner les pièces et utiliser plusieurs plaques. Ou agrandissez le brut.",
     "nestParts": "Imbriquer les pièces…",
+    "tooBig": "Les pièces de cette plaque s'étendent au-delà de ce que votre machine peut atteindre.",
+    "tooBigHint": "Avec la coupe autour, il leur faut {parts} ; votre machine offre {machine}. L'imbrication peut les répartir sur des plaques plus petites.",
+    "tooBigAlone": {
+      "one": "{count} pièce est à elle seule trop grande pour la machine et sera laissée de côté.",
+      "other": "{count} pièces sont à elles seules trop grandes pour la machine et seront laissées de côté."
+    },
     "badInput": "Saisissez une taille de panneau, un écart et une marge.",
     "noneFit": "Aucune pièce ne tient sur ce panneau. Vérifiez la taille et la marge.",
     "verifyFailed": "L'imbrication a échoué au contrôle d'écart, rien n'a donc été déplacé. Merci de signaler ce fichier.",
@@ -4271,7 +4277,7 @@ export const fr: TranslationDictionary = {
     "fixture-collision-rapids-unknown": "La trajectoire traverse le maintien de la pièce : {rapids} rapides passent sous le sommet d'un montage/serre-joint (à la ligne {line}). Un de ces serre-joints n'a pas de hauteur définie, donc impossible de savoir ce qui le dégagerait. Définissez une hauteur sur le calque de maintien.",
     "fixture-collision-rapids-over-ceiling": "La trajectoire traverse le maintien de la pièce : {rapids} rapides passent sous le sommet d'un montage/serre-joint (à la ligne {line}). Les dégager nécessite un retrait de {needRetract}mm au-dessus du brut, mais votre retrait de sécurité maximal est de {limit}mm (Paramètres machine). Augmentez-le si la machine peut monter plus haut, ou déplacez le serre-joint hors du trajet. Ce chiffre concerne la POINTE de l'outil — le porte-outil n'est pas modélisé, donc une pince large, ou un serre-joint plus haut que le dégagement de l'outil, peut quand même toucher.",
     "fixture-collision-rapids-known": "La trajectoire traverse le maintien de la pièce : {rapids} rapides passent sous le sommet d'un montage/serre-joint (à la ligne {line}). Les dégager nécessite Z ≥ {needZ}mm. Relevez la hauteur de sécurité au moins à cette valeur, déplacez le serre-joint hors du trajet, ou indiquez un retrait de sécurité maximal dans les Paramètres machine et RapidCAM relèvera le déplacement pour vous. Ce chiffre concerne la POINTE de l'outil — le porte-outil n'est pas modélisé, donc une pince large, ou un serre-joint plus haut que le dégagement de l'outil, peut quand même toucher.",
-    "exceeds-machine-travel": "Ce travail nécessite {spans}. Il ne peut pas s'exécuter sur cette machine quel que soit le point zéro choisi. Réduisez la pièce, découpez le travail (Tuiles), ou corrigez la taille du plateau dans les paramètres machine.",
+    "exceeds-machine-travel": "Ce travail nécessite {spans}. Il ne peut pas s'exécuter sur cette machine quel que soit le point zéro choisi. Répartissez les pièces sur des plaques plus petites (Imbriquer les pièces), réduisez la pièce, découpez le travail (Tuiles), ou corrigez la taille du plateau dans les paramètres machine.",
     "empty-toolpath": {
       "one": "{count} trajectoire ({names}) n'a aucune géométrie et ne coupera rien — la forme à laquelle elle était liée a peut-être été supprimée. Réattribuez une géométrie ou supprimez la trajectoire.",
       "other": "{count} trajectoires ({names}) n'ont aucune géométrie et ne couperont rien — la forme à laquelle elles étaient liées a peut-être été supprimée. Réattribuez une géométrie ou supprimez la trajectoire."
