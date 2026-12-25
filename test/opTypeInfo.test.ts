@@ -117,6 +117,9 @@ describe("machine lists match what the app can actually do", () => {
       "relief",
       "drill",
       "face",
+      // After the types that make its hole. The dialog leaves it out while the switch
+      // is off (test/threadToolpath.test.ts).
+      "thread",
       // Last: a knife is a different tool in the collet, not another way to mill.
       "drag-knife",
     ]);

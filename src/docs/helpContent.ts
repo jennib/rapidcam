@@ -5,6 +5,7 @@
  */
 
 import { CUT_SOURCE, MATERIAL_NAME_EN, NEAREST_SIZE, PUBLISHED_CUTS } from "../cam/materials";
+import { threadsOn } from "../core/threadSwitch";
 import { toolReferenceRows } from "../tools/shortcuts";
 
 export interface HelpCallout {
@@ -30,6 +31,8 @@ export interface HelpSection {
   callout?: HelpCallout;
   table?: HelpTable;
   codeSnippet?: HelpCodeSnippet;
+  /** Absent = always. For something the app does not offer everybody yet. */
+  shown?: () => boolean;
 }
 
 export interface HelpTopic {
@@ -546,6 +549,18 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Holes in a part (shapes with the part's outline around them, and nothing else selected) start as Profile (inside), so each hole keeps the size you drew. Round holes all of one size, up to 12 mm, start as Drill when your Tool Library has a drill of that size.",
           "Anything else starts as Profile (outside): an outline, a shape with nothing around it, or holes selected together with their outline. Open lines start as Profile (on the line), and a picture as a relief. A pocket is never guessed, because a through-hole and a pocket can be the same drawing.",
           "A new toolpath on anything inside a part goes before the toolpath that cuts that part's outline all the way through, and a note says where it went. A toolpath you edit keeps its place.",
+        ],
+      },
+      {
+        heading: "Thread: a hole a screw turns into",
+        shown: threadsOn,
+        body: "Cuts a screw thread in the wall of a hole with a thread mill, a small tooth on a thin neck. The tool goes to the bottom of the hole, moves out to the wall, and goes round and up. It is new and has not been tried on a real machine yet, so cut one in scrap first and try the screw in it.",
+        tips: [
+          "Draw the hole at the size the thread needs, not the size of the screw: 5 mm for M6. The dialog shows the size for the thread you choose. Make the hole with a Drill or Profile (inside) toolpath, then add a Thread toolpath on the same circle. It has to come after the hole in the list.",
+          "Make the hole deeper than the thread. The end of the tool goes up to about a millimetre below the last turn, and it does not cut there. This also holds for a hole that goes right through.",
+          "Enter your own thread mill's numbers in the Tool Library: how wide the tooth is, how wide the neck behind it is, and how far down it reaches. They decide whether the tool fits, and pre-flight says so when it does not.",
+          "A screw that is too tight: set Cut larger by to 0.05 mm and run the Thread toolpath again.",
+          "The 3D view cannot draw a thread. It shows the hole, and the drawing shows the tool's path.",
         ],
       },
       {

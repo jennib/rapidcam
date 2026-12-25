@@ -1009,7 +1009,7 @@ export class App {
     this.boardNote = el;
   }
 
-  /** Name the previewed board when the job has an inlay in it. */
+  /** What the preview is not showing: an inlay's other board, or a thread. */
   private updateBoardNote(): void {
     const el = this.boardNote;
     if (!el) return;
@@ -1020,13 +1020,14 @@ export class App {
       el.style.display = "";
       return;
     }
-    const inlay = this.doc.operations.find((op) => op.type === "inlay");
-    if (!inlay) {
-      el.style.display = "none";
-      return;
-    }
-    el.textContent = t("preview3d.inlayBoardA");
-    el.style.display = "";
+    const has = (type: CAMOperation["type"]) => this.doc.operations.some((op) => op.type === type);
+    const notes = [
+      ...(has("inlay") ? [t("preview3d.inlayBoardA")] : []),
+      // The height map keeps one height for each spot; see OP_EXPECTED_TO_CUT.
+      ...(has("thread") ? [t("preview3d.threadNote")] : []),
+    ];
+    el.textContent = notes.join(" ");
+    el.style.display = notes.length > 0 ? "" : "none";
   }
 
   private updateSilentNotice(hm: HeightMap, ops: CAMOperation[]): void {
@@ -1233,6 +1234,9 @@ export class App {
         vAngle: first?.vAngle,
         tipDiameter: first?.tipDiameter,
         tipAngle: first?.tipAngle,
+        tipFlat: first?.tipFlat,
+        neckDiameter: first?.neckDiameter,
+        reach: first?.reach,
       },
       base,
     );
@@ -1341,6 +1345,8 @@ export class App {
     if (this.simState !== "idle") return;
     const gen = ++this.previewGen;
     const { ops, doc } = this.scopedOps();
+    const threadsOnly = ops.length > 0 && ops.every((op) => op.type === "thread");
+    const toolpaths = threadsOnly ? "not-drawn" : ops.length > 0;
     // For a rotary job, wrap the preview onto the cylinder (diameter from the
     // per-job rotary settings, or the stock-derived default before one is set).
     const rotary = doc.isRotary
@@ -1360,13 +1366,13 @@ export class App {
     try {
       const hm = await rasterizeStockInWorker(doc, ops);
       if (gen !== this.previewGen || !this.preview3DVisible) return;
-      this.webglPreview.render(hm, rotary, ops.length > 0);
+      this.webglPreview.render(hm, rotary, toolpaths);
       this.updateSilentNotice(hm, ops);
       this.updateBoardNote();
     } catch {
       if (gen !== this.previewGen || !this.preview3DVisible) return;
       const hm = rasterizeStock(ops, doc);
-      this.webglPreview.render(hm, rotary, ops.length > 0);
+      this.webglPreview.render(hm, rotary, toolpaths);
       this.updateSilentNotice(hm, ops);
     } finally {
       busyOff();

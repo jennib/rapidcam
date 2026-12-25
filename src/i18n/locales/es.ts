@@ -834,6 +834,7 @@ export const es: TranslationDictionary = {
     "noPins": "No se colocaron espigas."
   },
   "toolTypes": {
+    "threadMill": "Fresa de roscar",
     "endMill": "Fresa cilíndrica",
     "ballNose": "Fresa esférica",
     "vBit": "Fresa en V",
@@ -1461,6 +1462,9 @@ export const es: TranslationDictionary = {
     "insertToolResume": "Inserta la herramienta #{tool} y pulsa Reanudar corte abajo."
   },
   "toolpath": {
+    "neckDiameter": "⌀ del cuello ({unit})",
+    "reach": "Alcance ({unit})",
+    "tipFlat": "Plano de la punta ({unit})",
     "faceTop": "Superior (cara A — según dibujo)",
     "faceBottom": "Inferior (cara B — espejada)",
     "inlayClearance": "Holgura {gap} en fresa de {angle}° = {space} de espacio de pegamento por cara",
@@ -1693,6 +1697,7 @@ export const es: TranslationDictionary = {
       "one": "Mostrar {n} más ▾",
       "other": "Mostrar {n} más ▾"
     },
+    "placedBeforeThread": "Colocado antes de «{thread}»: el orificio tiene que estar hecho antes de cortar su rosca.",
     "placedBeforeOutline": "Colocado antes de «{outline}»: la pieza sigue sujeta mientras se corta.",
     "showAdvancedTip": "Mostrar opciones avanzadas que la mayoría de trabajos no necesitan",
     "hideAdvancedTip": "Ocultar opciones avanzadas",
@@ -1831,6 +1836,10 @@ export const es: TranslationDictionary = {
     }
   },
   "opType": {
+    "thread": {
+      "label": "Rosca (interior, para un tornillo)",
+      "blurb": "Corta una rosca en la pared de un orificio con una fresa de roscar que gira y sube. Elige el círculo del orificio y haz antes el orificio con Taladrado o Perfil (interior)."
+    },
     "tuft-fill": {
       "label": "Relleno de tufting (área sólida)",
       "blurb": "Rellena cada forma cerrada con filas de hilo, después de tuftear su contorno. Los huecos —el centro de una O— quedan vacíos."
@@ -1899,6 +1908,17 @@ export const es: TranslationDictionary = {
     }
   },
   "camTerms": {
+    "threadSize": "La medida impresa en el tornillo. M6 x 1 mide 6 mm de ancho con 1 mm entre una vuelta y la siguiente; 1/4-20 mide un cuarto de pulgada con 20 vueltas por pulgada.",
+    "threadDiameter": "El ancho del tornillo por fuera de la rosca. Es mayor que el orificio que se hace para él.",
+    "threadPitch": "La distancia entre una vuelta de la rosca y la siguiente.",
+    "threadDepth": "Hasta dónde puede entrar el tornillo, medido desde la parte superior del material. La herramienta baja un poco más, así que haz el orificio más profundo que esto.",
+    "threadHand": "A derechas es la normal: aprieta en el sentido de las agujas del reloj. A izquierdas es para las pocas piezas que se aflojarían girando al otro lado.",
+    "threadLarger": "Si el tornillo entra demasiado justo, corta la rosca así de más ancha y vuelve a probar. Empieza con 0.05 mm.",
+    "threadPasses": "En cuántos pasos llega la herramienta a la rosca completa. Más pasos cuidan el pequeño diente: usa más en metal que en madera.",
+    "threadSpringPass": "Da una vuelta más a la medida final sin avanzar hacia fuera. Una herramienta fina se dobla al cortar, y esto quita lo que dejó.",
+    "neckDiameter": "El ancho de la herramienta justo detrás del diente. El cuello no debe tocar el orificio mientras el diente corta.",
+    "reach": "Hasta dónde puede bajar la punta de la herramienta antes de que el mango, más grueso, llegue a la parte superior del material.",
+    "tipFlat": "El ancho del plano en la misma punta del diente. Déjalo en 0 si el diente acaba en punta. Lo indica el fabricante de la herramienta.",
     "tuftStitchSpeed": "Lo rápido que avanza la pistola mientras tuftea. Más lento junta más las puntadas; ajústalo a la velocidad de puntada de tu pistola.",
     "tuftRowSpacing": "La distancia entre filas de hilo vecinas: el calibre. Filas más juntas dan un pelo más denso y gastan más hilo.",
     "tuftFillDirection": "Hacia dónde van las filas, en el diseño tal como está dibujado. Cada fila se cose como tu máquina permite: en una máquina cuyo Y solo sube, las filas verticales siempre van de abajo arriba. Con Girar en el sitio activado (Ajustes de máquina), las filas horizontales son las más rápidas: la pistola va y viene sin levantarse.",
@@ -3702,6 +3722,7 @@ export const es: TranslationDictionary = {
     "trayDivider": "El espesor del separador es demasiado ancho para {n} cavidades."
   },
   "preview3d": {
+    "threadNote": "La vista 3D no puede dibujar una rosca, así que el orificio se muestra sin ella.",
     "tuftingNote": "Una pistola de tufting añade hilo y no quita material, así que aquí no hay corte que mostrar. Los recorridos de puntada se dibujan sobre el dibujo.",
     "noMaterial": "Estas trayectorias no eliminan material — comprueba la profundidad de corte y la geometría asignada.",
     "addToolpathLaser": "Añade una trayectoria en la pestaña CAM para previsualizar el grabado o corte láser.",
@@ -3993,6 +4014,22 @@ export const es: TranslationDictionary = {
     "pointOnLine": "punto en línea",
     "nearest": "más cercano"
   },
+  "thread": {
+    "title": "Rosca",
+    "size": "Medida",
+    "ownSize": "Otra medida",
+    "holeNote": "Haz antes el orificio de {hole} de ancho.",
+    "holeOther": "El círculo elegido mide {hole}.",
+    "diameter": "⌀ del tornillo ({unit})",
+    "pitch": "Paso ({unit})",
+    "depth": "Profundidad de rosca ({unit})",
+    "hand": "Sentido",
+    "right": "A derechas (normal)",
+    "left": "A izquierdas",
+    "larger": "Cortar más ancha en ({unit})",
+    "passes": "Pasadas",
+    "springPass": "Pasada extra a medida final"
+  },
   "dragKnife": {
     "title": "Cuchilla de arrastre",
     "note": "El husillo permanece apagado. Coloca la cuchilla con la hoja apuntando a la derecha (+X).",
@@ -4058,6 +4095,24 @@ export const es: TranslationDictionary = {
     "yarnChangeTip": "Cómo pide el programa el siguiente hilo. Pausa se detiene con M0 antes de cada trayectoria salvo la primera, para que cambies el hilo y pulses «cycle start». Cambio de herramienta escribe T1 M6, T2 M6… con los hilos numerados en orden, incluido el primero, para un controlador que ejecuta su propia rutina de cambio de herramienta. Una trayectoria con «Parar antes para cambiar el hilo» desmarcado sigue con el hilo anterior."
   },
   "lintFindings": {
+    "thread-bad-size": "\"{name}\" no corta nada: falta una medida o no puede ser correcta. Revisa el diámetro, el paso y la profundidad de la rosca, y el diámetro, el cuello y el alcance de la fresa de roscar. El cuello debe ser más fino que el diente.",
+    "thread-cutter-too-wide": "\"{name}\" no corta nada: la fresa de roscar mide {tool} mm de ancho y no cabe en un orificio de {hole} mm. Usa una más estrecha. El orificio para esta rosca es de {right} mm.",
+    "thread-hole-too-wide": "\"{name}\" no corta nada: un orificio de {hole} mm es demasiado ancho para esta rosca y quedaría muy poco material para sujetar un tornillo. Haz el orificio de {right} mm.",
+    "thread-tip-too-wide": "\"{name}\" no corta nada: el diente de esta fresa de roscar es demasiado romo para un paso de {pitch} mm y el tornillo quedaría flojo. Usa una con la punta más afilada y revisa el plano de la punta indicado.",
+    "thread-neck-rubs": "\"{name}\" no corta nada: el cuello de {neck} mm de la fresa de roscar rozaría con el orificio de {hole} mm antes de que la rosca fuera lo bastante profunda. Usa una con el diente más largo o el cuello más fino.",
+    "thread-too-deep": "\"{name}\" no corta nada: la fresa de roscar tiene que bajar {need} mm y solo alcanza {reach} mm. Haz la rosca más corta o usa una con más alcance.",
+    "thread-no-hole": {
+      "one": "\"{name}\": ninguna trayectoria anterior hace el orificio. Una fresa de roscar no puede abrir su propio orificio y se rompería. Añade un Taladrado o un Perfil (interior) por encima en la lista. Si el orificio ya está en la pieza, no hay problema.",
+      "other": "\"{name}\": ninguna trayectoria anterior hace los orificios. Una fresa de roscar no puede abrir su propio orificio y se rompería. Añade un Taladrado o un Perfil (interior) por encima en la lista. Si los orificios ya están en la pieza, no hay problema."
+    },
+    "thread-hole-short": "\"{name}\": la fresa de roscar baja {need} mm, pero el orificio solo tiene {made} mm de profundidad a su ancho completo, así que la punta de la herramienta chocaría con el fondo. Haz el orificio más profundo, también si es pasante, o la rosca más corta.",
+    "thread-hole-small": "\"{name}\": un orificio de {hole} mm es más estrecho que el núcleo del tornillo, que no entrará. Haz el orificio de {right} mm.",
+    "thread-few-turns": "\"{name}\": solo {turns} vueltas de rosca sujetan el tornillo, y se arrancará con facilidad. Haz la rosca más profunda si el material lo permite.",
+    "thread-mill-other-toolpath": "\"{name}\" usa una fresa de roscar. Tiene un solo diente pequeño en un cuello fino y solo corta roscas. Elige otra herramienta para esta trayectoria.",
+    "thread-on-rotary": "\"{name}\" no corta nada: las roscas solo se pueden cortar en material plano, no en un cilindro.",
+    "thread-needs-thread-mill": "\"{name}\" no corta nada: una rosca necesita una fresa de roscar. Elige una como herramienta de esta trayectoria.",
+    "thread-starter-tool": "\"{name}\" todavía usa la fresa de roscar de ejemplo: {tool} mm de ancho, cuello de {neck} mm y alcance de {reach} mm. Escribe las medidas de la tuya. Si no son correctas, puede romperse.",
+    "thread-untried": "Cortar roscas es nuevo y todavía no se ha probado en una máquina real. Corta antes una en un trozo sobrante y prueba el tornillo antes de roscar una pieza.",
     "tuft-rapid-in-cloth": {
       "one": "{count} movimiento rápido con la aguja dentro de la tela (el primero en la línea {line}). La pistola arrastraría la tela a toda velocidad: la aguja tiene que salir antes.",
       "other": "{count} movimientos rápidos con la aguja dentro de la tela (el primero en la línea {line}). La pistola arrastraría la tela a toda velocidad: la aguja tiene que salir antes."

@@ -8,6 +8,7 @@ import {
 } from "../cam/toolLibrary";
 import { TOOL_TYPE_LABELS, type ToolDef, type ToolType } from "../cam/types";
 import { StorageKeys } from "../core/storageKeys";
+import { threadsOn } from "../core/threadSwitch";
 import {
   formatFeed,
   formatLength,
@@ -905,7 +906,9 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
     // Type
     const typeSel = document.createElement("select");
     typeSel.className = "unit";
+    const threads = threadsOn() || tools.some((x) => x.toolType === "thread-mill");
     for (const [v] of Object.entries(TOOL_TYPE_LABELS) as [ToolType, string][]) {
+      if (v === "thread-mill" && !threads) continue;
       const o = document.createElement("option");
       o.value = v;
       o.textContent = getToolTypeLabel(v);
@@ -1147,6 +1150,21 @@ export function openToolLibraryDialog(unit: Unit, opts: { pickFile?: boolean } =
           { live: true, min: 0, minExclusive: true, maxExclusive: 180 },
         ),
       );
+    }
+
+    if (tDef.toolType === "thread-mill") {
+      for (const key of ["neckDiameter", "reach", "tipFlat"] as const)
+        editorWrap.appendChild(
+          numField(
+            t(`toolpath.${key}`, { unit: tuVal }),
+            () => tDef[key],
+            (v) => {
+              tDef[key] = v;
+            },
+            // A tooth can come to a point; a neck and a reach have to be something.
+            { live: true, conv: "len", min: 0, minExclusive: key !== "tipFlat", testid: `tlib-${key}` },
+          ),
+        );
     }
 
     redrawDiagram();

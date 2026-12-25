@@ -364,7 +364,8 @@ export function validateFlip(doc: CADDocument): string[] {
         if (
           proto.toolType === "v-bit" ||
           proto.toolType === "ball-nose" ||
-          proto.toolType === "tapered-ball-nose"
+          proto.toolType === "tapered-ball-nose" ||
+          proto.toolType === "thread-mill"
         ) {
           out.push(
             `The registration pins would be bored with the last top-side tool — a ${proto.toolType}, which can't cut a clean straight hole. Make the last top op use a flat end mill, or bore the pins in a separate setup.`,

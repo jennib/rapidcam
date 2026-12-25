@@ -16,7 +16,8 @@ export type CAMOpType =
   | "face"
   | "tuft-line"
   | "tuft-fill"
-  | "drag-knife";
+  | "drag-knife"
+  | "thread";
 
 /**
  * Where a profile's cutter runs: outside the line, inside it, or centred on it.
@@ -30,7 +31,13 @@ export type ProfileSide = "outside" | "inside" | "on";
 /** Which side of the contour a chamfer's bevel sits on ("on" = centred on the edge). */
 export type ChamferSide = "on" | "outside" | "inside";
 
-export type ToolType = "end-mill" | "ball-nose" | "v-bit" | "drill" | "tapered-ball-nose";
+export type ToolType =
+  | "end-mill"
+  | "ball-nose"
+  | "v-bit"
+  | "drill"
+  | "tapered-ball-nose"
+  | "thread-mill";
 
 /** Coolant mode emitted around an operation: off (none), mist (M7), or flood (M8). M9 turns it off. */
 export type CoolantMode = "off" | "mist" | "flood";
@@ -54,6 +61,7 @@ export type CoolantMode = "off" | "mist" | "flood";
  * drill: `diameter` + `tipAngle` (conical point, e.g. 118°). tapered-ball-nose:
  * a cone (half of `vAngle`) with a SPHERICAL tip of `tipDiameter` — the
  * CompositeCutter shape opencamlib models, where the narrow end is a ball, not a flat.
+ * thread-mill: one 60° tooth, `diameter` across, on a thinner neck. See cam/thread.ts.
  */
 export interface ToolDef {
   id: string;
@@ -88,6 +96,12 @@ export interface ToolDef {
   vAngle?: number; // V-bit included angle (total, not half), degrees
   tipDiameter?: number; // V-bit flat tip / tapered ball-nose ball tip diameter, mm (0 = sharp); the narrow end, ≠ diameter
   tipAngle?: number; // Drill tip angle, degrees
+  /** Thread mill: width of the flat at the tooth's tip, mm (0 = comes to a point). */
+  tipFlat?: number;
+  /** Thread mill: the thinner neck behind the tooth, mm across. */
+  neckDiameter?: number;
+  /** Thread mill: how deep its end can go before the shank reaches the surface, mm. */
+  reach?: number;
   feedrate: number; // mm/min
   plungeRate: number; // mm/min
   spindleSpeed: number; // rpm
@@ -672,6 +686,27 @@ export interface CAMOperation {
    * deeper than `depth`. Default −0.1.
    */
   dragKnifeSwivelDepth?: number;
+  // --- thread (mill) ---------------------------------------------------------
+  //
+  // An inside screw thread cut with a thread mill, in a hole another toolpath
+  // makes first: the circles in `entityIds` are those holes, at their own size.
+  // Full thread runs from the surface down to `depth`. See cam/threadOp.ts.
+  /** Thread mill's tooth and neck, as on {@link ToolDef}. */
+  tipFlat?: number;
+  neckDiameter?: number;
+  reach?: number;
+  /** Thread only: the size the screw is called by (6 for M6), mm. */
+  threadDiameter?: number;
+  /** Thread only: distance from one turn to the next, mm. */
+  threadPitch?: number;
+  /** Thread only. Absent = "right", the ordinary kind; stored only as "left". */
+  threadHand?: "right" | "left";
+  /** Thread only: cut this much larger on the diameter, mm, for a screw that is too tight. */
+  threadLarger?: number;
+  /** Thread only: how many steps out to the full thread. */
+  threadPasses?: number;
+  /** Thread only: go round once more at full size. Absent = true; stored only as `false`. */
+  threadSpringPass?: boolean;
   /**
    * Raw formula expressions (e.g. `"-stock"`, `"toolDia * 0.5"`) driving numeric
    * CAM fields parametrically. Evaluated against active document variables and stock.
@@ -769,6 +804,11 @@ export const DEFAULTS = {
   dragKnifeOffset: 0.25,
   dragKnifeAngle: 10,
   dragKnifeSwivelDepth: -0.1,
+  tipFlat: 0,
+  threadDiameter: 6,
+  threadPitch: 1,
+  threadLarger: 0,
+  threadPasses: 3,
 } as const;
 
 /**
@@ -872,6 +912,9 @@ export function opSeedDefaults(unit: Unit): OpSeedDefaults {
  * cell wide at the knife's depth, so a knife toolpath that shows nothing has
  * found nothing to cut.
  *
+ * A thread is `false`: the preview keeps one height for each spot, and a groove
+ * under a ridge has two, so it cannot draw one and says so instead (app.ts).
+ *
  * Total over `CAMOpType` on purpose — a new op type is a decision here, not a
  * silent inheritance of whatever the last branch happened to be.
  */
@@ -889,6 +932,7 @@ export const OP_EXPECTED_TO_CUT: Readonly<Record<CAMOpType, boolean>> = {
   "tuft-line": false,
   "tuft-fill": false,
   "drag-knife": true,
+  thread: false,
 };
 
 export const OP_HONOURS_START_DEPTH: Readonly<Record<CAMOpType, boolean>> = {
@@ -907,6 +951,8 @@ export const OP_HONOURS_START_DEPTH: Readonly<Record<CAMOpType, boolean>> = {
   "tuft-fill": false,
   // One pass at the knife's depth: a blade does not step down.
   "drag-knife": false,
+  // A screw goes in from the top, so the thread starts there.
+  thread: false,
 };
 
 /**
@@ -931,6 +977,7 @@ export const TOOL_TYPE_LABELS: Record<ToolType, string> = {
   "v-bit": "V-Bit",
   drill: "Drill",
   "tapered-ball-nose": "Tapered Ball Nose",
+  "thread-mill": "Thread Mill",
 };
 
 /**
@@ -1063,7 +1110,11 @@ export function seversOutline(
 }
 
 export function cutterKey(op: CAMOperation): string {
-  return `${op.toolType}|${Math.round(op.diameter * 1000)}|${Math.round((op.vAngle ?? 0) * 100)}|${Math.round((op.tipDiameter ?? 0) * 1000)}`;
+  const um = (mm: number | undefined) => Math.round((mm ?? 0) * 1000);
+  // Two thread mills the same width across are different cutters when the tooth or the neck is.
+  const tooth =
+    op.toolType === "thread-mill" ? `|${um(op.tipFlat)}|${um(op.neckDiameter)}|${um(op.reach)}` : "";
+  return `${op.toolType}|${um(op.diameter)}|${Math.round((op.vAngle ?? 0) * 100)}|${um(op.tipDiameter)}${tooth}`;
 }
 
 export function resolveOpTool(op: CAMOperation, tools?: ToolDef[]): CAMOperation {
@@ -1077,6 +1128,9 @@ export function resolveOpTool(op: CAMOperation, tools?: ToolDef[]): CAMOperation
     vAngle: t.vAngle ?? op.vAngle,
     tipDiameter: t.tipDiameter ?? op.tipDiameter,
     tipAngle: t.tipAngle ?? op.tipAngle,
+    tipFlat: t.tipFlat ?? op.tipFlat,
+    neckDiameter: t.neckDiameter ?? op.neckDiameter,
+    reach: t.reach ?? op.reach,
     feedrate: t.feedrate,
     plungeRate: t.plungeRate,
     spindleSpeed: t.spindleSpeed,

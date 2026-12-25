@@ -820,6 +820,7 @@ export const en = {
     "noPins": "No pins placed."
   },
   "toolTypes": {
+    "threadMill": "Thread Mill",
     "endMill": "End Mill",
     "ballNose": "Ball Nose",
     "vBit": "V-Bit",
@@ -1447,6 +1448,9 @@ export const en = {
     "insertToolResume": "Insert Tool #{tool} then click Resume Cutting below."
   },
   "toolpath": {
+    "neckDiameter": "Neck ⌀ ({unit})",
+    "reach": "Reach ({unit})",
+    "tipFlat": "Tip Flat ({unit})",
     "faceTop": "Top (side A — as drawn)",
     "faceBottom": "Bottom (side B — mirrored)",
     "inlayClearance": "{gap} gap on a {angle}° bit = {space} of glue space per side",
@@ -1679,6 +1683,7 @@ export const en = {
       "one": "Show {n} more ▾",
       "other": "Show {n} more ▾"
     },
+    "placedBeforeThread": "Placed before \"{thread}\": the hole has to be there before its thread is cut.",
     "placedBeforeOutline": "Placed before \"{outline}\": the part stays held while this cuts.",
     "showAdvancedTip": "Show the settings most jobs leave alone",
     "hideAdvancedTip": "Hide the settings most jobs leave alone",
@@ -1817,6 +1822,10 @@ export const en = {
     }
   },
   "opType": {
+    "thread": {
+      "label": "Thread (inside, for a screw)",
+      "blurb": "Cuts a screw thread in the wall of a hole, with a thread mill going round and up. Pick the hole's circle, and make the hole first with Drill or Profile (inside)."
+    },
     "tuft-fill": {
       "label": "Tuft fill (solid area)",
       "blurb": "Fills each closed shape with rows of yarn, after tufting its outline. Holes — the middle of an O — stay empty."
@@ -1885,6 +1894,17 @@ export const en = {
     }
   },
   "camTerms": {
+    "threadSize": "The size printed on the screw. M6 x 1 is 6 mm across with 1 mm from one turn to the next; 1/4-20 is a quarter inch across with 20 turns to the inch.",
+    "threadDiameter": "How wide the screw is over its thread. This is wider than the hole you make for it.",
+    "threadPitch": "The distance from one turn of the thread to the next.",
+    "threadDepth": "How far down the screw can go, measured from the top of the material. The tool itself goes a little deeper, so make the hole deeper than this.",
+    "threadHand": "Right-hand is the ordinary kind: it tightens clockwise. Left-hand is for the few parts that must not work loose the other way.",
+    "threadLarger": "If the screw is too tight, cut the thread this much larger across, and try again. Start with 0.05 mm.",
+    "threadPasses": "How many steps the tool takes out to the full thread. More steps are easier on the small tooth: use more in metal than in wood.",
+    "threadSpringPass": "Go round once more at full size without cutting any further out. A thin tool bends away from the cut, and this takes off what it left.",
+    "neckDiameter": "How wide the tool is just behind its tooth. The neck has to stay clear of the hole while the tooth cuts.",
+    "reach": "How far down the end of the tool can go before the thicker shank meets the top of the material.",
+    "tipFlat": "The width of the flat at the very tip of the tooth. Leave it at 0 for a tooth that comes to a point. The tool's maker gives it.",
     "tuftStitchSpeed": "How fast the gun travels while it tufts. Slower packs the stitches closer together; match it to how fast your gun stitches.",
     "tuftRowSpacing": "The distance between neighbouring rows of yarn: the gauge. Closer rows make a denser pile and use more yarn.",
     "tuftFillDirection": "Which way the rows run, in the design as drawn. Each row is stitched the way your machine allows: on a machine whose Y only climbs, upright rows always go bottom to top. With Turn in place on (Machine Settings), horizontal rows are the quickest: the gun runs back and forth without lifting.",
@@ -3688,6 +3708,7 @@ export const en = {
     "trayDivider": "Divider thickness is too wide for {n} pockets."
   },
   "preview3d": {
+    "threadNote": "The 3D view cannot draw a thread, so its hole is shown without one.",
     "tuftingNote": "A tufting gun adds yarn and removes nothing, so there is no cut to show here. The stitch paths are drawn on the drawing.",
     "noMaterial": "These toolpaths remove no material — check their cut depth and the geometry they target.",
     "addToolpathLaser": "Add a toolpath in the CAM tab to see it lasered here.",
@@ -3979,6 +4000,22 @@ export const en = {
     "pointOnLine": "point on line",
     "nearest": "nearest"
   },
+  "thread": {
+    "title": "Thread",
+    "size": "Size",
+    "ownSize": "Another size",
+    "holeNote": "Make the hole {hole} wide first.",
+    "holeOther": "The circle you picked is {hole}.",
+    "diameter": "Screw ⌀ ({unit})",
+    "pitch": "Pitch ({unit})",
+    "depth": "Thread depth ({unit})",
+    "hand": "Direction",
+    "right": "Right-hand (ordinary)",
+    "left": "Left-hand",
+    "larger": "Cut larger by ({unit})",
+    "passes": "Passes",
+    "springPass": "Extra pass at full size"
+  },
   "dragKnife": {
     "title": "Drag knife",
     "note": "The spindle stays off. Load the knife with its blade pointing right (+X).",
@@ -4044,6 +4081,24 @@ export const en = {
     "yarnChangeTip": "How the program asks for the next yarn. Pause stops with M0 before every toolpath but the first, for you to change the yarn and press cycle start. Tool change writes T1 M6, T2 M6… with the yarns numbered in order, the first one included, for a controller that runs its own tool-change routine. A toolpath with Stop to change yarn first unticked keeps the yarn before it."
   },
   "lintFindings": {
+    "thread-bad-size": "\"{name}\" cuts nothing: a size is missing or cannot be right. Check the thread's diameter, pitch and depth, and the thread mill's diameter, neck and reach. The neck has to be thinner than the tooth.",
+    "thread-cutter-too-wide": "\"{name}\" cuts nothing: the thread mill is {tool} mm across and does not go down a {hole} mm hole. Use a narrower one. The hole for this thread is {right} mm.",
+    "thread-hole-too-wide": "\"{name}\" cuts nothing: a {hole} mm hole is too wide for this thread, so there would be too little left to hold a screw. Make the hole {right} mm.",
+    "thread-tip-too-wide": "\"{name}\" cuts nothing: this thread mill's tooth is too blunt for a pitch of {pitch} mm, and the screw would be loose. Use one with a sharper tip, and check the tip flat entered for it.",
+    "thread-neck-rubs": "\"{name}\" cuts nothing: the thread mill's {neck} mm neck would rub on the {hole} mm hole before the thread is deep enough. Use one with a longer tooth or a thinner neck.",
+    "thread-too-deep": "\"{name}\" cuts nothing: the thread mill has to go {need} mm down and reaches {reach} mm. Make the thread shorter, or use one that reaches further.",
+    "thread-no-hole": {
+      "one": "\"{name}\": no toolpath before this one makes the hole. A thread mill cannot cut its own hole and would break. Add a Drill or a Profile (inside) above it in the list. If the hole is already in the part, this is fine.",
+      "other": "\"{name}\": no toolpath before this one makes the holes. A thread mill cannot cut its own hole and would break. Add a Drill or a Profile (inside) above it in the list. If the hole is already in the part, this is fine."
+    },
+    "thread-hole-short": "\"{name}\": the thread mill goes {need} mm down, but the hole is only {made} mm deep at its full width, so the end of the tool would hit the bottom. Make the hole deeper, also when it goes right through, or the thread shorter.",
+    "thread-hole-small": "\"{name}\": a {hole} mm hole is smaller than the core of the screw, which will not go in. Make the hole {right} mm.",
+    "thread-few-turns": "\"{name}\": only {turns} turns of thread hold the screw, and it will pull out easily. Make the thread deeper if the material allows.",
+    "thread-mill-other-toolpath": "\"{name}\" uses a thread mill. It has one small tooth on a thin neck and only cuts threads. Choose another tool for this toolpath.",
+    "thread-on-rotary": "\"{name}\" cuts nothing: threads can only be cut in flat stock, not in a cylinder.",
+    "thread-needs-thread-mill": "\"{name}\" cuts nothing: a thread needs a thread mill. Choose one as this toolpath's tool.",
+    "thread-starter-tool": "\"{name}\" still uses the example thread mill: {tool} mm across, a {neck} mm neck, reaching {reach} mm. Put in the numbers of the one you have. If they are wrong, it can break.",
+    "thread-untried": "Cutting threads is new, and has not been tried on a real machine yet. Cut one in scrap first, and try the screw in it before you thread a part.",
     "tuft-rapid-in-cloth": {
       "one": "{count} rapid move with the needle in the cloth (first at line {line}). The gun would drag through the cloth at full speed — the needle has to come out first.",
       "other": "{count} rapid moves with the needle in the cloth (first at line {line}). The gun would drag through the cloth at full speed — the needle has to come out first."

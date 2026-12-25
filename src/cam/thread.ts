@@ -3,8 +3,8 @@
  *
  * The cutter is a small 60° tooth on a thinner neck. It goes down the middle of a
  * hole that is already there, out to the wall, and round and up at one pitch a
- * turn. Nothing in the app offers this yet: it stays unconnected until the toolpath,
- * the tool library and the checks that must stand in front of it exist.
+ * turn. `cam/threadOp.ts` makes a toolpath of it and `cam/threadLint.ts` stands in
+ * front of it; the app offers it only with the switch in `core/threadSwitch.ts` on.
  *
  * ## Why the path is not "thread diameter minus cutter diameter"
  *
@@ -143,6 +143,11 @@ function toothOffset(c: ThreadCutter): number {
   return c.tipFlat / 2 + ((c.diameter - c.neckDiameter) / 2) * TAN30;
 }
 
+/** Lowest point any part of the tool gets to, mm below the surface (negative). */
+export function threadLowest(cut: Pick<ThreadCut, "depth" | "pitch">, c: ThreadCutter): number {
+  return -(cut.depth + cut.pitch / 4 + toothOffset(c));
+}
+
 /**
  * How wide the groove really is, at `radius` from the hole's middle, when the
  * cutter's own middle goes round at `path` and climbs one `pitch` a turn, mm.
@@ -237,7 +242,7 @@ export function planThread(cut: ThreadCut, c: ThreadCutter): ThreadPlan | { prob
   // pass and every later run starts at the same height and the same side.
   const clear = grooveWidth(holeR, full, c, cut.pitch) / 2;
   const turns = Math.max(1, Math.ceil((cut.depth + clear) / cut.pitch));
-  const lowest = -(cut.depth + cut.pitch / 4 + toothOffset(c));
+  const lowest = threadLowest(cut, c);
   if (-lowest > c.reach) return { problem: "too-deep" };
 
   // The deeper a pointed tooth goes the wider it cuts, so equal steps would leave

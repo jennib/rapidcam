@@ -809,6 +809,7 @@ export const zh: TranslationDictionary = {
     "noPins": "未放置定位销。"
   },
   "toolTypes": {
+    "threadMill": "螺纹铣刀",
     "endMill": "平底铣刀",
     "ballNose": "球头铣刀",
     "vBit": "V 型雕刻刀",
@@ -1425,6 +1426,9 @@ export const zh: TranslationDictionary = {
     "insertToolResume": "请安装 #{tool} 号刀具，然后点击下方“继续加工”。"
   },
   "toolpath": {
+    "neckDiameter": "颈部直径 ⌀ ({unit})",
+    "reach": "可达深度 ({unit})",
+    "tipFlat": "齿尖平面宽度 ({unit})",
     "faceTop": "顶面（A 面 — 按绘制）",
     "faceBottom": "底面（B 面 — 镜像）",
     "inlayClearance": "{angle}° 刀具、{gap} 间隙 = 每侧 {space} 的胶水空间",
@@ -1653,6 +1657,7 @@ export const zh: TranslationDictionary = {
     "showMore": {
       "other": "展开其余 {n} 项高级参数 ▾"
     },
+    "placedBeforeThread": "已放在“{thread}”之前：必须先有孔，才能切它的螺纹。",
     "placedBeforeOutline": "已放在“{outline}”之前：加工时零件仍被固定。",
     "showAdvancedTip": "显示默认折叠的高级工艺设置",
     "hideAdvancedTip": "折叠收起高级工艺设置",
@@ -1791,6 +1796,10 @@ export const zh: TranslationDictionary = {
     }
   },
   "opType": {
+    "thread": {
+      "label": "螺纹 (内螺纹，用于螺丝)",
+      "blurb": "用螺纹铣刀一边绕圈一边上升，在孔壁上切出螺纹。选择孔的圆，并先用“钻孔”或“轮廓 (内侧)”把孔加工出来。"
+    },
     "tuft-fill": {
       "label": "簇绒填充（实心区域）",
       "blurb": "先簇绒每个封闭形状的轮廓，再用一行行纱线将其填满。孔洞 — 例如 O 的中间 — 保持留空。"
@@ -1859,6 +1868,17 @@ export const zh: TranslationDictionary = {
     }
   },
   "camTerms": {
+    "threadSize": "螺丝上标注的规格。M6 x 1 表示直径 6 mm，相邻两圈相距 1 mm；1/4-20 表示直径四分之一英寸，每英寸 20 圈。",
+    "threadDiameter": "螺丝连同螺纹的外径，比要先加工的孔大。",
+    "threadPitch": "螺纹相邻两圈之间的距离。",
+    "threadDepth": "螺丝能拧入多深，从材料顶面量起。刀具本身会再深一点，所以孔要比这个值更深。",
+    "threadHand": "右旋是普通螺纹：顺时针拧紧。左旋用于少数用右旋会松脱的零件。",
+    "threadLarger": "如果螺丝太紧，就把螺纹直径切大这么多，再试一次。从 0.05 mm 开始。",
+    "threadPasses": "刀具分几步切到完整螺纹。步数越多，对小刀齿越温和：金属要比木材多几步。",
+    "threadSpringPass": "在最终尺寸上再走一圈，不再向外进刀。细刀具切削时会弯开，这一圈会切掉它留下的部分。",
+    "neckDiameter": "刀齿后方颈部的宽度。刀齿切削时，颈部不能碰到孔壁。",
+    "reach": "较粗的刀柄碰到材料顶面之前，刀具末端能下到多深。",
+    "tipFlat": "刀齿最尖端平面的宽度。齿尖是尖的就保持 0。刀具厂商会给出这个值。",
     "tuftStitchSpeed": "簇绒时枪的移动速度。越慢针迹越密；请按你的簇绒枪的出针速度来设置。",
     "tuftRowSpacing": "相邻两行纱线之间的距离，即针距规格。行越密，绒头越密，用线也越多。",
     "tuftFillDirection": "按绘制时的图纸方向，各行的走向。每行都按机床允许的方式缝制：在 Y 只能向上运动的机床上，竖直行总是自下而上。开启“原地转动”（机床设置）时，水平行最快：枪来回缝制，无需抬起。",
@@ -3619,6 +3639,7 @@ export const zh: TranslationDictionary = {
     "trayDivider": "隔板厚度对 {n} 个格位来说太宽。"
   },
   "preview3d": {
+    "threadNote": "3D 视图无法画出螺纹，因此孔显示为没有螺纹。",
     "tuftingNote": "簇绒枪只添加纱线、不去除材料，因此这里没有切削可显示。针迹路径已绘制在图纸上。",
     "noMaterial": "这些刀路没有切除任何材料 — 请检查切削深度和所选几何。",
     "addToolpathLaser": "在 CAM 标签页中添加刀路，即可在此看到激光加工效果。",
@@ -3906,6 +3927,22 @@ export const zh: TranslationDictionary = {
     "pointOnLine": "线上点",
     "nearest": "最近点"
   },
+  "thread": {
+    "title": "螺纹",
+    "size": "规格",
+    "ownSize": "其他规格",
+    "holeNote": "请先把孔加工到 {hole} 宽。",
+    "holeOther": "所选的圆是 {hole}。",
+    "diameter": "螺丝直径 ⌀ ({unit})",
+    "pitch": "螺距 ({unit})",
+    "depth": "螺纹深度 ({unit})",
+    "hand": "旋向",
+    "right": "右旋 (普通)",
+    "left": "左旋",
+    "larger": "切大 ({unit})",
+    "passes": "走刀次数",
+    "springPass": "最终尺寸再走一圈"
+  },
   "dragKnife": {
     "title": "拖刀",
     "note": "主轴保持停转。装刀时让刀片指向右方（+X）。",
@@ -3971,6 +4008,24 @@ export const zh: TranslationDictionary = {
     "yarnChangeTip": "程序如何请求下一种纱线。暂停：在除第一条以外的每条刀路之前用 M0 停下，换好线后按循环启动。换刀：写出 T1 M6、T2 M6…，按顺序给纱线编号（包括第一种），适用于自带换刀程序的控制器。取消勾选“开始前暂停换线”的刀路沿用上一种纱线。"
   },
   "lintFindings": {
+    "thread-bad-size": "“{name}”不会切削任何东西：缺少某个尺寸，或尺寸不可能正确。请检查螺纹的直径、螺距和深度，以及螺纹铣刀的直径、颈部和可达深度。颈部必须比刀齿细。",
+    "thread-cutter-too-wide": "“{name}”不会切削任何东西：螺纹铣刀宽 {tool} mm，进不了 {hole} mm 的孔。请换更细的。这种螺纹的孔是 {right} mm。",
+    "thread-hole-too-wide": "“{name}”不会切削任何东西：{hole} mm 的孔对这种螺纹来说太大，剩下的材料不足以固定螺丝。请把孔改为 {right} mm。",
+    "thread-tip-too-wide": "“{name}”不会切削任何东西：这把螺纹铣刀的刀齿对 {pitch} mm 的螺距来说太钝，螺丝会松。请换齿尖更尖的，并检查填写的齿尖平面宽度。",
+    "thread-neck-rubs": "“{name}”不会切削任何东西：螺纹还没切到足够深，螺纹铣刀 {neck} mm 的颈部就会蹭到 {hole} mm 的孔。请换刀齿更长或颈部更细的。",
+    "thread-too-deep": "“{name}”不会切削任何东西：螺纹铣刀需要下到 {need} mm，但只能到达 {reach} mm。请把螺纹改短，或换可达深度更大的。",
+    "thread-no-hole": {
+      "one": "“{name}”：在它之前没有刀路加工这个孔。螺纹铣刀不能自己开孔，会折断。请在列表中它的上方添加“钻孔”或“轮廓 (内侧)”。如果零件上已经有孔，则没有问题。",
+      "other": "“{name}”：在它之前没有刀路加工这些孔。螺纹铣刀不能自己开孔，会折断。请在列表中它的上方添加“钻孔”或“轮廓 (内侧)”。如果零件上已经有孔，则没有问题。"
+    },
+    "thread-hole-short": "“{name}”：螺纹铣刀会下到 {need} mm，但孔在完整宽度下只有 {made} mm 深，刀具末端会撞到孔底。请把孔加深（通孔也一样），或把螺纹改短。",
+    "thread-hole-small": "“{name}”：{hole} mm 的孔比螺丝的芯部还细，螺丝拧不进去。请把孔改为 {right} mm。",
+    "thread-few-turns": "“{name}”：只有 {turns} 圈螺纹固定螺丝，很容易被拉出。如果材料允许，请把螺纹加深。",
+    "thread-mill-other-toolpath": "“{name}”使用了螺纹铣刀。它细细的颈部上只有一个小刀齿，只能切螺纹。请为此刀路选择其他刀具。",
+    "thread-on-rotary": "“{name}”不会切削任何东西：螺纹只能在平板材料上切削，不能在圆柱上切削。",
+    "thread-needs-thread-mill": "“{name}”不会切削任何东西：切螺纹需要螺纹铣刀。请为此刀路选择一把。",
+    "thread-starter-tool": "“{name}”仍在使用示例螺纹铣刀：宽 {tool} mm，颈部 {neck} mm，可达深度 {reach} mm。请填写您自己那把的尺寸。尺寸不对，刀具可能会折断。",
+    "thread-untried": "切削螺纹是新功能，还没有在真实机器上试过。请先在废料上切一个，把螺丝拧进去试试，再在零件上切螺纹。",
     "tuft-rapid-in-cloth": {
       "other": "{count} 次快速移动时针仍在底布中（首次出现在第 {line} 行）。簇绒枪会以全速拖过底布 — 必须先将针退出。"
     },

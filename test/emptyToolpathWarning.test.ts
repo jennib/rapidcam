@@ -184,7 +184,9 @@ test("only the ops that legitimately cut nothing are exempt from the silent noti
     .sort();
   // The two tufting types too: a tufting gun adds yarn and removes nothing, so
   // "left the stock untouched" is every tufting job's correct result.
-  const BY_DESIGN = ["face", "score", "tuft-fill", "tuft-line"];
+  // A thread cuts, but not in a preview that keeps one height for each spot; the
+  // preview says so in its own words (app.ts, updateBoardNote).
+  const BY_DESIGN = ["face", "score", "thread", "tuft-fill", "tuft-line"];
   expect(exempt).toEqual(BY_DESIGN);
 
   for (const [type, cuts] of Object.entries(OP_EXPECTED_TO_CUT)) {

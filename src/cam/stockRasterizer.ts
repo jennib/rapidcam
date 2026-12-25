@@ -519,6 +519,11 @@ function rasterizeOp(
   // seeded mill depth — a picture of a cut no program makes.
   if (op.type === "tuft-line" || op.type === "tuft-fill") return;
 
+  // A thread's groove runs in under its own ridge, and this map keeps one height for
+  // each spot. Drawing it as a wider hole would be a picture of a different part, so
+  // the hole stays as its own toolpath made it and the preview says so (app.ts).
+  if (op.type === "thread") return;
+
   // A drag knife slits sheet along the track its TIP cuts — the drawing plus
   // each cut's lead-in, from the same function the program is built from
   // (cam/dragKnife.ts offsets the holder so the tip lands there). The slit has

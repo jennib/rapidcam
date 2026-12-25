@@ -1153,6 +1153,7 @@ mirrored about the flip axis. It is ignored when `flip` is absent.
 | `tuft-line` | **tufting only** (`machineKind: "tufting"`): tufts one row of yarn along each line — see [Tufting operations](#tufting-operations) |
 | `tuft-fill` | **tufting only**: fills each closed shape with rows of yarn, after tufting its outline; holes stay empty. See [Tufting operations](#tufting-operations) |
 | `drag-knife` | **mill only**: cuts thin sheet (vinyl, card, leather, gasket) with a swivel drag knife in the collet, **spindle off**, at `depth` and `feedrate` — the holder offset and swivelled so the blade's trailing tip follows the lines. Uses `dragKnifeOffset`, `dragKnifeAngle`, `dragKnifeSwivelDepth`; see [Drag knife operations](#drag-knife-operations) |
+| `thread` | **mill only, experimental**: cuts an inside screw thread with a **thread-mill** in the hole at each circle in `entityIds`. The circle is the hole at its own size, and an earlier operation has to make that hole. Uses `threadDiameter`, `threadPitch`, `threadHand`, `threadLarger`, `threadPasses`, `threadSpringPass`; see [Thread operations](#thread-operations) |
 | `relief-rough` | **Roughs** a greyscale **image** relief in flat Z-levels with a coarse flat / bull-nose tool: resamples the image at the tool's `stepover` (× diameter), and clears the bulk down to `finishAllowance` mm above the final relief surface in `stepdown` planes, leaving that allowance for the ball-nose relief **finish** pass (an `engrave` op on the same image) to carve. Runs the raster boustrophedon, **ramping into each cut** and hopping over uncut areas at a low clearance above the stock. Set its `depth` / `stepdown` / `stepover` / `reliefGamma` / `rasterInvert` to match the finish op, and order it **before** the finish op (a tool change between them). `restToolDiameter` turns it into a **rest pass**: name the larger tool that already roughed, and it cuts only the cells that tool left more than one `stepdown` of stock on — the narrow valleys a big cutter cannot drop into, which are otherwise handed to the finish bit at full width. The editor warns if a roughing op's depth (less its allowance) would cut past the finish op's surface — a gouge |
 
 `regions` (pocket/vcarve/inlay) is an alternative to explicit `entityIds`. While you can just list your boundary lines/arcs directly in `entityIds` (they will be chained into closed boundaries automatically) and list `islandIds` for any holes, the legacy/flood-fill way clears one or more **enclosed
@@ -1546,6 +1547,38 @@ cut also starts with a lead-in: a closed shape starts at its sharpest corner and
 re-cuts its own last 6 offsets first; an open line starts with a slit 3 offsets
 long on along its first direction.
 
+### Thread operations
+
+> **Experimental.** No thread has been cut on a real machine yet. RapidCAM does not
+> offer this operation by default, warns before it is exported, and the fields may
+> still change.
+
+A `thread` operation (mill documents, flat stock) cuts an inside screw thread with a
+`thread-mill`: a single 60° tooth on a thinner neck. Each circle in `entityIds` is a
+hole at its own size; anything that is not a circle is ignored. The operation does not
+make the hole. An earlier one has to (`drill`, or `profile` with `side: "inside"`), to
+the tap-drill size: 5 mm for M6, 0.201 in for 1/4-20, or `threadDiameter - threadPitch`
+for a size not in a tap chart.
+
+| Field | Meaning |
+|-------|---------|
+| `threadDiameter` | the size the screw is called by (mm): 6 for M6, 6.35 for 1/4-20. Default 6 |
+| `threadPitch` | the distance from one turn to the next (mm): 1 for M6 x 1, 25.4/20 for 1/4-20. Default 1 |
+| `threadHand` | `"right"` (default, the ordinary kind) or `"left"` |
+| `threadLarger` | cut this much larger on the diameter (mm, −1 to 1), for a screw that is too tight. Default 0 |
+| `threadPasses` | steps out to the full thread (1–50). Default 3 |
+| `threadSpringPass` | go round once more at full size. Omitted = true; written only as `false` |
+
+`depth` (negative) is how deep the full thread goes. The end of the tool goes further,
+by a quarter of a pitch and half the height of its tooth, so the hole has to be deeper than
+`depth`, also when it goes right through. `stepdown` and `startDepth` are ignored.
+
+The tool goes to the bottom on the centre of the hole, moves out along an arc that
+already climbs, goes round and up to the surface, and comes back to the centre before it
+rises, once for each pass. `feedrate` is the speed of the tooth; the posted F is slower,
+because the middle of the tool goes round a smaller circle. A thread that cannot be cut
+with the tool given is left out with a note in the program, and pre-flight says why.
+
 ## Tools
 
 The top-level `tools` array holds reusable tool definitions. An operation
@@ -1585,8 +1618,8 @@ entered and displayed in millimetres or inches, so a `1/4"` end mill can sit nex
 to a `3mm` ball nose and each still shows in its own unit. All numeric fields
 above remain in mm regardless — `unit` is a display/entry hint only.
 
-`toolType` is one of `end-mill`, `ball-nose`, `v-bit`, `drill`, or
-`tapered-ball-nose`. A tapered ball-nose is a cone with a **spherical** tip —
+`toolType` is one of `end-mill`, `ball-nose`, `v-bit`, `drill`,
+`tapered-ball-nose`, or `thread-mill`. A tapered ball-nose is a cone with a **spherical** tip —
 opencamlib's `CompositeCutter`, the steep-wall finish bit that Easel has no shape
 for (you enter it there as "other bit" and type a single diameter). `diameter` is
 the major (widest) cutting diameter, `vAngle` the included taper angle, and
@@ -1594,6 +1627,12 @@ the major (widest) cutting diameter, `vAngle` the included taper angle, and
 `tipDiameter` is its flat. The tool's profile, and therefore the gouge correction,
 the 3-D preview, and the scallop-to-stepover calculator, all follow from those
 three numbers.
+
+A `thread-mill` (experimental, see [Thread operations](#thread-operations)) is a single
+60° tooth, `diameter` across, on a neck `neckDiameter` wide. `reach` is how deep its end
+can go before the shank meets the surface, and `tipFlat` the width of the flat at the
+tooth's tip (0 or absent = a point), all mm. A thread is refused without `neckDiameter`
+and `reach`, and no other operation should use this tool.
 
 ```json
 { "id": "tool-em-6", "name": "6mm End Mill", "number": 1, "toolType": "end-mill",

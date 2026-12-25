@@ -6,7 +6,9 @@ import { CAM_TERMS } from "../../../../cam/camTerms";
 import { needsFluteCount, publishedCutFor } from "../../../../cam/materials";
 import { addTool, loadLibrary } from "../../../../cam/toolLibrary";
 import { adoptTool, embedTool, firstToolOfType, libraryInJob, toolNumberInJob } from "../../../../cam/toolPick";
+import { STARTER_THREAD_MILL } from "../../../../cam/threadOp";
 import { DEFAULTS, TOOL_TYPE_LABELS, type ToolDef, type ToolType } from "../../../../cam/types";
+import { threadsOffered } from "../../../../core/threadSwitch";
 import { formatFeed, formatNativeLength, type Unit } from "../../../../core/units";
 import { t, tPlural } from "../../../../i18n";
 import type { CADDocument } from "../../../../model/document";
@@ -15,7 +17,7 @@ import { materialLabel } from "../../../materialLabels";
 import { getToolTypeLabel } from "../../../modelLabels";
 import { toast } from "../../../toast";
 import { dField, dSection, paramRow } from "../dialogDom";
-import type { OpDialogEvents, ToolState } from "../opDialogState";
+import { type OpDialogEvents, threadMillFields, type ToolState } from "../opDialogState";
 
 export function buildToolSection(
   doc: CADDocument,
@@ -273,6 +275,13 @@ export function buildToolSection(
       vAngle: state.vAngle,
       tipAngle: state.tipAngle,
       tipDiameter: state.toolType === "tapered-ball-nose" ? state.tipDiameter : undefined,
+      ...(state.toolType === "thread-mill"
+        ? {
+            tipFlat: state.tipFlat,
+            neckDiameter: state.neckDiameter || undefined,
+            reach: state.reach || undefined,
+          }
+        : {}),
       feedrate: state.feedrate,
       plungeRate: state.plungeRate,
       spindleSpeed: state.spindleSpeed,
@@ -303,7 +312,9 @@ export function buildToolSection(
   const toolTypeSelect = document.createElement("select");
   toolTypeSelect.className = "unit";
   toolTypeSelect.dataset.testid = toolTypeTestId;
+  const threads = threadsOffered(doc) || state.toolType === "thread-mill";
   for (const [v] of Object.entries(TOOL_TYPE_LABELS) as [ToolType, string][]) {
+    if (v === "thread-mill" && !threads) continue;
     const o = document.createElement("option");
     o.value = v;
     o.textContent = getToolTypeLabel(v);
@@ -399,6 +410,36 @@ export function buildToolSection(
     { onFork: fork, onChange: () => events.emitCutGeometryChanged(), unit: () => toolUnit() },
   );
   withUnitLabel(tipRow, "toolpath.tipDiameter");
+  const threadMillRow = (key: "tipFlat" | "neckDiameter" | "reach", help: string) => {
+    const r = paramRow(
+      doc,
+      state,
+      key,
+      t(`toolpath.${key}`, { unit: toolUnit() }),
+      () => state[key],
+      (v) => {
+        state[key] = v;
+        events.emitCutGeometryChanged();
+      },
+      "len",
+      { onFork: fork, onChange: () => events.emitCutGeometryChanged(), help, unit: () => toolUnit() },
+    );
+    withUnitLabel(r, `toolpath.${key}`);
+    return { ...r, key };
+  };
+  const threadMillRows = [
+    threadMillRow("neckDiameter", CAM_TERMS.neckDiameter),
+    threadMillRow("reach", CAM_TERMS.reach),
+    threadMillRow("tipFlat", CAM_TERMS.tipFlat),
+  ];
+  /** Not `setValue`: that puts 0, "not given", through the row's smallest-allowed. */
+  const showThreadMill = (from: Pick<ToolState, "tipFlat" | "neckDiameter" | "reach">): void => {
+    for (const r of threadMillRows) {
+      state[r.key] = from[r.key];
+      delete state.paramExprs[r.key];
+      r.syncView();
+    }
+  };
   const spindleRow = paramRow(
     doc,
     state,
@@ -456,6 +497,7 @@ export function buildToolSection(
   toolContent.appendChild(vAngleRow.el);
   toolContent.appendChild(tipAngleRow.el);
   toolContent.appendChild(tipRow.el);
+  for (const r of threadMillRows) toolContent.appendChild(r.el);
   toolContent.appendChild(spindleRow.el);
   toolContent.appendChild(feedRow.el);
   toolContent.appendChild(plungeRow.el);
@@ -467,6 +509,7 @@ export function buildToolSection(
     vAngleRow.el.style.display = tt === "v-bit" || tt === "tapered-ball-nose" ? "" : "none";
     tipRow.el.style.display = tt === "tapered-ball-nose" ? "" : "none";
     tipAngleRow.el.style.display = tt === "drill" ? "" : "none";
+    for (const r of threadMillRows) r.el.style.display = tt === "thread-mill" ? "" : "none";
   };
 
   /**
@@ -507,6 +550,7 @@ export function buildToolSection(
             diameter: t.diameter,
             vAngle: state.vAngle,
             tipDiameter: state.tipDiameter,
+            ...threadMillFields(t),
           },
           t.number,
           doc.operations,
@@ -522,6 +566,7 @@ export function buildToolSection(
     vAngleRow.setValue(state.vAngle);
     tipAngleRow.setValue(state.tipAngle);
     tipRow.setValue(state.tipDiameter);
+    showThreadMill(threadMillFields(t));
     spindleRow.setValue(t.spindleSpeed);
     feedRow.setValue(t.feedrate);
     plungeRow.setValue(t.plungeRate);
@@ -555,6 +600,9 @@ export function buildToolSection(
     | "vAngle"
     | "tipDiameter"
     | "tipAngle"
+    | "tipFlat"
+    | "neckDiameter"
+    | "reach"
     | "feedrate"
     | "plungeRate"
     | "spindleSpeed"
@@ -569,6 +617,9 @@ export function buildToolSection(
     vAngle: state.vAngle,
     tipDiameter: state.tipDiameter,
     tipAngle: state.tipAngle,
+    tipFlat: state.tipFlat,
+    neckDiameter: state.neckDiameter,
+    reach: state.reach,
     feedrate: state.feedrate,
     plungeRate: state.plungeRate,
     spindleSpeed: state.spindleSpeed,
@@ -582,6 +633,7 @@ export function buildToolSection(
     vAngleRow.setValue(snap.vAngle);
     tipAngleRow.setValue(snap.tipAngle);
     tipRow.setValue(snap.tipDiameter);
+    showThreadMill(snap);
     spindleRow.setValue(snap.spindleSpeed);
     feedRow.setValue(snap.feedrate);
     plungeRow.setValue(snap.plungeRate);
@@ -662,12 +714,21 @@ export function buildToolSection(
     // The user's own tool of that type, when the library has one: a V-bit
     // invented from the end mill's numbers kept the end mill's T-number, two
     // cutters on one number, which pre-flight then had to catch.
-    const lib = firstToolOfType(libraryInJob(loadLibrary(), doc.tools, doc.material), t, doc.displayUnit);
+    // A thread mill always comes from somewhere: what the end mill leaves has no neck.
+    const lib =
+      firstToolOfType(libraryInJob(loadLibrary(), doc.tools, doc.material), t, doc.displayUnit) ??
+      (t === "thread-mill" ? STARTER_THREAD_MILL : undefined);
     if (lib) {
       if (!displaced) displaced = snapshotTool();
       forcedToolId = lib.id;
       applyToolDef(lib, false);
       return;
+    }
+    // Start from the person's own tool, not from what another gate put in its place.
+    if (displaced) {
+      restoreTool(displaced);
+      displaced = null;
+      if (toolTypeSelect.value === t) return;
     }
     setToolTypeProgrammatically(t);
   });

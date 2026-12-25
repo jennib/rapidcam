@@ -59,6 +59,8 @@ import { collectClosedLoops, nearlyClosedOutlines, pointInPolygon } from "./loop
 import { intersectPolygonSets, offsetPolygons, signedArea, subtractPolygonSets } from "./offset";
 import type { Vec2 } from "../core/vec2";
 import { type OpFloor, opStockFloors } from "./stockRasterizer";
+import { checkThreads } from "./threadLint";
+import { holeDepth } from "./threadOp";
 import { lintTuftProgram } from "./tufting/tuftLint";
 import { checkPostedProgram } from "./postCheck";
 import { sanitizeTuftMachine, type TuftMachine } from "./tufting/tuftMachine";
@@ -430,7 +432,13 @@ function checkFastPlunge(moves: Move[], ctx: LintContext): LintFinding | null {
   }
   let first: Move | null = null,
     count = 0;
+  // A thread mill goes down the middle of a hole that is already there and cuts nothing
+  // on the way. A missing or short hole is cam/threadLint.ts's to report.
+  const ops = ctx.doc?.operations ?? [];
+  const threads = new Set(ops.filter((o) => o.type === "thread").map((o) => o.name));
+  for (const o of ops) if (o.type !== "thread") threads.delete(o.name);
   for (const m of moves) {
+    if (m.op && threads.has(m.op)) continue;
     // Under G93 (inverse-time — a rotary combined-move job, cam/klein.ts) F is
     // 1/minutes-for-this-move, not mm/min: a short pure-Z plunge naturally gets a
     // LARGER F than a long lateral move at the same true feed, which read as
@@ -2018,8 +2026,11 @@ export function insertIndexForNewOp(doc: CADDocument, op: CAMOperation): number 
   const liveIds = new Set(machinable.map((e) => e.id));
   const byId = new Map(machinable.map((e) => [e.id, e]));
   const stock = { thickness: doc.stockThickness, isLaser: isLaser(doc.machineKind) };
+  const makes = new Set(holeDepth(op) === null ? [] : opTargetEntityIds(op));
   for (let i = 0; i < doc.operations.length; i++) {
     const freeing = doc.operations[i];
+    // The hole before the thread in it, whichever of the two was added first.
+    if (freeing.type === "thread" && freeing.entityIds.some((id) => makes.has(id))) return i;
     if (!seversOutline(freeing, stock)) continue;
     if (!freeing.entityIds.some((id) => liveIds.has(id))) continue; // emits nothing
     for (const set of nominalSets(doc, freeing)) {
@@ -2716,7 +2727,8 @@ function checkDrillSizeMismatch(doc: CADDocument): LintFinding[] {
       if (!(e instanceof CircleEntity) || e.isConstruction) continue;
       const dia = Math.round(e.radius * 2 * 100) / 100;
       if (Math.abs(dia - tool) <= TOL) continue;
-      if (doc.operations.some((o) => o !== op && o.entityIds.includes(id))) continue;
+      // A thread is cut in the hole this drill leaves, and does not bring it to size.
+      if (doc.operations.some((o) => o !== op && o.type !== "thread" && o.entityIds.includes(id))) continue;
       off.push(dia);
       ids.push(id);
       if (dia > tool) bigger.push(id);
@@ -2884,6 +2896,7 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
   findings.push(...checkDeeperThanPublished(doc));
   findings.push(...checkPocketNestedOutlines(doc));
   findings.push(...checkDrillSizeMismatch(doc));
+  findings.push(...checkThreads(doc));
   findings.push(...checkRotaryWrapOverlap(doc));
   findings.push(checkReliefPassMismatch(doc));
   findings.push(...checkInlayFit(doc));

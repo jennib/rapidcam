@@ -826,6 +826,7 @@ export const fr: TranslationDictionary = {
     "noPins": "Aucune goupille placée."
   },
   "toolTypes": {
+    "threadMill": "Fraise à fileter",
     "endMill": "Fraise droite",
     "ballNose": "Fraise hémisphérique",
     "vBit": "Fraise en V",
@@ -1453,6 +1454,9 @@ export const fr: TranslationDictionary = {
     "insertToolResume": "Insérez l'outil n°{tool} puis cliquez sur Reprendre l'usinage ci-dessous."
   },
   "toolpath": {
+    "neckDiameter": "⌀ du col ({unit})",
+    "reach": "Portée ({unit})",
+    "tipFlat": "Méplat de pointe ({unit})",
     "faceTop": "Dessus (face A — tel que dessiné)",
     "faceBottom": "Dessous (face B — en miroir)",
     "inlayClearance": "Jeu de {gap} avec une fraise à {angle}° = {space} d'espace pour la colle par côté",
@@ -1685,6 +1689,7 @@ export const fr: TranslationDictionary = {
       "one": "Afficher {n} paramètre de plus ▾",
       "other": "Afficher {n} paramètres de plus ▾"
     },
+    "placedBeforeThread": "Placé avant « {thread} » : le trou doit exister avant que son filet soit usiné.",
     "placedBeforeOutline": "Placé avant « {outline} » : la pièce reste tenue pendant cette coupe.",
     "showAdvancedTip": "Afficher les paramètres secondaires",
     "hideAdvancedTip": "Masquer les paramètres secondaires",
@@ -1823,6 +1828,10 @@ export const fr: TranslationDictionary = {
     }
   },
   "opType": {
+    "thread": {
+      "label": "Filetage (intérieur, pour une vis)",
+      "blurb": "Usine un filet dans la paroi d'un trou avec une fraise à fileter qui tourne en remontant. Choisissez le cercle du trou, et faites d'abord le trou avec Perçage ou Contour (intérieur)."
+    },
     "tuft-fill": {
       "label": "Remplissage tufting (surface pleine)",
       "blurb": "Remplit chaque forme fermée de rangs de fil, après avoir tufté son contour. Les trous — le milieu d'un O — restent vides."
@@ -1891,6 +1900,17 @@ export const fr: TranslationDictionary = {
     }
   },
   "camTerms": {
+    "threadSize": "La taille indiquée sur la vis. M6 x 1 fait 6 mm de large avec 1 mm d'un tour au suivant ; 1/4-20 fait un quart de pouce avec 20 tours par pouce.",
+    "threadDiameter": "La largeur de la vis à l'extérieur du filet. Elle est plus grande que le trou à faire.",
+    "threadPitch": "La distance d'un tour de filet au suivant.",
+    "threadDepth": "Jusqu'où la vis peut descendre, mesuré depuis le dessus de la matière. L'outil descend un peu plus bas : faites donc le trou plus profond que cela.",
+    "threadHand": "Le pas à droite est le pas ordinaire : on serre dans le sens des aiguilles d'une montre. Le pas à gauche sert aux rares pièces qui se desserreraient autrement.",
+    "threadLarger": "Si la vis est trop serrée, élargissez le filet d'autant et réessayez. Commencez par 0,05 mm.",
+    "threadPasses": "En combien d'étapes l'outil atteint le filet complet. Plus d'étapes ménagent la petite dent : mettez-en plus dans le métal que dans le bois.",
+    "threadSpringPass": "Refait un tour à la taille finale sans aller plus loin. Un outil fin fléchit pendant la coupe, et ce tour enlève ce qu'il a laissé.",
+    "neckDiameter": "La largeur de l'outil juste derrière sa dent. Le col ne doit pas toucher le trou pendant que la dent coupe.",
+    "reach": "Jusqu'où le bout de l'outil peut descendre avant que la queue, plus épaisse, n'arrive au-dessus de la matière.",
+    "tipFlat": "La largeur du méplat au bout de la dent. Laissez 0 pour une dent pointue. Le fabricant de l'outil la donne.",
     "tuftStitchSpeed": "La vitesse à laquelle le pistolet avance en tuftant. Plus lent resserre les points ; réglez-la sur la cadence de votre pistolet.",
     "tuftRowSpacing": "La distance entre deux rangs de fil voisins : la jauge. Des rangs plus serrés donnent un velours plus dense et consomment plus de fil.",
     "tuftFillDirection": "Le sens des rangs, dans le dessin tel qu'il est tracé. Chaque rang est piqué comme la machine le permet : sur une machine dont le Y ne fait que monter, les rangs verticaux vont toujours de bas en haut. Avec Tourner sur place activé (Réglages machine), les rangs horizontaux sont les plus rapides : le pistolet fait des allers-retours sans se relever.",
@@ -3694,6 +3714,7 @@ export const fr: TranslationDictionary = {
     "trayDivider": "La séparation est trop épaisse pour {n} poches."
   },
   "preview3d": {
+    "threadNote": "La vue 3D ne peut pas dessiner un filet : le trou est montré sans filet.",
     "tuftingNote": "Un pistolet de tufting ajoute du fil et n'enlève rien : il n'y a pas de coupe à montrer ici. Les trajets de piqûre sont tracés sur le dessin.",
     "noMaterial": "Ces trajectoires n'enlèvent aucune matière — vérifiez leur profondeur de coupe et la géométrie visée.",
     "addToolpathLaser": "Ajoutez une trajectoire dans l'onglet FAO pour la voir gravée ici au laser.",
@@ -3985,6 +4006,22 @@ export const fr: TranslationDictionary = {
     "pointOnLine": "point sur la ligne",
     "nearest": "point le plus proche"
   },
+  "thread": {
+    "title": "Filetage",
+    "size": "Taille",
+    "ownSize": "Autre taille",
+    "holeNote": "Faites d'abord le trou à {hole} de large.",
+    "holeOther": "Le cercle choisi fait {hole}.",
+    "diameter": "⌀ de la vis ({unit})",
+    "pitch": "Pas ({unit})",
+    "depth": "Profondeur du filet ({unit})",
+    "hand": "Sens",
+    "right": "À droite (ordinaire)",
+    "left": "À gauche",
+    "larger": "Élargir de ({unit})",
+    "passes": "Passes",
+    "springPass": "Passe de plus à la taille finale"
+  },
   "dragKnife": {
     "title": "Couteau traînant",
     "note": "La broche reste à l'arrêt. Montez le couteau avec la lame pointée vers la droite (+X).",
@@ -4050,6 +4087,24 @@ export const fr: TranslationDictionary = {
     "yarnChangeTip": "Comment le programme demande le fil suivant. Pause s'arrête avec M0 avant chaque trajectoire sauf la première, pour que vous changiez le fil et relanciez le cycle. Changement d'outil écrit T1 M6, T2 M6… en numérotant les fils dans l'ordre, le premier compris, pour un contrôleur qui exécute sa propre routine de changement d'outil. Une trajectoire dont « S'arrêter avant pour changer de fil » est décoché garde le fil précédent."
   },
   "lintFindings": {
+    "thread-bad-size": "« {name} » n'usine rien : une dimension manque ou ne peut pas être juste. Vérifiez le diamètre, le pas et la profondeur du filet, ainsi que le diamètre, le col et la portée de la fraise à fileter. Le col doit être plus fin que la dent.",
+    "thread-cutter-too-wide": "« {name} » n'usine rien : la fraise à fileter fait {tool} mm de large et ne passe pas dans un trou de {hole} mm. Prenez-en une plus étroite. Le trou pour ce filet fait {right} mm.",
+    "thread-hole-too-wide": "« {name} » n'usine rien : un trou de {hole} mm est trop large pour ce filet, il resterait trop peu de matière pour tenir une vis. Faites le trou à {right} mm.",
+    "thread-tip-too-wide": "« {name} » n'usine rien : la dent de cette fraise à fileter est trop émoussée pour un pas de {pitch} mm, et la vis aurait du jeu. Prenez-en une à la pointe plus vive, et vérifiez le méplat de pointe indiqué.",
+    "thread-neck-rubs": "« {name} » n'usine rien : le col de {neck} mm de la fraise à fileter frotterait dans le trou de {hole} mm avant que le filet soit assez profond. Prenez-en une à la dent plus longue ou au col plus fin.",
+    "thread-too-deep": "« {name} » n'usine rien : la fraise à fileter doit descendre de {need} mm et n'atteint que {reach} mm. Raccourcissez le filet, ou prenez-en une de plus grande portée.",
+    "thread-no-hole": {
+      "one": "« {name} » : aucune trajectoire avant celle-ci ne fait le trou. Une fraise à fileter ne peut pas percer son propre trou et casserait. Ajoutez un Perçage ou un Contour (intérieur) au-dessus dans la liste. Si le trou est déjà dans la pièce, tout va bien.",
+      "other": "« {name} » : aucune trajectoire avant celle-ci ne fait les trous. Une fraise à fileter ne peut pas percer son propre trou et casserait. Ajoutez un Perçage ou un Contour (intérieur) au-dessus dans la liste. Si les trous sont déjà dans la pièce, tout va bien."
+    },
+    "thread-hole-short": "« {name} » : la fraise à fileter descend de {need} mm, mais le trou n'a que {made} mm de profondeur à sa pleine largeur : le bout de l'outil heurterait le fond. Faites le trou plus profond, même s'il est débouchant, ou le filet plus court.",
+    "thread-hole-small": "« {name} » : un trou de {hole} mm est plus étroit que le noyau de la vis, qui n'entrera pas. Faites le trou à {right} mm.",
+    "thread-few-turns": "« {name} » : seuls {turns} tours de filet tiennent la vis, qui s'arrachera facilement. Faites le filet plus profond si la matière le permet.",
+    "thread-mill-other-toolpath": "« {name} » utilise une fraise à fileter. Elle a une seule petite dent sur un col fin et ne fait que des filets. Choisissez un autre outil pour cette trajectoire.",
+    "thread-on-rotary": "« {name} » n'usine rien : on ne peut fileter que dans un brut plat, pas dans un cylindre.",
+    "thread-needs-thread-mill": "« {name} » n'usine rien : un filetage demande une fraise à fileter. Choisissez-en une comme outil de cette trajectoire.",
+    "thread-starter-tool": "« {name} » utilise encore la fraise à fileter d'exemple : {tool} mm de large, un col de {neck} mm et {reach} mm de portée. Entrez les dimensions de la vôtre. Si elles sont fausses, elle peut casser.",
+    "thread-untried": "L'usinage de filets est nouveau et n'a pas encore été essayé sur une vraie machine. Faites-en d'abord un dans une chute, et essayez la vis avant de fileter une pièce.",
     "tuft-rapid-in-cloth": {
       "one": "{count} déplacement rapide avec l'aiguille dans la toile (le premier à la ligne {line}). Le pistolet traînerait dans la toile à pleine vitesse : l'aiguille doit d'abord sortir.",
       "other": "{count} déplacements rapides avec l'aiguille dans la toile (le premier à la ligne {line}). Le pistolet traînerait dans la toile à pleine vitesse : l'aiguille doit d'abord sortir."

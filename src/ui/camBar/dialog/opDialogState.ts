@@ -8,6 +8,7 @@ import { DRAG_KNIFE_SEED_DEPTH } from "../../../cam/dragKnife";
 import { findReliefPair } from "../../../cam/reliefOps";
 import { FINISH_STEPOVER_FRACTION } from "../../../cam/scallop";
 import { tabWidthFor } from "../../../cam/tabs";
+import { THREAD_SIZES, type ThreadSize } from "../../../cam/thread";
 import type {
   CAMOperation,
   ChamferSide,
@@ -28,7 +29,7 @@ import { heightfieldMeta } from "../../../core/imageManager";
 import type { Vec2 } from "../../../core/vec2";
 import type { Unit } from "../../../core/units";
 import type { CADDocument } from "../../../model/document";
-import { type Entity, RasterImageEntity } from "../../../model/entities";
+import { CircleEntity, type Entity, RasterImageEntity } from "../../../model/entities";
 import { type SelectionStart, selectionStart } from "./selectionStart";
 import {
   autoName,
@@ -52,6 +53,10 @@ export interface ToolState {
   vAngle: number;
   tipDiameter: number;
   tipAngle: number;
+  /** Thread mill only; 0 = not given, and pre-flight asks for it. */
+  tipFlat: number;
+  neckDiameter: number;
+  reach: number;
   feedrate: number;
   plungeRate: number;
   spindleSpeed: number;
@@ -89,6 +94,10 @@ export interface OpState {
   vAngle: number;
   tipDiameter: number;
   tipAngle: number;
+  /** Thread mill only; 0 = not given, and pre-flight asks for it. */
+  tipFlat: number;
+  neckDiameter: number;
+  reach: number;
   feedrate: number;
   plungeRate: number;
   spindleSpeed: number;
@@ -209,6 +218,15 @@ export interface OpState {
    * either way must not carry one over as the other.
    */
   dragKnifeDepth: number;
+  // thread
+  threadDiameter: number;
+  threadPitch: number;
+  threadHand: "right" | "left";
+  threadLarger: number;
+  threadPasses: number;
+  threadSpringPass: boolean;
+  /** How deep the thread goes, mm (negative). Its own field for the knife's reason. */
+  threadDepth: number;
   paramExprs: Record<string, string>;
 }
 
@@ -299,6 +317,10 @@ export interface StartingTool {
   vAngle: number;
   tipDiameter: number;
   tipAngle: number;
+  /** Thread mill only; 0 = not given, and pre-flight asks for it. */
+  tipFlat: number;
+  neckDiameter: number;
+  reach: number;
   feedrate: number;
   plungeRate: number;
   spindleSpeed: number;
@@ -320,7 +342,14 @@ function fromLibrary(
   const tool = adoptTool(doc.tools, picked, doc.material);
   const vAngle = tool.vAngle ?? DEFAULTS.vAngle;
   const tipDiameter = tool.tipDiameter ?? DEFAULTS.tipDiameter;
-  const shape = { toolId: tool.id, toolType: tool.toolType, diameter: tool.diameter, vAngle, tipDiameter };
+  const shape = {
+    toolId: tool.id,
+    toolType: tool.toolType,
+    diameter: tool.diameter,
+    vAngle,
+    tipDiameter,
+    ...threadMillFields(tool),
+  };
   let toolNumber = toolNumberInJob(shape, tool.number, doc.operations, doc.tools, library);
   if (toolNumber === avoid) {
     const others = doc.operations.map((o) => o.toolNumber).concat(avoid);
@@ -336,12 +365,36 @@ function fromLibrary(
     vAngle,
     tipDiameter,
     tipAngle: tool.tipAngle ?? DEFAULTS.tipAngle,
+    ...threadMillFields(tool),
     feedrate: tool.feedrate,
     plungeRate: tool.plungeRate,
     spindleSpeed: tool.spindleSpeed,
     safeZ: tool.safeZ,
     stepdown: positive(tool.stepdown),
   };
+}
+
+/** The tooth and neck of a thread mill; 0 for what nobody gave, which is every other cutter. */
+export function threadMillFields(
+  t: Pick<ToolDef, "tipFlat" | "neckDiameter" | "reach"> | null | undefined,
+): Pick<ToolState, "tipFlat" | "neckDiameter" | "reach"> {
+  return { tipFlat: t?.tipFlat ?? 0, neckDiameter: t?.neckDiameter ?? 0, reach: t?.reach ?? 0 };
+}
+
+/** Full thread this deep to start with, mm: enough for the common sizes, short enough for the cutters. */
+const THREAD_SEED_DEPTH = -8;
+
+/**
+ * The thread a new toolpath starts on: the one whose hole is the circle picked, as the
+ * hole is usually drawn first. No such circle: M6, or 1/4-20 in an inch project.
+ */
+function startingThread(doc: CADDocument, picked: Entity[]): ThreadSize {
+  const hole = picked.find((e): e is CircleEntity => e instanceof CircleEntity);
+  const off = (s: ThreadSize) => (hole ? Math.abs(s.hole - hole.radius * 2) : Number.POSITIVE_INFINITY);
+  const near = [...THREAD_SIZES].sort((a, b) => off(a) - off(b))[0];
+  if (off(near) < 0.1) return near;
+  const usual = doc.displayUnit === "in" ? "1/4-20" : "M6";
+  return THREAD_SIZES.find((s) => s.id === usual) ?? near;
 }
 
 /** A tool's depth per pass, or undefined when it has none worth starting from. */
@@ -386,6 +439,7 @@ export function startingTool(
       vAngle: op.vAngle ?? DEFAULTS.vAngle,
       tipDiameter: op.tipDiameter ?? DEFAULTS.tipDiameter,
       tipAngle: op.tipAngle ?? DEFAULTS.tipAngle,
+      ...threadMillFields(op),
       feedrate: op.feedrate,
       plungeRate: op.plungeRate,
       spindleSpeed: op.spindleSpeed ?? DEFAULTS.spindleSpeed,
@@ -537,6 +591,8 @@ export function createInitialOpState(
     ? undefined
     : roughingTool(doc, (start?.diameter ?? seed.diameter) * 2, start?.toolNumber ?? seed.toolNumber, library);
 
+  const thread = startingThread(doc, preSelectedEnts);
+
   return {
     name: finish?.name ?? autoOpName(initialCombo, doc),
     combo: initialCombo,
@@ -550,12 +606,13 @@ export function createInitialOpState(
     vAngle: finish?.vAngle ?? start?.vAngle ?? seed.vAngle,
     tipDiameter: finish?.tipDiameter ?? start?.tipDiameter ?? seed.tipDiameter,
     tipAngle: finish?.tipAngle ?? start?.tipAngle ?? seed.tipAngle,
+    ...threadMillFields(finish ?? start),
     feedrate: finish?.feedrate ?? start?.feedrate ?? seed.feedrate,
     plungeRate: finish?.plungeRate ?? start?.plungeRate ?? seed.plungeRate,
     spindleSpeed: finish?.spindleSpeed ?? start?.spindleSpeed ?? seed.spindleSpeed,
     safeZ: finish?.safeZ ?? start?.safeZ ?? seed.safeZ,
     depth:
-      (finish?.type === "drag-knife" ? undefined : finish?.depth) ??
+      (finish?.type === "drag-knife" || finish?.type === "thread" ? undefined : finish?.depth) ??
       modelDepth(preSelectedEnts) ??
       seed.depth,
     startDepth: finish?.startDepth ?? seed.startDepth,
@@ -683,6 +740,7 @@ export function createInitialOpState(
       vAngle: rough?.vAngle ?? roughStart?.vAngle ?? seed.vAngle,
       tipDiameter: rough?.tipDiameter ?? roughStart?.tipDiameter ?? seed.tipDiameter,
       tipAngle: rough?.tipAngle ?? roughStart?.tipAngle ?? seed.tipAngle,
+      ...threadMillFields(rough ?? roughStart),
       feedrate: rough?.feedrate ?? roughStart?.feedrate ?? seed.feedrate,
       plungeRate: rough?.plungeRate ?? roughStart?.plungeRate ?? seed.plungeRate,
       spindleSpeed: rough?.spindleSpeed ?? roughStart?.spindleSpeed ?? seed.spindleSpeed,
@@ -704,6 +762,13 @@ export function createInitialOpState(
     dragKnifeAngle: finish?.dragKnifeAngle ?? DEFAULTS.dragKnifeAngle,
     dragKnifeSwivelDepth: finish?.dragKnifeSwivelDepth ?? DEFAULTS.dragKnifeSwivelDepth,
     dragKnifeDepth: finish?.type === "drag-knife" ? finish.depth : DRAG_KNIFE_SEED_DEPTH,
+    threadDiameter: finish?.threadDiameter ?? thread.diameter,
+    threadPitch: finish?.threadPitch ?? thread.pitch,
+    threadHand: finish?.threadHand ?? "right",
+    threadLarger: finish?.threadLarger ?? DEFAULTS.threadLarger,
+    threadPasses: finish?.threadPasses ?? DEFAULTS.threadPasses,
+    threadSpringPass: finish?.threadSpringPass !== false,
+    threadDepth: finish?.type === "thread" ? finish.depth : THREAD_SEED_DEPTH,
     paramExprs: finish?.paramExprs ? { ...finish.paramExprs } : {},
   };
 }

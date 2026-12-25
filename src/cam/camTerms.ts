@@ -134,6 +134,28 @@ export const CAM_TERMS = {
     "Tuft around each shape before filling it, so the edge is crisp and the rows have a line to stop at.",
   tuftPause:
     "Stop before this toolpath so you can change the yarn. Untick it when this toolpath uses the same yarn as the one before it.",
+  threadSize:
+    "The size printed on the screw. M6 x 1 is 6 mm across with 1 mm from one turn to the next; 1/4-20 is a quarter inch across with 20 turns to the inch.",
+  threadDiameter:
+    "How wide the screw is over its thread. This is wider than the hole you make for it.",
+  threadPitch:
+    "The distance from one turn of the thread to the next.",
+  threadDepth:
+    "How far down the screw can go, measured from the top of the material. The tool itself goes a little deeper, so make the hole deeper than this.",
+  threadHand:
+    "Right-hand is the ordinary kind: it tightens clockwise. Left-hand is for the few parts that must not work loose the other way.",
+  threadLarger:
+    "If the screw is too tight, cut the thread this much larger across, and try again. Start with 0.05 mm.",
+  threadPasses:
+    "How many steps the tool takes out to the full thread. More steps are easier on the small tooth: use more in metal than in wood.",
+  threadSpringPass:
+    "Go round once more at full size without cutting any further out. A thin tool bends away from the cut, and this takes off what it left.",
+  neckDiameter:
+    "How wide the tool is just behind its tooth. The neck has to stay clear of the hole while the tooth cuts.",
+  reach:
+    "How far down the end of the tool can go before the thicker shank meets the top of the material.",
+  tipFlat:
+    "The width of the flat at the very tip of the tooth. Leave it at 0 for a tooth that comes to a point. The tool's maker gives it.",
   dragKnifeOffset:
     "How far the blade's tip sits behind the centre of the knife holder — the blade offset your knife's maker quotes. The holder is moved ahead of the tip by this much, so the tip follows your line and corners come out sharp.",
   dragKnifeAngle:

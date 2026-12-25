@@ -146,6 +146,37 @@ function drawBallNose(svg: SVGElement, t: ToolDef): void {
   );
 }
 
+/** The tooth, the neck and how far down it goes: the three numbers a thread stands on. */
+function drawThreadMill(svg: SVGElement, t: ToolDef): void {
+  const u = unitOf(t);
+  const tipY = 150;
+  const halfW = 34;
+  const flat = (t.tipFlat ?? 0) > 0 ? 6 : 0;
+  // Drawn wide enough to read; a neck as wide as the tooth has no tooth, and shows it.
+  const neck = clamp((halfW * (t.neckDiameter ?? 0)) / Math.max(t.diameter, 0.01), 6, halfW);
+  const side = (halfW - neck) * Math.tan(Math.PI / 6);
+  const shankY = 58;
+  const shank = 40;
+  svg.appendChild(node("rect", { x: CX - shank, y: 14, width: shank * 2, height: shankY - 14 }, OUTLINE));
+  const y = [tipY, tipY - side, tipY - side - flat, tipY - side * 2 - flat];
+  const d =
+    `M ${CX - neck} ${shankY} L ${CX - neck} ${y[3]} L ${CX - halfW} ${y[2]} L ${CX - halfW} ${y[1]} ` +
+    `L ${CX - neck} ${y[0]} L ${CX + neck} ${y[0]} L ${CX + halfW} ${y[1]} L ${CX + halfW} ${y[2]} ` +
+    `L ${CX + neck} ${y[3]} L ${CX + neck} ${shankY} Z`;
+  svg.appendChild(node("path", { d }, OUTLINE));
+  dimH(svg, CX - halfW, CX + halfW, tipY + 22, `⌀ ${formatNativeLength(t.diameter, u)}`);
+  dimH(svg, CX - neck, CX + neck, 92, `⌀ ${formatNativeLength(t.neckDiameter ?? 0, u)}`);
+  // Reach, from the end of the tool up to the shank.
+  const rx = CX + 62;
+  for (const [x1, y1, x2, y2] of [
+    [rx, shankY, rx, tipY],
+    [rx - 4, shankY, rx + 4, shankY],
+    [rx - 4, tipY, rx + 4, tipY],
+  ])
+    svg.appendChild(node("line", { x1, y1, x2, y2 }, DIM));
+  label(svg, rx + 7, (shankY + tipY) / 2, formatNativeLength(t.reach ?? 0, u), "start", LBL_A);
+}
+
 /**
  * A cone with a ball tip — the angle is drawn faithfully (like {@link drawVBit}),
  * the ball radius and diameters are exaggerated but labelled with the real values.
@@ -222,6 +253,9 @@ export function buildToolDiagram(t: ToolDef): SVGSVGElement {
       break;
     case "tapered-ball-nose":
       drawTaperedBallNose(svg, t);
+      break;
+    case "thread-mill":
+      drawThreadMill(svg, t);
       break;
     default:
       drawEndMill(svg, t);

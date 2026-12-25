@@ -41,7 +41,8 @@ export type OpCombo =
   | "face"
   | "tuft-line"
   | "tuft-fill"
-  | "drag-knife";
+  | "drag-knife"
+  | "thread";
 
 /**
  * Matches names produced by autoName(), e.g. "Pocket 2", "Profile (outside) 1".
@@ -73,6 +74,7 @@ const COMBO_OF_TYPE: Record<Exclude<CAMOpType, "profile" | "relief-rough">, OpCo
   "tuft-line": "tuft-line",
   "tuft-fill": "tuft-fill",
   "drag-knife": "drag-knife",
+  thread: "thread",
 };
 
 /**
@@ -107,6 +109,7 @@ export const OP_SHAPE_OF_COMBO: Readonly<
   "tuft-line": { type: "tuft-line", side: "outside" },
   "tuft-fill": { type: "tuft-fill", side: "outside" },
   "drag-knife": { type: "drag-knife", side: "outside" },
+  thread: { type: "thread", side: "outside" },
 };
 
 export function comboOf(op: CAMOperation, doc?: CADDocument): OpCombo {
@@ -310,6 +313,7 @@ export function isValidFor(e: Entity, combo: OpCombo): boolean {
       // A relief (rough + finish) only targets a greyscale image.
       return e instanceof RasterImageEntity;
     case "drill":
+    case "thread":
       return e instanceof CircleEntity;
     case "face":
       // Facing takes its extent from the blank or the bed, so no entity is

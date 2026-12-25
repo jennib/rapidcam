@@ -377,6 +377,27 @@ export function kitchenSinkDoc(): CADDocument {
       dragKnifeSwivelDepth: -0.05,
     },
     {
+      // thread: every thread field and the thread mill's own three.
+      id: "op-thread",
+      name: "Thread",
+      type: "thread",
+      entityIds: [outer.id],
+      side: "outside",
+      ...base,
+      toolType: "thread-mill",
+      diameter: 3,
+      tipFlat: 0.05,
+      neckDiameter: 1.8,
+      reach: 12,
+      depth: -8,
+      threadDiameter: 6,
+      threadPitch: 1,
+      threadHand: "left",
+      threadLarger: 0.05,
+      threadPasses: 4,
+      threadSpringPass: false,
+    },
+    {
       // tuft-line: the other tufting type, so the op-type enum meets it.
       id: "op-tuft-line",
       name: "Tuft line",

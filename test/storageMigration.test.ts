@@ -122,6 +122,8 @@ const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   // command, and its last values. New with plugin API 4.
   "pluginCommandConsent",
   "pluginCommandParams",
+  // Cutting threads switched on to try it (core/threadSwitch.ts). New with threads.
+  "threads",
 ]);
 
 describe("the migration table covers the registry", () => {

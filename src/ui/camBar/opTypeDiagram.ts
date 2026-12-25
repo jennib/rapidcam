@@ -139,6 +139,16 @@ const DRAW: Record<OpCombo, (svg: SVGSVGElement) => void> = {
       svg.appendChild(node("rect", { x: x - 5, y: 24, width: 10, height: 24, rx: 1 }, CUT));
     svg.appendChild(node("path", { d: "M56 6 v12 M52 12 l4 6 M60 12 l-4 6" }, TOOL));
   },
+  // The hole is there already (dashed); what this cuts is the groove in its walls.
+  thread: (svg) => {
+    slab(svg);
+    svg.appendChild(node("rect", { x: 48, y: 24, width: 24, height: 30 }, HINT));
+    for (let y = 27; y < 52; y += 6) {
+      svg.appendChild(node("path", { d: `M48 ${y} l-5 2.5 l5 2.5 z` }, CUT));
+      svg.appendChild(node("path", { d: `M72 ${y - 3} l5 2.5 l-5 2.5 z` }, CUT));
+    }
+    svg.appendChild(node("path", { d: "M61 6 V36 M65 6 V36 M61 36 h-6 l-4 2.5 l4 2.5 h16 l4 -2.5 l-4 -2.5 h-6" }, TOOL));
+  },
   // A thin skim off the whole top face — full width, unlike every other type.
   face: (svg) => {
     slab(svg);

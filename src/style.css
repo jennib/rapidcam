@@ -1981,6 +1981,12 @@ body.dock-dragging * {
   border: 1px solid var(--border, #39414c);
 }
 
+/* Both notices stop short of the axis marker, which hangs at 50,10 in the same corner. */
+.webgl-topright .webgl-board-note,
+.webgl-topright .webgl-silent-notice {
+  margin-right: 58px;
+}
+
 .webgl-topright .webgl-silent-notice {
   position: static;
   top: auto;
@@ -2463,6 +2469,10 @@ body.dock-dragging * {
 }
 .tp-badge-tuft-line {
   background: #9d174d;
+  color: #fff;
+}
+.tp-badge-thread {
+  background: #4a6b8a;
   color: #fff;
 }
 .tp-badge-drag-knife {
@@ -3338,6 +3348,11 @@ body.dock-dragging * {
   color: #c084fc;
   border-color: rgba(192, 132, 252, 0.3) !important;
   background: rgba(192, 132, 252, 0.1) !important;
+}
+.tlib-badge-thread-mill {
+  color: #60a5fa;
+  border-color: rgba(96, 165, 250, 0.3) !important;
+  background: rgba(96, 165, 250, 0.1) !important;
 }
 .tlib-badge-tapered-ball-nose {
   color: #fb923c;

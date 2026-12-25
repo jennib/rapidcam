@@ -79,8 +79,25 @@ function bedText(v: unknown): unknown {
   return m && Number(m[1]) > 0 && Number(m[2]) > 0 ? v : undefined;
 }
 
-const TOOL_TYPES: readonly ToolType[] = ["end-mill", "ball-nose", "v-bit", "drill", "tapered-ball-nose"];
-const TOOL_OPTIONAL_NUMBERS = ["number", "vAngle", "tipDiameter", "tipAngle", "stepdown", "flutes"] as const;
+const TOOL_TYPES: readonly ToolType[] = [
+  "end-mill",
+  "ball-nose",
+  "v-bit",
+  "drill",
+  "tapered-ball-nose",
+  "thread-mill",
+];
+const TOOL_OPTIONAL_NUMBERS = [
+  "number",
+  "vAngle",
+  "tipDiameter",
+  "tipAngle",
+  "tipFlat",
+  "neckDiameter",
+  "reach",
+  "stepdown",
+  "flutes",
+] as const;
 
 /**
  * Whether a tool can be cut with as it stands. One damaged number refuses the
@@ -244,6 +261,7 @@ export type SetupKey = keyof typeof SETUP_ITEMS;
  */
 export const NOT_IN_SETUP: Record<Exclude<KeyName, SetupKey>, string> = {
   hubAuth: "sign-in tokens: whoever has the file would have the account",
+  threads: "turned on by hand, on one computer, to try what is not ready",
   analyticsConsent: "consent is given by a person in one place, not copied",
   analyticsReplayConsent: "consent",
   disclaimerAccepted: "consent: the safety notice is read where programs leave from",
