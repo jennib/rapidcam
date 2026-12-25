@@ -17,6 +17,9 @@
  */
 
 import { partProblems } from "../cam/lint";
+import { tooBigForMachine } from "../cam/nest/tooBigForMachine";
+import type { MachineBed } from "../core/prefs";
+import { formatCanvasSize } from "../core/units";
 import { t, tPlural } from "../i18n";
 import type { CADDocument } from "../model/document";
 import { lintMessage } from "./lintMessages";
@@ -46,6 +49,32 @@ export function showRenestNotice(
     hint: t(inserted ? "nest.offStockHint" : "nest.outgrownHint"),
     action: t(inserted ? "nest.nestParts" : "nest.again"),
     run: openNest,
+  });
+}
+
+/**
+ * A file just opened whose parts are spread wider than the machine can reach
+ * (cam/nest/tooBigForMachine.ts decides). `openNest` gets the machine's size, so
+ * the dialog starts on a sheet that can be cut.
+ */
+export function showTooBigNotice(
+  doc: CADDocument,
+  bed: MachineBed | null,
+  openNest: (sheet: MachineBed) => void,
+): void {
+  const big = tooBigForMachine(doc, bed);
+  if (!bed || !big) return;
+  const unit = doc.displayUnit;
+  const hint = t("nest.tooBigHint", {
+    parts: formatCanvasSize(big.width, big.height, unit),
+    machine: formatCanvasSize(bed.width, bed.height, unit),
+  });
+  showNotice(doc, big.ids, {
+    kind: "too-big-notice",
+    title: t("nest.tooBig"),
+    hint: big.oversize > 0 ? `${hint}\n${tPlural("nest.tooBigAlone", big.oversize)}` : hint,
+    action: t("nest.nestParts"),
+    run: () => openNest(bed),
   });
 }
 

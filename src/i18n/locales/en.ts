@@ -2955,6 +2955,12 @@ export const en = {
     },
     "offStockHint": "Nest can turn parts and use more than one sheet. Or make the stock bigger.",
     "nestParts": "Nest parts…",
+    "tooBig": "The parts on this sheet are spread wider than your machine can reach.",
+    "tooBigHint": "With the cut around them they take {parts}; your machine has {machine}. Nest can put them on smaller sheets.",
+    "tooBigAlone": {
+      "one": "{count} part is too big for the machine on its own and will be left off.",
+      "other": "{count} parts are too big for the machine on their own and will be left off."
+    },
     "badInput": "Enter a sheet size, a gap and a margin.",
     "noneFit": "No part fits that sheet. Check the size and the margin.",
     "verifyFailed": "The nest failed its spacing check, so nothing was moved. Please report this file.",
@@ -4265,7 +4271,7 @@ export const en = {
     "fixture-collision-rapids-unknown": "The toolpath crosses the workholding: {rapids} rapids pass over a fixture/clamp below its top (first at line {line}). One of these clamps has no height set, so there is no way to know what would clear it. Set a height on the fixture layer.",
     "fixture-collision-rapids-over-ceiling": "The toolpath crosses the workholding: {rapids} rapids pass over a fixture/clamp below its top (first at line {line}). Clearing them needs a retract of {needRetract}mm above the stock, but your highest safe retract is {limit}mm (Machine Settings). Raise that if the machine can lift higher, or move the clamp off the travel path. That figure is for the tool TIP — the holder is not modelled, so a wide collet, or a clamp taller than the tool's stickout, can still touch.",
     "fixture-collision-rapids-known": "The toolpath crosses the workholding: {rapids} rapids pass over a fixture/clamp below its top (first at line {line}). Clearing them needs Z ≥ {needZ}mm. Raise safe Z to at least that, move the clamp off the travel path, or give RapidCAM a highest safe retract in Machine Settings and it will raise the travel for you. That figure is for the tool TIP — the holder is not modelled, so a wide collet, or a clamp taller than the tool's stickout, can still touch.",
-    "exceeds-machine-travel": "This job needs {spans}. It cannot run on this machine wherever you zero it. Shrink the part, split the job (Tile), or correct the bed size in Machine Settings.",
+    "exceeds-machine-travel": "This job needs {spans}. It cannot run on this machine wherever you zero it. Put the parts on smaller sheets (Nest parts on sheets), shrink the part, split the job (Tile), or correct the bed size in Machine Settings.",
     "empty-toolpath": {
       "one": "{count} toolpath ({names}) has no geometry and will cut nothing — the shape it was bound to may have been deleted. Reassign geometry or remove the toolpath.",
       "other": "{count} toolpaths ({names}) have no geometry and will cut nothing — the shape it was bound to may have been deleted. Reassign geometry or remove the toolpath."

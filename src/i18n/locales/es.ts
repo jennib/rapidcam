@@ -2969,6 +2969,12 @@ export const es: TranslationDictionary = {
     },
     "offStockHint": "El anidado puede girar piezas y usar más de una plancha. O amplía el material.",
     "nestParts": "Anidar piezas…",
+    "tooBig": "Las piezas de esta plancha ocupan más de lo que alcanza tu máquina.",
+    "tooBigHint": "Con el corte alrededor necesitan {parts}; tu máquina tiene {machine}. El anidado puede repartirlas en planchas más pequeñas.",
+    "tooBigAlone": {
+      "one": "{count} pieza es demasiado grande para la máquina por sí sola y quedará fuera.",
+      "other": "{count} piezas son demasiado grandes para la máquina por sí solas y quedarán fuera."
+    },
     "badInput": "Indica un tamaño de tablero, una separación y un margen.",
     "noneFit": "Ninguna pieza cabe en ese tablero. Revisa el tamaño y el margen.",
     "verifyFailed": "El anidado no pasó la comprobación de separación, así que no se movió nada. Por favor, informa de este archivo.",
@@ -4279,7 +4285,7 @@ export const es: TranslationDictionary = {
     "fixture-collision-rapids-unknown": "La trayectoria cruza la sujeción: {rapids} movimientos rápidos pasan sobre una brida por debajo de su altura (primero en la línea {line}). Una de las bridas no tiene altura definida; define una altura en la capa de sujeción.",
     "fixture-collision-rapids-over-ceiling": "La trayectoria cruza la sujeción: {rapids} rápidos pasan sobre una brida por debajo de su altura (primero en la línea {line}). Librarlos requiere una retracción de {needRetract}mm sobre el material, pero tu retracción segura máxima es {limit}mm (Ajustes de máquina). Auméntala si la máquina puede subir más, o mueve la brida fuera del recorrido. Esa cifra es para la PUNTA de la herramienta: el portaherramientas no está modelado, así que una pinza ancha, o una brida más alta que el voladizo de la herramienta, aún pueden tocar.",
     "fixture-collision-rapids-known": "La trayectoria cruza la sujeción: {rapids} rápidos pasan sobre una brida por debajo de su altura (primero en la línea {line}). Librarlos requiere Z ≥ {needZ}mm. Eleva el Z de seguridad al menos a ese valor, mueve la brida fuera del recorrido, o indica a RapidCAM una retracción segura máxima en Ajustes de máquina y él elevará el recorrido por ti. Esa cifra es para la PUNTA de la herramienta: el portaherramientas no está modelado, así que una pinza ancha, o una brida más alta que el voladizo de la herramienta, aún pueden tocar.",
-    "exceeds-machine-travel": "Este trabajo requiere {spans}. No puede ejecutarse en esta máquina en esa posición de origen. Reduce la pieza, divídela en mosaicos o corrige las dimensiones de la mesa en Ajustes de máquina.",
+    "exceeds-machine-travel": "Este trabajo requiere {spans}. No puede ejecutarse en esta máquina en esa posición de origen. Reparte las piezas en planchas más pequeñas (Anidar piezas), reduce la pieza, divídela en mosaicos o corrige las dimensiones de la mesa en Ajustes de máquina.",
     "empty-toolpath": {
       "one": "{count} trayectoria ({names}) no tiene geometría y no cortará nada — la forma vinculada puede haber sido eliminada. Vuelve a asignar geometría o elimina la trayectoria.",
       "other": "{count} trayectorias ({names}) no tienen geometría y no cortarán nada — las formas vinculadas pueden haber sido eliminadas. Vuelve a asignar geometría o elimina las trayectorias."

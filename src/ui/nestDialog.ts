@@ -29,6 +29,8 @@ export interface RenestDeps {
   pushHistory(): void;
   undo(): void;
   solve(): void;
+  /** The sheet to start with, instead of the last one used. */
+  sheet?: { width: number; height: number };
 }
 
 interface Saved {
@@ -119,8 +121,8 @@ export function openRenestDialog(deps: RenestDeps): void {
   const saved = loadSaved();
   const bed = getBed();
   const stock = stockBox(doc);
-  const startW = saved.sheetW ?? bed?.width ?? stock.width;
-  const startH = saved.sheetH ?? bed?.height ?? stock.height;
+  const startW = deps.sheet?.width ?? saved.sheetW ?? bed?.width ?? stock.width;
+  const startH = deps.sheet?.height ?? saved.sheetH ?? bed?.height ?? stock.height;
   const spacing0 = defaultSpacing(doc);
   const fromOps = doc.operations.some((op) => op.type === "profile");
 

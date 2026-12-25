@@ -2968,6 +2968,12 @@ export const de: TranslationDictionary = {
     },
     "offStockHint": "Beim Verschachteln können Teile gedreht und mehrere Platten verwendet werden. Oder vergrößern Sie das Rohmaterial.",
     "nestParts": "Teile verschachteln…",
+    "tooBig": "Die Teile auf dieser Platte liegen weiter auseinander, als Ihre Maschine reicht.",
+    "tooBigHint": "Mit dem Schnitt um sie herum brauchen sie {parts}; Ihre Maschine hat {machine}. Beim Verschachteln können sie auf kleinere Platten verteilt werden.",
+    "tooBigAlone": {
+      "one": "{count} Teil ist allein schon zu groß für die Maschine und wird ausgelassen.",
+      "other": "{count} Teile sind allein schon zu groß für die Maschine und werden ausgelassen."
+    },
     "badInput": "Plattengröße, Abstand und Rand eingeben.",
     "noneFit": "Kein Teil passt auf diese Platte. Größe und Rand prüfen.",
     "verifyFailed": "Die Verschachtelung hat die Abstandsprüfung nicht bestanden, daher wurde nichts verschoben. Bitte melden Sie diese Datei.",
@@ -4278,7 +4284,7 @@ export const de: TranslationDictionary = {
     "fixture-collision-rapids-unknown": "Der Werkzeugweg kreuzt die Spannmittel: {rapids} Eilgänge führen über eine Vorrichtung oder Klemme unterhalb ihrer Oberseite (erstmals in Zeile {line}). Bei einer dieser Klemmen ist keine Höhe festgelegt, daher lässt sich nicht wissen, was sie freimachen würde. Legen Sie eine Höhe auf der Spannmittel-Ebene fest.",
     "fixture-collision-rapids-over-ceiling": "Der Werkzeugweg kreuzt die Spannmittel: {rapids} Eilgänge führen über eine Vorrichtung oder Klemme unterhalb ihrer Oberseite (erstmals in Zeile {line}). Um sie freizumachen, braucht es einen Rückzug auf {needRetract} mm über dem Rohling, Ihr höchster sicherer Rückzug beträgt jedoch {limit} mm (Maschineneinstellungen). Erhöhen Sie diesen Wert, wenn die Maschine höher heben kann, oder verschieben Sie die Klemme aus dem Verfahrweg. Diese Angabe gilt für die SPITZE des Werkzeugs — der Halter ist nicht modelliert, daher kann eine breite Spannzange oder eine Klemme, die höher ist als der Werkzeugauslauf, dennoch anstoßen.",
     "fixture-collision-rapids-known": "Der Werkzeugweg kreuzt die Spannmittel: {rapids} Eilgänge führen über eine Vorrichtung oder Klemme unterhalb ihrer Oberseite (erstmals in Zeile {line}). Um sie freizumachen, braucht es Z ≥ {needZ} mm. Heben Sie die sichere Z mindestens auf diesen Wert an, verschieben Sie die Klemme aus dem Verfahrweg, oder geben Sie RapidCAM in den Maschineneinstellungen einen höchsten sicheren Rückzug an — dann hebt es den Verfahrweg für Sie an. Diese Angabe gilt für die SPITZE des Werkzeugs — der Halter ist nicht modelliert, daher kann eine breite Spannzange oder eine Klemme, die höher ist als der Werkzeugauslauf, dennoch anstoßen.",
-    "exceeds-machine-travel": "Dieser Auftrag braucht {spans}. Auf dieser Maschine kann er nicht laufen, egal wo Sie den Nullpunkt setzen. Verkleinern Sie das Teil, teilen Sie den Auftrag auf (Als Kacheln exportieren) oder korrigieren Sie die Tischgröße in den Maschineneinstellungen.",
+    "exceeds-machine-travel": "Dieser Auftrag braucht {spans}. Auf dieser Maschine kann er nicht laufen, egal wo Sie den Nullpunkt setzen. Verteilen Sie die Teile auf kleinere Platten (Teile verschachteln), verkleinern Sie das Teil, teilen Sie den Auftrag auf (Als Kacheln exportieren) oder korrigieren Sie die Tischgröße in den Maschineneinstellungen.",
     "empty-toolpath": {
       "one": "{count} Werkzeugweg ({names}) hat keine Geometrie und schneidet nichts — die Form, an die er gebunden war, wurde vielleicht gelöscht. Weisen Sie Geometrie neu zu oder entfernen Sie den Werkzeugweg.",
       "other": "{count} Werkzeugwege ({names}) haben keine Geometrie und schneiden nichts — die Formen, an die sie gebunden waren, wurden vielleicht gelöscht. Weisen Sie Geometrie neu zu oder entfernen Sie die Werkzeugwege."

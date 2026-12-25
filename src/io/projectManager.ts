@@ -108,6 +108,8 @@ export interface ProjectManagerCallbacks {
   onSolve: () => void;
   onFitView: () => void;
   onCloseEditors: () => void;
+  /** A file was opened: not a new project, an undo, or a draft put back. */
+  onOpened?: () => void;
   /** Highlight located DXF-import problems on the canvas (null clears them). */
   onDiagnostics: (diags: DxfDiagnostic[] | null) => void;
 }
@@ -1033,6 +1035,7 @@ export class ProjectManager {
     this.warnMissingFonts();
     this.warnMissingImages();
     this.warnUnreadableContent(file);
+    this.cb.onOpened?.();
   }
 
   /**

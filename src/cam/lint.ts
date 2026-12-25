@@ -893,7 +893,7 @@ function checkBedTravel(moves: Move[], ctx: LintContext): LintFinding | null {
     severity: "error",
     message:
       `This job needs ${parts.join(" and ")}. It cannot run on this machine wherever you zero it. ` +
-      `Shrink the part, split the job (Tile), or correct the bed size in Machine Settings.`,
+      `Put the parts on smaller sheets (Nest parts on sheets), shrink the part, split the job (Tile), or correct the bed size in Machine Settings.`,
     // "; " not " and ": kept language-neutral so the join needs no translation
     // of its own — see the matching note on tool-number-collision above.
     params: { spans: parts.join("; ") },
