@@ -261,7 +261,6 @@ export type SetupKey = keyof typeof SETUP_ITEMS;
  */
 export const NOT_IN_SETUP: Record<Exclude<KeyName, SetupKey>, string> = {
   hubAuth: "sign-in tokens: whoever has the file would have the account",
-  threads: "turned on by hand, on one computer, to try what is not ready",
   analyticsConsent: "consent is given by a person in one place, not copied",
   analyticsReplayConsent: "consent",
   disclaimerAccepted: "consent: the safety notice is read where programs leave from",

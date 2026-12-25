@@ -138,7 +138,6 @@ export function checkThreads(doc: CADDocument): LintFinding[] {
   const say = (raw: CAMOperation, f: Said, ids: string[] = raw.entityIds): void => {
     out.push({ ...f, entityIds: ids, opId: raw.id });
   };
-  let any = false;
   let saidStarter = false;
   for (const raw of doc.operations) {
     const op = resolveOpTool(raw, doc.tools);
@@ -153,7 +152,6 @@ export function checkThreads(doc: CADDocument): LintFinding[] {
         });
       continue;
     }
-    any = true;
     if (doc.isRotary) {
       say(raw, {
         code: "thread-on-rotary",
@@ -197,12 +195,5 @@ export function checkThreads(doc: CADDocument): LintFinding[] {
       );
     if (good.length > 0) for (const { ids, ...f } of aroundTheHole(op, good)) say(raw, f, ids);
   }
-  if (any)
-    out.push({
-      code: "thread-untried",
-      severity: "warning",
-      message:
-        "Cutting threads is new, and has not been tried on a real machine yet. Cut one in scrap first, and try the screw in it before you thread a part.",
-    });
   return out;
 }

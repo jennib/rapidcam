@@ -8,7 +8,6 @@ import { addTool, loadLibrary } from "../../../../cam/toolLibrary";
 import { adoptTool, embedTool, firstToolOfType, libraryInJob, toolNumberInJob } from "../../../../cam/toolPick";
 import { STARTER_THREAD_MILL } from "../../../../cam/threadOp";
 import { DEFAULTS, TOOL_TYPE_LABELS, type ToolDef, type ToolType } from "../../../../cam/types";
-import { threadsOffered } from "../../../../core/threadSwitch";
 import { formatFeed, formatNativeLength, type Unit } from "../../../../core/units";
 import { t, tPlural } from "../../../../i18n";
 import type { CADDocument } from "../../../../model/document";
@@ -312,9 +311,7 @@ export function buildToolSection(
   const toolTypeSelect = document.createElement("select");
   toolTypeSelect.className = "unit";
   toolTypeSelect.dataset.testid = toolTypeTestId;
-  const threads = threadsOffered(doc) || state.toolType === "thread-mill";
   for (const [v] of Object.entries(TOOL_TYPE_LABELS) as [ToolType, string][]) {
-    if (v === "thread-mill" && !threads) continue;
     const o = document.createElement("option");
     o.value = v;
     o.textContent = getToolTypeLabel(v);

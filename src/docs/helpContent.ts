@@ -5,7 +5,6 @@
  */
 
 import { CUT_SOURCE, MATERIAL_NAME_EN, NEAREST_SIZE, PUBLISHED_CUTS } from "../cam/materials";
-import { threadsOn } from "../core/threadSwitch";
 import { toolReferenceRows } from "../tools/shortcuts";
 
 export interface HelpCallout {
@@ -31,8 +30,6 @@ export interface HelpSection {
   callout?: HelpCallout;
   table?: HelpTable;
   codeSnippet?: HelpCodeSnippet;
-  /** Absent = always. For something the app does not offer everybody yet. */
-  shown?: () => boolean;
 }
 
 export interface HelpTopic {
@@ -555,8 +552,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Thread: a hole a screw turns into",
-        shown: threadsOn,
-        body: "Cuts a screw thread in the wall of a hole with a thread mill, a small tooth on a thin neck. The tool goes to the bottom of the hole, moves out to the wall, and goes round and up. It is new and has not been tried on a real machine yet, so cut one in scrap first and try the screw in it.",
+        body: "Cuts a screw thread in the wall of a hole with a thread mill, a small tooth on a thin neck. The tool goes to the bottom of the hole, moves out to the wall, and goes round and up.",
         tips: [
           "Insert ▸ Threaded Hole draws the hole at the right size, on the part you have selected, and adds both toolpaths: the hole and its thread.",
           "To do it yourself, draw the hole at the size the thread needs, not the size of the screw: 5 mm for M6. The dialog shows the size for the thread you choose. Make the hole with a Drill or Profile (inside) toolpath, then add a Thread toolpath on the same circle. It has to come after the hole in the list.",
@@ -1042,13 +1038,14 @@ export const HELP_TOPICS: HelpTopic[] = [
     sections: [
       {
         heading: "Tool Library Management",
-        body: "Open the Tool Library with Manage Tools in the CAM bar. Each tool stores its shape (type, diameter, and the angle or tip size its type needs), a tool number, and the defaults an operation starts from: spindle speed, feed rate, plunge rate, safe Z, and optionally a stepdown and its number of flutes. Loading a tool that has a stepdown into a toolpath sets that toolpath's Stepdown, unless the Stepdown is a formula. There are five tool types:",
+        body: "Open the Tool Library with Manage Tools in the CAM bar. Each tool stores its shape (type, diameter, and the angle or tip size its type needs), a tool number, and the defaults an operation starts from: spindle speed, feed rate, plunge rate, safe Z, and optionally a stepdown and its number of flutes. Loading a tool that has a stepdown into a toolpath sets that toolpath's Stepdown, unless the Stepdown is a formula. There are six tool types:",
         tips: [
           "End Mill: square bottom, for profiles, pockets, and facing.",
           "Ball Nose: rounded tip, for 3D relief carving and smooth contoured surfaces.",
           "V-Bit: an angled tip with any included angle (60° and 90° are common) and an optional flat tip, for V-carving, chamfers, and lettering.",
           "Tapered Ball Nose: a tapered cutter with a small ball tip, for fine relief detail.",
           "Drill: a twist drill with its point angle (118° by default), for drilling holes.",
+          "Thread Mill: one small tooth on a thin neck, for cutting a screw thread in the wall of a hole.",
           "Import Fusion 360 Tool Libraries: Click 'Import...' or drag and drop Autodesk Fusion 360 (.tools or .json) files to preview, search, filter by type, and batch-import tools with automatic T-number assignment.",
           "Import other tool libraries: an installed tool library import plugin (Plugins → Browse plugins, e.g. Vectric tool database for .vtdb files) lets 'Import...' read its format too. RapidCAM checks every tool it reads; tools it refuses are listed in the preview with the reason, and tools already in your library start unticked.",
           "Quick Search & Filter: Use the search box at the top of the Tool Library sidebar to quickly filter your bits by name, type, diameter, or tool number.",

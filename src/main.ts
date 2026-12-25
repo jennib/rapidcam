@@ -3,7 +3,6 @@ import { installErrorCapture, startAnalytics } from "./analytics";
 import { App } from "./app";
 import { installLongTaskWatch, longTasks } from "./core/longTasks";
 import { migrateLegacyStorage } from "./core/storageMigration";
-import { readThreadSwitch } from "./core/threadSwitch";
 import { applyUiScale, getUiScale } from "./core/uiScale";
 import { onLocaleChange, t } from "./i18n";
 import { installDesktopFileOpen } from "./io/desktopBridge";
@@ -67,7 +66,6 @@ function showMobileWarning(): boolean {
 }
 
 function bootApp(): void {
-  readThreadSwitch(window.location.search);
   // Pull the CSS theme tokens into the canvas palette before anything renders.
   syncColorsFromTheme();
   // Before the panels are built, so a saved interface size is what the first

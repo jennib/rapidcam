@@ -42,7 +42,7 @@ import { dist, type Vec2 } from "./core/vec2";
 import {
   findFeatureForEntities,
   findGenerator,
-  offeredGenerators,
+  GENERATORS,
   noteFeatureTranslation,
   onGeneratorReady,
   pluginGenerators,
@@ -567,7 +567,7 @@ export class App {
       },
       edit: this.commandContext(),
       insert: {
-        generators: offeredGenerators().map((g) => ({
+        generators: Object.values(GENERATORS).map((g) => ({
           id: g.id,
           name: g.name,
           description: g.description,

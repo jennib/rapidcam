@@ -4241,7 +4241,6 @@ export const es: TranslationDictionary = {
     "thread-on-rotary": "\"{name}\" no corta nada: las roscas solo se pueden cortar en material plano, no en un cilindro.",
     "thread-needs-thread-mill": "\"{name}\" no corta nada: una rosca necesita una fresa de roscar. Elige una como herramienta de esta trayectoria.",
     "thread-starter-tool": "\"{name}\" todavía usa la fresa de roscar de ejemplo: {tool} mm de ancho, cuello de {neck} mm y alcance de {reach} mm. Escribe las medidas de la tuya. Si no son correctas, puede romperse.",
-    "thread-untried": "Cortar roscas es nuevo y todavía no se ha probado en una máquina real. Corta antes una en un trozo sobrante y prueba el tornillo antes de roscar una pieza.",
     "tuft-rapid-in-cloth": {
       "one": "{count} movimiento rápido con la aguja dentro de la tela (el primero en la línea {line}). La pistola arrastraría la tela a toda velocidad: la aguja tiene que salir antes.",
       "other": "{count} movimientos rápidos con la aguja dentro de la tela (el primero en la línea {line}). La pistola arrastraría la tela a toda velocidad: la aguja tiene que salir antes."

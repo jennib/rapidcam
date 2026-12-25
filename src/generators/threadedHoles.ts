@@ -5,12 +5,9 @@
  * Thread Test Plate: one size cut six times, each a little larger. Which one a screw
  * goes into depends on the cutter, the machine and the material, so it is found by
  * cutting, as a joint's clearance is (./fitTest.ts).
- *
- * Neither is offered while threads are switched off (core/threadSwitch.ts).
  */
 
 import { THREAD_SIZES, type ThreadSize } from "../cam/thread";
-import { threadsOn } from "../core/threadSwitch";
 import { formatLength } from "../core/units";
 import { decimalsFor } from "./fitTest";
 import { bitFor } from "./hardware";
@@ -60,7 +57,6 @@ export const threadedHole: Generator = {
   name: "Threaded Hole",
   description: "Holes a screw turns straight into, on the part you have selected, cut with a thread mill.",
   placement: "part",
-  shown: threadsOn,
   build(s) {
     const size = askSize(s);
     const depth = askDepth(s, size);
@@ -117,7 +113,6 @@ export const threadTest: Generator = {
   name: "Thread Test Plate",
   description:
     "One screw size cut six times, each a little larger: the first hole the screw turns into is the one to use.",
-  shown: threadsOn,
   build(s) {
     const inch = s.displayUnit === "in";
     const size = askSize(s);

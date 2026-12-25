@@ -797,8 +797,8 @@ export class ProjectManager {
    * `list_generators` tool.
    */
   async listGenerators(): Promise<LiveGeneratorSummary[]> {
-    const { allParams, offeredGenerators } = await import("../generators/index");
-    return offeredGenerators().map((gen) => ({
+    const { allParams, GENERATORS } = await import("../generators/index");
+    return Object.values(GENERATORS).map((gen) => ({
       id: gen.id,
       name: gen.name,
       description: gen.description,

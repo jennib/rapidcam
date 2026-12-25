@@ -4155,7 +4155,6 @@ export const ja: TranslationDictionary = {
     "thread-on-rotary": "「{name}」は何も切りません。ねじを切れるのは平らな材料だけで、円柱には切れません。",
     "thread-needs-thread-mill": "「{name}」は何も切りません。ねじ切りにはねじ切りカッターが必要です。このツールパスの工具として選んでください。",
     "thread-starter-tool": "「{name}」はまだ例のねじ切りカッターのままです（幅 {tool} mm、首 {neck} mm、届く深さ {reach} mm）。お持ちの工具の寸法を入力してください。寸法が違うと折れることがあります。",
-    "thread-untried": "ねじ切りは新しい機能で、まだ実際の機械で試していません。まず端材に切ってねじを入れてみてから、部品にねじを切ってください。",
     "tuft-rapid-in-cloth": {
       "other": "針が基布に入ったままの早送りが {count} 件あります（最初は {line} 行目）。ガンが全速で基布を引きずります — 先に針を抜く必要があります。"
     },
