@@ -27,7 +27,7 @@ import { type FitMove, fitArcs } from "./arcfit";
 import { type CADDocument, stockFootprint } from "../model/document";
 import { expandOpPatternTargets } from "./patternExpand";
 import { insertTimeEstimateComment } from "./timeEstimate";
-import { n, toAsciiGcode } from "./postprocessors/base";
+import { keepCommentsOnOneLine, n, oneLine, toAsciiGcode } from "./postprocessors/base";
 import type { CAMOperation } from "./types";
 import { DEFAULTS } from "./types";
 import { tuftFillRegions, tuftFrame, tuftLinePaths } from "./tufting/tuftGeometry";
@@ -725,7 +725,7 @@ export function generateTuftGCode(
   const lines: string[] = ["; RapidCAM generated G-code - https://rapidcam.app"];
   if (md.job?.trim()) lines.push(`; Job: ${md.job.trim()}`);
   if (md.revision?.trim()) lines.push(`; Revision: ${md.revision.trim()}`);
-  if (md.notes?.trim()) lines.push(`; Notes: ${md.notes.trim().replace(/\r?\n/g, " ")}`);
+  if (md.notes?.trim()) lines.push(`; Notes: ${md.notes.trim()}`);
   lines.push(
     "; Tufting machine: X across, Y up, Z needle in/out, A gun angle",
     machine.aZeroLeft
@@ -776,12 +776,12 @@ export function generateTuftGCode(
     if (machine.yarnChange === "m6") {
       if (change) {
         if (stitched) yarn++;
-        lines.push(`T${yarn} M6 ; yarn ${yarn} for "${op.name}"`);
+        lines.push(`T${yarn} M6 ; yarn ${yarn} for "${oneLine(op.name)}"`);
       }
     } else if (stitched && change) {
       const tc = doc.toolChangePosition;
       if (tc) lines.push(`G0 X${n(tc.x)} Y${n(tc.y)} ; yarn change position`);
-      lines.push(`M0 ; change yarn for "${op.name}", then cycle start`);
+      lines.push(`M0 ; change yarn for "${oneLine(op.name)}", then cycle start`);
     }
     // A toolpath ends with the needle out: the next one starts with a yarn
     // change, and a turn in place never reaches across that.
@@ -806,6 +806,7 @@ export function generateTuftGCode(
   lines.push("M30 ; end program");
   // The motion settings describe the mill; a tufting gun is timed at its feeds
   // (see estimateOptsFromPrefs, which says the same for the op cards).
+  keepCommentsOnOneLine(lines);
   insertTimeEstimateComment(lines, { motion: null });
   return toAsciiGcode(lines.join("\n"));
 }

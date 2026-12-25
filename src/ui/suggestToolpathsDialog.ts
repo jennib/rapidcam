@@ -64,10 +64,9 @@ export function openSuggestToolpathsDialog(
   };
 
   const container = document.createElement("div");
-  container.className = "about-dialog";
-  container.style.maxWidth = "560px";
-  container.style.maxHeight = "85vh";
-  container.style.overflowY = "auto";
+  // The left-aligned, scrolling card Machine Settings uses. On its own, About's
+  // card centres everything in it, tick boxes and all.
+  container.className = "about-dialog post-settings-dialog";
 
   const closeBtn = document.createElement("button");
   closeBtn.className = "about-close";
@@ -75,11 +74,11 @@ export function openSuggestToolpathsDialog(
   closeBtn.addEventListener("click", () => close());
 
   const title = document.createElement("h2");
-  title.style.cssText = "margin:0 0 6px 0;font-size:18px;";
+  title.className = "post-settings-title";
   title.textContent = t("cam.suggestTitle");
 
   const intro = document.createElement("p");
-  intro.style.cssText = "font-size:13px;color:var(--text-dim);margin:0 0 14px 0;";
+  intro.className = "post-settings-note";
   intro.textContent = t("cam.suggestIntro");
 
   container.append(closeBtn, title, intro);
@@ -87,7 +86,7 @@ export function openSuggestToolpathsDialog(
   const picks: { op: CAMOperation; box: HTMLInputElement }[] = [];
 
   const addBtn = document.createElement("button");
-  addBtn.className = "cam-add-btn";
+  addBtn.className = "btn btn-primary";
 
   const refreshAdd = () => {
     const n = picks.filter((p) => p.box.checked).length;
@@ -97,54 +96,57 @@ export function openSuggestToolpathsDialog(
 
   if (suggestions.ops.length === 0) {
     const none = document.createElement("p");
-    none.style.cssText = "font-size:13px;margin:0 0 10px 0;";
+    none.style.cssText = "font-size:13px;margin:0;";
     none.textContent = t("cam.suggestNoneProposed");
     container.appendChild(none);
   }
 
+  const list = document.createElement("div");
+
   for (const op of suggestions.ops) {
     const row = document.createElement("label");
-    row.style.cssText =
-      "display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--border);cursor:pointer;";
+    row.className = "suggest-row";
 
     const box = document.createElement("input");
     box.type = "checkbox";
     box.checked = true;
-    box.style.marginTop = "3px";
     box.addEventListener("change", refreshAdd);
 
     const text = document.createElement("div");
     const name = document.createElement("div");
-    name.style.cssText = "font-size:13px;font-weight:600;";
+    name.className = "suggest-name";
     name.textContent = op.name;
     const gloss = document.createElement("div");
-    gloss.style.cssText = "font-size:12px;color:var(--text-dim);";
+    gloss.className = "post-settings-note";
     gloss.textContent = kindGloss(op);
     text.append(name, gloss);
 
     row.append(box, text);
-    container.appendChild(row);
+    list.appendChild(row);
     picks.push({ op, box });
   }
+  if (picks.length > 0) container.appendChild(list);
 
   if (suggestions.skipped.length > 0) {
+    const skipped = document.createElement("div");
     const heading = document.createElement("div");
-    heading.style.cssText = "font-size:13px;font-weight:600;margin:16px 0 4px 0;";
+    heading.className = "suggest-name";
     heading.textContent = t("cam.suggestSkippedTitle");
-    container.appendChild(heading);
+    skipped.appendChild(heading);
     for (const s of suggestions.skipped) {
       const line = document.createElement("div");
-      line.style.cssText = "font-size:12px;color:var(--text-dim);padding:3px 0;";
+      line.className = "suggest-skipped";
       line.textContent = skipText(s);
-      container.appendChild(line);
+      skipped.appendChild(line);
     }
+    container.appendChild(skipped);
   }
 
   const footer = document.createElement("div");
-  footer.style.cssText = "display:flex;justify-content:flex-end;gap:8px;margin-top:16px;";
+  footer.className = "post-settings-buttons";
 
   const cancel = document.createElement("button");
-  cancel.className = "cam-add-btn";
+  cancel.className = "btn";
   cancel.textContent = t("cam.suggestCancel");
   cancel.addEventListener("click", () => close());
 

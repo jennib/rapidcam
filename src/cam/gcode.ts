@@ -82,7 +82,16 @@ import { chainLinesIntoPolygons, chainOpenCurvesIntoLoops, collectClosedLoops } 
 import { expandOpPatternTargets } from "./patternExpand";
 import { rasterRows, rasterRowsWithIslands } from "./pocket";
 import { drillBottom, drillPastDepth } from "./drillTip";
-import { depthPasses, n, type PostProcessor, toAsciiGcode, X, Y, Z } from "./postprocessors/base";
+import {
+  depthPasses,
+  keepCommentsOnOneLine,
+  n,
+  type PostProcessor,
+  toAsciiGcode,
+  X,
+  Y,
+  Z,
+} from "./postprocessors/base";
 import { Grbl } from "./postprocessors/grbl";
 import { DEFAULT_MILL_POST } from "./postprocessors/controllers";
 import { LinuxCNC } from "./postprocessors/linuxcnc";
@@ -3492,7 +3501,7 @@ function emitProgram(
   const metaLines: string[] = [];
   if (md.job?.trim()) metaLines.push(`; Job: ${md.job.trim()}`);
   if (md.revision?.trim()) metaLines.push(`; Revision: ${md.revision.trim()}`);
-  if (md.notes?.trim()) metaLines.push(`; Notes: ${md.notes.trim().replace(/\r?\n/g, " ")}`);
+  if (md.notes?.trim()) metaLines.push(`; Notes: ${md.notes.trim()}`);
 
   const lines: string[] = [
     "; RapidCAM generated G-code - https://rapidcam.app",
@@ -3703,5 +3712,6 @@ function emitProgram(
   }
 
   lines.push(pp.programEnd());
+  keepCommentsOnOneLine(lines);
   return { lines, opStart, ops, ox, oy, zOffset };
 }

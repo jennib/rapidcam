@@ -1,5 +1,6 @@
 import { isMaterialId } from "../cam/materials";
 import { builtinFlutes } from "../cam/toolLibrary";
+import { oneLine } from "../cam/postprocessors/base";
 import { DEFAULTS, type ToolDef } from "../cam/types";
 import { collectEmbeddedFonts, type EmbeddedFont, registerEmbeddedFont } from "../core/fontManager";
 import {
@@ -568,6 +569,8 @@ function normalizeOperations(ops: unknown[] | undefined): unknown[] {
   return (ops ?? []).map((raw) => {
     const op = { ...(raw as Record<string, unknown>) };
     for (const f of OP_NUMBER_FIELDS) if (isDamaged(op[f])) op[f] = DEFAULTS[f];
+    // A name is one line. A file can say otherwise, and a program prints the name.
+    if (typeof op.name === "string") op.name = oneLine(op.name);
     if (op.side === undefined) op.side = "outside";
     if (op.stepdown === undefined) op.stepdown = DEFAULTS.stepdown;
     if (op.stepover === undefined) op.stepover = DEFAULTS.stepover;
@@ -634,7 +637,14 @@ export function applyFile(doc: CADDocument, fileIn: RcamFile): void {
     // axisWord is machine configuration and no longer stored; seed a placeholder
     // so the shape is complete. generateRotaryProgram overrides it from the
     // machine profile, so this value never reaches a program.
-    rotary: file.rotary ? { axisWord: "A" as const, ...file.rotary } : null,
+    // The wrapped axis is a choice of two, and the program prints it.
+    rotary: file.rotary
+      ? {
+          axisWord: "A" as const,
+          ...file.rotary,
+          wrapAxis: file.rotary.wrapAxis === "x" ? "x" : "y",
+        }
+      : null,
     metadata: cleanMetadata(file.metadata) ?? {},
     isConstructionMode: false,
     selectedPoints: [],

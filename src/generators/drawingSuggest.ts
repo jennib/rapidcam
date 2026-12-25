@@ -7,7 +7,8 @@
  *
  *   - an outline with nothing around it is cut free (outside profile, through);
  *   - a circle inside an outline is a hole, drilled at its own diameter, up to
- *     {@link DRILL_MAX_MM} — bigger round holes are cut like any other hole;
+ *     {@link DRILL_MAX_MM} — bigger round holes are cut like any other hole. Holes
+ *     of one size are one toolpath;
  *   - any other shape inside an outline is a hole too, cut as an inside profile
  *     with the default cutter, provided that cutter can enter it.
  *
@@ -155,6 +156,30 @@ export function textVCarveOp(
   return op;
 }
 
+/**
+ * The holes of one size as one drilling toolpath, ahead of everything else. A plate
+ * with forty holes is one bit and one toolpath, not forty rows to go through.
+ *
+ * Ahead, because the holes of one toolpath may lie in several parts. Such a
+ * toolpath sits inside none of their outlines, so `orderInsideOut` has no reason to
+ * move it before them, and would leave a part drilled after it was cut free.
+ */
+function drillsTogether(proposals: readonly Proposal[]): Proposal[] {
+  const bySize = new Map<string, Proposal>();
+  const rest: Proposal[] = [];
+  for (const p of proposals) {
+    if (p.kind !== "drill") {
+      rest.push(p);
+      continue;
+    }
+    const size = diameterLabel(p.toolDiameter);
+    const same = bySize.get(size);
+    if (same) same.ids.push(...p.ids);
+    else bySize.set(size, { ...p, ids: [...p.ids] });
+  }
+  return [...bySize.values(), ...rest];
+}
+
 /** Shown in an operation name, so trailing zeros are dropped: 6.2, not 6.20. */
 function diameterLabel(d: number): string {
   return String(Math.round(d * 100) / 100);
@@ -285,10 +310,12 @@ export function suggestDrawingOps(doc: CADDocument, library?: readonly ToolDef[]
 
   let outlines = 0;
   let holes = 0;
-  for (const p of proposals) {
+  for (const p of drillsTogether(proposals)) {
     let name: string;
-    if (p.kind === "drill") name = `Hole ⌀${diameterLabel(p.toolDiameter)} — Drill`;
-    else if (p.kind === "profile-inside") name = `Hole ${++holes} — Profile (inside)`;
+    if (p.kind === "drill") {
+      const size = `⌀${diameterLabel(p.toolDiameter)} — Drill`;
+      name = p.ids.length === 1 ? `Hole ${size}` : `${p.ids.length} holes ${size}`;
+    } else if (p.kind === "profile-inside") name = `Hole ${++holes} — Profile (inside)`;
     else name = `Outline ${++outlines} — Profile (outside)`;
     const op = buildOp(
       doc,

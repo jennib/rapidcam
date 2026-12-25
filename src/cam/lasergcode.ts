@@ -20,7 +20,7 @@ import { DEFAULTS, resolveOpLaser } from "./types";
 import { fitArcs } from "./arcfit";
 import { expandOpPatternTargets } from "./patternExpand";
 import { insertTimeEstimateComment } from "./timeEstimate";
-import { n, toAsciiGcode, X, Y } from "./postprocessors/base";
+import { keepCommentsOnOneLine, n, toAsciiGcode, X, Y } from "./postprocessors/base";
 import { type LaserGCodePost, DEFAULT_LASER_POST, getLaserPost } from "./laserposts";
 import { AIR_ON_DEFAULT, AIR_OFF_DEFAULT, isBinaryLaserPost } from "./laserposts/base";
 import {
@@ -426,7 +426,7 @@ export function generateLaserGCode(
   const metaLines: string[] = [];
   if (md.job?.trim()) metaLines.push(`; Job: ${md.job.trim()}`);
   if (md.revision?.trim()) metaLines.push(`; Revision: ${md.revision.trim()}`);
-  if (md.notes?.trim()) metaLines.push(`; Notes: ${md.notes.trim().replace(/\r?\n/g, " ")}`);
+  if (md.notes?.trim()) metaLines.push(`; Notes: ${md.notes.trim()}`);
 
   const lines: string[] = [
     "; RapidCAM generated G-code - https://rapidcam.app",
@@ -494,6 +494,7 @@ export function generateLaserGCode(
   if (endLines.length > 0) lines.push("; --- custom end ---", ...endLines);
 
   lines.push(post.programEnd?.() ?? "M30 ; end program");
+  keepCommentsOnOneLine(lines);
   insertTimeEstimateComment(lines);
   return toAsciiGcode(lines.join("\n"));
 }

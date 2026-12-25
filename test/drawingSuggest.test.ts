@@ -104,6 +104,26 @@ describe("outlines and holes", () => {
     expect(drill.toolNumber).not.toBe(outline.toolNumber);
   });
 
+  test("holes of one size are one toolpath, drilled before any part comes free", () => {
+    const doc = new CADDocument({ width: 300, height: 200 });
+    const ids: string[] = [];
+    for (const x of [10, 80]) {
+      square(doc, x, 10, 50);
+      for (const dx of [10, 40]) ids.push(circle(doc, x + dx, 20, 3.1).id);
+    }
+    const odd = circle(doc, 35, 40, 2);
+
+    const s = suggestDrawingOps(doc);
+
+    expect(s.ops.map((o) => o.type)).toEqual(["drill", "drill", "profile", "profile"]);
+    const four = s.ops.find((o) => o.entityIds.length === 4)!;
+    expect(four.name).toBe("4 holes ⌀6.2 — Drill");
+    expect([...four.entityIds].sort()).toEqual([...ids].sort());
+    const one = s.ops.find((o) => o.entityIds.includes(odd.id))!;
+    expect(one.name).toBe("Hole ⌀4 — Drill");
+    expect([...accountedFor(s)].sort()).toEqual([...cuttableIds(doc)].sort());
+  });
+
   test("a hole too small for the default cutter is skipped with its reason, not shrunk", () => {
     const doc = new CADDocument({ width: 200, height: 200 });
     const sq = square(doc, 10, 10, 50);
