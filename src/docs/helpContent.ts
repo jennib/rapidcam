@@ -556,10 +556,11 @@ export const HELP_TOPICS: HelpTopic[] = [
         shown: threadsOn,
         body: "Cuts a screw thread in the wall of a hole with a thread mill, a small tooth on a thin neck. The tool goes to the bottom of the hole, moves out to the wall, and goes round and up. It is new and has not been tried on a real machine yet, so cut one in scrap first and try the screw in it.",
         tips: [
-          "Draw the hole at the size the thread needs, not the size of the screw: 5 mm for M6. The dialog shows the size for the thread you choose. Make the hole with a Drill or Profile (inside) toolpath, then add a Thread toolpath on the same circle. It has to come after the hole in the list.",
+          "Insert ▸ Threaded Hole draws the hole at the right size, on the part you have selected, and adds both toolpaths: the hole and its thread.",
+          "To do it yourself, draw the hole at the size the thread needs, not the size of the screw: 5 mm for M6. The dialog shows the size for the thread you choose. Make the hole with a Drill or Profile (inside) toolpath, then add a Thread toolpath on the same circle. It has to come after the hole in the list.",
           "Make the hole deeper than the thread. The end of the tool goes up to about a millimetre below the last turn, and it does not cut there. This also holds for a hole that goes right through.",
           "Enter your own thread mill's numbers in the Tool Library: how wide the tooth is, how wide the neck behind it is, and how far down it reaches. They decide whether the tool fits, and pre-flight says so when it does not.",
-          "A screw that is too tight: set Cut larger by to 0.05 mm and run the Thread toolpath again.",
+          "A screw that is too tight: set Cut larger by to 0.05 mm and run the Thread toolpath again. Insert ▸ Thread Test Plate finds the right figure before you cut a part: six holes for one screw, each cut a little larger, starting at the clipped corner.",
           "The 3D view cannot draw a thread. It shows the hole, and the drawing shows the tool's path.",
         ],
       },

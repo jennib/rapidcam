@@ -435,8 +435,8 @@ function checkFastPlunge(moves: Move[], ctx: LintContext): LintFinding | null {
   // A thread mill goes down the middle of a hole that is already there and cuts nothing
   // on the way. A missing or short hole is cam/threadLint.ts's to report.
   const ops = ctx.doc?.operations ?? [];
-  const threads = new Set(ops.filter((o) => o.type === "thread").map((o) => o.name));
-  for (const o of ops) if (o.type !== "thread") threads.delete(o.name);
+  const threads = new Set(ops.filter((o) => o.type === "thread").map((o) => toAsciiGcode(o.name)));
+  for (const o of ops) if (o.type !== "thread") threads.delete(toAsciiGcode(o.name));
   for (const m of moves) {
     if (m.op && threads.has(m.op)) continue;
     // Under G93 (inverse-time — a rotary combined-move job, cam/klein.ts) F is

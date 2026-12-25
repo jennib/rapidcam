@@ -279,11 +279,23 @@ export interface SketchInputs {
  * Suggestions are advisory: the host may skip them, and once created the ops
  * belong to the user (regeneration never re-creates them).
  */
+/** The thread a `thread` suggestion cuts, mm. */
+export interface ThreadSuggestion {
+  diameter: number;
+  pitch: number;
+  /** The hole it goes in, across. */
+  hole: number;
+  /** Cut larger by this much across. */
+  larger: number;
+}
+
 export interface OpSuggestion {
   /** Operation display name, e.g. "Box panels — Profile (outside)". */
   name: string;
   /** `drill` is a round hole, drilled at `toolDiameter` (its own diameter). */
-  kind: "profile-outside" | "profile-inside" | "pocket" | "engrave" | "drill";
+  kind: "profile-outside" | "profile-inside" | "pocket" | "engrave" | "drill" | "thread";
+  /** With `kind: "thread"`: which one. Its circles need a suggestion of their own that makes the hole. */
+  thread?: ThreadSuggestion;
   /** Handles of the entities the op should cut (their ids are read at commit). */
   targets: Handle[];
   /** Cut depth: mm below the surface (negative), or "through" = full stock thickness. */

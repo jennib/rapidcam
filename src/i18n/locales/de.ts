@@ -3522,6 +3522,74 @@ export const de: TranslationDictionary = {
         }
       }
     },
+    "threaded-hole": {
+      "name": "Gewindeloch",
+      "description": "Löcher, in die sich eine Schraube direkt eindrehen lässt, auf dem ausgewählten Teil, mit einem Gewindefräser geschnitten.",
+      "params": {
+        "threadSize": "Schraube",
+        "threadDepth": "Gewindetiefe",
+        "holeEnds": "Das Loch geht",
+        "threadLarger": "Weiter schneiden um",
+        "holeLayout": "Wie viele",
+        "countX": "Löcher von Seite zu Seite",
+        "spacingX": "Abstand von Seite zu Seite",
+        "countY": "Löcher von vorne nach hinten",
+        "spacingY": "Abstand von vorne nach hinten"
+      },
+      "choices": {
+        "threadSize": {
+          "1": "M4 x 0.7",
+          "2": "M5 x 0.8",
+          "3": "M6 x 1",
+          "4": "M8 x 1.25",
+          "5": "M10 x 1.5",
+          "6": "M12 x 1.75",
+          "7": "#8-32",
+          "8": "#10-24",
+          "9": "#10-32",
+          "10": "1/4-20",
+          "11": "5/16-18",
+          "12": "3/8-16",
+          "13": "1/2-13"
+        },
+        "holeEnds": {
+          "0": "Durch die Platte",
+          "1": "Bis knapp unter das Gewinde"
+        },
+        "holeLayout": {
+          "0": "Ein Loch",
+          "1": "Eine Reihe von Seite zu Seite",
+          "2": "Eine Reihe von vorne nach hinten",
+          "3": "Ein Raster"
+        }
+      }
+    },
+    "thread-test": {
+      "name": "Gewinde-Testplatte",
+      "description": "Eine Schraubengröße sechsmal geschnitten, jedes Mal etwas weiter: Das erste Loch, in das sich die Schraube drehen lässt, ist das richtige.",
+      "params": {
+        "threadSize": "Schraube",
+        "threadDepth": "Gewindetiefe",
+        "step": "Schritt zwischen den Löchern"
+      },
+      "choices": {
+        "threadSize": {
+          "1": "M4 x 0.7",
+          "2": "M5 x 0.8",
+          "3": "M6 x 1",
+          "4": "M8 x 1.25",
+          "5": "M10 x 1.5",
+          "6": "M12 x 1.75",
+          "7": "#8-32",
+          "8": "#10-24",
+          "9": "#10-32",
+          "10": "1/4-20",
+          "11": "5/16-18",
+          "12": "3/8-16",
+          "13": "1/2-13"
+        }
+      }
+    },
     "spoilboard-grid": {
       "name": "Opferplatten- / Spannraster",
       "description": "Ein Raster für die Opferplatte der Maschine mit Durchgangsbohrungen für Gewindeeinsätze, Senkungen und T-Nut-Kanälen.",
@@ -3697,6 +3765,9 @@ export const de: TranslationDictionary = {
     "hardwarePacket": "Das ist je nach Hersteller verschieden: Prüfen Sie die Packung und geben Sie das verlangte Loch ein, wenn es ein anderes ist.",
     "recessTooNarrow": "Die Senkung ist nicht breiter als das Loch und wird daher weggelassen.",
     "recessThrough": "Die Senkung geht ganz durch die Platte, sodass der Kopf nirgends anliegt.",
+    "threadTooDeep": "Das Gewinde reicht zu nah an die Unterseite: Das Ende des Fräsers würde in das gehen, was darunter liegt. Machen Sie es weniger tief.",
+    "threadTestHoles": "Von der abgeschrägten Ecke aus sind die Gewinde um {list} weiter geschnitten.",
+    "threadTestHowTo": "Probieren Sie die Schraube in jedem Loch, angefangen an der abgeschrägten Ecke. Das erste, in das sie sich von Hand ohne Gewalt drehen lässt, sagt, um wie viel weiter zu schneiden ist. Tragen Sie es bei Weiter schneiden um ein.",
     "holesOverlap": "Die Löcher gehen ineinander über: Vergrößern Sie den Abstand.",
     "hingeCup": "Fräsen Sie die Tür mit der Rückseite nach oben. Dies sind die Maße von Blum, und Scharniere unterscheiden sich: Prüfen Sie das Datenblatt Ihres Scharniers, vor allem den Abstand des Topfs von der Kante.",
     "hingePlate": "Geben Sie der Seite denselben Wert für Scharnier zu Scharnier wie ihrer Tür. Beginnt die Tür höher oder tiefer als die Seite, verschiebt sich das erste um genauso viel. Bei einer einliegenden Tür kommt ihre Dicke zum Abstand von der Vorderkante hinzu.",

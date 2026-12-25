@@ -41,6 +41,8 @@ import {
 } from "../cam/toolPick";
 import { loopsAreWholeRegions, refsFromSeeds, seedsFromEntityIds } from "../cam/regions";
 import { tabWidthFor } from "../cam/tabs";
+import { planThread } from "../cam/thread";
+import { STARTER_THREAD_MILL, threadCut, threadCutter } from "../cam/threadOp";
 import { uniqueId } from "../model/ids";
 import type { OpSuggestion, Sketch } from "./sketch";
 
@@ -215,6 +217,18 @@ export function buildOp(
     };
   }
 
+  if (spec.kind === "thread") {
+    if (!spec.thread || doc.isRotary) return null;
+    const op = baseOp(doc, spec, entityIds);
+    op.type = "thread";
+    op.threadDiameter = spec.thread.diameter;
+    op.threadPitch = spec.thread.pitch;
+    if (spec.thread.larger) op.threadLarger = spec.thread.larger;
+    const mill = threadMillFor(op, spec.thread.hole, inJob.library ?? [], doc.displayUnit);
+    linkOpToTool(op, adoptTool(doc.tools, mill, doc.material));
+    return op;
+  }
+
   if (spec.kind === "drill") {
     // A hole is made by a drill bit whose diameter IS the hole, so the narrow
     // end-mill derating below does not apply to it.
@@ -293,6 +307,22 @@ export function buildOp(
     };
   }
   return op;
+}
+
+/**
+ * The thread mill for `op`: the user's own that can cut it, else their first one, and
+ * pre-flight says why that cannot. With none at all, the example, which pre-flight
+ * asks to have replaced by the real one's numbers.
+ */
+function threadMillFor(op: CAMOperation, hole: number, library: readonly ToolDef[], unit: Unit): ToolDef {
+  const able = library.filter(
+    (t) => t.toolType === "thread-mill" && !("problem" in planThread(threadCut(op, hole), threadCutter({ ...op, ...t }))),
+  );
+  return (
+    firstToolOfType(able, "thread-mill", unit) ??
+    firstToolOfType(library, "thread-mill", unit) ??
+    STARTER_THREAD_MILL
+  );
 }
 
 /** `spec` as a drill toolpath, when it is for round holes and the library has the drill for them. */
@@ -391,10 +421,16 @@ export function orderInsideOut(ops: CAMOperation[], doc: CADDocument): void {
     (outer.max.x - outer.min.x > inner.max.x - inner.min.x + 1e-9 ||
       outer.max.y - outer.min.y > inner.max.y - inner.min.y + 1e-9);
 
+  // A row of holes is wider than the thread in one of them, and comes before it all the same.
+  const threadsHoleOf = (thread: CAMOperation, op: CAMOperation): boolean =>
+    thread.type === "thread" && thread.entityIds.some((id) => op.entityIds.includes(id));
+
   /** Ops that must run before `op`: everything sitting inside what it frees. */
   const waitsFor = (op: CAMOperation): CAMOperation[] =>
     seversOutline(op, stock)
-      ? ops.filter((other) => other !== op && contains(bounds.get(op.id), bounds.get(other.id)))
+      ? ops.filter(
+          (other) => other !== op && !threadsHoleOf(other, op) && contains(bounds.get(op.id), bounds.get(other.id)),
+        )
       : [];
 
   const done = new Set<CAMOperation>();

@@ -74,6 +74,7 @@ import {
   type SketchInputs,
   type StockDatum,
   type TextFlattener,
+  type ThreadSuggestion,
 } from "./sketch";
 import { panel } from "./panel";
 import { boxJoint } from "./boxJoint";
@@ -88,6 +89,7 @@ import { slidingBox } from "./slidingBox";
 import { boltedJoint } from "./boltedJoint";
 import { crossLap } from "./crossLap";
 import { hardwareHoles } from "./hardwareHoles";
+import { threadedHole, threadTest } from "./threadedHoles";
 import { shelf } from "./shelf";
 import { fitTest } from "./fitTest";
 import { spoilboard } from "./spoilboard";
@@ -130,6 +132,8 @@ export interface Generator {
    * draws must be keyed: one kind of hole is never paired with another.
    */
   placement?: "centre" | "stock" | "part";
+  /** Whether to offer it. Omitted = yes. For one that is being tried out ({@link offeredGenerators}). */
+  shown?: () => boolean;
   /**
    * Draw the feature into `s`; return the handles that form its output.
    *
@@ -209,7 +213,14 @@ export const GENERATORS: Record<string, Generator> = {
   [fitTest.id]: fitTest,
   [spoilboard.id]: spoilboard,
   [hardwareHoles.id]: hardwareHoles,
+  [threadedHole.id]: threadedHole,
+  [threadTest.id]: threadTest,
 };
+
+/** The built-in parts to offer. One that is held back still opens and rebuilds in a file that has it. */
+export function offeredGenerators(): Generator[] {
+  return Object.values(GENERATORS).filter((g) => g.shown?.() ?? true);
+}
 
 /**
  * Generators added by installed plugins, keyed by their full id
@@ -943,6 +954,7 @@ function followSuggestedOps(
         Math.abs((op.startDepth ?? 0) - old.startDepth) <= 1e-9
       )
         op.startDepth = s.startDepth;
+      if (s.thread && old.thread) followThread(op, old.thread, s.thread);
       const cuts = new Set(op.entityIds);
       const now = s.targets.map((t) => t.id);
       if (now.some((id) => !cuts.has(id)) && had.length > 0 && had.every((id) => cuts.has(id!))) {
@@ -950,6 +962,21 @@ function followSuggestedOps(
         if (op.regions) op.regions = wholeRegions(doc, now);
       }
     }
+  }
+}
+
+/**
+ * A hole redrawn for another screw is threaded for that screw. Each size on its own,
+ * and only one that still holds what the part gave it.
+ */
+function followThread(op: CAMOperation, was: ThreadSuggestion, now: ThreadSuggestion): void {
+  const fields = [
+    ["threadDiameter", was.diameter, now.diameter],
+    ["threadPitch", was.pitch, now.pitch],
+    ["threadLarger", was.larger, now.larger],
+  ] as const;
+  for (const [field, before, after] of fields) {
+    if (op.paramExprs?.[field] === undefined && Math.abs((op[field] ?? 0) - before) <= 1e-9) op[field] = after;
   }
 }
 
