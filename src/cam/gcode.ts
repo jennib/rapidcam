@@ -70,6 +70,7 @@ import { expandOpPatternTargets } from "./patternExpand";
 import { rasterRows, rasterRowsWithIslands, rowLink } from "./pocket";
 import { drillBottom, drillPastDepth } from "./drillTip";
 import {
+  addAll,
   depthPasses,
   keepCommentsOnOneLine,
   n,
@@ -362,7 +363,7 @@ function profilePolygon(
       const zIn = useTabsThisPass && run[0].isTab ? tabZOff : z;
       lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
       lines.push(`G0 X${X(s.x, ox)} Y${Y(s.y, oy)}`);
-      lines.push(...approachStart(op, zOff));
+      addAll(lines, approachStart(op, zOff));
       lines.push(`G1 Z${Z(zIn, zOff)} F${n(op.plungeRate)}`);
       walkSegs(run, z, zIn, true, cutTabs);
     }
@@ -449,12 +450,12 @@ function profilePolygon(
     let feedIsModal = false;
 
     if (ramp) {
-      lines.push(...ramp);
+      addAll(lines, ramp);
       reachedZ = entryFloor;
     } else if (liType === "none" || !geo) {
       lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
       lines.push(`G0 X${X(s.x, ox)} Y${Y(s.y, oy)}`);
-      lines.push(...approachStart(op, zOff));
+      addAll(lines, approachStart(op, zOff));
       lines.push(`G1 Z${Z(zEnter, zOff)} F${n(op.plungeRate)}`);
     } else if (liType === "linear") {
       const { tx, ty } = geo;
@@ -462,7 +463,7 @@ function profilePolygon(
         ly = s.y - ty * liLen;
       lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
       lines.push(`G0 X${X(lx, ox)} Y${Y(ly, oy)}`);
-      lines.push(...approachStart(op, zOff));
+      addAll(lines, approachStart(op, zOff));
       lines.push(`G1 Z${Z(zEnter, zOff)} F${n(op.plungeRate)}`);
       lines.push(`G1 X${X(s.x, ox)} Y${Y(s.y, oy)} F${n(op.feedrate)}`);
       feedIsModal = true;
@@ -471,7 +472,7 @@ function profilePolygon(
       const { arcStart, arcCmd, tx, ty } = leadInGeo(path, liLen, leadSide)!;
       lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
       lines.push(`G0 X${X(arcStart.x, ox)} Y${Y(arcStart.y, oy)}`);
-      lines.push(...approachStart(op, zOff));
+      addAll(lines, approachStart(op, zOff));
       lines.push(`G1 Z${Z(zEnter, zOff)} F${n(op.plungeRate)}`);
       lines.push(
         `${arcCmd} X${X(s.x, ox)} Y${Y(s.y, oy)} I${n(tx * liLen)} J${n(ty * liLen)} F${n(op.feedrate)}`,
@@ -935,10 +936,10 @@ function pocketPolygon(
       const ex = offsetPolygon(p, allowance);
       return ex.length ? ex : [p];
     });
-    for (const region of innerRegions) lines.push(...clear(region, grownIslands));
+    for (const region of innerRegions) addAll(lines, clear(region, grownIslands));
   } else {
     if (noRoom) lines.push(NO_ROOM_FOR_ALLOWANCE);
-    lines.push(...clear(verts, islands));
+    addAll(lines, clear(verts, islands));
   }
 
   // A pocket exactly as wide as the bit — a ¼" dado and a ¼" end mill — has no
@@ -962,7 +963,7 @@ function pocketPolygon(
   // cut), even without an explicit finishing pass.
   const cleared = lines.some((l) => /^G[0-3]\b/.test(l));
   if ((op.finishPass || op.cornerStyle === "dogbone" || op.cornerStyle === "tbone") && cleared)
-    lines.push(...pocketWallFinish(verts, islands, op, ox, oy, zOff));
+    addAll(lines, pocketWallFinish(verts, islands, op, ox, oy, zOff));
   return lines;
 }
 
@@ -987,7 +988,7 @@ function pocketWallFinish(
     // lap is here to cut, and a rapid went down through it at full travel speed.
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
     lines.push(`G0 X${X(first.x, ox)} Y${Y(first.y, oy)}`);
-    lines.push(...approachStart(op, zOff));
+    addAll(lines, approachStart(op, zOff));
     lines.push(`G1 Z${Z(op.depth, zOff)} F${n(op.plungeRate)}`);
     [...rest, first].forEach((p, i) => {
       lines.push(`G1 X${X(p.x, ox)} Y${Y(p.y, oy)}${i === 0 ? ` F${n(op.feedrate)}` : ""}`);
@@ -1112,7 +1113,7 @@ function faceSurface(
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
     lines.push(`G0 X${X(first[0].x, ox)} Y${Y(first[0].y, oy)}`);
     // Down to depth clear of the material: every row starts off the edge.
-    lines.push(...approachStart(op, zOff));
+    addAll(lines, approachStart(op, zOff));
     lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
     let feed = true;
     for (const row of plan.rows) {
@@ -1205,12 +1206,12 @@ function faceRegions(
           // across what is being kept clear of.
           const link: Vec2[] | null = last && i === 0 ? rowLink(last, a, plan.bounds) : null;
           if (link) for (const p of [...link, a, b]) lines.push(`G1 X${X(p.x, ox)} Y${Y(p.y, oy)}`);
-          else lines.push(...rampPlunge(a, b, prevZ, z, op, ox, oy, zOff));
+          else addAll(lines, rampPlunge(a, b, prevZ, z, op, ox, oy, zOff));
           last = b;
         }
       }
       for (const lap of [...plan.edgeLaps, ...plan.holeLaps])
-        lines.push(...finishContour(lap, prevZ, z, op, ox, oy, zOff));
+        addAll(lines, finishContour(lap, prevZ, z, op, ox, oy, zOff));
       prevZ = z;
     }
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
@@ -1277,16 +1278,16 @@ function emitClearingMoves(
       if (loop.length < (closed ? 3 : 2)) continue;
       if (entered && mv.link) {
         // Safe feed-link straight into this move (gap already cleared), trace at depth.
-        lines.push(...emitRun(closed ? [...loop, loop[0]] : loop));
+        addAll(lines, emitRun(closed ? [...loop, loop[0]] : loop));
       } else if (closed) {
         // First move of the pass, or a gap too wide to feed across: helix in.
-        lines.push(...helicalLoop(loop, prevZ, z, op, ox, oy, zOff));
+        addAll(lines, helicalLoop(loop, prevZ, z, op, ox, oy, zOff));
         entered = true;
       } else {
         // An open run can't be helixed round — ramp down its own length instead.
         lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
         lines.push(`G0 X${X(loop[0].x, ox)} Y${Y(loop[0].y, oy)}`);
-        lines.push(...rampPlunge(loop[0], loop[1], prevZ, z, op, ox, oy, zOff));
+        addAll(lines, rampPlunge(loop[0], loop[1], prevZ, z, op, ox, oy, zOff));
         for (let i = 2; i < loop.length; i++)
           lines.push(`G1 X${X(loop[i].x, ox)} Y${Y(loop[i].y, oy)}`);
         entered = true;
@@ -1402,7 +1403,7 @@ function pocketPolygonRaster(
             // An additional interval within a row is past an island: lift over it.
             const link: Vec2[] | null = last && i === 0 ? rowLink(last, a, loops) : null;
             if (link) for (const p of [...link, a, b]) lines.push(`G1 X${X(p.x, ox)} Y${Y(p.y, oy)}`);
-            else lines.push(...rampPlunge(a, b, prevZ, z, op, ox, oy, zOff));
+            else addAll(lines, rampPlunge(a, b, prevZ, z, op, ox, oy, zOff));
             last = b;
           }
         }
@@ -1410,7 +1411,7 @@ function pocketPolygonRaster(
 
       // Finish the outer wall, then each island wall, at this same depth.
       lines.push(`; finishing walls Z${n(z)}`);
-      for (const loop of loops) lines.push(...finishContour(loop, prevZ, z, op, ox, oy, zOff));
+      for (const loop of loops) addAll(lines, finishContour(loop, prevZ, z, op, ox, oy, zOff));
 
       prevZ = z;
     }
@@ -1561,7 +1562,7 @@ function pocketCircle(
   // The start depth, not the surface — see the note at the profile ladder.
   let prevZ = startDepthOf(op);
   for (const z of depthPasses(op)) {
-    lines.push(...helicalBore(cx, cy, helixR, prevZ, z, op, ox, oy, zOff));
+    addAll(lines, helicalBore(cx, cy, helixR, prevZ, z, op, ox, oy, zOff));
     // Clear outward with concentric full circles at this depth.
     for (const rr of radii) {
       lines.push(`G1 X${X(cx + rr, ox)} Y${Y(cy, oy)} F${n(op.feedrate)}`); // step out
@@ -1576,7 +1577,7 @@ function pocketCircle(
     const sx = cx + cutR;
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
     lines.push(`G0 X${X(sx, ox)} Y${Y(cy, oy)}`);
-    lines.push(...approachStart(op, zOff));
+    addAll(lines, approachStart(op, zOff));
     lines.push(`G1 Z${Z(op.depth, zOff)} F${n(op.plungeRate)}`);
     lines.push(`G2 X${X(sx, ox)} Y${Y(cy, oy)} I${n(-cutR)} J0 F${n(op.feedrate)}`);
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
@@ -1626,7 +1627,7 @@ function profileCircle(
     const sx = cx + radius;
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
     lines.push(`G0 X${X(sx, ox)} Y${Y(cy, oy)}`);
-    lines.push(...approachStart(op, zOff));
+    addAll(lines, approachStart(op, zOff));
     lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
     lines.push(`G2 X${X(sx, ox)} Y${Y(cy, oy)} I${n(-radius)} J0 F${n(op.feedrate)}`);
   };
@@ -1636,7 +1637,7 @@ function profileCircle(
   // The start depth, not the surface — see the note at the profile ladder.
   let prevZ = startDepthOf(op);
   for (const z of depthPasses(op)) {
-    lines.push(...rampedCircle(cx, cy, cutRrough, prevZ, z, op, ox, oy, zOff));
+    addAll(lines, rampedCircle(cx, cy, cutRrough, prevZ, z, op, ox, oy, zOff));
     prevZ = z;
   }
   // The finishing lap plunges: its centre sits inside the rough kerf, so it is
@@ -1712,7 +1713,7 @@ function profileOnLineGcode(
       `; NOTE: ${openWithTabs} open line(s) cut without tabs — a tab bridges a closed shape; close the shape to hold it with tabs`,
     );
   const ordered = jobs.length > 1 ? orderEntitiesByProximity(jobs, (j) => j.at, { x: ox, y: oy }) : jobs;
-  for (const j of ordered) lines.push(...j.emit());
+  for (const j of ordered) addAll(lines, j.emit());
   return lines;
 }
 
@@ -1746,7 +1747,7 @@ function openLineGcode(
       // then drop back to just above the slot the last pass left.
       lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
       lines.push(`G0 X${X(run[0].x, ox)} Y${Y(run[0].y, oy)}`);
-      if (prevZ === null) lines.push(...approachStart(op, zOff));
+      if (prevZ === null) addAll(lines, approachStart(op, zOff));
       else lines.push(`G0 Z${Z(prevZ + PECK_CLEAR, zOff)}`);
       lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
       for (let i = 1; i < run.length; i++) {
@@ -1761,7 +1762,7 @@ function openLineGcode(
   const s = pts[0];
   lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
   lines.push(`G0 X${X(s.x, ox)} Y${Y(s.y, oy)}`);
-  lines.push(...approachStart(op, zOff));
+  addAll(lines, approachStart(op, zOff));
   let run = pts;
   for (const z of depthPasses(op)) {
     // The tool is at run[0]: straight down into the slot the last pass left.
@@ -1792,7 +1793,7 @@ function engravePoints(
   for (const z of depthPasses(op)) {
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
     lines.push(`G0 X${X(s.x, ox)} Y${Y(s.y, oy)}`);
-    lines.push(...approachStart(op, zOff));
+    addAll(lines, approachStart(op, zOff));
     lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
     for (let i = 1; i < pts.length; i++) {
       const f = i === 1 ? ` F${n(op.feedrate)}` : "";
@@ -1818,7 +1819,7 @@ function engraveCircle(
   for (const z of depthPasses(op)) {
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
     lines.push(`G0 X${X(sx, ox)} Y${Y(cy, oy)}`);
-    lines.push(...approachStart(op, zOff));
+    addAll(lines, approachStart(op, zOff));
     lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
     lines.push(`G2 X${X(sx, ox)} Y${Y(cy, oy)} I${n(-r)} J0 F${n(op.feedrate)}`);
   }
@@ -1849,7 +1850,7 @@ function engraveArc(
   for (const z of depthPasses(op)) {
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
     lines.push(`G0 X${X(s.x, ox)} Y${Y(s.y, oy)}`);
-    lines.push(...approachStart(op, zOff));
+    addAll(lines, approachStart(op, zOff));
     lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
     lines.push(`G3 X${X(e.x, ox)} Y${Y(e.y, oy)} I${n(iOff)} J${n(jOff)} F${n(op.feedrate)}`);
   }
@@ -2475,7 +2476,7 @@ function chamferContourSharp(
     const zOf = (p: { lift: boolean }) => (p.lift ? surfaceZ : z); // lift = up to the surface
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
     lines.push(`G0 X${X(seq[0].x, ox)} Y${Y(seq[0].y, oy)}`);
-    lines.push(...approachStart(cop, zOff));
+    addAll(lines, approachStart(cop, zOff));
     lines.push(`G1 Z${Z(zOf(seq[0]), zOff)} F${n(op.plungeRate)}`);
     for (let i = 1; i < seq.length; i++) {
       const f = i === 1 ? ` F${n(op.feedrate)}` : "";
@@ -2561,7 +2562,7 @@ function emitVCarvePasses(
       lines.push(`G0 Z${Z(first ? op.safeZ : hopZ, zOff)}`);
       lines.push(`G0 X${X(s.x, ox)} Y${Y(s.y, oy)}`);
       // Only from a full retract: the low hop already sits just above the floor.
-      if (first) lines.push(...approachStart(op, zOff));
+      if (first) addAll(lines, approachStart(op, zOff));
       lines.push(`G1 Z${Z(pass.depth, zOff)} F${n(op.plungeRate)}`);
       for (let i = 1; i < loop.length; i++) {
         const f = i === 1 ? ` F${n(op.feedrate)}` : "";
@@ -2749,7 +2750,7 @@ function toolpathBody(
   // An inlay is two carves from one op — this pass emits the requested board.
   if (op.type === "inlay") {
     if (op.toolType !== "v-bit") return ["; NOTE: v-carve inlay requires a V-bit tool — skipped"];
-    lines.push(...inlayRegionGcode(op, doc, inlaySide, ox, oy, zOff));
+    addAll(lines, inlayRegionGcode(op, doc, inlaySide, ox, oy, zOff));
     return lines;
   }
 
@@ -2799,7 +2800,7 @@ function toolpathBody(
         );
         continue;
       }
-      lines.push(...pocketPolygon(region.outer, region.holes, op, ox, oy, zOff));
+      addAll(lines, pocketPolygon(region.outer, region.holes, op, ox, oy, zOff));
     }
     return lines;
   }
@@ -2859,10 +2860,10 @@ function toolpathBody(
         ? orderEntitiesByProximity(loops, (l) => l.verts[0] ?? { x: 0, y: 0 }, { x: ox, y: oy })
         : loops;
     for (const { verts, ids } of orderedLoops) {
-      if (op.type === "pocket") lines.push(...pocketPolygon(verts, islands, op, ox, oy, zOff));
-      else if (op.type === "chamfer") lines.push(...chamferPolygon(verts, op, ox, oy, zOff));
+      if (op.type === "pocket") addAll(lines, pocketPolygon(verts, islands, op, ox, oy, zOff));
+      else if (op.type === "chamfer") addAll(lines, chamferPolygon(verts, op, ox, oy, zOff));
       else if (op.type === "vcarve")
-        lines.push(...vcarveRegionGcode({ outer: verts, holes: [] }, op, ox, oy, zOff));
+        addAll(lines, vcarveRegionGcode({ outer: verts, holes: [] }, op, ox, oy, zOff));
       else
         lines.push(
           ...profilePolygon(verts, op, ox, oy, zOff, doc.stockThickness, outlineKeepOut(verts, doc.stockThickness)),
@@ -2883,7 +2884,7 @@ function toolpathBody(
         );
       const ordered =
         paths.length > 1 ? orderEntitiesByProximity(paths, (p) => p[0], { x: ox, y: oy }) : paths;
-      for (const p of ordered) lines.push(...openLineGcode(p, op, ox, oy, zOff, openSideSign(op)));
+      for (const p of ordered) addAll(lines, openLineGcode(p, op, ox, oy, zOff, openSideSign(op)));
     }
     const looseLines = leftover.filter((e): e is LineEntity => e instanceof LineEntity);
     if (op.type !== "profile" && looseLines.length > 0) {
@@ -2908,7 +2909,7 @@ function toolpathBody(
       lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
       const orderedCircles = orderDrillPoints(circles, (c) => c.center, { x: ox, y: oy });
       for (const ent of orderedCircles) {
-        lines.push(...drillPoint(ent.center.x, ent.center.y, op, ox, oy, zOff));
+        addAll(lines, drillPoint(ent.center.x, ent.center.y, op, ox, oy, zOff));
       }
     }
     return lines;
@@ -2948,7 +2949,7 @@ function toolpathBody(
       // (e.g. the centre of an "O") are carved as holes, not filled.
       if (op.type === "vcarve" || op.type === "pocket") {
         for (const region of groupContoursIntoRegions(contours.map((c) => c.points))) {
-          if (op.type === "vcarve") lines.push(...vcarveRegionGcode(region, op, ox, oy, zOff));
+          if (op.type === "vcarve") addAll(lines, vcarveRegionGcode(region, op, ox, oy, zOff));
           else
             lines.push(
               ...pocketPolygon(region.outer, [...region.holes, ...islands], op, ox, oy, zOff),
@@ -2958,11 +2959,11 @@ function toolpathBody(
       }
       for (const c of contours) {
         if (op.type === "engrave")
-          lines.push(...engravePoints(c.points, c.closed, op, ox, oy, zOff));
+          addAll(lines, engravePoints(c.points, c.closed, op, ox, oy, zOff));
         else if (op.type === "chamfer" && c.closed)
-          lines.push(...chamferPolygon(c.points, op, ox, oy, zOff));
+          addAll(lines, chamferPolygon(c.points, op, ox, oy, zOff));
         else if (op.type === "profile" && c.closed)
-          lines.push(...profilePolygon(c.points, op, ox, oy, zOff, doc.stockThickness));
+          addAll(lines, profilePolygon(c.points, op, ox, oy, zOff, doc.stockThickness));
       }
       continue;
     }
@@ -2983,7 +2984,7 @@ function toolpathBody(
           };
         });
       }
-      if (outer) lines.push(...vcarveRegionGcode({ outer, holes: [] }, op, ox, oy, zOff));
+      if (outer) addAll(lines, vcarveRegionGcode({ outer, holes: [] }, op, ox, oy, zOff));
       else
         lines.push(
           `; NOTE: v-carve needs a closed shape (rect, circle, closed polyline, text, or a picked region) — entity ${ent.id} skipped`,
@@ -2994,18 +2995,18 @@ function toolpathBody(
     if (op.type === "chamfer") {
       const cop = { ...op, depth: chamferDepth(op) };
       if (ent instanceof CircleEntity)
-        lines.push(...chamferCircle(ent.center.x, ent.center.y, ent.radius, op, ox, oy, zOff));
+        addAll(lines, chamferCircle(ent.center.x, ent.center.y, ent.radius, op, ox, oy, zOff));
       else if (ent instanceof RectEntity)
-        lines.push(...chamferPolygon(ent.outlinePoints(), op, ox, oy, zOff));
+        addAll(lines, chamferPolygon(ent.outlinePoints(), op, ox, oy, zOff));
       else if (ent instanceof PolylineEntity && ent.closed)
-        lines.push(...chamferPolygon(ent.outlinePoints(), op, ox, oy, zOff));
+        addAll(lines, chamferPolygon(ent.outlinePoints(), op, ox, oy, zOff));
       else if (ent instanceof PolylineEntity)
-        lines.push(...engravePoints(ent.outlinePoints(), false, cop, ox, oy, zOff)); // open edge, centred
+        addAll(lines, engravePoints(ent.outlinePoints(), false, cop, ox, oy, zOff)); // open edge, centred
       else if (ent instanceof LineEntity)
-        lines.push(...engravePoints([ent.a, ent.b], false, cop, ox, oy, zOff));
-      else if (ent instanceof ArcEntity) lines.push(...engraveArc(ent, cop, ox, oy, zOff));
+        addAll(lines, engravePoints([ent.a, ent.b], false, cop, ox, oy, zOff));
+      else if (ent instanceof ArcEntity) addAll(lines, engraveArc(ent, cop, ox, oy, zOff));
       else if (ent instanceof BezierEntity)
-        lines.push(...pp.engraveBezier(ent.p0, ent.p1, ent.p2, ent.p3, cop, ox, oy, zOff));
+        addAll(lines, pp.engraveBezier(ent.p0, ent.p1, ent.p2, ent.p3, cop, ox, oy, zOff));
       continue;
     }
 
@@ -3029,22 +3030,22 @@ function toolpathBody(
         // spreading that as call args overflows the stack (same trap as laser).
         for (const l of reliefImage(ent, op, doc, priorOps, ox, oy, zOff)) lines.push(l);
       } else if (ent instanceof LineEntity)
-        lines.push(...engravePoints([ent.a, ent.b], false, op, ox, oy, zOff));
+        addAll(lines, engravePoints([ent.a, ent.b], false, op, ox, oy, zOff));
       else if (ent instanceof CircleEntity)
-        lines.push(...engraveCircle(ent.center.x, ent.center.y, ent.radius, op, ox, oy, zOff));
+        addAll(lines, engraveCircle(ent.center.x, ent.center.y, ent.radius, op, ox, oy, zOff));
       else if (ent instanceof RectEntity)
-        lines.push(...engravePoints(ent.outlinePoints(), true, op, ox, oy, zOff));
+        addAll(lines, engravePoints(ent.outlinePoints(), true, op, ox, oy, zOff));
       else if (ent instanceof PolylineEntity)
-        lines.push(...engravePoints(ent.outlinePoints(), ent.closed, op, ox, oy, zOff));
-      else if (ent instanceof ArcEntity) lines.push(...engraveArc(ent, op, ox, oy, zOff));
+        addAll(lines, engravePoints(ent.outlinePoints(), ent.closed, op, ox, oy, zOff));
+      else if (ent instanceof ArcEntity) addAll(lines, engraveArc(ent, op, ox, oy, zOff));
       else if (ent instanceof BezierEntity)
-        lines.push(...pp.engraveBezier(ent.p0, ent.p1, ent.p2, ent.p3, op, ox, oy, zOff));
+        addAll(lines, pp.engraveBezier(ent.p0, ent.p1, ent.p2, ent.p3, op, ox, oy, zOff));
       // A Pen curve and an ellipse were accepted by the dialog and then matched
       // none of the branches above, so they posted NOTHING — no cut, no note.
       else if (ent instanceof PolyBezierEntity)
-        lines.push(...engravePoints(ent.outlinePoints(), ent.closed, op, ox, oy, zOff));
+        addAll(lines, engravePoints(ent.outlinePoints(), ent.closed, op, ox, oy, zOff));
       else if (ent instanceof EllipseEntity)
-        lines.push(...engravePoints(ent.outlinePoints(), true, op, ox, oy, zOff));
+        addAll(lines, engravePoints(ent.outlinePoints(), true, op, ox, oy, zOff));
       continue;
     }
 
@@ -3055,9 +3056,9 @@ function toolpathBody(
           ...pocketCircle(ent.center.x, ent.center.y, ent.radius, islands, op, ox, oy, zOff),
         );
       else if (ent instanceof RectEntity)
-        lines.push(...pocketPolygon(ent.outlinePoints(), islands, op, ox, oy, zOff));
+        addAll(lines, pocketPolygon(ent.outlinePoints(), islands, op, ox, oy, zOff));
       else if (ent instanceof PolylineEntity && ent.closed)
-        lines.push(...pocketPolygon(ent.outlinePoints(), islands, op, ox, oy, zOff));
+        addAll(lines, pocketPolygon(ent.outlinePoints(), islands, op, ox, oy, zOff));
       else if (ent instanceof ArcEntity)
         lines.push(
           `; NOTE: arc (${ent.id}) skipped — pocket requires a closed region (use a closed loop or region pick)`,

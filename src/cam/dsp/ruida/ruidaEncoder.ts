@@ -5,6 +5,7 @@
  * Generates binary bytecode for Ruida RDC6442G/S, RDC6445G, RDC6332M controllers.
  */
 
+import { addAll } from "../../postprocessors/base";
 import type { CADDocument } from "../../../model/document";
 import { resolveOrigin, stockFootprint } from "../../../model/document";
 import type { CAMOperation } from "../../types";
@@ -258,7 +259,7 @@ export function encodeRuidaProgram(
     for (let pass = 0; pass < passes; pass++) {
       for (const it of items) {
         if (it.kind === "note") continue;
-        rawBytes.push(...emitPrimBytes(it, toMach));
+        addAll(rawBytes, emitPrimBytes(it, toMach));
       }
     }
   }

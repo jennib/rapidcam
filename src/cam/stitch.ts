@@ -45,6 +45,8 @@ export interface StitchResult {
 export interface StitchGCodeOptions extends StitchOptions {
   /** Base name for the tile files (default "toolpaths"). */
   name?: string;
+  /** The program's Z at the top of the board, see {@link parseProgram}. Default 0: zero on top. */
+  surfaceZ?: number;
   /** Registration features to emit into each tile. Default "none". */
   registration?: RegistrationMode;
   /** Registration geometry overrides (depths, sizes, rates). */
@@ -95,7 +97,8 @@ export function stitchGCode(gcode: string, opts: StitchGCodeOptions): StitchResu
     return { tiles: [], plan: null, warnings };
   }
 
-  const program = parseProgram(gcode);
+  const surfaceZ = opts.surfaceZ ?? 0;
+  const program = parseProgram(gcode, surfaceZ);
   const bounds = programCutBounds(program);
   if (!bounds) {
     warnings.push("no cutting toolpaths to tile");
@@ -127,7 +130,7 @@ export function stitchGCode(gcode: string, opts: StitchGCodeOptions): StitchResu
     );
     const body = emitProgram(
       { events: withRegistration(clip.program.events, reg) },
-      { dx: cell.rect.min.x, dy: cell.rect.min.y },
+      { dx: cell.rect.min.x, dy: cell.rect.min.y, dz: -surfaceZ },
     );
     tiles.push({
       index: cell.index,

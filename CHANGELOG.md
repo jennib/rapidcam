@@ -13,6 +13,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Generate G-code no longer fails on a large adaptive pocket.** It stopped with an error once a toolpath came to about 120,000 lines, which a 300 × 200 mm pocket, 10 mm deep with a 6 mm bit, already does.
+- **Photos can be engraved on a Ruida laser.** The export failed on anything but a very small picture, and on large fine fills.
+- **Export as tiles works with Z zero on the machine bed.** It said there was nothing to cut. If the cut went a little past the board, it was worse: the tiles held only that last pass, so the bit would have gone down through the full thickness in one go. Registration holes now start from the top of the board there too.
+- **Export as tiles no longer fails on a large relief.**
 - **A Marlin or LinuxCNC laser no longer burns a line between shapes.** On these two the beam stays on until the program switches it off, and the program did that only at the end of each toolpath. So it could burn from where the head stood to the first shape, and from each shape to the next. It is now off for every travel move, and for the run-up and run-down of a fill or a picture. GRBL and Smoothieware programs were right and have not changed.
 - **Ellipses and closed Pen curves can be cut like any other shape.** Profile, Pocket, V-Carve and Inlay refused them. Chamfer, and Engrave and Score on a laser, took them and then cut nothing.
 - **A toolpath that cuts nothing is named before you export.** A pocket on an open line, for example, was left out of the program with no warning.

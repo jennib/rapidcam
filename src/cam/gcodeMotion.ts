@@ -74,8 +74,14 @@ export interface GProgram {
 
 const MOVE_WORDS = new Set(["G0", "G1", "G2", "G3", "G00", "G01", "G02", "G03"]);
 
-/** Parse RapidCAM mill G-code into position-resolved events. */
-export function parseProgram(gcode: string): GProgram {
+/**
+ * Parse RapidCAM mill G-code into position-resolved events.
+ *
+ * `surfaceZ` is the program's Z at the top of the board: 0, or the board's thickness when zero
+ * is on the bed (`resolveOrigin(doc).zOffset`). The events are measured from the top, because
+ * that is how everything here tells a cut from a move above the board.
+ */
+export function parseProgram(gcode: string, surfaceZ = 0): GProgram {
   const events: GEvent[] = [];
   let x = 0,
     y = 0,
@@ -114,7 +120,7 @@ export function parseProgram(gcode: string): GProgram {
             hasY = true;
             break;
           case "Z":
-            z = v;
+            z = v - surfaceZ;
             hasZ = true;
             break;
           case "I":

@@ -108,12 +108,13 @@ let previews: (StitchPreview | null)[];
 let downloads: { name: string; blob: Blob }[];
 let doc: CADDocument;
 
-function open(settings: Record<string, unknown>): void {
+function open(settings: Record<string, unknown>, zeroOnBed = false): void {
   localStorage.setItem(
     StorageKeys.stitchSettings,
     JSON.stringify({ tileW: 120, tileH: 200, output: "files", ...settings }),
   );
   doc = panelFillingTheBlank();
+  if (zeroOnBed) doc.origin = { ...doc.origin, z: "bed" };
   openStitchDialog({
     gcode: generateGCode(doc.operations, doc),
     doc,
@@ -163,6 +164,20 @@ describe("Stitch dialog: pins and gutter", () => {
       expect(m.y).toBeGreaterThanOrEqual(-30);
       expect(m.y).toBeLessThanOrEqual(130);
     }
+  });
+
+  it("cuts every pass with Z zero on the bed, not only the last one", async () => {
+    const steps = async (zeroOnBed: boolean) => {
+      downloads = [];
+      open({ registration: "none" }, zeroOnBed);
+      document.querySelector<HTMLButtonElement>("button.tp-apply-btn")?.click();
+      await vi.waitFor(() => expect(downloads.length).toBeGreaterThan(1));
+      const text = await downloads[0].blob.text();
+      return new Set([...text.matchAll(/^G1 .*?Z(-?[\d.]+)/gm)].map((m) => m[1])).size;
+    };
+    const onTop = await steps(false);
+    expect(onTop).toBeGreaterThan(1);
+    expect(await steps(true)).toBe(onTop);
   });
 
   it("exports pin holes milled with the job's end mill, to the pin's size", async () => {

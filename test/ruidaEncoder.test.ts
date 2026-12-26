@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { registerEmbeddedImage } from "../src/core/imageManager";
 import { CADDocument } from "../src/model/document";
-import { RectEntity } from "../src/model/entities";
+import { RasterImageEntity, RectEntity } from "../src/model/entities";
 import type { CAMOperation } from "../src/cam/types";
 import { encodeRuidaProgram } from "../src/cam/dsp/ruida/ruidaEncoder";
 import { descrambleRuida } from "../src/cam/dsp/ruida/ruidaScramble";
@@ -25,6 +26,26 @@ const BASE_OP: CAMOperation = {
 };
 
 describe("ruidaEncoder and ruidaDecoder", () => {
+  it("encodes a 60 mm photo at 0.1 mm: far more bytes than one call can take as arguments", () => {
+    // Fine stripes, so that every row is many separate marks.
+    const [w, h] = [600, 600];
+    let data = "";
+    for (let i = 0; i < w * h; i++) data += String.fromCharCode((i % w) % 4 < 2 ? 0 : 255);
+    registerEmbeddedImage({ id: "photo", name: "photo", width: w, height: h, data: btoa(data) });
+    const doc = new CADDocument({ width: 100, height: 100 });
+    doc.machineKind = "laser";
+    const id = doc.add(new RasterImageEntity("photo", { x: 10, y: 10 }, 60, 60, 0)).id;
+    const op: CAMOperation = {
+      ...BASE_OP,
+      ...{ type: "engrave", entityIds: [id], laserPower: 50, laserPasses: 1 },
+      ...{ rasterLineInterval: 0.1, rasterDotPitch: 0.1, rasterMinPower: 0 },
+    };
+    const cuts = disassembleRuida(descrambleRuida(encodeRuidaProgram(doc, [op]), 0x88)).filter(
+      (e) => e.kind === "cut",
+    );
+    expect(cuts.length).toBeGreaterThan(50_000);
+  });
+
   it("encodes a rectangle cut and decodes into moves and cuts", () => {
     const doc = new CADDocument({ width: 100, height: 100 });
     doc.machineKind = "laser";

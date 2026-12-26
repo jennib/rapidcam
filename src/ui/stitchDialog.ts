@@ -141,7 +141,9 @@ async function thumbnailBlock(doc: CADDocument): Promise<string> {
 export function openStitchDialog(params: StitchDialogParams): void {
   const { gcode, doc, baseName, onPreview } = params;
 
-  const program = parseProgram(gcode);
+  // Work → canvas: emitted X = canvasX − origin, so canvasX = workX + origin.
+  const { ox, oy, zOffset: surfaceZ } = resolveOrigin(doc);
+  const program = parseProgram(gcode, surfaceZ);
   const cutBounds = programCutBounds(program);
   if (!cutBounds) {
     toast(t("stitch.noToolpaths"));
@@ -166,8 +168,6 @@ export function openStitchDialog(params: StitchDialogParams): void {
   const firstOp = doc.operations.find((o) => o.diameter > 0);
   const endMill = firstOp?.diameter ?? 3;
 
-  // Work → canvas: emitted X = canvasX − origin, so canvasX = workX + origin.
-  const { ox, oy } = resolveOrigin(doc);
   const toCanvas = (p: Vec2): Vec2 => ({ x: p.x + ox, y: p.y + oy });
   const rectToCanvas = (r: Bounds): Bounds => ({ min: toCanvas(r.min), max: toCanvas(r.max) });
 
@@ -286,11 +286,12 @@ export function openStitchDialog(params: StitchDialogParams): void {
    */
   const optionsFor = (v: Settings): StitchGCodeOptions => {
     if (v.registration === "none")
-      return { tileW: v.tileW, tileH: v.tileH, name: baseName, registration: "none" };
+      return { tileW: v.tileW, tileH: v.tileH, surfaceZ, name: baseName, registration: "none" };
     const keep = keepFor(v);
     return {
       tileW: v.tileW,
       tileH: v.tileH,
+      surfaceZ,
       name: baseName,
       registration: v.registration,
       // The gutter is stock past the blank, so the tiles reach into it too.
