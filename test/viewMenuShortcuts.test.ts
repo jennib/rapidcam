@@ -22,8 +22,6 @@ function openMenu(): HTMLElement {
     onFit: () => {},
     onZoomSelection: () => {},
     hasSelection: () => true,
-    onToggle3D: () => {},
-    is3DVisible: () => false,
     onToggleDimensions: () => {},
     areDimensionsVisible: () => true,
     onTogglePartNotes: () => {},
@@ -35,6 +33,18 @@ function openMenu(): HTMLElement {
     onToggleRotaryWrap: () => {},
     isRotaryWrapVisible: () => false,
     isRotaryDoc: () => false,
+    cuts: () => ({
+      available: true,
+      shown: false,
+      turned: false,
+      playable: true,
+      playing: false,
+      autoTop: true,
+      toggle: () => {},
+      toggleTurn: () => {},
+      togglePlay: () => {},
+      toggleAutoTop: () => {},
+    }),
   });
   (host.querySelector("button") as HTMLButtonElement).click();
   return document.querySelector(".fmenu-dropdown") as HTMLElement;

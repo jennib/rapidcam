@@ -212,50 +212,28 @@ export async function revealAllToolpathFields(dialog: Locator): Promise<void> {
 }
 
 /**
- * Open the 3-D preview and wait for it to have actually rendered once.
+ * Put the Show cuts slider at this many percent, and wait until the cuts are drawn.
  *
- * `#webgl-host` un-hides on the click, which is why two specs used it as the
- * gate — but nothing the preview *shows* exists yet at that moment. The stock
- * and the silent-toolpath notice are written at the end of `update3DPreview`,
- * after an AWAITED worker rasterisation, and the call into it is debounced
- * before that. So the host being visible says only that the panel opened.
- *
- * Under one worker the rasterisation beat the next assertion and both specs
- * passed for months. With a second spec running beside them it does not, and
- * the failure reads `expect(.webgl-silent-notice).toBeVisible()` — a notice
- * that looks broken when the truth is that nothing has been computed yet.
- *
- * The gate is the pass itself, in two halves that cannot be observed apart:
- * `previewGen` ticks at the TOP of a pass (so the debounce has fired), and the
- * busy stack drains at the END of one. Both are existing state — this adds no
- * test-only seam to the app.
- *
- * The ceiling is explicit because the default is not a decision: this is a
- * WebGL app rasterising stock in a worker under two Playwright workers, which
- * is not a 5s job on a loaded box. It returns the moment the pass lands, so a
- * passing run pays nothing for the headroom; it only changes how long a preview
- * that genuinely never renders takes to report — and it reports that, rather
- * than blaming whatever the test looked at next.
+ * They are worked out in a worker a moment after the slider moves, so the slider standing
+ * at 60 says nothing about there being anything to look at. `doneKey` is what the finished
+ * picture was worked out from: set only when every sheet is in. The time allowed is long
+ * because this machine may be busy; it is no wait at all when it is not.
  */
-export async function openPreview3D(page: Page): Promise<void> {
-  await page.locator("#floating-3d-btn").click();
-  await expect(page.locator("#webgl-host")).not.toHaveClass(/hidden/);
+export async function showCuts(page: Page, percent: number): Promise<void> {
+  const slider = page.locator(".cuts-field input");
+  await slider.fill(String(percent));
   await expect
     .poll(
       () =>
         page.evaluate(() => {
-          const app = (window as unknown as { __app?: { previewGen?: number } }).__app;
-          const started = (app?.previewGen ?? 0) > 0;
-          const busy = document.querySelector(".app-busy") as HTMLElement | null;
-          const idle = !busy || busy.style.display === "none";
-          return started && idle;
+          const { cuts } = (window as unknown as { __app: { cuts: { doneKey: string | null } } })
+            .__app;
+          return cuts.doneKey !== null;
         }),
-      {
-        message: "the 3-D preview never completed a rasterisation pass",
-        timeout: 30_000,
-      },
+      { message: "the cuts were never worked out", timeout: 30_000 },
     )
     .toBe(true);
+  await expect(page.locator(".cuts-layer")).toBeVisible();
 }
 
 /**

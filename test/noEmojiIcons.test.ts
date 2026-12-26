@@ -53,8 +53,8 @@ import { join } from "node:path";
  * ## Where the rule applies
  *
  * `src/ui` was the whole scan, and the argument leaked out of it in both
- * directions. The 3-D preview's transport controls are built in `src/app.ts`
- * and `src/cam/webglPreview.ts` — `▶ Simulate`, `⏸ Pause`, `⟳ Reset View`,
+ * directions. The 3-D window's transport controls were built in `src/app.ts`
+ * and in a file under `src/cam` — `▶ Simulate`, `⏸ Pause`, `⟳ Reset View`,
  * typed straight into `textContent` on buttons — and this test had never
  * opened either file. So the surfaces were scanned by where the code happened
  * to live rather than by what it renders.
@@ -74,7 +74,6 @@ const SCAN = [
   "../src/view",
   "../src/tools",
   "../src/app.ts",
-  "../src/cam/webglPreview.ts",
 ].map((p) => fileURLToPath(new URL(p, import.meta.url)));
 
 /**
@@ -142,9 +141,9 @@ describe("no emoji as interface icons", () => {
     expect(files.some((f) => f.endsWith("layersBar.ts"))).toBe(true);
     expect(files.some((f) => f.endsWith("stateIcons.ts"))).toBe(true);
     expect(files.some((f) => f.endsWith("transform.ts"))).toBe(true);
-    // The three that were outside the old scan, and shipped `▶ ⏸ ⟳` because of it.
+    // Outside the old scan, and shipped `▶ ⏸ ⟳` because of it.
     expect(files.some((f) => f.endsWith("app.ts"))).toBe(true);
-    expect(files.some((f) => f.endsWith("webglPreview.ts"))).toBe(true);
+    expect(files.some((f) => f.endsWith("cutsPlayer.ts"))).toBe(true);
     expect(files.some((f) => f.endsWith("icons.ts"))).toBe(true);
   });
 

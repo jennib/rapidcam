@@ -20,6 +20,7 @@ const OTHER_KEYS = [
   "V / Esc", "X", "Esc", "Escape", "Enter", "Backspace", "Tab", "Space", "Shift", "Alt", "Ctrl",
   "Ctrl+B", "Ctrl+E", "Ctrl+G", "Ctrl+J", "Ctrl+X", "Ctrl+Shift+G", "Ctrl+Shift+J",
   "Space + Left Click Drag", "Middle Mouse Button", "Shift + Mouse Wheel", "Mouse Scroll Wheel",
+  "Right Mouse Button", "Shift + Middle Mouse Button", "Y",
 ];
 
 /** Each topic's page as drawn: the keys in it, and its words. */

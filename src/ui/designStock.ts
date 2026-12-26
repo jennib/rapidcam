@@ -11,13 +11,9 @@
  */
 
 import { otherBoards } from "../cam/nest/nestSheets";
+import { formatSizes } from "../core/units";
 import { stockFootprint, type CADDocument } from "../model/document";
 import { onLocaleChange, t } from "../i18n";
-
-/** Two decimals at most, without trailing zeros. */
-function fmt(mm: number): string {
-  return String(Math.round(mm * 100) / 100);
-}
 
 /**
  * The stock as one line, or null for rotary stock, which Project Settings
@@ -27,8 +23,8 @@ export function stockLine(doc: CADDocument): string | null {
   if (doc.stock.kind === "cylinder") return null;
   const { width, height } = stockFootprint(doc);
   // A frame of cloth has no thickness the job depends on, so none is shown.
-  if (doc.isTufting) return t("panels.frameSize", { w: fmt(width), h: fmt(height) });
-  return t("panels.stockSize", { w: fmt(width), h: fmt(height), t: fmt(doc.stockThickness) });
+  const size = doc.isTufting ? [width, height] : [width, height, doc.stockThickness];
+  return formatSizes(size, doc.displayUnit);
 }
 
 export class DesignStock {
@@ -72,7 +68,7 @@ export class DesignStock {
     const others = otherBoards(this.doc).map((b) => {
       const line = document.createElement("div");
       line.className = "design-stock-size";
-      line.textContent = t("panels.stockSize", { w: fmt(b.width), h: fmt(b.height), t: fmt(b.thickness) });
+      line.textContent = formatSizes([b.width, b.height, b.thickness], this.doc.displayUnit);
       return line;
     });
 

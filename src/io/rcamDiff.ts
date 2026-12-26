@@ -86,6 +86,9 @@ const OTHER_COLLECTIONS = [
  * currentFileName)` at every save site. Comparing two files therefore always
  * found it different, because having different names is what makes them two
  * files, and every compare opened by reporting a change nobody made.
+ *
+ * `cutsView` is absent too: where the Show cuts slider was left is not a change to the
+ * design.
  */
 const SCALARS = [
   "canvas",

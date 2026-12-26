@@ -215,6 +215,17 @@ export interface NestSheets {
 }
 
 /**
+ * How strongly the material is drawn under this drawing, 0 (hidden) to 1: the "Show
+ * cuts" slider. A field that was never set is absent, and the app's own setting holds.
+ */
+export interface CutsViewSetting {
+  /** While drawing. */
+  show?: number;
+  /** While the cutting is played. */
+  simulate?: number;
+}
+
+/**
  * Another board of the job, beside the stock: the 6 mm ply a drawer's bottom is
  * cut from when its sides are 12 mm. It has its own sheets on the canvas, and a
  * part is cut from whichever board's sheet it LIES on. Nothing else says so: a
@@ -1855,6 +1866,11 @@ export class CADDocument {
   stockRect: StockRect | null = null;
   /** Extra sheets of the same blank, laid out beside the stock. See {@link NestSheets}. */
   nestSheets: NestSheets | null = null;
+  /**
+   * How the cuts are shown. Saved with the design but no part of it, so it is not in
+   * {@link snapshot}: undoing an edit must not move the user's slider.
+   */
+  cutsView: CutsViewSetting | null = null;
   /** Boards beside the stock, each with its own thickness. See {@link Board}. */
   boards: Board[] = [];
   /**
@@ -2324,6 +2340,7 @@ export class CADDocument {
     // project opened as "Sheet 1 of 2 / Sheet 2 of 2", posted a zip, and Send
     // to machine refused it as multi-sheet.
     this.nestSheets = null;
+    this.cutsView = null;
     this.boards = [];
     this.outgrownParts = [];
     this.addedToCheck = [];

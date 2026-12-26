@@ -110,6 +110,7 @@ const SCALARS = [
   "flip",
   "rotary",
   "metadata",
+  "cutsView",
   "activeLayerId",
 ] as const satisfies readonly (keyof RcamFile)[];
 
@@ -470,6 +471,7 @@ export function mergeRcam(base: RcamFile, ours: RcamFile, theirs: RcamFile): Mer
     ...(s.flip ? { flip: s.flip } : {}),
     ...(s.rotary ? { rotary: s.rotary } : {}),
     ...(s.metadata ? { metadata: s.metadata } : {}),
+    ...(s.cutsView ? { cutsView: s.cutsView } : {}),
     groups: c.groups,
     ...(c.blockDefinitions.length ? { blockDefinitions: c.blockDefinitions } : {}),
     ...(c.features.length ? { features: c.features } : {}),

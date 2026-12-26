@@ -118,6 +118,11 @@ export function formatLengthWithUnit(mm: number, unit: Unit, precision?: number)
   return `${formatLength(mm, unit, precision)} ${unit}`;
 }
 
+/** Sizes in one unit, as short as they go: "300 × 200 × 12.5 mm", "11.811 × 7.874 in". */
+export function formatSizes(mm: readonly number[], unit: Unit): string {
+  return `${mm.map((v) => Number(formatLength(v, unit))).join(" × ")} ${unit}`;
+}
+
 /**
  * Format a canvas/sheet size for a summary line: "300 × 200 mm", "11.81 × 7.87 in".
  *

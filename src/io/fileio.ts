@@ -12,7 +12,7 @@ import { StorageKeys } from "../core/storageKeys";
 import type { Unit } from "../core/units";
 import { reconcileLoadedFeatures } from "../generators";
 import { frozenBlockFields } from "../model/blockLibrary";
-import type { Board, CADDocument, DocSnapshot } from "../model/document";
+import type { Board, CADDocument, CutsViewSetting, DocSnapshot } from "../model/document";
 import { cloneBoard, DEFAULT_FIT_ALLOWANCE, DEFAULT_STOCK_THICKNESS, hasNullField } from "../model/document";
 import { RasterImageEntity, TextEntity } from "../model/entities";
 import { reconcileLoadedPatterns } from "../model/patternEngine";
@@ -62,6 +62,8 @@ export interface RcamFile {
   } | null;
   /** Optional job metadata (job/revision/notes). Omitted when all fields empty. */
   metadata?: { job?: string; revision?: string; notes?: string };
+  /** How strongly the cuts show under the drawing, 0 to 1. Omitted = never set. */
+  cutsView?: CutsViewSetting;
   groups?: unknown[];
   /** Linked block definitions (Phase 2b). Omitted when none. */
   blockDefinitions?: unknown[];
@@ -346,6 +348,7 @@ export function serializeDoc(doc: CADDocument, name: string, opts?: SerializeDoc
         }
       : {}),
     ...(cleanMetadata(doc.metadata) ? { metadata: cleanMetadata(doc.metadata)! } : {}),
+    ...(doc.cutsView ? { cutsView: { ...doc.cutsView } } : {}),
     groups: groups as unknown[],
     ...(blockDefinitions.length ? { blockDefinitions: blockDefinitions as unknown[] } : {}),
     ...(snap.features?.length ? { features: snap.features as unknown[] } : {}),
@@ -578,6 +581,17 @@ function normalizeOperations(ops: unknown[] | undefined): unknown[] {
   });
 }
 
+/** Anything that is not 0 to 1 was never set. */
+function readCutsView(v: unknown): CutsViewSetting | null {
+  if (typeof v !== "object" || v === null) return null;
+  const out: CutsViewSetting = {};
+  for (const key of ["show", "simulate"] as const) {
+    const n = (v as CutsViewSetting)[key];
+    if (isNumber(n) && n >= 0 && n <= 1) out[key] = n;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
 export function applyFile(doc: CADDocument, fileIn: RcamFile): void {
   // Tolerate legacy v1 files arriving via recents/autosave drafts.
   const file = normalizeRcam(fileIn);
@@ -651,6 +665,7 @@ export function applyFile(doc: CADDocument, fileIn: RcamFile): void {
     selectedConstraintId: null,
     selectedDimensionId: null,
   };
+  doc.cutsView = readCutsView(file.cutsView);
   doc.restore(snap);
   // Reconcile any pattern whose stored instances don't match the count its
   // (expression-driven) params resolve to — so a hand- or AI-authored file with

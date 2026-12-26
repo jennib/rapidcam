@@ -193,6 +193,9 @@ export const StorageKeys = {
    *  A property of the PERSON at the machine, not of the machine or the design,
    *  which is why it sits outside both settings surfaces — see core/uiScale.ts. */
   uiScale: "rcam:ui-scale",
+  /** How strongly the cuts show under the drawing, and whether picking a drawing tool
+   *  turns the view back to straight down — see ui/cutsView.ts. */
+  cutsView: "rcam:cuts-view",
   /**
    * rcamhub OAuth tokens (access, refresh, expiry) — see io/hubAuth.ts. The
    * refresh token rotates, so this is rewritten on every refresh.

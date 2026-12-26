@@ -43,16 +43,6 @@ function wireRightPanelTabs(): void {
       if (tab.dataset.tab === "draw") tab.textContent = t("tabs.design");
       else if (tab.dataset.tab === "cam") tab.textContent = t("tabs.toolpaths");
     });
-    const f3d = document.getElementById("floating-3d-btn");
-    if (f3d) {
-      f3d.title = t("view.toggle3d");
-      f3d.setAttribute("aria-label", t("view.toggle3d"));
-    }
-    const f3dClose = document.getElementById("floating-3d-close-btn");
-    if (f3dClose) {
-      f3dClose.title = t("view.close3d");
-      f3dClose.setAttribute("aria-label", t("view.close3d"));
-    }
   };
   relabel();
   onLocaleChange(relabel);
@@ -88,8 +78,6 @@ function bootApp(): void {
   const comparelist = document.getElementById("comparelist");
   const statusbar = document.getElementById("statusbar");
   const canvasHost = document.getElementById("canvas-host");
-  const webglHost = document.getElementById("webgl-host");
-  const splitDivider = document.getElementById("split-divider");
 
   if (
     !canvas ||
@@ -106,9 +94,7 @@ function bootApp(): void {
     !comparebar ||
     !comparelist ||
     !statusbar ||
-    !canvasHost ||
-    !webglHost ||
-    !splitDivider
+    !canvasHost
   ) {
     throw new Error("rcam: required DOM elements are missing");
   }
@@ -128,8 +114,6 @@ function bootApp(): void {
     comparelist,
     statusbar,
     canvasHost,
-    webglHost,
-    splitDivider,
   });
   wireRightPanelTabs();
   // After App: the panels must have built their titles, and the stock card its place above them.

@@ -11,6 +11,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **See the cuts in the drawing.** A slider under the drawing, **Show cuts**, brings in the material under your lines, with the cuts your toolpaths make in it. All sheets of a nested job show at once. Press **Y** to go between 0% and your last setting. It is off until you use it, and where you leave it is saved with the design. When you pick a drawing tool, paste or insert something, the slider comes down to 25% so that you can see your lines.
+- **Turn the drawing and the material together.** Drag with the right mouse button to see how deep each cut is, or drag the small X Y Z axes beside the slider. Clicking the axes takes you back to the top view. You can still select, pan and zoom at an angle. Picking a drawing tool turns the view back by itself; **View ▸ Top View When Drawing** switches that off.
+- **Simulate plays in the drawing.** The button is beside the slider. You can turn, pan and zoom while it plays, go to any toolpath from the list, and drag the time line both ways. The slider has a setting of its own while it plays: 100% until you change it, and saved with the design too.
+- **Side B in the drawing.** A job cut from both faces has a button for each. Side B turns the drawing and the part over, as you will on the machine.
+- **Round stock rolls up.** A rotary drawing shows its cuts unrolled. Turn the view and it rolls up into the bar.
+
+### Removed
+
+- **The separate 3D preview and its 3D button.** Everything it did is in the drawing now. The red lines it laid over a laser drawing are gone too: the toolpath lines and the burn show the same.
+
+### Fixed
+
+- **The simulation puts a drill over its hole.** It was drawn far off to the side.
+- **The simulation of a large sheet cuts in the right place.** On a sheet too big for the finest grid, such as a full 4 × 8 ft one, it played the cuts at the wrong size.
+- **Laser cuts are shown where the beam goes.** The 3D preview moved them by the wrong amount: it did not use the kerf, or a kerf set on the layer.
+- **The stock size on the Design tab is in inches in an inch project.** It always showed millimetres.
+
 ## [3.2.2] — 2026-12-26
 
 Cuts stay out of the part, and lasers switch off between shapes. If you use adaptive pockets, or a laser on Marlin or LinuxCNC, please update.

@@ -80,7 +80,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         callout: {
           type: "tip",
           title: "Core Workflow at a Glance",
-          text: "1. Draft 2D Vector Geometry → 2. Apply Geometric Constraints & Driving Dimensions → 3. Assign CAM Toolpaths (Profile, Pocket, Drill, V-Carve, Laser) → 4. Preview & 3D Simulate → 5. Export the G-Code, connect directly over USB / Web Serial, or send to gSender, ncSender or GEditor.",
+          text: "1. Draft 2D Vector Geometry → 2. Apply Geometric Constraints & Driving Dimensions → 3. Assign CAM Toolpaths (Profile, Pocket, Drill, V-Carve, Laser) → 4. Look at the Cuts & Simulate → 5. Export the G-Code, connect directly over USB / Web Serial, or send to gSender, ncSender or GEditor.",
         },
       },
       {
@@ -95,6 +95,22 @@ export const HELP_TOPICS: HelpTopic[] = [
         ],
       },
       {
+        heading: "Seeing the Cuts in the Drawing",
+        body: "The Show cuts slider, in the bar under the drawing, brings in the material under your lines, with the cuts your toolpaths make in it. At 0% there is only the drawing. At 100% there is only the finished part, plus whatever you have selected.",
+        tips: [
+          "Show or hide: press (Y) to go between 0% and your last setting.",
+          "Above 70% the lines give way to the finished part. When you pick a drawing tool, insert or paste something, the slider comes down to 25% so that you can see your lines, and stays there until you move it.",
+          "Where you leave the slider is saved with the design, the next time you save it.",
+          "Turn the view: drag with the (Right Mouse Button), or with (Shift + Middle Mouse Button). The drawing and the material turn together, so you can see how deep each cut is. Dragging the small X Y Z axes beside the slider does the same, and with the axes in focus so do the arrow keys.",
+          "Back to the top view: click the X Y Z axes. Click them again to return to the angle you had.",
+          "You can still select, pan and zoom while the view is turned. Dimensions and constraint marks are hidden, because they can't be read at an angle, and so is the grid.",
+          "When you pick a drawing tool, the view turns back to the top view. If you would rather it stayed where it is, untick View menu → Top View When Drawing.",
+          "Simulate, beside the slider, plays the cutting. See 3D View & Simulation in this guide.",
+          "A two-sided job has a button for each face. Side B turns the part over, as you will on the machine.",
+          "Round stock is drawn unrolled. When you turn the view, it rolls up into the bar, and you can drag with the left button too. Turn back to the top view to draw or select.",
+        ],
+      },
+      {
         heading: "Workspace Layout & Panels",
         body: "The RapidCAM interface is organized into dedicated functional zones to maximize drafting and machining efficiency:",
         tips: [
@@ -102,7 +118,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Tool Palette (Left Rail): Quick access to CAD drawing primitives (Line, Rect, Circle, Arc, Polyline, Bezier, Polygon, Slot, Text, Dimension, Measure, Fillet, Trim, Extend, Offset, Mirror, Rotate, Scale).",
           "Design Tree (Left Sidebar - Toggle with Ctrl+B): Hierarchical tree displaying your parts, all geometric entities, layers, and active constraints.",
           "Properties Panel (Right Sidebar): Real-time parameter inspector for selected entities, driving dimensions, constraint overrides, and layer styling.",
-          "Toolpaths Tab (Right Sidebar): Configure stock dimensions, create toolpath operations (Profile, Pocket, V-Carve, Drill, Laser), manage the Tool Library, run 3D Simulation, and export G-Code.",
+          "Toolpaths Tab (Right Sidebar): Configure stock dimensions, create toolpath operations (Profile, Pocket, V-Carve, Drill, Laser), manage the Tool Library, and export G-Code.",
           "Make the right-hand column wider: Drag its left edge. Double-click the edge to reset it.",
           "Move a panel (Properties, Variables, Layers, Project Settings, Toolpaths): Drag it by its title out over the drawing and it floats there; drop it on the left edge of the drawing, or on the right-hand column, and it docks. The two-squares button in its title offers the same places. A panel you moved out stays in view on both the Design and Toolpaths tabs, and the arrow button beside it puts it back. A tab with no panels left is hidden until one comes back, and so is the whole column when both are empty. The places are remembered on this computer.",
         ],
@@ -559,7 +575,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Make the hole deeper than the thread. The end of the tool goes up to about a millimetre below the last turn, and it does not cut there. This also holds for a hole that goes right through.",
           "Enter your own thread mill's numbers in the Tool Library: how wide the tooth is, how wide the neck behind it is, and how far down it reaches. They decide whether the tool fits, and pre-flight says so when it does not.",
           "A screw that is too tight: set Cut larger by to 0.05 mm and run the Thread toolpath again. Insert ▸ Thread Test Plate finds the right figure before you cut a part: six holes for one screw, each cut a little larger, starting at the clipped corner.",
-          "The 3D view cannot draw a thread. It shows the hole, and the drawing shows the tool's path.",
+          "The cuts in the drawing do not show a thread. They show its hole, and the toolpath lines show the way the tool goes.",
         ],
       },
       {
@@ -634,7 +650,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Load the knife with its blade pointing right (+X). The program assumes that, and from then on knows where the blade points after every cut.",
           "Each cut starts with a short lead-in so the blade is lined up before your line begins. A closed shape starts at its sharpest corner and re-cuts the end of its own outline first, which also makes sure the shape comes away cleanly where it closes. An open line starts with a slit three blade offsets long before its first point.",
           "Changing between the knife and a cutter is always a tool change, even under the same tool number, and the spindle starts again only for the cutter.",
-          "The path drawn on the canvas is the holder's: it runs a blade offset past each sharp corner and arcs round it. The 3-D preview shows the slit the tip cuts.",
+          "The path drawn on the canvas is the holder's: it runs a blade offset past each sharp corner and arcs round it. The Show cuts slider under the drawing shows the slit the tip cuts.",
         ],
         callout: {
           type: "note",
@@ -663,7 +679,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         tips: [
           'Depth is the FLOOR, not the cut depth. The carve deepens on its own until it reaches Depth, and anything wider than that bottoms out on a flat floor at Depth instead of running deeper. The dialog labels the field "Flat depth" on a V-Carve for exactly this reason.',
           "Set Depth to 0 for no floor at all — every stroke runs to its own natural point, however deep that is. A new V-Carve operation starts at 3mm, so wide shapes are already floored unless you change it.",
-          "Which you want depends on the geometry: closely spaced lettering reaches its point well before 3mm and never notices the floor, while a wide open shape would carve far deeper than the stock without one. Check the 3D preview.",
+          "Which you want depends on the geometry: closely spaced lettering reaches its point well before 3mm and never notices the floor, while a wide open shape would carve far deeper than the stock without one. Look at it with the Show cuts slider under the drawing.",
           "The floor is cleared by the V-bit itself, on rings no closer together than the V-carve pitch — there is no separate flat-endmill clearance pass. Because the bit comes to a point, that leaves a small cusp between the rings, set by the pitch and the bit angle: a finer pitch or a wider bit leaves less of it. It is invisible at lettering sizes, but for a wide floor that has to be genuinely flat, add a Pocket operation with an end mill to clear it.",
           "Start depth carves onto a floor an earlier toolpath already cleared, so lettering can sit in the bottom of a pocket without the bit cutting air on the way down. It is one of the Cut section's less-used settings, so the toolpath dialog keeps it behind that section's Show N more link until you ask for it.",
         ],
@@ -989,7 +1005,6 @@ export const HELP_TOPICS: HelpTopic[] = [
         body: "Before you export, the pre-flight reads the finished program back and reports any rapid with the needle in the cloth, any stitch that moves down when Y may only go up, any turn with the needle in that the gun can't make, any angle the gun can't reach, any stitch that doesn't run the way the gun is pointing, and any stitch outside the frame.",
         tips: [
           "The drawing shows every toolpath's stitch paths in its colour, over the design as you drew it. Select a toolpath to see its travel moves and arrows for the way each run is stitched; with View ▸ Tool Swath on, it is drawn as wide as a row of yarn.",
-          "The 3-D preview has nothing to carve for a tufting job, and says so.",
           "The run-time estimate leaves out the time the gun takes to turn.",
         ],
         callout: {
@@ -1254,45 +1269,47 @@ export const HELP_TOPICS: HelpTopic[] = [
   // ==========================================
   {
     id: "simulation-cnc",
-    title: "3D Simulation & Machining Preview",
+    title: "3D View & Simulation",
     category: "Simulation & CNC",
     summary:
-      "Simulate volumetric stock removal in 3D WebGL and inspect cycle times before the program reaches a machine.",
+      "See the finished part in the drawing, turn it, and watch the tool cut it before the program reaches a machine.",
     keywords: [
       "simulation",
       "simulate",
       "animate",
       "3d preview",
-      "webgl",
+      "3d view",
       "stock",
-      "cycle time",
       "verify",
       "preview",
+      "side b",
+      "rotary",
     ],
     sections: [
       {
-        heading: "Real-Time 3D WebGL Stock Simulation",
-        body: "Never risk raw stock or expensive carbide tooling on unverified toolpaths. RapidCAM's built-in 3D WebGL simulator renders the workpiece with dynamic volumetric stock removal:",
+        heading: "The 3D View",
+        body: "There is no separate 3D window: the finished part is in the drawing itself. Bring it in with the Show cuts slider under the drawing, and drag with the (Right Mouse Button) to turn it. View menu → 3D View does the same with a click.",
         tips: [
-          "Color-Coded Path Visualizer: Rapid moves (G0) in Red, Linear feed cuts (G1) in Cyan, and Circular arcs (G2/G3) in Yellow.",
-          "Depth & Stepdown Verification: Rotate, pan, and zoom around the 3D stock model to inspect each individual Z pass layer.",
-          "Machining Time Estimator: Accurate cycle time estimation accounting for rapid moves, plunge decelerations, and cutting feeds.",
-          "Collision & Machinability Checks: Flags unreachable tight radii, spindle collisions, or excessive plunge depths.",
+          "What you see is worked out from the same tool shapes, depths and passes as the program: tabs, rounded inside corners and leftover material are there because the machine will leave them.",
+          "A note in the corner of the drawing says when a toolpath takes nothing off, and why.",
+          "A laser job shows the burn. A tufting job has nothing to cut, so it has no slider.",
         ],
       },
       {
-        heading: "▶ Simulate — watch the tool cut",
-        body: "The **▶ Simulate** button (bottom-left of the 3-D pane) replays the job in order: the cutter moves along the actual posted toolpath while the stock is carved away progressively, so the last frame is the same surface the static preview shows — it replays the rasterizer's own cut list rather than a separate simulation.",
+        heading: "Simulate: watch the tool cut",
+        body: "Press Simulate, beside the slider, and the cutter goes through the job in order, carving as it goes. It runs ten times as fast as the machine, each move at its own feed rate, so a slow plunge takes longer than a fast cut.",
         tips: [
-          "A scope selector (top-right) shows the stock up to any chosen toolpath; **Simulate** then replays just that toolpath on top of what the earlier ones already cut.",
-          "The cutter is drawn as the real tool — flat end mill, ball nose, V-bit or drill at its true size — and a corner label names the tool being simulated, both swapping shape and name as a multi-tool job changes tools (a laser shows a beam dot).",
-          "Pause, resume, or stop with the ▶ Pause / ▶ Resume / ✕ buttons, and drag the scrubber to jump to any point. The replay advances at each move's own feed rate, so a slow plunge takes proportionally longer than a fast cut.",
-          "Long straight passes are split into short spans, so a profile side grows continuously instead of popping in whole.",
+          "The slider has a setting of its own for Simulate, which starts at 100%. Lower it while it plays if you want to see the drawing as well. When you leave with the ✕, the drawing's own setting comes back.",
+          "Drag the time line to go to any moment, forward or back. The ✕ leaves the simulation and shows the finished part.",
+          "The list on the left goes to the start of a toolpath, and shows which one is being cut.",
+          "The cutter is drawn at its true size and shape, and named at the end of the row. It changes with the tool.",
+          "You can turn, pan and zoom while it plays. If you change the drawing or a toolpath, it stops, because it would no longer be your job.",
+          "It plays one sheet of a nested job, the one in the middle of the view. The list takes you to the others. On a two-sided job it plays the face you are looking at.",
         ],
         callout: {
           type: "note",
-          title: "Flat mill jobs for now",
-          text: "The animated replay currently covers flat mill jobs; a rotary job is skipped with a notice.",
+          title: "Not for rotary jobs yet",
+          text: "Round stock shows its cuts, flat and as a bar, but the cutting cannot be played.",
         },
       },
       {
@@ -1630,6 +1647,8 @@ export const HELP_TOPICS: HelpTopic[] = [
             ["Delete / Backspace", "Delete selected entities or constraints."],
             ["Space + Drag", "Pan viewport canvas."],
             ["Middle-drag", "Pan the canvas — the same gesture as every other CAD app."],
+            ["Right-drag", "Turn the view. Shift + middle-drag does the same."],
+            ["Y", "Show or hide the cuts in the drawing."],
             [
               "Middle double-click",
               "Fit the whole drawing in the window (Zoom Extents). The reflex for when the drawing has gone off screen.",

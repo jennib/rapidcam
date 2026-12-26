@@ -28,8 +28,6 @@ import {
   type LaserPrim,
   laserFillGeometry,
   laserOpItems,
-  circlePolyline,
-  arcPolyline,
 } from "./laser/laserGeometry";
 
 export { type LaserFillGeometry, laserFillGeometry, laserOpItems };
@@ -347,70 +345,6 @@ function laserOpBody(
   }
   lines.push(...post.beamOff());
   return lines;
-}
-
-// --- flat preview ------------------------------------------------------------
-
-/** A cut path for the flat preview, in model/world coordinates. `intensity`
- *  (0..1) is set for raster-engrave runs so the preview can shade each dot by
- *  its beam power (darker image area ⇒ higher power ⇒ stronger mark); it is
- *  undefined for vector cut/engrave paths, which draw at full strength.
- *  `thickness` (mm) is the physical scan-row height for a raster run, so the
- *  renderer can stroke it at true size — that makes a dithered pattern's dots
- *  average into correct tone by coverage when zoomed out, instead of smearing. */
-export interface LaserPreviewPath {
-  pts: Vec2[];
-  closed: boolean;
-  intensity?: number;
-  thickness?: number;
-}
-
-/**
- * Flatten the given laser ops into world-space cut polylines for an on-canvas
- * preview (cut paths only — travel rapids aren't drawn). Reuses the same
- * geometry dispatch as the G-code, so the preview shows exactly what the beam
- * will trace. Coordinates are in model space (no WCS offset); the renderer maps
- * them to screen.
- */
-export function laserPreviewPaths(
-  rawOps: CAMOperation[],
-  doc: CADDocument,
-  /** Machine's laser post; unset = the default beam post. */
-  postProcessor?: string,
-): LaserPreviewPath[] {
-  const post = getLaserPost(postProcessor);
-  const paths: LaserPreviewPath[] = [];
-  for (const raw of rawOps) {
-    // Same order as the generator, so the preview shows the layer's numbers.
-    const op = expandOpPatternTargets(resolveOpLaser(raw, doc.layers, doc.entities), doc);
-    for (const it of laserOpItems(op, doc, { kerfCompensated: post.kerfCompensated })) {
-      if (it.kind === "note") continue;
-      if (it.kind === "circle")
-        paths.push({ pts: circlePolyline(it.cx, it.cy, it.r), closed: true });
-      else if (it.kind === "arc") paths.push({ pts: arcPolyline(it.arc), closed: false });
-      else if (it.kind === "fill") {
-        for (const s of it.segs) if (s.length >= 2) paths.push({ pts: s, closed: false });
-      } else if (it.kind === "raster") {
-        // Normalise each run's power by the op's max power so the preview shows
-        // tonal contrast within the image regardless of the chosen power ceiling.
-        // Runs are local; `it.xf` rotates each endpoint so the preview tilts too.
-        const maxP = Math.max(1, op.laserPower ?? DEFAULTS.laserPower);
-        const rowThickness =
-          op.rasterLineInterval && op.rasterLineInterval > 0
-            ? op.rasterLineInterval
-            : DEFAULTS.rasterLineInterval;
-        for (const row of it.rows)
-          for (const run of row.runs)
-            paths.push({
-              pts: [xfPoint(it.xf, run.x0, row.y), xfPoint(it.xf, run.x1, row.y)],
-              closed: false,
-              intensity: Math.min(1, run.power / maxP),
-              thickness: rowThickness,
-            });
-      } else if (it.pts.length >= 2) paths.push({ pts: it.pts, closed: it.closed });
-    }
-  }
-  return paths;
 }
 
 // --- main entry --------------------------------------------------------------

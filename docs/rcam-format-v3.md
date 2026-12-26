@@ -109,6 +109,7 @@ vocabularies is unchanged.
   "nestSheets": { "count": 3, "gap": 50 },      // optional; a job nested across several sheets, see below
   "boards": [ /* optional; boards of another thickness, see below */ ],
   "metadata": { "job": "", "revision": "", "notes": "" }, // optional job info; see below
+  "cutsView": { "show": 0.6, "simulate": 1 },   // optional; how strongly the app shows the cuts, see below
   "groups": [],
   "layers": [ /* optional; a Default layer is created if omitted OR empty */ ],
   "activeLayerId": "layer-0",
@@ -126,6 +127,17 @@ vocabularies is unchanged.
   "features": [ /* re-editable generator output, see below */ ]
 }
 ```
+
+### How the cuts are shown
+
+`cutsView` (optional) is where the app's **Show cuts** slider was left for this
+design: how strongly the material, with the cuts in it, is drawn under the lines.
+Both numbers go from 0 (hidden) to 1 (only the finished part). It changes nothing
+about the design or its programs, so leave it out of a file you write.
+
+- `show` — while drawing. Omitted: whoever opens the file sees their own setting.
+- `simulate` — while the cutting is simulated. Omitted: 1. Below 0.5 the cutting is
+  too faint to follow, so the app plays it at 1.
 
 ### Nested sheets
 

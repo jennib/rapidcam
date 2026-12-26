@@ -1,0 +1,133 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>The material under the drawing, on its own</title>
+<style>
+  body {
+    margin: 0;
+    background: #000;
+  }
+</style>
+<body>
+  <script type="module">
+    /**
+     * Draws CutsLayer (src/cam/cutsLayer.ts) with made-up height maps and no app, and hands
+     * the pixels to e2e/cuts-layer.e2e.ts.
+     */
+    import { CutsLayer } from "/src/cam/cutsLayer.ts";
+    import { Viewport } from "/src/view/viewport.ts";
+
+    // A WebGL call that is refused says nothing: the picture is drawn with an empty or an
+    // old texture. So every call is checked.
+    const failures = [];
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+      const gl = getContext.call(this, kind, ...rest);
+      if (kind !== "webgl2" || !gl) return gl;
+      return new Proxy(gl, {
+        get(target, key) {
+          const v = target[key];
+          if (typeof v !== "function") return v;
+          return (...args) => {
+            const out = v.apply(target, args);
+            const e = target.getError();
+            if (e && e !== target.CONTEXT_LOST_WEBGL) failures.push(`${String(key)} -> ${e}`);
+            return out;
+          };
+        },
+      });
+    };
+
+    const W = 800;
+    const H = 600;
+    const NO_CUT = () => 0;
+    /** How deep the board is cut at x, y mm. */
+    const CUTS = {
+      none: NO_CUT,
+      // One 6.35 mm groove along a whole sheet.
+      groove: (x) => (Math.abs(x - 400) < 3.2 ? 6 : 0),
+      // A square stood on its corner: its walls run across the grid of cells.
+      diamond: (x, y) => (Math.abs(x - 50) + Math.abs(y - 40) < 25 ? 6 : 0),
+      // Up and to the left of the middle.
+      patch: (x, y) => (x > 30 && x < 40 && y > 48 && y < 58 ? 3 : 0),
+      shallow: (x, y) => (Math.hypot(x - 50, y - 40) < 25 ? 0.4 : 0),
+    };
+
+    let layer = null;
+    let restored = 0;
+
+    function map({ width, height, thick, cell, cut, laser }) {
+      const w = Math.round(width / cell) + 1;
+      const h = Math.round(height / cell) + 1;
+      const data = new Float32Array(w * h);
+      const deep = CUTS[cut];
+      for (let r = 0; r < h; r++)
+        for (let c = 0; c < w; c++) data[r * w + c] = thick - deep(c * cell, r * cell);
+      return {
+        data,
+        gridW: w,
+        gridH: h,
+        stockW: width,
+        stockH: height,
+        stockT: thick,
+        cellMM: cell,
+        laser,
+      };
+    }
+
+    /** Draws a board and returns its pixels, and where these points of it are on screen. */
+    window.__draw = (o) => {
+      const { width = 100, height = 80, thick = 10, cell = 0.25, cut = "none", laser = false } = o;
+      const { yaw = 0, pitch = Math.PI / 2, bar = null, points = [] } = o;
+      if (!layer || o.fresh) {
+        layer = CutsLayer.create(() => restored++);
+        if (!layer) return { error: "no WebGL 2" };
+      }
+      layer.bar = bar && {
+        radius: (bar === "x" ? width : height) / (2 * Math.PI),
+        wraps: bar,
+      };
+      const rect = { x: 0, y: 0, width, height };
+      layer.setSheet(0, map({ width, height, thick, cell, cut, laser }), rect);
+      const view = new Viewport();
+      view.setSize(W, H);
+      if (bar) view.lowest = -Math.PI / 2;
+      view.fit({ min: { x: 0, y: 0 }, max: { x: width, y: height } }, 40);
+      view.turnTo(yaw, pitch, { x: width / 2, y: height / 2 });
+      layer.draw(view);
+      return { ...read(), at: points.map((p) => view.worldOnScreen(p)) };
+    };
+
+    /** The frame just drawn: it is gone once this turn of the event loop is over. */
+    function read() {
+      const c = document.createElement("canvas");
+      c.width = W;
+      c.height = H;
+      const ctx = getContext.call(c, "2d");
+      ctx.drawImage(layer.canvas, 0, 0, W, H);
+      window.__px = ctx.getImageData(0, 0, W, H).data;
+      return { failures: [...failures] };
+    }
+
+    /** Red, green, blue and alpha at a place on screen, over a square of 3 pixels. */
+    window.__at = ({ x, y }) => {
+      const sum = [0, 0, 0, 0];
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const i = ((Math.round(y) + dy) * W + Math.round(x) + dx) * 4;
+          for (let k = 0; k < 4; k++) sum[k] += window.__px[i + k] / 9;
+        }
+      return sum;
+    };
+
+    let ext = null;
+    window.__lose = () => {
+      const gl = getContext.call(layer.canvas, "webgl2");
+      ext = gl.getExtension("WEBGL_lose_context");
+      ext.loseContext();
+    };
+    window.__restore = () => ext.restoreContext();
+    window.__restored = () => restored;
+    window.__ready = () => layer.ready;
+    window.__harnessReady = true;
+  </script>
+</body>

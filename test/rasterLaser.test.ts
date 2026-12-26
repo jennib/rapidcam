@@ -1,7 +1,7 @@
 import { test, expect } from "vitest";
 import { CADDocument } from "../src/model/document";
 import { RasterImageEntity } from "../src/model/entities";
-import { generateLaserGCode, laserPreviewPaths } from "../src/cam/lasergcode";
+import { generateLaserGCode } from "../src/cam/lasergcode";
 import { registerEmbeddedImage } from "../src/core/imageManager";
 import type { CAMOperation } from "../src/cam/types";
 
@@ -46,6 +46,21 @@ function engraveOp(entityIds: string[], over: Partial<CAMOperation> = {}): CAMOp
   };
 }
 
+/** What the program burns: each move with the beam on, from where to where. */
+function burns(g: string): { from: [number, number]; to: [number, number] }[] {
+  const out: { from: [number, number]; to: [number, number] }[] = [];
+  let at: [number, number] = [0, 0];
+  for (const line of g.split("\n")) {
+    if (!/^G[01] /.test(line)) continue;
+    const word = (axis: string, was: number) =>
+      Number(new RegExp(`${axis}(-?[\\d.]+)`).exec(line)?.[1] ?? was);
+    const to: [number, number] = [word("X", at[0]), word("Y", at[1])];
+    if (/^G1 .*S[1-9]/.test(line)) out.push({ from: at, to });
+    at = to;
+  }
+  return out;
+}
+
 test("raster engrave is oriented correctly: a black top-left dot engraves at top-left in world", () => {
   // 2×2: top row [black, white], bottom row [white, white].
   const id = registerGrid([
@@ -55,14 +70,10 @@ test("raster engrave is oriented correctly: a black top-left dot engraves at top
   const doc = new CADDocument({ width: 100, height: 100 });
   const ent = doc.add(new RasterImageEntity(id, { x: 10, y: 20 }, 4, 4, 0)); // 4mm, 2mm dot/row pitch → 2×2 dots
 
-  const paths = laserPreviewPaths([engraveOp([ent.id], { rasterDotPitch: 2 })], doc);
+  const lit = burns(generateLaserGCode([engraveOp([ent.id], { rasterDotPitch: 2 })], doc));
   // Only the black top-left dot burns. World: bottom-left anchor (10,20); top row
   // sits at the HIGH y band (y = 20 + 1.5·2 = 23); left dot spans x 10→12.
-  expect(paths).toHaveLength(1);
-  expect(paths[0].pts).toEqual([
-    { x: 10, y: 23 },
-    { x: 12, y: 23 },
-  ]);
+  expect(lit).toEqual([{ from: [10, 23], to: [12, 23] }]);
 });
 
 test("flipX mirrors the engrave left↔right: a black top-left dot burns top-right", () => {
@@ -73,13 +84,9 @@ test("flipX mirrors the engrave left↔right: a black top-left dot burns top-rig
   const doc = new CADDocument({ width: 100, height: 100 });
   const ent = doc.add(new RasterImageEntity(id, { x: 10, y: 20 }, 4, 4, 0));
   ent.flipX = true;
-  const paths = laserPreviewPaths([engraveOp([ent.id], { rasterDotPitch: 2 })], doc);
+  const lit = burns(generateLaserGCode([engraveOp([ent.id], { rasterDotPitch: 2 })], doc));
   // Top row still at y=23, but the black dot is now the RIGHT column (x 12→14).
-  expect(paths).toHaveLength(1);
-  expect(paths[0].pts).toEqual([
-    { x: 12, y: 23 },
-    { x: 14, y: 23 },
-  ]);
+  expect(lit).toEqual([{ from: [12, 23], to: [14, 23] }]);
 });
 
 test("flipY mirrors the engrave top↔bottom: a black top-left dot burns bottom-left", () => {
@@ -90,13 +97,9 @@ test("flipY mirrors the engrave top↔bottom: a black top-left dot burns bottom-
   const doc = new CADDocument({ width: 100, height: 100 });
   const ent = doc.add(new RasterImageEntity(id, { x: 10, y: 20 }, 4, 4, 0));
   ent.flipY = true;
-  const paths = laserPreviewPaths([engraveOp([ent.id], { rasterDotPitch: 2 })], doc);
+  const lit = burns(generateLaserGCode([engraveOp([ent.id], { rasterDotPitch: 2 })], doc));
   // Left column still at x 10→12, but the black dot is now the BOTTOM row (y=21).
-  expect(paths).toHaveLength(1);
-  expect(paths[0].pts).toEqual([
-    { x: 10, y: 21 },
-    { x: 12, y: 21 },
-  ]);
+  expect(lit).toEqual([{ from: [10, 21], to: [12, 21] }]);
 });
 
 test("power is modulated per dot: darker → higher S, white skipped", () => {
@@ -163,33 +166,20 @@ test("dithering fires full-power dots in a pattern instead of grading power", ()
   expect(litMoves(ditherG)).toBeGreaterThan(200 * 5); // a pattern, not one run/row
 });
 
-test("flat preview tags raster runs with the row thickness so shading is density-aware", () => {
-  // A mid-grey dithered engrave: the renderer strokes each run at `thickness` (the
-  // physical row height), so the canvas coverage = burnt-area / image-area = tone.
-  // This pins the data the renderer needs and that the covered fraction ≈ mid-grey
-  // (so it shades to mid-tone rather than saturating to solid red).
+test("a dithered mid-grey burns about half of the picture", () => {
   const id = registerGrid([[128, 128, 128, 128]]); // uniform ~50%
   const doc = new CADDocument({ width: 100, height: 100 });
   const ent = doc.add(new RasterImageEntity(id, { x: 0, y: 0 }, 40, 30, 0));
   const li = 0.5;
-
-  const paths = laserPreviewPaths(
+  const g = generateLaserGCode(
     [engraveOp([ent.id], { rasterLineInterval: li, rasterDotPitch: li, rasterDither: "atkinson" })],
     doc,
   );
 
-  expect(paths.length).toBeGreaterThan(0);
-  expect(paths.every((p) => p.thickness === li)).toBe(true); // every run sized truly
-
-  // Coverage = Σ(run length × row thickness) / image area. For a mid-grey the dot
-  // density is ~½, so this lands mid-range — the canvas will shade it ~mid, not solid.
-  const covered = paths.reduce(
-    (a, p) => a + Math.hypot(p.pts[1].x - p.pts[0].x, p.pts[1].y - p.pts[0].y) * (p.thickness ?? 0),
-    0,
-  );
-  const coverage = covered / (40 * 30);
-  expect(coverage).toBeGreaterThan(0.3);
-  expect(coverage).toBeLessThan(0.7);
+  const burnt = burns(g).reduce((mm, { from, to }) => mm + Math.abs(to[0] - from[0]), 0);
+  const share = (burnt * li) / (40 * 30);
+  expect(share).toBeGreaterThan(0.3);
+  expect(share).toBeLessThan(0.7);
 });
 
 test("missing pixels are reported, not silently dropped", () => {

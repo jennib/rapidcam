@@ -10,7 +10,7 @@
 
 import { type CAMOperation, resolveOpLaser } from "../cam/types";
 import type { BitChange, BitLoad, CutRates, JobFacts, LaserFacts } from "../cam/jobFacts";
-import { formatFeed, formatLength } from "../core/units";
+import { formatFeed, formatLength, formatSizes } from "../core/units";
 import { t, tPlural } from "../i18n";
 import { type CADDocument, stockFootprint } from "../model/document";
 import { materialLabel } from "./materialLabels";
@@ -88,9 +88,10 @@ function stockLines(doc: CADDocument, bare: boolean): SetupRow["lines"] {
   const size =
     s.kind === "cylinder"
       ? t("setupSheet.cylinder", { diameter: len(s.diameter, doc), length: len(s.length, doc) })
-      : [stockFootprint(doc).width, stockFootprint(doc).height, doc.stockThickness]
-          .map((v) => Number(formatLength(v, doc.displayUnit)))
-          .join(" × ") + ` ${doc.displayUnit}`;
+      : formatSizes(
+          [stockFootprint(doc).width, stockFootprint(doc).height, doc.stockThickness],
+          doc.displayUnit,
+        );
   return [{ text: doc.material ? `${size}, ${materialLabel(doc.material)}` : size }];
 }
 

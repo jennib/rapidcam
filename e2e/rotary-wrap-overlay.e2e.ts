@@ -63,9 +63,8 @@ test("rotary wrap hint: painted for a rotary doc, and togglable from the View me
 
   // View ▸ Rotary Wrap Hint (offered only for a rotary doc) turns it off …
   // `exact` is load-bearing: without it the name match is a case-insensitive
-  // SUBSTRING, so this resolved to both the View menu and the floating 3-D
-  // button once the latter got an aria-label — "Toggle 3D Preview" contains
-  // "view". Any button named "…view…" would collide the same way.
+  // SUBSTRING, and any other button with "view" in its name or label would
+  // match too: the 3-D window's did.
   await page.getByRole("button", { name: "View", exact: true }).click();
   const item = page.locator(".fmenu-item", { hasText: "Rotary Wrap Hint" });
   await expect(item).toBeVisible();

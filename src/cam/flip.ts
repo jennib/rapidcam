@@ -30,7 +30,6 @@ import { toAsciiGcode } from "./postprocessors/base";
 import { collectClosedLoops, pointInPolygon } from "./loops";
 import { tabsStayOn } from "./tabs";
 import { DEFAULTS, resolveOpTool, type CAMOperation } from "./types";
-import { uniqueId } from "../model/ids";
 
 /** Positions on/near the flip axis are matched within this tolerance (mm). */
 const SYM_TOL = 0.05;
@@ -56,6 +55,11 @@ export { stockBox };
 /** The face an op cuts, defaulting undefined → "top". */
 export function opFace(op: CAMOperation): "top" | "bottom" {
   return op.face === "bottom" ? "bottom" : "top";
+}
+
+/** Whether the job is turned over to be cut from both faces. */
+export function isTwoSided(doc: Pick<CADDocument, "flip" | "operations">): boolean {
+  return !!doc.flip && doc.operations.some((op) => opFace(op) === "bottom");
 }
 
 /** Split ops into top/bottom sets, preserving document order within each. */
@@ -188,8 +192,10 @@ function pinBore(
   const stepdown = proto?.stepdown ?? DEFAULTS.stepdown;
 
   const r = flip.pinDiameter / 2;
+  // The same ids every time: this is only ever in a copy made for one side, and two copies
+  // of the same side have to be recognised as the same job (ui/cutsView.ts).
   const circles = flip.pins.map(
-    (p) => new CircleEntity({ x: p.x, y: p.y }, r, uniqueId("flippin")),
+    (p, i) => new CircleEntity({ x: p.x, y: p.y }, r, `flippin-${i + 1}`),
   );
   // A pin wider than the tool is bored out (helical pocket-on-circle); a pin at
   // ~tool diameter is a straight drilled hole.
@@ -197,7 +203,7 @@ function pinBore(
   const depth = -(doc.stockThickness + flip.pinDepth);
 
   const op: CAMOperation = {
-    id: uniqueId("cam"),
+    id: "cam-flippins",
     name: `Registration pin holes ⌀${flip.pinDiameter}mm`,
     type: helical ? "pocket" : "drill",
     entityIds: circles.map((c) => c.id),

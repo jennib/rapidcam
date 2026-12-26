@@ -61,6 +61,7 @@ export interface AppCommandContext {
   fileSave(): void;
   fileSaveAs(): void;
   toggleDesignTree(): void;
+  toggleCuts(): void;
   showHelp(): void;
   showShortcuts(): void;
 }
@@ -126,6 +127,13 @@ export const APP_COMMANDS: AppCommand[] = [
     // panel is not a trade worth making.
     bindings: [{ key: "b", ctrl: true }],
     run: (ctx) => ctx.toggleDesignTree(),
+  },
+  {
+    id: "toggle-cuts",
+    label: "Show / hide the cuts in the drawing",
+    // No modifier, like X and Z: it is pressed again and again while looking.
+    bindings: [{ key: "y" }],
+    run: (ctx) => ctx.toggleCuts(),
   },
   {
     id: "help",

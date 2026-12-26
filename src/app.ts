@@ -17,25 +17,10 @@
  */
 
 import { track } from "./analytics";
-import { buildSideA, buildSideB, opFace } from "./cam/flip";
-import { defaultRotarySettings } from "./cam/klein";
-import { laserPreviewPaths } from "./cam/lasergcode";
-import { checkOpMachinability } from "./cam/machinability";
-import { rasterizeStockInWorker, rasterizeTimelineInWorker } from "./cam/rasterWorkerClient";
-import {
-  type HeightMap,
-  materializeEvents,
-  type RasterEvent,
-  type RasterEventSpec,
-  type RasterReplayContext,
-  rasterizeStock,
-} from "./cam/stockRasterizer";
-import { stockFrame } from "./cam/toolpathAnimation";
-import { type CAMOperation, getAssociatedOperations, OP_EXPECTED_TO_CUT } from "./cam/types";
-import { WebGLPreview } from "./cam/webglPreview";
+import { getAssociatedOperations } from "./cam/types";
 import { initBundledFonts } from "./core/fontManager";
 import { measure } from "./core/longTasks";
-import { getBed, getDefaultOrigin, getPostFor } from "./core/prefs";
+import { getBed, getDefaultOrigin } from "./core/prefs";
 import { singleBlockOf, translateBlock, zoomToSelectionBounds } from "./core/transform";
 import { formatLengthWithUnit } from "./core/units";
 import { dist, type Vec2 } from "./core/vec2";
@@ -95,7 +80,6 @@ import { SolveCoordinator, type SolveSinks } from "./shell/solveCoordinator";
 import { carriedAlong } from "./solver/placeFirst";
 import type { EntityStatusMap, PinMap } from "./solver/solver";
 import type { CenterAxis } from "./tools/centerCommand";
-import { ICONS } from "./tools/icons";
 import { changedSize, sizesAround } from "./tools/placedSizes";
 import {
   computeTransformBox,
@@ -112,13 +96,11 @@ import {
   type TypeToDrawHandlers,
 } from "./tools/tool";
 import { AlignBar } from "./ui/alignBar";
-import { busyOff, busyOn } from "./ui/busy";
 import { CamBar } from "./ui/camBar";
 import { openRenestDialog } from "./ui/nestDialog";
 import { openInDesktopApp } from "./ui/openInDesktopDialog";
 import type { PartInfo, PartRow } from "./cam/parts";
-import { onSeveralSheets, sheetDocument, sheetRects } from "./cam/nest/nestSheets";
-import { sheetName } from "./ui/boardNames";
+import { onSeveralSheets, sheetRects } from "./cam/nest/nestSheets";
 import { openCutPartDialog } from "./ui/cutPartDialog";
 import { movePartsToBoard } from "./ui/putOnBoard";
 import {
@@ -141,16 +123,15 @@ import { localizedOpenFileText } from "./ui/fileText";
 import { openGeneratorDialog } from "./ui/generatorDialog";
 import { showHelpDialog } from "./ui/helpDialog";
 import { LayersBar } from "./ui/layersBar";
-import { lintMessage } from "./ui/lintMessages";
 import { closeAllModals, confirmDialog, isModalOpen } from "./ui/modal";
 import { constraintLabel } from "./ui/modelLabels";
 import { showMachineSettingsDialog } from "./ui/postSettingsDialog";
-import { localizedPreviewText } from "./ui/previewText";
 import { PropertiesBar } from "./ui/propertiesBar";
 import { DesignStock } from "./ui/designStock";
 import { SELECT_OTHER_DELAY_MS, showSelectOther } from "./ui/selectOther";
 import { SettingsBar } from "./ui/settingsBar";
 import { showShortcutOverlay } from "./ui/shortcutOverlay";
+import { CutsView } from "./ui/cutsView";
 import { StartHint } from "./ui/startHint";
 import { StatusBar, solveStatusLabel } from "./ui/statusBar";
 import { openStlExportDialog } from "./ui/stlExportDialog";
@@ -174,6 +155,8 @@ import { Viewport } from "./view/viewport";
 import { WheelGesture } from "./view/wheelGesture";
 
 const HOVER_TOLERANCE_PX = 8;
+/** A right-button press that moves further than this turns the view. Less is a click. */
+const TURN_AFTER_PX = 4;
 
 /** Directional resize cursors for the transform-box scale handles. */
 const RESIZE_CURSORS: Record<string, string> = {
@@ -251,6 +234,8 @@ export class App {
     this.requestRender();
   };
   private startHint: StartHint | null = null;
+  /** The material under the drawing, and turning the two together. */
+  private readonly cuts: CutsView;
   /** Flip (double-sided) preview (flip axis + registration pins), if any. */
   private flipPreview: FlipPreview | null = null;
   private renderScheduled = false;
@@ -274,6 +259,13 @@ export class App {
   // pan state
   private panning = false;
   private panLast: Vec2 = { x: 0, y: 0 };
+  /**
+   * A press that turns the view once it moves, and where it was last. `menu` is the
+   * right-click menu's event, held back until it is clear that it was only a click.
+   */
+  private turning: { x: number; y: number; moved: boolean; menu: MouseEvent | null } | null = null;
+  /** When a turn last ended, by the event clock. */
+  private turnedAt = -Infinity;
   /**
    * Last middle-button press, for the double-click that fits the view.
    *
@@ -302,31 +294,6 @@ export class App {
    */
   private typeToDrawGen = 0;
 
-  private webglPreview: WebGLPreview | null = null;
-  private silentNotice: HTMLElement | null = null;
-  private boardNote: HTMLElement | null = null;
-  private preview3DVisible = false;
-  private playButton: HTMLButtonElement | null = null;
-  private stopButton: HTMLButtonElement | null = null;
-  private simState: "idle" | "building" | "playing" | "paused" = "idle";
-  /** Bumped on reset; a stale in-flight timeline build is dropped. */
-  private simSeq = 0;
-  private previewFocusOpId: string | null = null;
-  private focusSelect: HTMLSelectElement | null = null;
-  /** Which sheet the 3D preview shows, 0-based, for a job on several. */
-  private previewSheet = 0;
-  private sheetSelect: HTMLSelectElement | null = null;
-  /** Which face the 3D preview carves for a double-sided (flip) job. */
-  private preview3DSide: "A" | "B" = "A";
-  /** The A/B side-toggle overlay in the 3D pane (double-sided jobs only). */
-  private sideToggle: HTMLElement | null = null;
-  /** Flat laser-path preview (the laser machine's analogue of the 3D preview). */
-  private laserPreviewVisible = false;
-  private previewDebounceTimer: number | null = null;
-  private laserPreviewTimer: number | null = null;
-  /** Bumped on every preview request; a stale worker result is dropped. */
-  private previewGen = 0;
-
   constructor(
     private canvas: HTMLCanvasElement,
     dom: {
@@ -344,14 +311,21 @@ export class App {
       layersbar: HTMLElement;
       variablesbar: HTMLElement;
       canvasHost: HTMLElement;
-      webglHost: HTMLElement;
-      splitDivider: HTMLElement;
     },
   ) {
     this.doc = new CADDocument({ width: 200, height: 150 }, "mm");
     // Drawing on, or importing into, this blank is a way to start a drawing too.
     this.doc.origin = getDefaultOrigin();
     this.renderer = new Renderer(canvas);
+    this.cuts = new CutsView({
+      doc: this.doc,
+      view: this.view,
+      canvas: this.canvas,
+      host: dom.canvasHost,
+      requestRender: this.requestRender,
+      comparing: () => this.compare !== null,
+      settingChanged: () => this.project.cutsViewChanged(),
+    });
 
     this.project = new ProjectManager(this.doc, {
       onDocumentChange: () => this.requestRender(),
@@ -362,13 +336,15 @@ export class App {
       onDirtyChanged: () => this.topBar?.refresh(),
       onSolve: () => this.runSolve(),
       onFitView: () => this.fitView(),
-      onCloseEditors: () => {
+      onCloseEditors: (swap) => {
         this.dimEditor.close();
         this.closeTypeToDraw();
         // A document swap (New Project / open / draft restore) must not leave a
         // dialog open over the new document — it would act on geometry that's gone.
         closeAllModals();
+        if (swap) this.cuts.forget();
       },
+      onNewProject: () => this.cuts.startProject(),
       onOpened: () => showTooBigNotice(this.doc, getBed(), (sheet) => this.openRenest(sheet)),
       onDiagnostics: (diags) => {
         this.dxfDiagnostics = diags?.length
@@ -553,7 +529,7 @@ export class App {
         onImportImage: () => this.project.imageImport(),
         onImportStl: () => this.project.stlImport(),
         onExportStl: () => {
-          const { ops, doc } = this.previewInput();
+          const { ops, doc } = this.cuts.inView();
           openStlExportDialog({
             doc,
             ops,
@@ -609,8 +585,6 @@ export class App {
         onFit: () => this.fitView(),
         onZoomSelection: () => this.fitSelection(),
         hasSelection: () => this.doc.selected.length > 0,
-        onToggle3D: () => this.toggle3DPreview(dom.canvasHost, dom.webglHost, dom.splitDivider),
-        is3DVisible: () => this.preview3DVisible || this.laserPreviewVisible,
         onToggleDimensions: () => {
           this.renderer.showDimensions = !this.renderer.showDimensions;
           this.requestRender();
@@ -638,6 +612,7 @@ export class App {
         },
         isRotaryWrapVisible: () => this.renderer.showRotaryWrap,
         isRotaryDoc: () => this.doc.isRotary,
+        cuts: () => this.cuts,
       },
     });
     new LayersBar(dom.layersbar, this.doc, this.project.pushHistory);
@@ -766,22 +741,15 @@ export class App {
     );
     this.tools.onActiveChange(() => this.startHint?.update());
 
+    this.tools.onActiveChange(() => this.cuts.toolPicked(this.tools.active.id));
+
     this.doc.onChange(this.requestRender);
-    this.doc.onChange(() => this.schedulePreviewUpdate());
     this.doc.onChange(() => this.schedulePartNotes());
     this.doc.onChange(() => this.scheduleCompareRefresh());
 
-    this.bindSplitDivider(dom.canvasHost, dom.splitDivider);
     this.bindEvents();
     this.handleResize();
     this.initialFit();
-
-    document.getElementById("floating-3d-btn")?.addEventListener("click", () => {
-      this.toggle3DPreview(dom.canvasHost, dom.webglHost, dom.splitDivider);
-    });
-    document.getElementById("floating-3d-close-btn")?.addEventListener("click", () => {
-      this.toggle3DPreview(dom.canvasHost, dom.webglHost, dom.splitDivider);
-    });
 
     // Load bundled fonts in the background; re-SOLVE when they arrive. A text
     // entity's centre/box points derive from real ink extents, so any centring or
@@ -849,568 +817,6 @@ export class App {
         onImport: () => void this.project.importPicked(),
       },
     );
-  }
-
-  private toggle3DPreview(
-    canvasHost: HTMLElement,
-    webglHost: HTMLElement,
-    divider: HTMLElement,
-  ): void {
-    this.preview3DVisible = !this.preview3DVisible;
-
-    // For laser machines, keep the flat cut-path overlay on the 2D canvas synced
-    // with the 3D preview state.
-    if (this.doc.isLaser) {
-      this.laserPreviewVisible = this.preview3DVisible;
-      if (this.laserPreviewVisible)
-        this.computeLaserPreview(); // instant on toggle
-      else this.renderer.laserPreview = null;
-      this.requestRender();
-    }
-
-    if (this.preview3DVisible) {
-      webglHost.classList.remove("hidden");
-      divider.classList.remove("hidden");
-      // Default 55/45 split — set canvas-host to a fixed pixel width
-      const totalW = canvasHost.parentElement!.clientWidth;
-      canvasHost.style.flex = "none";
-      canvasHost.style.width = `${Math.round(totalW * 0.55)}px`;
-
-      if (!this.webglPreview) {
-        this.webglPreview = new WebGLPreview(webglHost, localizedPreviewText);
-        this.webglPreview.onRevealEnd = () => this.resetSimulation();
-      }
-      this.ensureSideToggle(webglHost);
-      this.ensurePlayButton(webglHost);
-      this.ensureFocusSelect(webglHost);
-      this.ensureSilentNotice(webglHost);
-      this.ensureBoardNote(webglHost);
-      this.updateSideToggle();
-      this.schedulePreviewUpdate();
-      document.getElementById("floating-3d-btn")?.classList.add("hidden");
-    } else {
-      // Otherwise closing mid-simulation strands simState off "idle": the next
-      // debounced update3DPreview (line ~1108) treats that as an active
-      // simulation forever and keeps skipping the rebuild, even for toolpaths
-      // added long after the panel was closed.
-      this.resetSimulation();
-      webglHost.classList.add("hidden");
-      divider.classList.add("hidden");
-      canvasHost.style.flex = "";
-      canvasHost.style.width = "";
-      this.updateSideToggle();
-      document.getElementById("floating-3d-btn")?.classList.remove("hidden");
-    }
-  }
-
-  /** Lazily create the A/B side-toggle overlay in the 3D pane. */
-  private ensureSideToggle(webglHost: HTMLElement): void {
-    if (this.sideToggle) return;
-    const wrap = document.createElement("div");
-    wrap.className = "webgl-side-toggle";
-    const mk = (label: string, side: "A" | "B"): HTMLButtonElement => {
-      const b = document.createElement("button");
-      b.textContent = label;
-      b.dataset.side = side;
-      b.title = side === "A" ? t("preview3d.sideATip") : t("preview3d.sideBTip");
-      b.addEventListener("click", () => {
-        this.preview3DSide = side;
-        this.updateSideToggle();
-        this.schedulePreviewUpdate();
-      });
-      return b;
-    };
-    wrap.append(mk(t("preview3d.sideA"), "A"), mk(t("preview3d.sideB"), "B"));
-    webglHost.appendChild(wrap);
-    this.sideToggle = wrap;
-  }
-
-  /**
-   * Label the simulation button: a drawn icon plus the word.
-   *
-   * One helper rather than four `textContent =` lines, because the three
-   * labels are set from four places and the icon has to travel with the word.
-   */
-  private setPlayLabel(btn: HTMLButtonElement, icon: string, label: string): void {
-    btn.innerHTML = icon;
-    btn.appendChild(document.createTextNode(label));
-  }
-
-  /** Lazily add the play/pause + stop controls that drive the toolpath animation. */
-  private ensurePlayButton(webglHost: HTMLElement): void {
-    if (this.playButton) return;
-    const b = document.createElement("button");
-    b.className = "webgl-play-btn";
-    this.setPlayLabel(b, ICONS.play, t("preview3d.simulate"));
-    b.title = t("preview3d.simulateTip");
-    b.addEventListener("click", () => this.toggleSimulation(b));
-    webglHost.appendChild(b);
-    this.playButton = b;
-
-    const stop = document.createElement("button");
-    stop.className = "webgl-stop-btn";
-    stop.textContent = "✕";
-    stop.title = t("preview3d.stopTip");
-    stop.style.display = "none";
-    stop.addEventListener("click", () => this.stopSimulation());
-    webglHost.appendChild(stop);
-    this.stopButton = stop;
-  }
-
-  /**
-   * The preview's top-right overlay cluster (see index.html). Appending an
-   * overlay straight to `webglHost` puts it back to competing for the corner
-   * with its own `position: absolute`, which is the bug this exists to prevent —
-   * so anything anchored top-right goes through here.
-   *
-   * `row` is the horizontal strip the close button already sits in; the cluster
-   * itself stacks rows downward.
-   */
-  private topRight(webglHost: HTMLElement, where: "row" | "stack"): HTMLElement {
-    const cluster = webglHost.querySelector<HTMLElement>(".webgl-topright");
-    if (!cluster) throw new Error("3-D preview is missing its top-right overlay cluster");
-    if (where === "stack") return cluster;
-    const row = cluster.querySelector<HTMLElement>(".webgl-topright-row");
-    if (!row) throw new Error("3-D preview is missing its top-right overlay row");
-    return row;
-  }
-
-  /**
-   * Lazily add the "this toolpath removed nothing" notice.
-   *
-   * The preview is deliberately faithful — an op that cuts no material draws
-   * nothing — and that is indistinguishable from a preview that failed. Every
-   * other readout of this lives behind an export (the Apollo pre-flight dialog),
-   * so the one screen where the symptom appears was the one screen that never
-   * explained it.
-   */
-  private ensureSilentNotice(webglHost: HTMLElement): void {
-    if (this.silentNotice) return;
-    const el = document.createElement("div");
-    el.className = "webgl-silent-notice";
-    el.style.display = "none";
-    this.topRight(webglHost, "stack").appendChild(el);
-    this.silentNotice = el;
-  }
-
-  /**
-   * Name the ops that left the stock untouched, and say why when the
-   * machinability check knows — "no part of its geometry is reachable by the ⌀6mm
-   * tool" is the actionable half, and it is the same sentence the pre-flight
-   * dialog uses rather than a second wording of the same fact.
-   */
-  /**
-   * Lazily add the "which board is this" note for an inlay.
-   *
-   * An inlay is ONE toolpath and TWO physical boards, and the preview can only
-   * show one of them — the pocket, since the plug is a different piece of stock
-   * the document does not model. Without saying so, the preview reads as the
-   * whole job: a board with a design cut into it, no indication that half the
-   * work is missing or which half you are looking at.
-   */
-  private ensureBoardNote(webglHost: HTMLElement): void {
-    if (this.boardNote) return;
-    const el = document.createElement("div");
-    el.className = "webgl-board-note";
-    el.style.display = "none";
-    this.topRight(webglHost, "stack").appendChild(el);
-    this.boardNote = el;
-  }
-
-  /** What the preview is not showing: an inlay's other board, or a thread. */
-  private updateBoardNote(): void {
-    const el = this.boardNote;
-    if (!el) return;
-    // The 3-D view shows material taken away; a tufting gun takes none, so the
-    // blank slab is all it can honestly draw — say where the stitches are.
-    if (this.doc.isTufting) {
-      el.textContent = t("preview3d.tuftingNote");
-      el.style.display = "";
-      return;
-    }
-    const has = (type: CAMOperation["type"]) => this.doc.operations.some((op) => op.type === type);
-    const notes = [
-      ...(has("inlay") ? [t("preview3d.inlayBoardA")] : []),
-      // The height map keeps one height for each spot; see OP_EXPECTED_TO_CUT.
-      ...(has("thread") ? [t("preview3d.threadNote")] : []),
-    ];
-    el.textContent = notes.join(" ");
-    el.style.display = notes.length > 0 ? "" : "none";
-  }
-
-  private updateSilentNotice(hm: HeightMap, ops: CAMOperation[]): void {
-    const el = this.silentNotice;
-    if (!el) return;
-    const silent = new Set(hm.silentOpIds ?? []);
-    // Facing and scoring remove nothing by design — see OP_EXPECTED_TO_CUT for
-    // why naming them would train the notice to be ignored.
-    const named = ops.filter((op) => silent.has(op.id) && OP_EXPECTED_TO_CUT[op.type]);
-    if (named.length === 0) {
-      el.style.display = "none";
-      return;
-    }
-    el.innerHTML = "";
-    const head = document.createElement("div");
-    head.style.fontWeight = "600";
-    head.textContent = tPlural("preview3d.silentOps", named.length);
-    el.appendChild(head);
-    for (const op of named) {
-      const line = document.createElement("div");
-      line.style.marginTop = "3px";
-      const why = checkOpMachinability(this.doc, op)[0];
-      line.textContent = why
-        ? `${op.name} — ${lintMessage(why).replace(/^"[^"]*":\s*/, "")}`
-        : t("preview3d.nothingToCut", { name: op.name });
-      el.appendChild(line);
-    }
-    el.style.display = "";
-  }
-
-  /** Lazily add the "preview up to toolpath" scope selector. */
-  private ensureFocusSelect(webglHost: HTMLElement): void {
-    if (this.focusSelect) return;
-    const sel = document.createElement("select");
-    sel.className = "webgl-focus-select";
-    sel.title = t("preview3d.scopeTip");
-    sel.addEventListener("change", () => {
-      this.previewFocusOpId = sel.value || null;
-      this.resetSimulation();
-      this.schedulePreviewUpdate();
-    });
-    // Before the close button, so ✕ keeps the corner itself — where a close
-    // control is looked for, and where it was being buried.
-    const row = this.topRight(webglHost, "row");
-    row.insertBefore(sel, row.firstChild);
-    this.focusSelect = sel;
-    const sheet = document.createElement("select");
-    sheet.className = "webgl-sheet-select";
-    sheet.title = t("preview3d.sheetTip");
-    sheet.addEventListener("change", () => {
-      this.previewSheet = Number(sheet.value);
-      this.resetSimulation();
-      this.schedulePreviewUpdate();
-    });
-    row.insertBefore(sheet, sel);
-    this.sheetSelect = sheet;
-    this.updateFocusSelect();
-  }
-
-  /** Rebuild the scope selector's options to match the current toolpaths. */
-  private updateFocusSelect(): void {
-    if (!this.focusSelect) return;
-    const { ops } = this.previewInput();
-    if (this.sheetSelect) {
-      const twoSided = !!this.doc.flip && this.doc.operations.some((op) => opFace(op) === "bottom");
-      const sheets = !twoSided && onSeveralSheets(this.doc) ? sheetRects(this.doc) : [];
-      this.sheetSelect.style.display = sheets.length > 1 ? "" : "none";
-      this.sheetSelect.replaceChildren(
-        ...sheets.map((s, k) => {
-          const o = document.createElement("option");
-          o.value = String(k);
-          const thickness = s.board?.thickness ?? this.doc.stockThickness;
-          o.textContent = sheetName(this.doc, k + 1, sheets.length, thickness);
-          return o;
-        }),
-      );
-      this.sheetSelect.value = String(this.previewSheet);
-    }
-    if (this.previewFocusOpId && !ops.some((o) => o.id === this.previewFocusOpId)) {
-      this.previewFocusOpId = null; // the focused toolpath was deleted
-    }
-    const sel = this.focusSelect;
-    sel.innerHTML = "";
-    const all = document.createElement("option");
-    all.value = "";
-    all.textContent = t("preview3d.allToolpaths");
-    sel.appendChild(all);
-    for (let i = 0; i < ops.length; i++) {
-      const opt = document.createElement("option");
-      opt.value = ops[i].id;
-      opt.textContent = `${i + 1}. ${ops[i].name}`;
-      sel.appendChild(opt);
-    }
-    sel.value = this.previewFocusOpId ?? "";
-  }
-
-  /** The toolpaths the static 3-D preview should show, scoped to the focus op. */
-  private scopedOps(): { ops: CAMOperation[]; doc: CADDocument } {
-    const { ops, doc } = this.previewInput();
-    if (!this.previewFocusOpId) return { ops, doc };
-    const idx = ops.findIndex((o) => o.id === this.previewFocusOpId);
-    return idx >= 0 ? { ops: ops.slice(0, idx + 1), doc } : { ops, doc };
-  }
-
-  /** Record the rasterizer's timeline (off-thread) and replay it progressively. */
-  private async toggleSimulation(btn: HTMLButtonElement): Promise<void> {
-    if (!this.webglPreview) return;
-    if (this.simState === "playing") {
-      this.webglPreview.pause();
-      this.simState = "paused";
-      this.setPlayLabel(btn, ICONS.play, t("preview3d.resume"));
-      return;
-    }
-    if (this.simState === "paused") {
-      this.webglPreview.play();
-      this.simState = "playing";
-      this.setPlayLabel(btn, ICONS.pause, t("preview3d.pause"));
-      return;
-    }
-    if (this.simState === "building") return; // a build is already in flight
-    const { ops, doc } = this.previewInput();
-    if (doc.isRotary || doc.isTufting) {
-      toast(t("preview3d.animMillOnly"));
-      return;
-    }
-
-    // When a toolpath is isolated, simulate only it, on top of the stock the
-    // earlier toolpaths have already removed.
-    const focusIdx = this.previewFocusOpId
-      ? ops.findIndex((o) => o.id === this.previewFocusOpId)
-      : -1;
-    const simOps = focusIdx >= 0 ? [ops[focusIdx]] : ops;
-    const baseOps = focusIdx >= 0 ? ops.slice(0, focusIdx) : [];
-
-    // Record the ordered timeline off the main thread: a relief's
-    // contact-field/steep split runs for seconds, so doing it in the worker keeps
-    // the UI responsive. Falls back to the synchronous rasterizer if the worker
-    // can't be used (the same cost the static preview already accepts).
-    const seq = ++this.simSeq;
-    this.simState = "building";
-    busyOn(t("preview3d.building"));
-    let hm: ReturnType<typeof rasterizeStock>;
-    let events: RasterEvent[];
-    let base: Float32Array | undefined;
-    try {
-      let specs: RasterEventSpec[];
-      let offX: number;
-      let offY: number;
-      try {
-        const t = await rasterizeTimelineInWorker(doc, simOps, baseOps);
-        hm = t.hm;
-        specs = t.specs;
-        offX = t.offX;
-        offY = t.offY;
-        base = t.base ?? undefined;
-      } catch {
-        specs = [];
-        hm = rasterizeStock(simOps, doc, specs);
-        offX = hm.offX ?? 0;
-        offY = hm.offY ?? 0;
-        base = baseOps.length > 0 ? rasterizeStock(baseOps, doc).data : undefined;
-      }
-      const ctx: RasterReplayContext = {
-        w: hm.gridW,
-        h: hm.gridH,
-        stockT: hm.stockT,
-        isLaser: !!hm.laser,
-        offX,
-        offY,
-      };
-      events = materializeEvents(specs, ctx);
-    } catch {
-      this.simState = "idle";
-      toast(t("preview3d.buildFailed"));
-      return;
-    } finally {
-      busyOff();
-    }
-    if (seq !== this.simSeq) return; // stopped/reset while the worker was running
-
-    if (events.length < 2) {
-      this.simState = "idle";
-      toast(t("preview3d.nothingToAnimate"));
-      return;
-    }
-
-    // Base = the stock after the preceding toolpaths (or uncut when isolating the
-    // first one). setReveal clears the status, so a bare base here is fine.
-    let renderHm = hm;
-    if (base !== undefined) {
-      renderHm = { ...hm, data: base };
-    } else if (focusIdx >= 0) {
-      renderHm = { ...hm, data: new Float32Array(hm.gridW * hm.gridH).fill(hm.stockT) };
-    }
-
-    this.webglPreview.render(renderHm, null, true);
-    const first = simOps[0];
-    this.webglPreview.setReveal(
-      events,
-      stockFrame(doc),
-      {
-        toolType: first?.toolType ?? "end-mill",
-        diameter: first?.diameter ?? 6,
-        vAngle: first?.vAngle,
-        tipDiameter: first?.tipDiameter,
-        tipAngle: first?.tipAngle,
-        tipFlat: first?.tipFlat,
-        neckDiameter: first?.neckDiameter,
-        reach: first?.reach,
-      },
-      base,
-    );
-    this.webglPreview.play();
-    this.simState = "playing";
-    this.setPlayLabel(btn, ICONS.pause, t("preview3d.pause"));
-    if (this.stopButton) this.stopButton.style.display = "block";
-  }
-
-  /** Exit the simulation and show the finished part again. */
-  private stopSimulation(): void {
-    this.resetSimulation();
-    this.schedulePreviewUpdate(); // re-rasterise + render the full heightmap
-  }
-
-  /** Reset the play/pause UI to idle and stop any in-flight animation. */
-  private resetSimulation(): void {
-    this.simSeq++; // drop any in-flight timeline build
-    if (!this.webglPreview) return;
-    this.webglPreview.pause();
-    this.simState = "idle";
-    if (this.playButton) this.setPlayLabel(this.playButton, ICONS.play, t("preview3d.simulate"));
-    if (this.stopButton) this.stopButton.style.display = "none";
-  }
-
-  /** Show the toggle only for a double-sided job with bottom ops; sync its active state. */
-  private updateSideToggle(): void {
-    if (!this.sideToggle) return;
-    const twoSided = !!this.doc.flip && this.doc.operations.some((op) => opFace(op) === "bottom");
-    const show = this.preview3DVisible && twoSided;
-    if (!twoSided) this.preview3DSide = "A"; // don't strand the preview on a side that no longer exists
-    this.sideToggle.style.display = show ? "flex" : "none";
-    for (const b of Array.from(this.sideToggle.children) as HTMLElement[]) {
-      b.classList.toggle("active", b.dataset.side === this.preview3DSide);
-    }
-  }
-
-  /**
-   * The (ops, document) the 3D preview should carve, honouring the flip side.
-   * Builds ONLY the requested side (each build clones the document), so a
-   * two-sided preview doesn't pay to construct the face it isn't showing.
-   */
-  private previewInput(): { ops: CAMOperation[]; doc: CADDocument } {
-    const twoSided = !!this.doc.flip && this.doc.operations.some((op) => opFace(op) === "bottom");
-    if (!twoSided) {
-      if (!onSeveralSheets(this.doc)) return { ops: this.doc.operations, doc: this.doc };
-      // One sheet at a time, as it is cut: its own thickness, its own parts.
-      const last = sheetRects(this.doc).length - 1;
-      this.previewSheet = Math.min(this.previewSheet, last);
-      const doc = sheetDocument(this.doc, this.previewSheet);
-      return { ops: doc.operations, doc };
-    }
-    if (this.preview3DSide === "B") {
-      const sideB = buildSideB(this.doc);
-      if (sideB) return sideB;
-    }
-    return buildSideA(this.doc);
-  }
-
-  /** Recompute the flat laser overlay now (cut-path geometry → renderer). */
-  private computeLaserPreview(): void {
-    if (!this.laserPreviewVisible) return;
-    this.renderer.laserPreview = laserPreviewPaths(
-      this.doc.operations,
-      this.doc,
-      getPostFor("laser"),
-    );
-    this.requestRender();
-  }
-
-  private schedulePreviewUpdate(): void {
-    if (this.laserPreviewVisible && !this.doc.isLaser) {
-      this.laserPreviewVisible = false;
-      this.renderer.laserPreview = null;
-    }
-    // Flat laser preview: debounce the recompute. A large area-fill is thousands
-    // of scan segments; recomputing synchronously on every doc change (drag,
-    // keystroke) would stutter, so coalesce bursts like the 3D preview does.
-    if (this.laserPreviewVisible) {
-      if (this.laserPreviewTimer !== null) window.clearTimeout(this.laserPreviewTimer);
-      this.laserPreviewTimer = window.setTimeout(() => {
-        this.laserPreviewTimer = null;
-        this.computeLaserPreview();
-      }, 200);
-    }
-    if (!this.preview3DVisible || !this.webglPreview) return;
-    this.updateSideToggle(); // a face change / op edit may have added or removed a bottom side
-    this.updateFocusSelect();
-    if (this.previewDebounceTimer !== null) window.clearTimeout(this.previewDebounceTimer);
-    this.previewDebounceTimer = window.setTimeout(() => {
-      this.previewDebounceTimer = null;
-      void this.update3DPreview();
-    }, 250);
-  }
-
-  /**
-   * Recompute the 3-D preview off the main thread. The relief/steep rasterization
-   * (`toolContactField` + `steepSplit`) runs for seconds on a fine relief; the
-   * worker keeps the UI responsive and the busy label visible meanwhile. Falls
-   * back to the synchronous rasterizer if the worker cannot be used.
-   */
-  private async update3DPreview(): Promise<void> {
-    if (!this.webglPreview || !this.preview3DVisible) return;
-    // Don't let a debounced static-preview update clobber an active simulation:
-    // a fresh render clears the reveal and would strand the play/pause UI.
-    if (this.simState !== "idle") return;
-    const gen = ++this.previewGen;
-    const { ops, doc } = this.scopedOps();
-    const threadsOnly = ops.length > 0 && ops.every((op) => op.type === "thread");
-    const toolpaths = threadsOnly ? "not-drawn" : ops.length > 0;
-    // For a rotary job, wrap the preview onto the cylinder (diameter from the
-    // per-job rotary settings, or the stock-derived default before one is set).
-    const rotary = doc.isRotary
-      ? (() => {
-          const s = doc.rotary ?? defaultRotarySettings(doc);
-          const wrapX = s.wrapAxis === "x";
-          const circ = wrapX ? doc.canvas.width : doc.canvas.height;
-          const diameter =
-            s.diameter > 0 && Math.abs(s.diameter * Math.PI - circ) < 1e-3
-              ? s.diameter
-              : circ / Math.PI;
-          return { diameter, wrapAxis: s.wrapAxis };
-        })()
-      : null;
-
-    busyOn(t("preview3d.rendering"));
-    try {
-      const hm = await rasterizeStockInWorker(doc, ops);
-      if (gen !== this.previewGen || !this.preview3DVisible) return;
-      this.webglPreview.render(hm, rotary, toolpaths);
-      this.updateSilentNotice(hm, ops);
-      this.updateBoardNote();
-    } catch {
-      if (gen !== this.previewGen || !this.preview3DVisible) return;
-      const hm = rasterizeStock(ops, doc);
-      this.webglPreview.render(hm, rotary, toolpaths);
-      this.updateSilentNotice(hm, ops);
-    } finally {
-      busyOff();
-    }
-  }
-
-  private bindSplitDivider(canvasHost: HTMLElement, divider: HTMLElement): void {
-    let dragging = false;
-    let startX = 0;
-    let startW = 0;
-
-    divider.addEventListener("mousedown", (e) => {
-      dragging = true;
-      startX = e.clientX;
-      startW = canvasHost.offsetWidth;
-      divider.classList.add("dragging");
-      e.preventDefault();
-    });
-
-    window.addEventListener("mousemove", (e) => {
-      if (!dragging) return;
-      const newW = Math.max(200, startW + (e.clientX - startX));
-      canvasHost.style.width = `${newW}px`;
-    });
-
-    window.addEventListener("mouseup", () => {
-      if (!dragging) return;
-      dragging = false;
-      divider.classList.remove("dragging");
-    });
   }
 
   /**
@@ -1502,6 +908,7 @@ export class App {
       fileSave: () => void this.project.fileSave(),
       fileSaveAs: () => void this.project.fileSaveAs(),
       toggleDesignTree: () => this.designTree.toggle(),
+      toggleCuts: () => this.cuts.toggle(),
       showHelp: () => showHelpDialog(),
       showShortcuts: () => showShortcutOverlay(),
     };
@@ -1647,8 +1054,12 @@ export class App {
       stitchPreview: this.stitchPreview,
       flipPreview: this.flipPreview,
     };
-    measure("render", () => this.renderer.render(this.doc, this.view, overlay));
+    const { under, notes, drawn } = this.cuts.paint(this.tools.active.id);
     this.statusBar.setZoom(this.view.scale);
+    if (!drawn) return;
+    this.renderer.under = under;
+    this.renderer.notes = notes;
+    measure("render", () => this.renderer.render(this.doc, this.view, overlay));
   }
 
   // --- view fitting --------------------------------------------------------
@@ -1661,7 +1072,9 @@ export class App {
     let b = gb ? unionBounds(wa, gb) : wa;
     for (const s of onSeveralSheets(this.doc) ? sheetRects(this.doc) : [])
       b = unionBounds(b, { min: { x: s.x, y: s.y }, max: { x: s.x + s.width, y: s.y + s.height } });
-    this.view.fit(b, 48);
+    this.cuts.finishTurn();
+    const [box, below, above] = this.cuts.extent(b);
+    this.view.fit(box, 48, below, above);
     this.requestRender();
   }
 
@@ -1678,6 +1091,11 @@ export class App {
   private fitSelection(): void {
     const b = zoomToSelectionBounds(this.doc.selected);
     if (!b) return;
+    if (this.cuts.rolled) {
+      this.fitView();
+      return;
+    }
+    this.cuts.finishTurn();
     this.view.fit(b, 48);
     this.requestRender();
   }
@@ -1719,7 +1137,11 @@ export class App {
     c.addEventListener("wheel", this.onWheel, { passive: false });
     c.addEventListener("contextmenu", (e) => {
       e.preventDefault();
-      this.onContextMenu(e);
+      // The right button also turns the view, and which of the two a press is shows
+      // only once it moves or is let go. A Mac and Linux send this on the press, so
+      // there it waits for the release; Windows sends it on the release.
+      if (this.turning) this.turning.menu = e;
+      else if (e.timeStamp - this.turnedAt > 300) this.onContextMenu(e);
     });
 
     window.addEventListener("keydown", this.onKeyDown);
@@ -1728,14 +1150,23 @@ export class App {
     new ResizeObserver(this.handleResize).observe(c.parentElement!);
   }
 
+  /**
+   * Where the pointer is on the drawing, in the plane pixels every tool works in
+   * (view/viewport.ts). The one place a turned view is taken into account.
+   */
   private screenOf(ev: PointerEvent | WheelEvent | MouseEvent): Vec2 {
+    return this.view.screenToPlane(this.canvasPoint(ev));
+  }
+
+  /** Where the pointer is on the canvas, as it is seen. */
+  private canvasPoint(ev: MouseEvent): Vec2 {
     const rect = this.canvas.getBoundingClientRect();
     return { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
   }
 
   /**
    * The drawing's extent in window pixels, for a dialog that must stay off it.
-   * Null for an empty drawing. Uses the same screen mapping as {@link screenOf}.
+   * Null for an empty drawing. Its corners go through the turn, if there is one.
    */
   private drawingWindowBox(): DialogBox | null {
     const rect = this.canvas.getBoundingClientRect();
@@ -1743,13 +1174,14 @@ export class App {
     for (const e of this.doc.entities) {
       if (e.id === ORIGIN_ENTITY_ID) continue;
       const b = e.bounds();
-      const p = this.view.worldToScreen(b.min);
-      const q = this.view.worldToScreen(b.max);
+      const at = [b.min, b.max, { x: b.min.x, y: b.max.y }, { x: b.max.x, y: b.min.y }].map((p) =>
+        this.view.worldOnScreen(p),
+      );
       const next = {
-        left: rect.left + Math.min(p.x, q.x),
-        right: rect.left + Math.max(p.x, q.x),
-        top: rect.top + Math.min(p.y, q.y),
-        bottom: rect.top + Math.max(p.y, q.y),
+        left: rect.left + Math.min(...at.map((p) => p.x)),
+        right: rect.left + Math.max(...at.map((p) => p.x)),
+        top: rect.top + Math.min(...at.map((p) => p.y)),
+        bottom: rect.top + Math.max(...at.map((p) => p.y)),
       };
       box = box
         ? {
@@ -1812,8 +1244,8 @@ export class App {
    *  resize/rotate over transform handles, pointer over grabbable points,
    *  move/grabbing over entity bodies, grab(bing) for panning. */
   private computeCursor(): string {
-    if (this.panning) return "grabbing";
-    if (this.spaceDown) return "grab";
+    if (this.panning || this.turning?.moved) return "grabbing";
+    if (this.spaceDown || this.cuts.rolled) return "grab";
     if (this.tools.active.id !== "select") return "crosshair";
     if (this.pointerActive && this.pressCursor) {
       return this.pressCursor === "move" ? "grabbing" : this.pressCursor;
@@ -1861,6 +1293,7 @@ export class App {
 
   // --- pointer -------------------------------------------------------------
   private onPointerDown = (ev: PointerEvent): void => {
+    this.cuts.finishTurn();
     const screen = this.screenOf(ev);
     this.lastScreen = screen;
     // A press on the CANVAS means the user chose to pick the topmost after all
@@ -1886,10 +1319,22 @@ export class App {
       }
       this.lastMiddleDown = { t: now, x: screen.x, y: screen.y };
     }
+    if (
+      this.cuts.available &&
+      (ev.button === 2 ||
+        (ev.button === 1 && ev.shiftKey) ||
+        // Nothing can be picked on a bar, so there the left button turns it too.
+        (ev.button === 0 && this.cuts.rolled && !this.spaceDown))
+    ) {
+      this.turning = { x: ev.clientX, y: ev.clientY, moved: false, menu: null };
+      this.canvas.setPointerCapture(ev.pointerId);
+      ev.preventDefault();
+      return;
+    }
     const isPan = ev.button === 1 || (ev.button === 0 && this.spaceDown);
     if (isPan) {
       this.panning = true;
-      this.panLast = screen;
+      this.panLast = { x: ev.clientX, y: ev.clientY };
       this.canvas.setPointerCapture(ev.pointerId);
       this.updateCursor();
       ev.preventDefault();
@@ -1946,15 +1391,29 @@ export class App {
   }
 
   private onPointerMove = (ev: PointerEvent): void => {
+    if (this.turning) {
+      const [dx, dy] = [ev.clientX - this.turning.x, ev.clientY - this.turning.y];
+      if (!this.turning.moved) {
+        if (Math.hypot(dx, dy) < TURN_AFTER_PX) return;
+        this.turning.moved = true;
+        this.cuts.beginTurn();
+        this.updateCursor();
+      }
+      this.turning.x = ev.clientX;
+      this.turning.y = ev.clientY;
+      this.cuts.turnBy(dx, dy);
+      return;
+    }
     const screen = this.screenOf(ev);
     this.lastScreen = screen;
     if (this.panning) {
-      this.view.panBy(screen.x - this.panLast.x, screen.y - this.panLast.y);
-      this.panLast = screen;
+      this.view.panBy(ev.clientX - this.panLast.x, ev.clientY - this.panLast.y);
+      this.panLast = { x: ev.clientX, y: ev.clientY };
       this.statusBar.setCursor(this.view.screenToWorld(screen));
       this.requestRender();
       return;
     }
+    if (this.cuts.rolled) return;
     const e = this.toolEvent(ev, screen);
     if (this.doc.regionHoverHandler) this.doc.regionHoverHandler(e.worldRaw);
     const prevHover = this.currentHover;
@@ -1972,7 +1431,7 @@ export class App {
         : null;
 
     let hitHoverDimId: string | null = null;
-    if (this.tools.active.id === "select") {
+    if (this.tools.active.id === "select" && this.view.facing > 0) {
       const geo: Geo = docGeo(this.doc);
       for (const dim of this.doc.dimensions) {
         const d =
@@ -2012,6 +1471,17 @@ export class App {
   };
 
   private onPointerUp = (ev: PointerEvent): void => {
+    if (this.turning) {
+      const { moved, menu } = this.turning;
+      this.turning = null;
+      this.canvas.releasePointerCapture(ev.pointerId);
+      if (moved) {
+        this.turnedAt = ev.timeStamp;
+        this.cuts.endTurn();
+      } else if (menu) this.onContextMenu(menu);
+      this.updateCursor();
+      return;
+    }
     if (this.panning) {
       this.panning = false;
       this.canvas.releasePointerCapture(ev.pointerId);
@@ -2044,6 +1514,8 @@ export class App {
    * convention for an interrupted drag, not a new decision made here.
    */
   private onPointerCancel = (ev: PointerEvent): void => {
+    if (this.turning?.moved) this.cuts.endTurn();
+    this.turning = null;
     this.panning = false;
     this.pointerActive = false;
     this.pressCursor = null;
@@ -2056,10 +1528,14 @@ export class App {
   };
 
   private onDoubleClick = (ev: MouseEvent): void => {
+    if (this.cuts.rolled) return;
     const screen = this.screenOf(ev);
     const world = this.view.screenToWorld(screen);
-    // Editing a dimension's value works in any tool.
-    const dim = this.doc.dimensionAt(world, this.view.toWorldLen(8), this.view.scale);
+    // Editing a dimension's value works in any tool, as long as it is there to be seen.
+    const dim =
+      this.renderer.notes > 0
+        ? this.doc.dimensionAt(world, this.view.toWorldLen(8), this.view.scale)
+        : null;
     if (dim) {
       this.openDimEditor(dim);
       return;
@@ -2103,7 +1579,7 @@ export class App {
     this.dimEditor.open({
       dim,
       container: this.canvas.parentElement!,
-      screenPos: this.view.worldToScreen(layout.textPos),
+      screenPos: this.view.worldOnScreen(layout.textPos),
       displayUnit: this.doc.displayUnit,
       vars: varMap(this.doc.variables, builtinContext(this.doc)),
       onCommit: (v, expr, newVariable) => this.commitDimValue(dim, v, expr, newVariable),
@@ -2261,7 +1737,7 @@ export class App {
     this.selectOtherClose?.();
     this.selectOtherClose = showSelectOther(
       this.canvas.parentElement ?? document.body,
-      screen,
+      this.view.planeToScreen(screen),
       candidates.map((e) => ({
         id: e.id,
         label: e.name || describeEntity(e, this.doc.displayUnit),
@@ -2301,7 +1777,7 @@ export class App {
     handlers: TypeToDrawHandlers,
   ): void {
     this.closeTypeToDraw();
-    const pos = this.view.worldToScreen(worldPos);
+    const pos = this.view.worldOnScreen(worldPos);
 
     const container = document.createElement("div");
     container.className = "type-to-draw";
@@ -2408,11 +1884,10 @@ export class App {
 
   private onWheel = (ev: WheelEvent): void => {
     ev.preventDefault();
-    const screen = this.screenOf(ev);
     const action = this.wheelGesture.interpret(ev);
     if (action.kind === "pan") this.view.panBy(action.dx, action.dy);
-    else this.view.zoomAt(screen, action.factor);
-    this.statusBar.setCursor(this.view.screenToWorld(screen));
+    else this.view.zoomAt(this.canvasPoint(ev), action.factor);
+    this.statusBar.setCursor(this.view.screenToWorld(this.screenOf(ev)));
     this.requestRender();
   };
 
@@ -2460,6 +1935,7 @@ export class App {
       return;
     }
     this.renderer.diff = this.compare.view;
+    this.cuts.refresh();
     for (const el of this.compareHides) el.hidden = true;
     this.paintCompare();
     this.statusBar.setHint(t("appMsgs.compareHint"));
@@ -2536,6 +2012,7 @@ export class App {
     }
     this.compare = null;
     this.renderer.diff = null;
+    this.cuts.refresh();
     this.compareBar?.hide();
     this.compareList?.hide();
     for (const el of this.compareHides) el.hidden = false;
@@ -2682,6 +2159,7 @@ export class App {
 
   // --- context menu --------------------------------------------------------
   private onContextMenu(ev: MouseEvent): void {
+    if (this.cuts.rolled) return;
     // For drawing tools, right-click cancels/finishes the current operation
     // (its long-standing behavior) rather than popping a menu.
     if (this.tools.active.id !== "select") {

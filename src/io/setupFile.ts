@@ -277,6 +277,7 @@ export const NOT_IN_SETUP: Record<Exclude<KeyName, SetupKey>, string> = {
   senderApp: "which sender one computer has",
   uiScale: "depends on the screen",
   panelLayout: "depends on the screen",
+  cutsView: "how one person likes to look at the drawing",
   locale: "follows the computer",
   toolpathDialogPosition: "depends on the screen",
   toolLibraryDialogPosition: "depends on the screen",
