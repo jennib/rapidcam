@@ -2336,6 +2336,7 @@ export const es: TranslationDictionary = {
     "selectForExport": "Seleccionar para exportación combinada",
     "selectForExportBoth": "Seleccionar para exportación combinada (ambas pasadas)",
     "dragToReorder": "Arrastrar para reordenar",
+    "unknownType": "Tipo de trayectoria desconocido: {type}",
     "bottomFace": "Cara inferior — se mecaniza tras el volteo, espejada",
     "fill": "relleno",
     "kerf": "sangría {kerf}",
@@ -4352,6 +4353,7 @@ export const es: TranslationDictionary = {
     "fixture-collision-rapids-over-ceiling": "La trayectoria cruza la sujeción: {rapids} rápidos pasan sobre una brida por debajo de su altura (primero en la línea {line}). Librarlos requiere una retracción de {needRetract}mm sobre el material, pero tu retracción segura máxima es {limit}mm (Ajustes de máquina). Auméntala si la máquina puede subir más, o mueve la brida fuera del recorrido. Esa cifra es para la PUNTA de la herramienta: el portaherramientas no está modelado, así que una pinza ancha, o una brida más alta que el voladizo de la herramienta, aún pueden tocar.",
     "fixture-collision-rapids-known": "La trayectoria cruza la sujeción: {rapids} rápidos pasan sobre una brida por debajo de su altura (primero en la línea {line}). Librarlos requiere Z ≥ {needZ}mm. Eleva el Z de seguridad al menos a ese valor, mueve la brida fuera del recorrido, o indica a RapidCAM una retracción segura máxima en Ajustes de máquina y él elevará el recorrido por ti. Esa cifra es para la PUNTA de la herramienta: el portaherramientas no está modelado, así que una pinza ancha, o una brida más alta que el voladizo de la herramienta, aún pueden tocar.",
     "exceeds-machine-travel": "Este trabajo requiere {spans}. No puede ejecutarse en esta máquina en esa posición de origen. Reparte las piezas en planchas más pequeñas (Anidar piezas), reduce la pieza, divídela en mosaicos o corrige las dimensiones de la mesa en Ajustes de máquina.",
+    "unknown-toolpath-type": "\"{name}\" es un tipo de trayectoria que este RapidCAM no conoce (\"{type}\"), así que queda fuera del programa. Edítala y elige un tipo, o elimínala. Si el archivo viene de un RapidCAM más reciente, actualiza este.",
     "cuts-nothing": "\"{name}\" no corta nada. Puede que sus formas no sean del tipo adecuado (un vaciado necesita un contorno cerrado) o que la herramienta no quepa en ellas. Elige otras formas u otra herramienta, o elimina la trayectoria.",
     "empty-toolpath": {
       "one": "{count} trayectoria ({names}) no tiene geometría y no cortará nada — la forma vinculada puede haber sido eliminada. Vuelve a asignar geometría o elimina la trayectoria.",

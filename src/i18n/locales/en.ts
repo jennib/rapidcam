@@ -2322,6 +2322,7 @@ export const en = {
     "selectForExport": "Select for combined export",
     "selectForExportBoth": "Select for combined export (both passes)",
     "dragToReorder": "Drag to reorder",
+    "unknownType": "Unknown toolpath type: {type}",
     "bottomFace": "Bottom face — cut after the flip, mirrored",
     "fill": "fill",
     "kerf": "kerf {kerf}",
@@ -4338,6 +4339,7 @@ export const en = {
     "fixture-collision-rapids-over-ceiling": "The toolpath crosses the workholding: {rapids} rapids pass over a fixture/clamp below its top (first at line {line}). Clearing them needs a retract of {needRetract}mm above the stock, but your highest safe retract is {limit}mm (Machine Settings). Raise that if the machine can lift higher, or move the clamp off the travel path. That figure is for the tool TIP — the holder is not modelled, so a wide collet, or a clamp taller than the tool's stickout, can still touch.",
     "fixture-collision-rapids-known": "The toolpath crosses the workholding: {rapids} rapids pass over a fixture/clamp below its top (first at line {line}). Clearing them needs Z ≥ {needZ}mm. Raise safe Z to at least that, move the clamp off the travel path, or give RapidCAM a highest safe retract in Machine Settings and it will raise the travel for you. That figure is for the tool TIP — the holder is not modelled, so a wide collet, or a clamp taller than the tool's stickout, can still touch.",
     "exceeds-machine-travel": "This job needs {spans}. It cannot run on this machine wherever you zero it. Put the parts on smaller sheets (Nest parts on sheets), shrink the part, split the job (Tile), or correct the bed size in Machine Settings.",
+    "unknown-toolpath-type": "\"{name}\" is a type of toolpath this RapidCAM does not know (\"{type}\"), so it is left out of the program. Edit it and pick a type, or remove it. If the file comes from a newer RapidCAM, update this one.",
     "cuts-nothing": "\"{name}\" cuts nothing. Its shapes may be the wrong kind (a pocket needs a closed outline), or the tool does not fit in them. Pick other shapes or another tool, or remove the toolpath.",
     "empty-toolpath": {
       "one": "{count} toolpath ({names}) has no geometry and will cut nothing — the shape it was bound to may have been deleted. Reassign geometry or remove the toolpath.",

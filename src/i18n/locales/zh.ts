@@ -2284,6 +2284,7 @@ export const zh: TranslationDictionary = {
     "selectForExport": "选中以合并导出",
     "selectForExportBoth": "选中以合并导出（两道工序）",
     "dragToReorder": "拖动以调整顺序",
+    "unknownType": "未知的刀路类型：{type}",
     "bottomFace": "底面 — 翻面后加工，镜像",
     "fill": "填充",
     "kerf": "切缝 {kerf}",
@@ -4244,6 +4245,7 @@ export const zh: TranslationDictionary = {
     "fixture-collision-rapids-over-ceiling": "刀路穿过了工件的夹持部位：{rapids} 次快速移动经过某个夹具/压板顶面以下（首次出现在第 {line} 行）。避开它们需要在毛坯顶面之上抬刀 {needRetract}mm，但您设置的最大安全抬刀高度只有 {limit}mm（机床设置）。如果机床能抬得更高，请调高该值，或将夹具移出行程路径。该数值仅针对刀具刀尖 — 未考虑刀柄，较粗的夹头或高于刀具伸出长度的夹具仍可能发生碰撞。",
     "fixture-collision-rapids-known": "刀路穿过了工件的夹持部位：{rapids} 次快速移动经过某个夹具/压板顶面以下（首次出现在第 {line} 行）。避开它们需要 Z ≥ {needZ}mm。请将安全高度至少提高到该值，将夹具移出行程路径，或在机床设置中填写最大安全抬刀高度，由 RapidCAM 自动抬高空移。该数值仅针对刀具刀尖 — 未考虑刀柄，较粗的夹头或高于刀具伸出长度的夹具仍可能发生碰撞。",
     "exceeds-machine-travel": "此作业需要 {spans}。无论对刀点在何处，此机床都无法完成该行程。请把零件分到更小的板材上（零件排版）、缩小零件尺寸、拆分作业（拼接输出），或在机床设置中更正工作台尺寸。",
+    "unknown-toolpath-type": "“{name}” 的刀路类型（“{type}”）是此版本 RapidCAM 不认识的，因此未写入程序。请编辑并选择一种类型，或将其删除。如果文件来自更新版本的 RapidCAM，请更新此软件。",
     "cuts-nothing": "“{name}” 不会切削任何内容。所选图形的类型可能不合适（挖槽需要封闭轮廓），或者刀具放不进去。请选择其他图形或刀具，或删除该刀路。",
     "empty-toolpath": {
       "other": "{count} 条刀路（{names}）没有关联任何几何图形，将不会切削任何内容 — 其绑定的图形可能已被删除。请重新指定几何图形或删除该刀路。"

@@ -942,6 +942,13 @@ export const OP_EXPECTED_TO_CUT: Readonly<Record<CAMOpType, boolean>> = {
   thread: false,
 };
 
+/**
+ * Whether this version knows a toolpath's type. A file can hold one it does not: written by an
+ * assistant ("facing" for "face"), or saved by a newer RapidCAM. Nothing may cut or draw it.
+ */
+export const isKnownOpType = (type: string): type is CAMOpType =>
+  Object.hasOwn(OP_EXPECTED_TO_CUT, type);
+
 export const OP_HONOURS_START_DEPTH: Readonly<Record<CAMOpType, boolean>> = {
   profile: true,
   engrave: true,

@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A toolpath of a type RapidCAM does not know is no longer cut as a profile.** A file written by an AI assistant can have one ("facing" where the format says "face"), and so can a design from a newer RapidCAM. It was posted as a cut around the shape, without a warning, and the Toolpaths panel could not show it. Now it is left out of the program, the checks report it as an error, and the panel lists it so that you can pick a type or remove it.
 - **Generate G-code no longer fails on a large adaptive pocket.** It stopped with an error once a toolpath came to about 120,000 lines, which a 300 × 200 mm pocket, 10 mm deep with a 6 mm bit, already does.
 - **Photos can be engraved on a Ruida laser.** The export failed on anything but a very small picture, and on large fine fills.
 - **Export as tiles works with Z zero on the machine bed.** It said there was nothing to cut. If the cut went a little past the board, it was worse: the tiles held only that last pass, so the bit would have gone down through the full thickness in one go. Registration holes now start from the top of the board there too.
