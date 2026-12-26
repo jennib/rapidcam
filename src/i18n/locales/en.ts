@@ -4452,7 +4452,7 @@ export const en = {
     "finger-joint-too-short": "A finger joint is not drawn: its edges are too short for one finger with the border and gap widths set. Make the widths smaller.",
     "finger-joint-cannot-build": "A finger joint is not drawn ({reason}). Open it in the Finger Joint tool to see why.",
     "finger-joint-no-relief": "\"{name}\": a finger joint has no corner relief, so the ⌀{diameter} mm tool leaves a rounded inside corner at every finger and the joint will not close. Choose Dog Bone or T-Bone in the Finger Joint tool.",
-    "finger-joint-relief-tighter-than-tool": "\"{name}\": a finger joint's corner relief is R{radius} mm, smaller than the ⌀{diameter} mm tool can cut, so the inside corners will not clear and the joint will not close. Set the fillet radius to at least {toolR} mm.",
+    "finger-joint-relief-tighter-than-tool": "\"{name}\": a finger joint's corner relief is R{radius} mm, smaller than the ⌀{diameter} mm tool can cut, so the inside corners will not clear and the joint will not close. Set Relief radius in the Finger Joint tool to at least {minR} mm.",
     "finger-joint-notch-narrower-than-tool": "\"{name}\": a finger joint has notches {width} mm wide, narrower than the ⌀{diameter} mm tool, so it cannot cut them. Use a smaller tool, or widen the fingers and gaps.",
     "finger-joint-corner-crowded": "Two finger joints meet at a corner, and border plus gap ({have} mm) is less than the material thickness ({need} mm), so fingers from the two joints run into each other there. Make Border Width at least {border} mm.",
     "unreachable-features-dead": "\"{name}\": no part of its geometry is reachable by the ⌀{diameter} mm tool — the toolpath will be empty.",

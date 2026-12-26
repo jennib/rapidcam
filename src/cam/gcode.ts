@@ -508,7 +508,7 @@ function profilePolygon(
   const dogboneSide = op.type === "profile" && op.side === "outside" ? "outside" : "inside";
   const prep = (raw: Vec2[]): Vec2[] => {
     const db = dogbone
-      ? addCornerReliefs(raw, toolR, dogboneSide, op.cornerStyle as "dogbone" | "tbone")
+      ? addCornerReliefs(raw, [ccw], toolR, dogboneSide, op.cornerStyle as "dogbone" | "tbone")
       : raw;
     const dir = orientForCut(db, op);
     return useLead ? startAtLongestEdgeMid(dir) : dir;

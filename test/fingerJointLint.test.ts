@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { checkMachinability } from "../src/cam/machinability";
+import { checkMachinability, checkOpMachinability } from "../src/cam/machinability";
 import type { CAMOperation } from "../src/cam/types";
 import { CADDocument } from "../src/model/document";
-import { RectEntity } from "../src/model/entities";
+import { PolylineEntity, RectEntity } from "../src/model/entities";
 import { type FingerJointSettings, defaultJointSettings } from "../src/model/fingerJoint";
 
 const T = 6;
@@ -74,6 +74,14 @@ describe("finger joint pre-flight", () => {
     expect(codes(setup({ fillet: "none" }).doc)).toEqual(["finger-joint-no-relief"]);
   });
 
+  it("…is fine when the toolpath relieves the corners itself, and the notch is still checked", () => {
+    const { doc } = setup({ fillet: "none" });
+    doc.operations[0].cornerStyle = "dogbone";
+    expect(codes(doc)).toEqual([]);
+    doc.operations[0].diameter = 8;
+    expect(codes(doc)).toEqual(["finger-joint-notch-narrower-than-tool"]);
+  });
+
   it("relief smaller than the tool can cut", () => {
     expect(codes(setup({ filletR: 1 }).doc)).toEqual(["finger-joint-relief-tighter-than-tool"]);
     expect(codes(setup({ filletR: 1.6 }).doc)).toEqual([]);
@@ -83,6 +91,64 @@ describe("finger joint pre-flight", () => {
     // ⌀8 tool, 6mm gaps: the wall's recesses are 6.05mm wide.
     expect(codes(setup({}, 8).doc)).toContain("finger-joint-notch-narrower-than-tool");
     expect(codes(setup({}, 6).doc)).not.toContain("finger-joint-notch-narrower-than-tool");
+  });
+
+  it("a too-tight relief is said once, by its own name, and not as narrow features", () => {
+    // The reported design: 8 mm fingers, 1.5 mm dog-bones, a 1/8" bit. The narrow-feature
+    // warning sent the user to widen fingers that were fine.
+    const { doc } = setup({ fingerW: 8, gapW: 8, allowance: 0.3, filletR: 1.5 });
+    const op = doc.operations[0];
+    expect(checkOpMachinability(doc, op).map((f) => f.code)).toEqual(["finger-joint-relief-tighter-than-tool"]);
+    expect(checkMachinability(doc).map((f) => f.code)).toEqual(["finger-joint-relief-tighter-than-tool"]);
+  });
+
+  it("the radius it asks for is one that clears it", () => {
+    // 1.5875 rounded to the nearest was 1.587: typed in, it warned again.
+    for (const diameter of [3, 3.175, 3.969]) {
+      const { doc } = setup({ filletR: 1 }, diameter);
+      const f = checkMachinability(doc).find((x) => x.code === "finger-joint-relief-tighter-than-tool");
+      const asked = Number(f?.params?.minR);
+      expect(asked).toBeGreaterThan(1);
+      expect(asked).toBeLessThan(diameter / 2 + 0.011);
+      expect(checkMachinability(setup({ filletR: asked }, diameter).doc).map((x) => x.code)).toEqual([]);
+    }
+  });
+
+  it("a tight relief does not hide something else the tool cannot reach", () => {
+    const { doc, wall } = setup({ fingerW: 8, gapW: 8, allowance: 0.3, filletR: 1.5 });
+    // A second part in the same toolpath with a slot too narrow for the bit.
+    const slotted = doc.add(
+      new PolylineEntity(
+        [
+          { x: 200, y: 0 },
+          { x: 240, y: 0 },
+          { x: 240, y: 40 },
+          { x: 221, y: 40 },
+          { x: 221, y: 20 },
+          { x: 219, y: 20 },
+          { x: 219, y: 40 },
+          { x: 200, y: 40 },
+        ],
+        true,
+      ),
+    );
+    const op = doc.operations[0];
+    op.entityIds = [...op.entityIds, slotted.id];
+    const found = checkOpMachinability(doc, op);
+    expect(found.map((f) => f.code)).toEqual(["finger-joint-relief-tighter-than-tool", "unreachable-features"]);
+    expect(found[1].params?.count).toBe(1);
+    expect(found[1].entityIds).toEqual([slotted.id]);
+    expect(wall.edgeJoints.size).toBe(1); // CONTROL: the joint is really drawn
+  });
+
+  it("a notch too narrow for the tool comes before its relief", () => {
+    const { doc } = setup({ filletR: 1.5 }, 8);
+    expect(checkOpMachinability(doc, doc.operations[0])[0].code).toBe("finger-joint-notch-narrower-than-tool");
+  });
+
+  it("a new mm joint suits a 1/8 inch bit as it comes", () => {
+    expect(codes(setup({ filletR: defaultJointSettings("mm", T).filletR }).doc)).toEqual([]);
+    expect(codes(setup({ filletR: defaultJointSettings("in", T).filletR }).doc)).toEqual([]);
   });
 
   it("two joints crowding one corner", () => {

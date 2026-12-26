@@ -1104,6 +1104,7 @@ export function buildCutSection(
   cornerSelect.value = state.cornerStyle;
   cornerSelect.addEventListener("change", () => {
     state.cornerStyle = cornerSelect.value as "none" | "dogbone" | "tbone";
+    events.emitCutGeometryChanged();
   });
   const cornerRow = dField(t("toolpath.cornerOvercut"), cornerSelect, CAM_TERMS.cornerOvercut);
   cutSec.appendChild(markAdvanced(cornerRow));

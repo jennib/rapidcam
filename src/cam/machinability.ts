@@ -273,9 +273,10 @@ const CORNER_RADIUS_EPS = 1e-6;
  *  - A joint that could not be built (the app drew plain edges) is reported,
  *    whether or not a toolpath cuts it: the panels will not go together.
  *  - On a profile that cuts a jointed panel: relief smaller than the tool, no
- *    relief at all, and a notch the tool is too wide to enter.
+ *    relief at all, and a notch the tool is too wide to enter. Those are about
+ *    one toolpath, so they are in {@link jointToolFindings}.
  */
-export function checkFingerJoints(doc: CADDocument, toolChecks = true): LintFinding[] {
+export function checkFingerJoints(doc: CADDocument): LintFinding[] {
   const findings: LintFinding[] = [];
   if (doc.fingerJoints.length === 0) return findings;
 
@@ -349,56 +350,104 @@ export function checkFingerJoints(doc: CADDocument, toolChecks = true): LintFind
     }
   }
 
-  for (const op of toolChecks ? doc.operations : []) {
-    if (op.type !== "profile" || op.side === "on") continue;
-    const eff = resolveOpTool(op, doc.tools);
-    const toolR = eff.diameter / 2;
-    if (!(toolR > 0)) continue;
-    const cut = new Set(op.entityIds);
-    const seen = new Set<string>();
-    for (const j of doc.fingerJoints) {
-      if (doc.fingerJointProblems.has(j.id) || seen.has(j.id)) continue;
-      const aCut = cut.has(j.a.entityId);
-      const bCut = cut.has(j.b.entityId);
-      if (!aCut && !bCut) continue;
-      seen.add(j.id);
-      const ids = [aCut ? j.a.entityId : null, bCut ? j.b.entityId : null].filter((x): x is string => !!x);
-      const params = { name: op.name, diameter: eff.diameter, radius: +j.filletR.toFixed(3) };
-      if (j.fillet === "none" || j.filletR <= CORNER_RADIUS_EPS) {
-        findings.push({
-          code: "finger-joint-no-relief",
-          severity: "warning",
-          message: `"${op.name}": a finger joint has no corner relief, so the ⌀${eff.diameter} mm tool leaves a rounded inside corner at every finger and the joint will not close. Choose Dog Bone or T-Bone in the Finger Joint tool.`,
-          params,
-          entityIds: ids,
-        });
-      } else if (j.filletR < toolR - CORNER_RADIUS_EPS) {
-        findings.push({
-          code: "finger-joint-relief-tighter-than-tool",
-          severity: "warning",
-          message: `"${op.name}": a finger joint's corner relief is R${params.radius} mm, smaller than the ⌀${eff.diameter} mm tool can cut, so the inside corners will not clear and the joint will not close. Set the fillet radius to at least ${+toolR.toFixed(3)} mm.`,
-          params: { ...params, toolR: +toolR.toFixed(3) },
-          entityIds: ids,
-        });
-      }
-      // The narrowest notch the tool has to enter: a's recesses are the gaps
-      // widened by the allowance; b's slots are the fingers widened by it.
-      const notches: number[] = [];
-      if (aCut) notches.push(j.gapW + j.allowance / 2);
-      if (bCut) notches.push(j.fingerW + j.allowance / 2);
-      const narrowest = Math.min(...notches);
-      if (narrowest < eff.diameter - CORNER_RADIUS_EPS) {
-        findings.push({
-          code: "finger-joint-notch-narrower-than-tool",
-          severity: "warning",
-          message: `"${op.name}": a finger joint has notches ${+narrowest.toFixed(3)} mm wide, narrower than the ⌀${eff.diameter} mm tool, so it cannot cut them. Use a smaller tool, or widen the fingers and gaps.`,
-          params: { name: op.name, diameter: eff.diameter, width: +narrowest.toFixed(3) },
-          entityIds: ids,
-        });
+  return findings;
+}
+
+/**
+ * The tool half of the joint check, for ONE profile: the joints on the panels it
+ * cuts, against the tool that cuts them. Part of {@link checkOpMachinability}, so
+ * the toolpath form and export say the same thing.
+ */
+function jointToolFindings(doc: CADDocument, op: CAMOperation): LintFinding[] {
+  if (op.type !== "profile" || op.side === "on" || doc.fingerJoints.length === 0) return [];
+  const eff = resolveOpTool(op, doc.tools);
+  const toolR = eff.diameter / 2;
+  if (!(toolR > 0)) return [];
+  // A notch the tool cannot enter comes first: relief is no help there.
+  const narrow: LintFinding[] = [];
+  const relief: LintFinding[] = [];
+  const cut = new Set(op.entityIds);
+  const seen = new Set<string>();
+  for (const j of doc.fingerJoints) {
+    if (doc.fingerJointProblems.has(j.id) || seen.has(j.id)) continue;
+    const aCut = cut.has(j.a.entityId);
+    const bCut = cut.has(j.b.entityId);
+    if (!aCut && !bCut) continue;
+    seen.add(j.id);
+    const ids = [aCut ? j.a.entityId : null, bCut ? j.b.entityId : null].filter((x): x is string => !!x);
+    const at = { opId: op.id, entityIds: ids };
+    const params = { name: op.name, diameter: eff.diameter, radius: +j.filletR.toFixed(3) };
+    // The toolpath's own Corner overcut relieves square corners too.
+    const relieved = op.cornerStyle === "dogbone" || op.cornerStyle === "tbone";
+    if (!relieved && (j.fillet === "none" || j.filletR <= CORNER_RADIUS_EPS)) {
+      relief.push({
+        code: "finger-joint-no-relief",
+        severity: "warning",
+        message: `"${op.name}": a finger joint has no corner relief, so the ⌀${eff.diameter} mm tool leaves a rounded inside corner at every finger and the joint will not close. Choose Dog Bone or T-Bone in the Finger Joint tool.`,
+        params,
+        ...at,
+      });
+    } else if (reliefTooTight(j, toolR)) {
+      // Rounded UP: the number is there to be typed in, and 1.5875 written as
+      // 1.587 is still too small.
+      const minR = Math.ceil(toolR * 100 - 1e-6) / 100;
+      relief.push({
+        code: "finger-joint-relief-tighter-than-tool",
+        severity: "warning",
+        message: `"${op.name}": a finger joint's corner relief is R${params.radius} mm, smaller than the ⌀${eff.diameter} mm tool can cut, so the inside corners will not clear and the joint will not close. Set Relief radius in the Finger Joint tool to at least ${minR} mm.`,
+        params: { ...params, minR },
+        ...at,
+      });
+    }
+    // The narrowest notch the tool has to enter: a's recesses are the gaps
+    // widened by the allowance; b's slots are the fingers widened by it.
+    const notches: number[] = [];
+    if (aCut) notches.push(j.gapW + j.allowance / 2);
+    if (bCut) notches.push(j.fingerW + j.allowance / 2);
+    const narrowest = Math.min(...notches);
+    if (narrowest < eff.diameter - CORNER_RADIUS_EPS) {
+      narrow.push({
+        code: "finger-joint-notch-narrower-than-tool",
+        severity: "warning",
+        message: `"${op.name}": a finger joint has notches ${+narrowest.toFixed(3)} mm wide, narrower than the ⌀${eff.diameter} mm tool, so it cannot cut them. Use a smaller tool, or widen the fingers and gaps.`,
+        params: { name: op.name, diameter: eff.diameter, width: +narrowest.toFixed(3) },
+        ...at,
+      });
+    }
+  }
+  return [...narrow, ...relief];
+}
+
+/** Relief is drawn, and the tool is too big to get into it. */
+const reliefTooTight = (j: FingerJointDef, toolR: number): boolean =>
+  j.fillet !== "none" && j.filletR > CORNER_RADIUS_EPS && j.filletR < toolR - CORNER_RADIUS_EPS;
+
+/**
+ * The relief circles {@link jointToolFindings} reports as too tight for this
+ * tool. What the tool leaves in one is the same fault again, and "narrower than
+ * the tool, widen the features" is the wrong advice for it: the fingers are
+ * fine. So those pieces are not counted a second time, and only where the
+ * joint's own finding is raised, so an op never goes quiet over them.
+ */
+function tightReliefs(doc: CADDocument, op: CAMOperation, toolR: number): { center: Vec2; reach: number }[] {
+  if (op.type !== "profile" || op.side === "on") return [];
+  const cut = new Set(op.entityIds);
+  const out: { center: Vec2; reach: number }[] = [];
+  for (const j of doc.fingerJoints) {
+    if (doc.fingerJointProblems.has(j.id) || !reliefTooTight(j, toolR)) continue;
+    for (const { entityId } of [j.a, j.b]) {
+      if (!cut.has(entityId)) continue;
+      const e = doc.entities.find((x) => x.id === entityId);
+      const parts = e instanceof RectEntity || e instanceof PolylineEntity ? (e.outlineParts() ?? []) : [];
+      for (const p of parts) {
+        // The tool rests against the two legs of the corner, up to its own
+        // radius from it, and the corner is one relief radius from the centre.
+        if (p.kind === "arc" && Math.abs(p.radius - j.filletR) < CORNER_RADIUS_EPS)
+          out.push({ center: p.center, reach: toolR + j.filletR });
       }
     }
   }
-  return findings;
+  return out;
 }
 
 /**
@@ -548,6 +597,13 @@ export function insideReach(outline: Vec2[], diameter: number): "ok" | "hairline
  */
 export function checkOpMachinability(doc: CADDocument, op: CAMOperation): LintFinding[] {
   if (doc.isLaser) return [];
+  // The joint's own finding first: it names the setting to change, and the form
+  // shows only the first one.
+  return [...jointToolFindings(doc, op), ...reachFindings(doc, op)];
+}
+
+/** The morphology half of {@link checkOpMachinability}. */
+function reachFindings(doc: CADDocument, op: CAMOperation): LintFinding[] {
   if (op.type !== "profile" && op.type !== "pocket") return [];
   // Same reason as above: on the line there is no wall whose shape the tool
   // could fail to reach.
@@ -561,6 +617,10 @@ export function checkOpMachinability(doc: CADDocument, op: CAMOperation): LintFi
   const sets = nominalSets(doc, op);
   if (sets.length === 0 || sets.reduce((n, s) => n + s.paths.length, 0) > MAX_LOOPS_PER_OP)
     return [];
+
+  const reliefs = tightReliefs(doc, op, r);
+  const inRelief = (piece: Vec2[]): boolean =>
+    reliefs.some(({ center, reach }) => piece.every((p) => Math.hypot(p.x - center.x, p.y - center.y) <= reach));
 
   let pieceCount = 0;
   let pieceArea = 0;
@@ -585,7 +645,10 @@ export function checkOpMachinability(doc: CADDocument, op: CAMOperation): LintFi
       for (const id of ids) flagged.add(id);
       continue;
     }
-    const { count, area } = significantPieces(outcome.pieces, r);
+    const { count, area } = significantPieces(
+      outcome.pieces.filter((p) => !inRelief(p)),
+      r,
+    );
     if (count > 0) for (const id of ids) flagged.add(id);
     pieceCount += count;
     pieceArea += area;
@@ -716,7 +779,7 @@ export function checkOpMachinability(doc: CADDocument, op: CAMOperation): LintFi
  */
 export function checkMachinability(doc: CADDocument): LintFinding[] {
   // A laser cuts box joints too: a joint it could not draw still matters.
-  if (doc.isLaser) return checkFingerJoints(doc, false);
+  if (doc.isLaser) return checkFingerJoints(doc);
   return [
     ...checkDeclaredCornerRadii(doc),
     ...checkFingerJoints(doc),

@@ -4350,7 +4350,7 @@ export const ja: TranslationDictionary = {
     "finger-joint-too-short": "フィンガージョイントが描画されていません：設定した余白幅と隙間幅では、エッジが短すぎて指を 1 本も入れられません。幅を小さくしてください。",
     "finger-joint-cannot-build": "フィンガージョイントが描画されていません（{reason}）。フィンガージョイントツールで開いて理由を確認してください。",
     "finger-joint-no-relief": "「{name}」：フィンガージョイントにコーナー逃げがないため、⌀{diameter} mm の工具は各指の内角を丸く残し、ジョイントが閉じません。フィンガージョイントツールでドッグボーンまたは T ボーンを選んでください。",
-    "finger-joint-relief-tighter-than-tool": "「{name}」：フィンガージョイントのコーナー逃げが R{radius} mm で、⌀{diameter} mm の工具で削れる大きさより小さいため、内角が抜けずジョイントが閉じません。フィレット半径を {toolR} mm 以上にしてください。",
+    "finger-joint-relief-tighter-than-tool": "「{name}」：フィンガージョイントのコーナー逃げが R{radius} mm で、⌀{diameter} mm の工具で削れる大きさより小さいため、内角が抜けずジョイントが閉じません。フィンガージョイントツールで「逃げの半径」を {minR} mm 以上にしてください。",
     "finger-joint-notch-narrower-than-tool": "「{name}」：フィンガージョイントの切り欠きが幅 {width} mm で、⌀{diameter} mm の工具より狭いため削れません。小さい工具を使うか、指と隙間を広げてください。",
     "finger-joint-corner-crowded": "2 つのフィンガージョイントが角で接しており、余白＋隙間（{have} mm）が材料の厚さ（{need} mm）より小さいため、両方のジョイントの指がそこでぶつかります。余白幅を {border} mm 以上にしてください。",
     "unreachable-features-dead": "「{name}」: その形状のどの部分にも、⌀{diameter} mm の工具は届きません — ツールパスは空になります。",
