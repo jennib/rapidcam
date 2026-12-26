@@ -976,6 +976,14 @@ export function buildGeometrySection(
     if (state.regionSeeds.length > 0) renderEntities();
     updateReachWarn();
   });
+  // The drawing can be edited while the form is open, and the cure for a warning
+  // is often there: a joint's relief, a wider slot. Once it settles, not on every
+  // step of a drag.
+  let reachTimer: ReturnType<typeof setTimeout> | undefined;
+  const unsubDocChange = doc.onChange(() => {
+    clearTimeout(reachTimer);
+    reachTimer = setTimeout(updateReachWarn, 150);
+  });
 
   return {
     root: geoSec,
@@ -986,6 +994,8 @@ export function buildGeometrySection(
     cleanup: () => {
       if (unsubPickMode) unsubPickMode();
       unsubToolChange();
+      unsubDocChange();
+      clearTimeout(reachTimer);
     },
     updateModeVisibility: () => {
       modeRow.style.display =

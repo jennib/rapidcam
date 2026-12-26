@@ -34,6 +34,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A finger joint's tight corner relief is named when you make the toolpath.** The form said that the features were too narrow and that you should widen them, when the fingers were fine. It now says to set the Relief radius, and to what. The number it gives is one that works: 1.59 mm for a 1/8" bit, where it was 1.587. The warning goes away as soon as you change the joint beside the form.
+- **A new finger joint in a millimetre project lets a 1/8" bit into its corners.** Its relief starts at 1.6 mm. It was 1.5 mm, which is too small for that bit. Joints you already have are not changed.
 - **The simulation puts a drill over its hole.** It was drawn far off to the side.
 - **The simulation of a large sheet cuts in the right place.** On a sheet too big for the finest grid, such as a full 4 × 8 ft one, it played the cuts at the wrong size.
 - **Laser cuts are shown where the beam goes.** The 3D preview moved them by the wrong amount: it did not use the kerf, or a kerf set on the layer.

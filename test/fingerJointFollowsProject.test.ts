@@ -4,7 +4,7 @@ import { CADDocument } from "../src/model/document";
 import { RectEntity } from "../src/model/entities";
 import { defaultJointSettings, type FingerJointSettings } from "../src/model/fingerJoint";
 import { addJoint } from "../src/model/fingerJointEdit";
-import { FingerJointPanel, loadJointSettings } from "../src/ui/fingerJointPanel";
+import { FingerJointPanel, loadJointSettings, saveJointSettings } from "../src/ui/fingerJointPanel";
 import { StorageKeys } from "../src/core/storageKeys";
 
 /**
@@ -86,6 +86,22 @@ describe("the form", () => {
     const s = loadJointSettings("mm", 6, 0.25);
     expect(s.allowanceFromProject).toBe(false);
     expect(s.allowance).toBe(0.05);
+  });
+
+  it("the old 1.5 mm relief is not remembered, because nobody chose it", () => {
+    // Every settings change stored the whole form, so the old default sits in the
+    // browser of anyone who has used the tool, and a new default would never reach them.
+    const old = { ...defaultJointSettings("mm", 6), fingerW: 8, filletR: 1.5 };
+    localStorage.setItem(StorageKeys.fingerJointSettings, JSON.stringify(old));
+    const s = loadJointSettings("mm", 6, 0.25);
+    expect(s.filletR).toBe(1.6);
+    expect(s.fingerW).toBe(8);
+    // Any other old radius was typed.
+    localStorage.setItem(StorageKeys.fingerJointSettings, JSON.stringify({ ...old, filletR: 2 }));
+    expect(loadJointSettings("mm", 6, 0.25).filletR).toBe(2);
+    // And 1.5 typed from now on is a choice (a 3 mm bit).
+    saveJointSettings({ ...old, filletR: 1.5 });
+    expect(loadJointSettings("mm", 6, 0.25).filletR).toBe(1.5);
   });
 
   it("the switch locks the allowance field to the project's value", () => {

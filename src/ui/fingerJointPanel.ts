@@ -37,6 +37,9 @@ export interface FingerJointPanelHost {
   onAction(action: FingerJointAction): void;
 }
 
+/** Marks remembered settings whose relief radius cannot be the old 1.5 mm default. */
+const SAVED_VERSION = 2;
+
 /** The remembered settings, or the defaults for this unit, sheet and project clearance. */
 export function loadJointSettings(unit: Unit, stock: number, fit: number): FingerJointSettings {
   const s = rememberedJointSettings(unit, stock);
@@ -59,6 +62,10 @@ function rememberedJointSettings(unit: Unit, stock: number): FingerJointSettings
       if (typeof raw.depthFromSheet === "boolean") s.depthFromSheet = raw.depthFromSheet;
       // Remembered from before the switch existed: the allowance was typed, keep it.
       s.allowanceFromProject = raw.allowanceFromProject === true;
+      // Remembered from before SAVED_VERSION: a relief of 1.5 is the old default, which
+      // is too tight for a 1/8" bit. The whole form is stored on any change, so it is
+      // there without anyone having typed it.
+      if (raw.version !== SAVED_VERSION && raw.filletR === 1.5) s.filletR = d.filletR;
       if (FINGER_FILLETS.includes(raw.fillet)) s.fillet = raw.fillet;
       if (s.depthFromSheet) s.depthA = s.depthB = stock;
       return s;
@@ -71,7 +78,7 @@ function rememberedJointSettings(unit: Unit, stock: number): FingerJointSettings
 
 export function saveJointSettings(s: FingerJointSettings): void {
   try {
-    localStorage.setItem(StorageKeys.fingerJointSettings, JSON.stringify(jointSettingsOf(s)));
+    localStorage.setItem(StorageKeys.fingerJointSettings, JSON.stringify({ ...jointSettingsOf(s), version: SAVED_VERSION }));
   } catch {
     /* ignore */
   }

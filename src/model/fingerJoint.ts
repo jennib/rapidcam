@@ -491,7 +491,11 @@ export function joinRuns(prev: WorldPart[], next: WorldPart[]): void {
   next[0] = { kind: "line", a: { ...X }, b: n.b };
 }
 
-/** Vectric's defaults (¼" fingers, gaps and border; 0.005" allowance; 1/16" dog-bones). */
+/**
+ * Vectric's defaults (¼" fingers, gaps and border; 0.005" allowance; 1/16"
+ * dog-bones), in round numbers for a millimetre job. The relief rounds UP: it has
+ * to let a 1/8" bit in, whatever unit the job is in, and 1.5 mm did not.
+ */
 export function defaultJointSettings(unit: "mm" | "in", stockThickness: number): FingerJointSettings {
   const inch = unit === "in";
   return {
@@ -503,7 +507,7 @@ export function defaultJointSettings(unit: "mm" | "in", stockThickness: number):
     depthB: stockThickness,
     depthFromSheet: true,
     fillet: "dogbone",
-    filletR: inch ? 1.5875 : 1.5,
+    filletR: inch ? 1.5875 : 1.6,
   };
 }
 

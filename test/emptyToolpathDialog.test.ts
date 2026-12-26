@@ -11,9 +11,10 @@
  * Layout is NOT asserted: happy-dom has no layout engine and calls a hidden
  * control visible. Visibility is covered in e2e/emptyToolpathWarning.e2e.ts.
  */
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { CADDocument } from "../src/model/document";
 import { CircleEntity, RectEntity } from "../src/model/entities";
+import { defaultJointSettings } from "../src/model/fingerJoint";
 import { mountCamBar } from "./support/camBar";
 import { libraryWithoutEndMills } from "./support/library";
 
@@ -192,6 +193,41 @@ test("an inside profile swallowed by its own bit warns at dialog level", () => {
 
   setDiameter(dialog, 2);
   expect(reachWarn(dialog)?.style.display).toBe("none");
+});
+
+test("a joint's tight relief is named, and the warning goes when the joint is changed beside the form", async () => {
+  const doc = new CADDocument({ width: 300, height: 250 });
+  doc.stockThickness = 10;
+  const a = new RectEntity({ x: 90, y: 100 }, { x: 110, y: 170 });
+  const b = new RectEntity({ x: 120, y: 100 }, { x: 140, y: 170 });
+  doc.entities.push(a, b);
+  doc.fingerJoints.push({
+    id: "fj",
+    ...defaultJointSettings("mm", 10),
+    fingerW: 8,
+    gapW: 8,
+    allowance: 0.3,
+    filletR: 1.5,
+    a: { entityId: a.id, edgeKey: "mid_r" },
+    b: { entityId: b.id, edgeKey: "mid_l" },
+  });
+  doc.syncJoints();
+  a.selected = true;
+  b.selected = true;
+  const dialog = openDialog(doc);
+  setType(dialog, "profile-outside");
+  setDiameter(dialog, 3.175);
+
+  const warn = reachWarn(dialog);
+  expect(warn?.style.display).toBe("");
+  expect(warn?.textContent).toContain("Set Relief radius in the Finger Joint tool to at least 1.59 mm");
+  expect(warn?.textContent).not.toContain("widen the features");
+
+  // The Finger Joint panel is open beside the form: nothing in the form changes.
+  doc.fingerJoints[0].filletR = 1.59;
+  doc.syncJoints();
+  doc.emitChange();
+  await vi.waitFor(() => expect(reachWarn(dialog)?.style.display).toBe("none"));
 });
 
 test("the boundary select carries the dialog select class, so it is styled and sized like the rest", () => {
