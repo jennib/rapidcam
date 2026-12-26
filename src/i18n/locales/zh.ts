@@ -4030,6 +4030,7 @@ export const zh: TranslationDictionary = {
     "splineFirst": "点击曲线必须经过的点，或输入精确的 X/Y",
     "splineNext": "点击下一个点 · Enter 结束 · 点击第一个点闭合",
     "trimmedPolyline": "已修剪 — 曲线现在是多段线。",
+    "trimOneCrossing": "只有一个交点。封闭图形需要两个交点，才能修剪它们之间的部分。",
     "trimmedUnfitted": "已修剪 — 曲线不再通过其各点。",
     "dimLabelDrag": "拖动可移动标注文字 · 拖动尺寸线可移动整个尺寸",
     "dimLineDrag": "拖动可移动尺寸 · 拖动标注文字可单独移动文字",

@@ -36,6 +36,14 @@ import {
 
 const JOIN_TOL = 0.01; // mm — endpoint-matching tolerance
 
+/**
+ * Whether a chain is back where it began. It is finished then: a loose line that touches
+ * its corner is not part of it, and taking that in left the outline open.
+ */
+function comesRound(pts: Vec2[]): boolean {
+  return pts.length > 2 && dist(pts[0], pts[pts.length - 1]) < JOIN_TOL;
+}
+
 // ---------------------------------------------------------------------------
 // Segment extraction
 // ---------------------------------------------------------------------------
@@ -107,10 +115,12 @@ function toCubicSeg(e: Entity): CubicSeg | null {
     };
   }
   if (e instanceof BezierEntity) {
-    return {
-      id: e.id,
-      nodes: [bezierNode("p0", e.p0, false), bezierNode("p3", e.p3, false)],
-    };
+    // With its handles: a node starts with both on its own point, which is a straight line.
+    const from = bezierNode("p0", e.p0, false);
+    const to = bezierNode("p3", e.p3, false);
+    from.outH = clone(e.p1);
+    to.inH = clone(e.p2);
+    return { id: e.id, nodes: [from, to] };
   }
   if (e.type === "line") {
     const l = e as LineEntity;
@@ -209,7 +219,7 @@ function buildCubicChains(segs: CubicSeg[]): CubicChain[] {
 
     // Grow from the tail.
     let grew = true;
-    while (grew) {
+    while (grew && !comesRound(chain.nodes.map((n) => n.pos))) {
       grew = false;
       const tail = chain.nodes[chain.nodes.length - 1].pos;
       for (const seg of pool) {
@@ -234,7 +244,7 @@ function buildCubicChains(segs: CubicSeg[]): CubicChain[] {
 
     // Grow from the head.
     grew = true;
-    while (grew) {
+    while (grew && !comesRound(chain.nodes.map((n) => n.pos))) {
       grew = false;
       const head = chain.nodes[0].pos;
       for (const seg of pool) {
@@ -284,7 +294,7 @@ function buildChains(segs: Seg[]): Chain[] {
 
     // Grow from the chain's tail
     let grew = true;
-    while (grew) {
+    while (grew && !comesRound(chain.pts)) {
       grew = false;
       const tail = chain.pts[chain.pts.length - 1];
       for (const seg of pool) {
@@ -309,7 +319,7 @@ function buildChains(segs: Seg[]): Chain[] {
 
     // Grow from the chain's head
     grew = true;
-    while (grew) {
+    while (grew && !comesRound(chain.pts)) {
       grew = false;
       const head = chain.pts[0];
       for (const seg of pool) {
@@ -466,11 +476,19 @@ function joinSelectedCubic(doc: CADDocument, selected: Entity[]): JoinOutcome {
     const tail = chain.nodes[chain.nodes.length - 1].pos;
     const closed = dist(head, tail) < JOIN_TOL;
     const nodes = closed ? chain.nodes.slice(0, -1) : chain.nodes;
+    if (closed) {
+      // The last node is the first one again, and it is the one that knows how the
+      // last curve arrives.
+      nodes[0].inH = clone(chain.nodes[chain.nodes.length - 1].inH);
+      nodes[0].smooth = seamSmooth(nodes[0].pos, nodes[0].inH, nodes[0].outH);
+    }
     const pb = new PolyBezierEntity(nodes, closed);
     pb.selected = true;
     const firstSrc = selected.find((e) => e.id === chain.ids[0]);
     if (firstSrc) pb.layerId = firstSrc.layerId;
-    carryPartTags(commonPartTags(selected.filter((e) => chain.ids.includes(e.id))), pb);
+    const sources = selected.filter((e) => chain.ids.includes(e.id));
+    pb.isConstruction = sources.every((e) => e.isConstruction);
+    carryPartTags(commonPartTags(sources), pb);
     for (const id of chain.ids) joinedIds.add(id);
     toAdd.push(pb);
   }
@@ -480,7 +498,7 @@ function joinSelectedCubic(doc: CADDocument, selected: Entity[]): JoinOutcome {
   }
 
   // Add, repoint, then remove — the order is load-bearing; see moveAnchors.
-  for (const pb of toAdd) doc.add(pb);
+  for (const pb of toAdd) doc.addPiece(pb);
   repointOntoCubicChain(doc, joinedIds, toAdd);
   for (const id of joinedIds) doc.remove(id);
   return { joined: toAdd.length, why: null };
@@ -517,7 +535,9 @@ export function joinSelected(doc: CADDocument): JoinOutcome {
     pl.selected = true;
     const firstSrc = selected.find((e) => e.id === chain.ids[0]);
     if (firstSrc) pl.layerId = firstSrc.layerId;
-    carryPartTags(commonPartTags(selected.filter((e) => chain.ids.includes(e.id))), pl);
+    const sources = selected.filter((e) => chain.ids.includes(e.id));
+    pl.isConstruction = sources.every((e) => e.isConstruction);
+    carryPartTags(commonPartTags(sources), pl);
 
     for (const id of chain.ids) joinedIds.add(id);
     toAdd.push(pl);
@@ -531,7 +551,7 @@ export function joinSelected(doc: CADDocument): JoinOutcome {
   }
 
   // Add, repoint, then remove — the order is load-bearing; see repointOntoChain.
-  for (const pl of toAdd) doc.add(pl);
+  for (const pl of toAdd) doc.addPiece(pl);
   repointOntoChain(doc, joinedIds, toAdd);
   for (const id of joinedIds) doc.remove(id);
   return { joined: toAdd.length, why: null };

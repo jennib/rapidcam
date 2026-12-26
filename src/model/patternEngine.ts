@@ -554,7 +554,7 @@ function resolveSources(doc: CADDocument, ids: EntityId[]): Entity[] {
 
 function addCopies(doc: CADDocument, copies: Entity[]): EntityId[] {
   return copies.map((c) => {
-    doc.add(c);
+    doc.addPiece(c);
     return c.id;
   });
 }

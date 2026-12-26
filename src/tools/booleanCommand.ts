@@ -92,7 +92,9 @@ export function booleanSelected(doc: CADDocument, op: BooleanOp): BooleanOutcome
     };
   }
 
-  const polys = loops.map((l) => l.verts);
+  // All the same way round, whichever way each was drawn: these fills take a loop that
+  // runs the other way as a hole, so what two shapes share was cut out of their union.
+  const polys = loops.map((l) => (signedArea(l.verts) < 0 ? [...l.verts].reverse() : l.verts));
   let rings: Vec2[][];
   if (op === "union") {
     rings = unionPolygons(polys);

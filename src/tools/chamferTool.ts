@@ -21,6 +21,7 @@ import {
   CORNER_EPS,
   type Corner,
   type CornerDirs,
+  addCornerPiece,
   closeCorner,
   cornerAngle,
   cornerLegsMeet,
@@ -105,7 +106,7 @@ function applyChamfer(corner: Corner, distance: number, doc: CADDocument): boole
   dropCornerJoin(doc, corner);
 
   const chamfer = new LineEntity(geo.T1, geo.T2);
-  doc.add(chamfer);
+  addCornerPiece(doc, corner, chamfer);
   joinCornerEnds(doc, corner, chamfer.id, "a", "b", "chamfer");
 
   return true;

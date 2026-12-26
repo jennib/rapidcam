@@ -15,6 +15,7 @@ import {
   RectEntity,
   TextEntity,
 } from "../model/entities";
+import { fitLeads, LEAD_SHORTENED, leadNeighbours, orientForCut } from "./leads";
 import { addCornerReliefs } from "./dogbone";
 import { grooveOverlapRatio, grooveWidth, OVERLAP_WARN_RATIO, reliefSpacing } from "./halftone";
 import { machinableEntityMap } from "./machinable";
@@ -43,23 +44,6 @@ import {
   stepoverMM,
   startDepthOf,
 } from "./types";
-
-/**
- * Reorient a profile toolpath loop so it travels in the requested cut direction,
- * assuming a clockwise (M3) spindle. Climb keeps the freshly-cut wall behind the
- * tool; the winding that achieves it flips with the cut side:
- *   climb → CCW inside, CW outside;   conventional → the reverse.
- * Unset leaves the loop as-is (byte-identical to pre-toggle output).
- */
-function orientForCut(loop: Vec2[], op: CAMOperation): Vec2[] {
-  if (op.cutDirection !== "climb" && op.cutDirection !== "conventional") return loop;
-  // On the line the cutter is buried full width — both flanks cut at once, one
-  // climbing and one conventional — so there is no direction to choose.
-  if (op.side === "on") return loop;
-  const wantCCW = op.cutDirection === "climb" ? op.side === "inside" : op.side === "outside";
-  const isCCW = signedArea(loop) >= 0;
-  return isCCW === wantCCW ? loop : [...loop].reverse();
-}
 
 import { adaptiveClear } from "./adaptive";
 import { fitArcs } from "./arcfit";
@@ -112,9 +96,11 @@ import { finishAllowance } from "./finishAllowance";
 import { jointKeepOut, outlineKeepOut } from "./jointTabs";
 import {
   pathLengths,
-  placeTabRegions,
+  lapTabRegions,
+  newTabShare,
+  shareTabs,
+  type TabShare,
   planTabs,
-  resolveTabCount,
   type PathSegment,
   splitPathForTabs,
   tabSliceLevels,
@@ -155,32 +141,6 @@ export function getPostProcessor(name: string): PostProcessor {
 // pulling in the whole post; re-exported for existing importers.
 export { finishAllowance } from "./finishAllowance";
 
-/**
- * Tabs shared between the loops of ONE outside-profile operation.
- *
- * Parts nested a cutter apart share a cut line: each one's lap runs half a tool
- * outside its own edge, so neighbouring laps lie on top of each other (or
- * within a cutter of it). Each loop places its tabs by its OWN perimeter, so the
- * tabs one part left on that line sat right where its neighbour's full-depth
- * pass went — and were cut away. On a real carcass sheet, three of four panels
- * were held by nothing on the last pass.
- *
- * The fix is that every loop rides over every tab placed within a cutter of
- * its path, its own and its neighbours'. Placing them needs every loop's tabs
- * before the first is cut, so a tabbed outside profile is posted twice:
- * "record" collects where each loop puts its tabs (the output is discarded),
- * "apply" posts it for real with the neighbours' tabs added. Generation is
- * deterministic, so loop k in one pass is loop k in the other.
- */
-interface TabShare {
-  mode: "record" | "apply";
-  /** The next loop's index; reset between the two passes. */
-  next: number;
-  /** Per loop index: the XY spans its own tabs ride over. */
-  spans: Map<number, [Vec2, Vec2][]>;
-  /** A tab closer to a path than this is one the path's cutter would eat into. */
-  reach: number;
-}
 let tabShare: TabShare | null = null;
 
 /**
@@ -193,49 +153,18 @@ let tabShare: TabShare | null = null;
 let stockEdgeSkip: { rect: StockRect; skipped: boolean } | null = null;
 
 /**
+ * Set while posting a profile: the outlines its leads must not reach into
+ * (cam/leads.ts), and whether a lead was cut short for want of room.
+ */
+let leadRoom: { neighbours: Vec2[][]; shortened: boolean } | null = null;
+
+/**
  * Posted (after `; NOTE: "<op name>": `) when "Skip edges on the stock edge" is
  * on but no lap of the op ran along the stock edge, so nothing was skipped.
  * Pre-flight reads it back by this exact text, so it is one constant.
  */
 export const STOCK_EDGE_NOTHING_NOTE =
   "Skip edges on the stock edge is on, but no side of this shape lies on the stock edge, so every side is cut";
-
-/** Neighbour tab spans lying within `reach` of, and parallel to, an edge of `path`, as arc-length regions. */
-function borrowedTabRegions(
-  path: Vec2[],
-  cumLens: number[],
-  share: TabShare,
-  own: number,
-): { sStart: number; sEnd: number }[] {
-  const out: { sStart: number; sEnd: number }[] = [];
-  const n = path.length;
-  for (const [idx, spans] of share.spans) {
-    if (idx === own) continue;
-    for (const [a, b] of spans) {
-      const sl = Math.hypot(b.x - a.x, b.y - a.y);
-      if (sl < 1e-9) continue;
-      for (let i = 0; i < n; i++) {
-        const p0 = path[i];
-        const p1 = path[(i + 1) % n];
-        const L = Math.hypot(p1.x - p0.x, p1.y - p0.y);
-        if (L < 1e-9) continue;
-        const ux = (p1.x - p0.x) / L,
-          uy = (p1.y - p0.y) / L;
-        // Parallel to this edge, and close enough that this cutter reaches it.
-        if (Math.abs(ux * (b.y - a.y) - uy * (b.x - a.x)) / sl > 1e-3) continue;
-        const da = Math.abs(ux * (a.y - p0.y) - uy * (a.x - p0.x));
-        const db = Math.abs(ux * (b.y - p0.y) - uy * (b.x - p0.x));
-        if (da >= share.reach || db >= share.reach) continue;
-        const ta = ux * (a.x - p0.x) + uy * (a.y - p0.y);
-        const tb = ux * (b.x - p0.x) + uy * (b.y - p0.y);
-        const lo = Math.max(0, Math.min(ta, tb));
-        const hi = Math.min(L, Math.max(ta, tb));
-        if (hi - lo > 1e-6) out.push({ sStart: cumLens[i] + lo, sEnd: cumLens[i] + hi });
-      }
-    }
-  }
-  return out;
-}
 
 function profilePolygon(
   verts: Vec2[],
@@ -281,11 +210,8 @@ function profilePolygon(
   // No leads on the line. Stated on the TYPES, not just on `useLead`: the
   // helical entry below reads `liType` too, and a stored arc lead-in kept it
   // plunging straight down on an op that posts no lead at all.
-  const liType = onLine ? "none" : (op.leadIn?.type ?? "none");
-  const loType = onLine ? "none" : (op.leadOut?.type ?? "none");
-  const liLen = op.leadIn?.length ?? 2;
-  const loLen = op.leadOut?.length ?? 2;
-  const useLead = liType !== "none" || loType !== "none";
+  const useLead =
+    !onLine && ((op.leadIn?.type ?? "none") !== "none" || (op.leadOut?.type ?? "none") !== "none");
   // Only read when `useLead`, which "on" never is.
   const leadSide = op.side === "inside" ? "inside" : "outside";
 
@@ -313,24 +239,25 @@ function profilePolygon(
     return first;
   };
 
+  // Every pass over a lap rides over the same tabs, so they are found once.
+  const ownTabs = new Map<Vec2[], TabRegion[]>();
+  const ownTabRegions = (path: Vec2[]): TabRegion[] => {
+    const at = roughLaps.indexOf(path);
+    const offWall = at >= 0 && cut && cut.rough !== cut.wall && cut.wall.length === roughLaps.length;
+    const wall = offWall ? prep(cut.wall[at]) : null;
+    return lapTabRegions(path, wall, tabs!, tabsBySpacing, tabKeepOut, op.diameter);
+  };
+
   // The tab spans a lap rides over: its own, placed along it, plus (on the
   // second posting) the ones its neighbours left within a cutter of it.
   const tabRegionsFor = (path: Vec2[]): TabRegion[] => {
-    const cumLens = pathLengths(path);
-    const totalLen = cumLens[path.length];
-    const tabN = resolveTabCount(totalLen, tabs!.count, tabsBySpacing ? tabs!.spacing : undefined);
-    let regions = placeTabRegions(path, cumLens, tabN, tabs!.width, tabKeepOut, op.diameter);
-    const share = tabShare;
-    if (share && loopIdx >= 0) {
-      if (share.mode === "record") {
-        const mine = share.spans.get(loopIdx) ?? [];
-        for (const sg of splitPathForTabs(path, cumLens, regions)) if (sg.isTab) mine.push([sg.p0, sg.p1]);
-        share.spans.set(loopIdx, mine);
-      } else {
-        regions = regions.concat(borrowedTabRegions(path, cumLens, share, loopIdx));
-      }
+    let regions = ownTabs.get(path);
+    if (!regions) {
+      regions = ownTabRegions(path);
+      ownTabs.set(path, regions);
     }
-    return regions;
+    if (!tabShare || loopIdx < 0) return regions;
+    return shareTabs(tabShare, loopIdx, path, pathLengths(path), regions);
   };
 
   // Walk split segments from the current tool position at `startZ`, arc-fitting
@@ -485,7 +412,11 @@ function profilePolygon(
     // removal lap's tab is no taller than a step-down, so plunging through it
     // is no deeper a cut than any pass makes.)
     const zEnter = !plainLap && segs?.[0]?.isTab ? tabZOff : z;
-    const geo = useLead ? leadInGeo(path, Math.max(liLen, loLen), leadSide) : null;
+    const leads = useLead ? fitLeads(path, op, leadRoom?.neighbours ?? []) : null;
+    if (leads?.shortened && leadRoom) leadRoom.shortened = true;
+    const { type: liType, length: liLen } = leads?.in ?? { type: "none", length: 0 };
+    const { type: loType, length: loLen } = leads?.out ?? { type: "none", length: 0 };
+    const geo = leads ? leadInGeo(path, Math.max(liLen, loLen), leadSide) : null;
 
     // A closed lap is entered by ramping down the contour itself, up to the
     // lap's start, which spreads the descent along the cut instead of driving
@@ -581,9 +512,9 @@ function profilePolygon(
     return useLead ? startAtLongestEdgeMid(dir) : dir;
   };
 
-  for (const rawPath of roughPaths) {
-    if (rawPath.length < 2) continue;
-    const path = prep(rawPath);
+  const roughLaps = roughPaths.map(prep);
+  for (const path of roughLaps) {
+    if (path.length < 2) continue;
     // Where the tool starts from, and what every helix/ramp entry measures its
     // descent against. `startDepthOf` makes that the START DEPTH rather than the
     // surface: entering from Z0 into a pocket floor at −3 would spiral the tool
@@ -605,9 +536,9 @@ function profilePolygon(
   // No finishing lap to do it: one more lap down the rough kerf, entered the
   // same way, cuts the tabs off — a spring pass that does not lift.
   if (cutTabsOff && finishPaths.length === 0) {
-    for (const rawPath of roughPaths) {
-      if (rawPath.length < 2) continue;
-      tracePass(prep(rawPath), op.depth, null, toolR + allowance, true);
+    for (const path of roughLaps) {
+      if (path.length < 2) continue;
+      tracePass(path, op.depth, null, toolR + allowance, true);
     }
   }
 
@@ -654,12 +585,22 @@ function approachStart(op: CAMOperation, zOff: number): string[] {
 }
 
 /**
+ * The shortest stretch (mm) worth zig-zagging on. On less the cutter only shivers in one
+ * spot: the row at the very tip of a shape is a thousandth of a millimetre long, and
+ * ramping on that took hundreds of thousands of moves.
+ */
+function shortestRamp(op: CAMOperation): number {
+  return Math.min(1, op.diameter / 4);
+}
+
+/**
  * Emit a ramped plunge from `zStart` down to `zTarget` by zig-zagging along the
  * segment a↔b, instead of a straight vertical plunge (which loads the tool tip
  * and snaps cutters in metal/hardwood). The tool rapids to a clearance plane
  * above the already-cleared `zStart` level, then descends at RAMP_ANGLE_DEG.
  * Guarantees the final position is `b` at `zTarget` with the full a→b interval
- * cut at depth. Falls back to a straight plunge for degenerate segments.
+ * cut at depth. On a segment too short to ramp along (see `shortestRamp`) it goes
+ * straight down, no faster than the ramp would have sunk.
  */
 function rampPlunge(
   a: Vec2,
@@ -678,8 +619,10 @@ function rampPlunge(
 
   const segLen = Math.hypot(b.x - a.x, b.y - a.y);
   const depth = zStart - zTarget; // positive: how far we still need to descend
-  if (segLen < 1e-6 || depth < 1e-9) {
-    out.push(`G1 Z${Z(zTarget, zOff)} F${n(op.plungeRate)}`);
+  if (segLen < shortestRamp(op) || depth < 1e-9) {
+    const sink = op.feedrate * Math.sin((rampAngleDeg(op, RAMP_ANGLE_DEG) * Math.PI) / 180);
+    const f = depth < 1e-9 ? op.plungeRate : Math.min(op.plungeRate, sink);
+    out.push(`G1 Z${Z(zTarget, zOff)} F${n(f)}`);
     if (segLen >= 1e-6) out.push(`G1 X${X(b.x, ox)} Y${Y(b.y, oy)} F${n(op.feedrate)}`);
     return out;
   }
@@ -868,7 +811,10 @@ function helicalLoop(
   return out;
 }
 
-/** Profile a closed contour at a fixed depth, entering with a ramp along its first edge. */
+/**
+ * Profile a closed contour at a fixed depth, entering with a ramp along its first edge, or
+ * along the contour where that edge is too short for one: a curve is all short edges.
+ */
 function finishContour(
   poly: Vec2[],
   zStart: number,
@@ -879,7 +825,11 @@ function finishContour(
   zOff: number,
 ): string[] {
   if (poly.length < 3) return [];
-  const out = rampPlunge(poly[0], poly[1], zStart, z, op, ox, oy, zOff); // ends at poly[1] @ z
+  const edge = Math.hypot(poly[1].x - poly[0].x, poly[1].y - poly[0].y);
+  const along = edge < shortestRamp(op) ? rampAlongLoop(poly, zStart, z, op, ox, oy, zOff) : null;
+  const out = along ?? rampPlunge(poly[0], poly[1], zStart, z, op, ox, oy, zOff);
+  // The one ends at poly[0] and the other at poly[1], both at depth.
+  if (along) out.push(`G1 X${X(poly[1].x, ox)} Y${Y(poly[1].y, oy)} F${n(op.feedrate)}`);
   for (let i = 2; i < poly.length; i++) out.push(`G1 X${X(poly[i].x, ox)} Y${Y(poly[i].y, oy)}`);
   out.push(`G1 X${X(poly[0].x, ox)} Y${Y(poly[0].y, oy)}`);
   return out;
@@ -1032,7 +982,17 @@ function pocketWallFinish(
   const laps = pocketLaps(verts, islands, op);
   if (laps.length === 0) return [];
   const lines: string[] = [`; finishing pass (full-depth wall) Z${n(op.depth)}`];
-  for (const lap of laps) lines.push(...finishContour(lap, op.depth, op.depth, op, ox, oy, zOff));
+  for (const [first, ...rest] of laps) {
+    // Fed all the way down, as on a profile: beside the wall stands the allowance this
+    // lap is here to cut, and a rapid went down through it at full travel speed.
+    lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
+    lines.push(`G0 X${X(first.x, ox)} Y${Y(first.y, oy)}`);
+    lines.push(...approachStart(op, zOff));
+    lines.push(`G1 Z${Z(op.depth, zOff)} F${n(op.plungeRate)}`);
+    [...rest, first].forEach((p, i) => {
+      lines.push(`G1 X${X(p.x, ox)} Y${Y(p.y, oy)}${i === 0 ? ` F${n(op.feedrate)}` : ""}`);
+    });
+  }
   lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
   return lines;
 }
@@ -1235,20 +1195,18 @@ function faceRegions(
     let prevZ = top;
     for (const z of passes) {
       lines.push(`; facing pass Z${n(z)}`);
-      let entered = false;
+      let last: Vec2 | null = null;
       for (const row of plan.rows) {
         for (let i = 0; i + 1 < row.length; i += 2) {
           const a = row[i];
           const b = row[i + 1];
-          if (!entered || i > 0) {
-            // First run of the level, or a run past a hole: ramp in from the
-            // level above rather than dragging across what the gap protects.
-            lines.push(...rampPlunge(a, b, prevZ, z, op, ox, oy, zOff));
-            entered = true;
-          } else {
-            lines.push(`G1 X${X(a.x, ox)} Y${Y(a.y, oy)}`);
-            lines.push(`G1 X${X(b.x, ox)} Y${Y(b.y, oy)}`);
-          }
+          // First run of the level, a run past a hole, or a row the straight way to
+          // which leaves the shape: ramp in from the level above rather than dragging
+          // across what is being kept clear of.
+          const link: Vec2[] | null = last && i === 0 ? rowLink(last, a, plan.bounds) : null;
+          if (link) for (const p of [...link, a, b]) lines.push(`G1 X${X(p.x, ox)} Y${Y(p.y, oy)}`);
+          else lines.push(...rampPlunge(a, b, prevZ, z, op, ox, oy, zOff));
+          last = b;
         }
       }
       for (const lap of [...plan.edgeLaps, ...plan.holeLaps])
@@ -3657,12 +3615,10 @@ function emitProgram(
       const { width, height } = stockFootprint(doc);
       stockEdgeSkip = { rect: { x0: sx, y0: sy, x1: sx + width, y1: sy + height }, skipped: false };
     }
+    if (!knife && op.type === "profile") leadRoom = { neighbours: leadNeighbours(doc, op), shortened: false };
     try {
       if (!knife && op.type === "profile" && op.side === "outside" && op.tabs?.enabled) {
-        // A neighbour tab a whole cutter away is only grazed. The margin is wider
-        // than the offset engine's rounding, which put 2D-apart parts' laps a
-        // hair under D apart and had them borrowing tabs across a real gap.
-        tabShare = { mode: "record", next: 0, spans: new Map(), reach: op.diameter - 0.05 };
+        tabShare = newTabShare(op.diameter);
         try {
           body();
           tabShare.mode = "apply";
@@ -3674,7 +3630,9 @@ function emitProgram(
       } else posted = body();
       if (stockEdgeSkip && !stockEdgeSkip.skipped)
         posted.push(`; NOTE: "${op.name}": ${STOCK_EDGE_NOTHING_NOTE}`);
+      if (leadRoom?.shortened) posted.unshift(LEAD_SHORTENED);
     } finally {
+      leadRoom = null;
       stockEdgeSkip = null;
     }
     for (const l of posted) lines.push(l); // not spread: a relief op can emit 100k+ lines

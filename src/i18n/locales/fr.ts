@@ -4111,6 +4111,7 @@ export const fr: TranslationDictionary = {
     "splineFirst": "Cliquez les points par lesquels la courbe doit passer, ou saisissez un X/Y exact",
     "splineNext": "Cliquez le point suivant · Entrée termine · cliquez le premier point pour fermer",
     "trimmedPolyline": "Ajusté — la courbe est maintenant une polyligne.",
+    "trimOneCrossing": "Croisée en un seul point. Une forme fermée a besoin de deux croisements pour ajuster entre eux.",
     "trimmedUnfitted": "Ajusté — la courbe ne passe plus par ses points.",
     "dimLabelDrag": "Tirez pour déplacer le texte · tirez la ligne de cote pour déplacer la cote",
     "dimLineDrag": "Tirez pour déplacer la cote · tirez le texte pour le déplacer seul",

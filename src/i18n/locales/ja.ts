@@ -4032,6 +4032,7 @@ export const ja: TranslationDictionary = {
     "splineFirst": "曲線が通るべき点をクリックするか、正確な X/Y を入力してください",
     "splineNext": "次の点をクリック · Enter で完了 · 最初の点をクリックで閉じる",
     "trimmedPolyline": "トリムしました — 曲線はポリラインになりました。",
+    "trimOneCrossing": "交点が1つしかありません。閉じた図形のトリムには、2つの交点が必要です。",
     "trimmedUnfitted": "トリムしました — 曲線はもう通過点に合いません。",
     "dimLabelDrag": "ラベルをドラッグして移動 · 寸法線をドラッグすると寸法全体を移動",
     "dimLineDrag": "寸法をドラッグして移動 · ラベルだけを動かすにはラベルをドラッグ",

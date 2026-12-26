@@ -57,7 +57,7 @@ import {
   subtractPolygonSets,
 } from "./offset";
 import { expandOpPatternTargets } from "./patternExpand";
-import { rasterRows, rasterRowsWithIslands } from "./pocket";
+import { rasterRows, rasterRowsWithIslands, rowLink } from "./pocket";
 import { depthPasses } from "./postprocessors/base";
 import { levelDepthEps, makeRasterXf, rasterField, xfPoint } from "./rasterEngrave";
 import { resolveRegion } from "./regions";
@@ -68,9 +68,11 @@ import { steepSplit } from "./steep";
 import { jointKeepOut, outlineKeepOut } from "./jointTabs";
 import {
   pathLengths,
-  placeTabRegions,
+  lapTabRegions,
+  newTabShare,
+  shareTabs,
+  type TabShare,
   planTabs,
-  resolveTabCount,
   splitPathForTabs,
   type TabKeepOut,
 } from "./tabs";
@@ -78,7 +80,8 @@ import { textToContours } from "./textOutlines";
 import { ballHeight, coneHeight, taperedBallHeight, toolContactField } from "./toolProfile";
 import { exactFitSlot } from "./clearing";
 import { relieveWall } from "./pocketLap";
-import { profileOffset } from "./profileOffset";
+import { roughAndFinish } from "./profileOffset";
+import { fitLeads, leadNeighbours, orientForCut } from "./leads";
 import {
   type CAMOperation,
   chamferDepth,
@@ -504,7 +507,28 @@ export function opStockFloors(ops: CAMOperation[], doc: CADDocument): Map<string
 // ---------------------------------------------------------------------------
 // Per-operation dispatch (mirrors toolpathBody in gcode.ts)
 
-function rasterizeOp(
+/** The tabs the parts of the profile being drawn share, as in cam/gcode.ts. */
+let tabShare: TabShare | null = null;
+
+function rasterizeOp(...args: Parameters<typeof rasterizeOpOnce>): void {
+  const [op] = args;
+  if (op.type !== "profile" || op.side !== "outside" || !op.tabs?.enabled) {
+    rasterizeOpOnce(...args);
+    return;
+  }
+  // Once to find where every part's tabs are, drawing nothing, and once to draw.
+  tabShare = newTabShare(op.diameter);
+  try {
+    rasterizeOpOnce(...args);
+    tabShare.mode = "apply";
+    tabShare.next = 0;
+    rasterizeOpOnce(...args);
+  } finally {
+    tabShare = null;
+  }
+}
+
+function rasterizeOpOnce(
   op: CAMOperation,
   entityMap: Map<string, unknown>,
   doc: CADDocument,
@@ -579,9 +603,15 @@ function rasterizeOp(
     return;
   }
 
-  const stamp = makeStampFn(op, data, gridW, gridH, stockT, isLaser, offX, offY, record);
-  const sweep = makeSegFn(op, data, gridW, gridH, stockT, isLaser, offX, offY, record);
+  const looking = tabShare?.mode === "record";
+  const stamp: StampFn = looking
+    ? () => {}
+    : makeStampFn(op, data, gridW, gridH, stockT, isLaser, offX, offY, record);
+  const sweep: SegFn = looking
+    ? () => {}
+    : makeSegFn(op, data, gridW, gridH, stockT, isLaser, offX, offY, record);
   const lineSegIds = new Set<string>();
+  leadsClearOf = leadNeighbours({ entities: [...entityMap.values()] as Entity[] }, op);
 
   // Area-fill engrave: the beam floods the interior, so the height field must
   // too. This asks the LASER GENERATOR for the very geometry it will burn
@@ -624,8 +654,16 @@ function rasterizeOp(
         });
         if (!plan) continue;
         const z = stockT + floor;
+        let last: Vec2 | null = null;
         for (const row of plan.rows)
-          for (let i = 0; i + 1 < row.length; i += 2) sweep(row[i], row[i + 1], z);
+          for (let i = 0; i + 1 < row.length; i += 2) {
+            // The way there from the row before is cut as well, where it is not a lift.
+            const link: Vec2[] | null = last && i === 0 ? rowLink(last, row[i], plan.bounds) : null;
+            const way: Vec2[] = link && last ? [last, ...link, row[i]] : [];
+            for (let k = 1; k < way.length; k++) sweep(way[k - 1], way[k], z);
+            sweep(row[i], row[i + 1], z);
+            last = row[i + 1];
+          }
         for (const lap of [...plan.edgeLaps, ...plan.holeLaps])
           for (let i = 0; i < lap.length; i++) sweep(lap[i], lap[(i + 1) % lap.length], z);
       }
@@ -1838,6 +1876,9 @@ function sweepArc(
 // ---------------------------------------------------------------------------
 // Profile helpers (offset then sweep)
 
+/** The outlines the leads of the profile being drawn keep clear of, as in cam/gcode.ts. */
+let leadsClearOf: Vec2[][] = [];
+
 function rasProfilePolygon(
   verts: Vec2[],
   op: CAMOperation,
@@ -1849,95 +1890,86 @@ function rasProfilePolygon(
   /** Finger-jointed edges of the part, kept clear of tabs — as cam/gcode.ts does. */
   tabKeepOut: readonly TabKeepOut[] = [],
 ): void {
+  const loop = tabShare ? tabShare.next++ : -1;
   const toolR = op.diameter / 2;
   // On the line: the drawn line itself, wound CCW exactly as profilePolygon
   // winds it, so tabs land where the program puts them.
   const onLine = op.side === "on";
-  const paths = onLine
-    ? [signedArea(verts) >= 0 ? verts : [...verts].reverse()]
-    : profileOffset(
-        signedArea(verts) >= 0 ? verts : [...verts].reverse(),
-        op.side === "outside" ? "outside" : "inside",
-        toolR,
-      );
+  const ccw = signedArea(verts) >= 0 ? verts : [...verts].reverse();
+  const allowance = onLine ? 0 : finishAllowance(op);
+  const cut = roughAndFinish(ccw, op.side === "outside" ? "outside" : "inside", toolR, allowance);
+  // A finishing lap over the roughing's own path takes nothing more off.
+  const finishing = !onLine && !!op.finishPass && cut.rough !== cut.wall;
   // Mirror the G-code so the preview shows dog-bone corner relief (inside only).
   const dogbone = !onLine && (op.cornerStyle === "dogbone" || op.cornerStyle === "tbone");
 
   const tabs = op.tabs;
   const tabPlan = planTabs(tabs, op.depth, stockT);
-  const tabsBySpacing = tabPlan.bySpacing;
-  const hasTabs = tabPlan.active;
   const tabZOff = tabPlan.floorZ;
 
-  // Lead-in/out lengths (linear approximation of the cut path — enough to carve
-  // the lead grooves into the height field so the preview matches the G-code).
   // No leads on the line — the emitter never posts one there.
-  const liType = onLine ? "none" : (op.leadIn?.type ?? "none");
-  const loType = onLine ? "none" : (op.leadOut?.type ?? "none");
-  const liLen = liType !== "none" ? (op.leadIn?.length ?? 2) : 0;
-  const loLen = loType !== "none" ? (op.leadOut?.length ?? 2) : 0;
+  const asked = (l: CAMOperation["leadIn"]) => (l?.type ?? "none") !== "none" && (l?.length ?? 2) > 0;
   const leadSide = op.side === "outside" ? ("outside" as const) : ("inside" as const);
+  const useLead = !onLine && (asked(op.leadIn) || asked(op.leadOut));
 
-  const useLead = liLen > 0 || loLen > 0;
-  const unit = (a: Vec2, b: Vec2): Vec2 => {
-    const dx = b.x - a.x,
-      dy = b.y - a.y,
-      L = Math.hypot(dx, dy) || 1;
-    return { x: dx / L, y: dy / L };
-  };
-  for (const rawPath of paths) {
-    if (rawPath.length < 2) continue;
-    // Mirror the G-code: dog-bone the wall, then mid-side start only for a lead.
+  // Mirror the G-code: dog-bone the wall, then mid-side start only for a lead.
+  const prep = (raw: Vec2[]): Vec2[] => {
     const dogboneSide = op.type === "profile" && op.side === "outside" ? "outside" : "inside";
     const db = dogbone
-      ? addCornerReliefs(rawPath, toolR, dogboneSide, op.cornerStyle as "dogbone" | "tbone")
-      : rawPath;
-    const path = useLead ? startAtLongestEdgeMid(db) : db;
+      ? addCornerReliefs(raw, toolR, dogboneSide, op.cornerStyle as "dogbone" | "tbone")
+      : raw;
+    const dir = orientForCut(db, op);
+    return useLead ? startAtLongestEdgeMid(dir) : dir;
+  };
+
+  /** One lap of the outline at each of `levels`, with its leads. */
+  const lap = (path: Vec2[], levels: readonly number[], wall: Vec2[] | null): void => {
     const np = path.length;
+    if (np < 2) return;
+    const s = path[0];
+    const leads = useLead ? fitLeads(path, op, leadsClearOf) : null;
+    // Each lead has its own length, and so its own arc: `leadInGeo` owns both, shared
+    // with the emitter, so the preview cannot draw another groove than the one cut.
+    const geoOf = (l?: { type: string; length: number }) =>
+      l && l.type !== "none" && l.length > 0 ? leadInGeo(path, l.length, leadSide) : null;
+    const inGeo = geoOf(leads?.in);
+    const outGeo = geoOf(leads?.out);
+    let segs: ReturnType<typeof splitPathForTabs> | null = null;
+    if (tabPlan.active && levels.some((z) => z < tabZOff)) {
+      const lens = pathLengths(path);
+      const own = lapTabRegions(path, wall, tabs!, tabPlan.bySpacing, tabKeepOut, op.diameter);
+      segs = splitPathForTabs(path, lens, tabShare ? shareTabs(tabShare, loop, path, lens, own) : own);
+    }
 
-    const tIn = unit(path[0], path[1]); // entry tangent
-    const tOut = unit(path[np - 1], path[0]); // exit (arrival) tangent
-    // Same geometry the emitter uses, for the arc cases below.
-    const leadGeo = useLead ? leadInGeo(path, Math.max(liLen, loLen), leadSide) : null;
-    const leadInP =
-      liLen > 0 ? { x: path[0].x - tIn.x * liLen, y: path[0].y - tIn.y * liLen } : null;
-    const leadOutP =
-      loLen > 0 ? { x: path[0].x + tOut.x * loLen, y: path[0].y + tOut.y * loLen } : null;
-
-    for (const z of depthPasses(op)) {
+    for (const z of levels) {
       const depth = stockT + z;
-      const useTabsThisPass = hasTabs && z < tabZOff;
+      const riding = segs && z < tabZOff ? segs : null;
+      // A lap that starts on a tab is entered, and left, at the tab's top.
+      const leadDepth = riding?.[0]?.isTab ? stockT + tabZOff : depth;
 
-      // An ARC lead swings `liLen` out along the NORMAL and genuinely cuts
-      // outside the contour; a LINEAR one runs back along the tangent and stays
-      // on it, removing nothing extra. `leadInGeo` owns both, shared with the
-      // emitter, so the preview cannot draw a different groove from the one the
-      // program cuts -- which it did, drawing every arc lead as a line.
-      if (liType === "arc" && leadGeo) {
-        const c = { x: path[0].x + leadGeo.nx * liLen, y: path[0].y + leadGeo.ny * liLen };
-        sweepArcPath(sweep, c, leadGeo.arcStart, path[0], leadGeo.ccw, depth);
-      } else if (leadInP) sweep(leadInP, path[0], depth);
-
-      if (!useTabsThisPass) {
-        for (let i = 0; i < np; i++) sweep(path[i], path[(i + 1) % np], depth);
-      } else {
-        const tabDepth = stockT + tabZOff;
-        const cumLens = pathLengths(path);
-        const totalLen = cumLens[path.length];
-        const tabN = resolveTabCount(
-          totalLen,
-          tabs!.count,
-          tabsBySpacing ? tabs!.spacing : undefined,
-        );
-        const regions = placeTabRegions(path, cumLens, tabN, tabs!.width, tabKeepOut, op.diameter);
-        const segs = splitPathForTabs(path, cumLens, regions);
-        for (const seg of segs) sweep(seg.p0, seg.p1, seg.isTab ? tabDepth : depth);
+      // An ARC lead swings out along the NORMAL and genuinely cuts outside the contour;
+      // a LINEAR one runs back along the tangent, on it.
+      if (inGeo && leads) {
+        const { type, length } = leads.in;
+        if (type === "arc") {
+          const c = { x: s.x + inGeo.nx * length, y: s.y + inGeo.ny * length };
+          sweepArcPath(sweep, c, inGeo.arcStart, s, inGeo.ccw, leadDepth);
+        } else sweep({ x: s.x - inGeo.tx * length, y: s.y - inGeo.ty * length }, s, leadDepth);
       }
 
-      if (loType === "arc" && leadGeo) {
-        const c = { x: path[0].x + leadGeo.enx * loLen, y: path[0].y + leadGeo.eny * loLen };
-        sweepArcPath(sweep, c, path[0], leadGeo.arcOut, leadGeo.ccw, depth);
-      } else if (leadOutP) sweep(path[0], leadOutP, depth);
+      if (riding) {
+        for (const seg of riding) sweep(seg.p0, seg.p1, seg.isTab ? stockT + tabZOff : depth);
+      } else {
+        for (let i = 0; i < np; i++) sweep(path[i], path[(i + 1) % np], depth);
+      }
+
+      if (outGeo && leads) {
+        const { type, length } = leads.out;
+        if (type === "arc") {
+          const c = { x: s.x + outGeo.enx * length, y: s.y + outGeo.eny * length };
+          sweepArcPath(sweep, c, s, outGeo.arcOut, outGeo.ccw, leadDepth);
+        } else sweep(s, { x: s.x + outGeo.etx * length, y: s.y + outGeo.ety * length }, leadDepth);
+      }
     }
     // The tabs cut off on a last lap (TabDef.removePass): what the program
     // leaves is the whole outline at full depth, however it slices the tabs to
@@ -1947,7 +1979,16 @@ function rasProfilePolygon(
       const floor = stockT + op.depth;
       for (let i = 0; i < np; i++) sweep(path[i], path[(i + 1) % np], floor);
     }
+  };
+
+  const walls = (onLine ? [ccw] : cut.wall).map(prep);
+  if (finishing) {
+    const rough = cut.rough.map(prep);
+    rough.forEach((path, i) => {
+      lap(path, depthPasses(op), walls.length === rough.length ? walls[i] : null);
+    });
   }
+  for (const path of walls) lap(path, finishing ? [op.depth] : depthPasses(op), null);
 }
 
 function rasProfileCircle(
@@ -1979,6 +2020,10 @@ function rasProfileCircle(
     return;
   }
   sweepCircle(op, data, gridW, gridH, stockT, cx, cy, cutR, sweep);
+  // Roughing keeps the allowance off the wall, so outside a part it cuts that much farther
+  // out than the finishing lap does.
+  if (op.finishPass && op.side === "outside")
+    sweepCircle(op, data, gridW, gridH, stockT, cx, cy, cutR + finishAllowance(op), sweep);
 }
 
 function rasPocketPolygon(

@@ -136,7 +136,7 @@ export interface NominalSet {
  * derivations of that would drift, and the one that drifted would either miss a
  * collision or invent one.
  */
-export function nominalSets(doc: CADDocument, op: CAMOperation): NominalSet[] {
+export function nominalSets(doc: Pick<CADDocument, "entities">, op: CAMOperation): NominalSet[] {
   const allLoops = collectClosedLoops(doc.entities);
 
   if (op.type === "pocket" && op.regions?.length) {

@@ -4105,6 +4105,7 @@ export const en = {
     "splineFirst": "Click the points the curve must pass through, or type an exact X/Y",
     "splineNext": "Click the next point · Enter finishes · click the first point to close",
     "trimmedPolyline": "Trimmed — the curve is now a polyline.",
+    "trimOneCrossing": "Crossed at one point only. A closed shape needs two crossings to trim between.",
     "trimmedUnfitted": "Trimmed — the curve no longer fits its points.",
     "dimLabelDrag": "Drag to move the label · drag the dimension line to move the dimension",
     "dimLineDrag": "Drag to move the dimension · drag the label to move it alone",

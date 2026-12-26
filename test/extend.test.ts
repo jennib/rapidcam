@@ -70,4 +70,11 @@ describe("arcExtension", () => {
     // Sweeping CW from 0, the first crossing is (8, -6).
     expect(ext!.angle).toBeCloseTo(Math.atan2(-6, 8));
   });
+  it("stops at the arc's own other end instead of coming round to what it already crosses", () => {
+    const arc = new ArcEntity({ x: 0, y: 0 }, 10, 0, Math.PI);
+    // Crosses the arc at its top, and nothing in the half that is missing.
+    const wall = new LineEntity({ x: 0, y: 5 }, { x: 0, y: 15 });
+    expect(arcExtension(arc, { x: -10, y: 0 }, [wall])).toBeNull();
+    expect(arcExtension(arc, { x: 10, y: 0 }, [wall])).toBeNull();
+  });
 });

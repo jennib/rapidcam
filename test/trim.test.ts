@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { segCircleIntersect, circleCircleIntersect, TAU } from "../src/core/geom";
-import { LineEntity, CircleEntity, ArcEntity } from "../src/model/entities";
+import { LineEntity, CircleEntity, ArcEntity, RectEntity, type Entity } from "../src/model/entities";
 import { CADDocument } from "../src/model/document";
 import { TrimTool } from "../src/tools/trimTool";
 import type { ToolContext, ToolPointerEvent } from "../src/tools/tool";
@@ -246,5 +246,20 @@ describe("TrimTool on lines (circle as cutter)", () => {
     click(new TrimTool(), makeCtx(doc), { x: 15, y: 0 });
     // No intersections → nothing happens.
     expect(line.b.x).toBeCloseTo(20);
+  });
+});
+
+describe("a closed shape crossed at one point only", () => {
+  it.each<[string, Entity]>([
+    ["a circle", new CircleEntity({ x: 0, y: 0 }, 10)],
+    ["a rectangle", new RectEntity({ x: -10, y: -10 }, { x: 10, y: 10 })],
+  ])("leaves %s alone, and says why", (_, shape) => {
+    const doc = new CADDocument({ width: 200, height: 200 });
+    doc.add(shape);
+    doc.add(new LineEntity({ x: 0, y: 0 }, { x: 0, y: 30 }));
+    const said: string[] = [];
+    click(new TrimTool(), { ...makeCtx(doc), notify: (m) => said.push(m) }, { x: 10, y: 0 });
+    expect(doc.entities).toContain(shape);
+    expect(said).toEqual([expect.stringMatching(/two crossings/)]);
   });
 });

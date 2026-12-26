@@ -50,7 +50,11 @@ function reflectAngle(theta: number, axisAngle: number): number {
 /** Reflected copy of `ent` across the A→B axis, or null if unsupported. Exported for tests. */
 export function mirrorEntity(ent: Entity, A: Vec2, B: Vec2): Entity | null {
   const e = reflected(ent, A, B);
-  if (e) carryPartTags(ent, e);
+  if (e) {
+    carryPartTags(ent, e);
+    e.layerId = ent.layerId;
+    if (ent.fixtureHeight !== undefined) e.fixtureHeight = ent.fixtureHeight;
+  }
   return e;
 }
 
@@ -87,7 +91,10 @@ function reflected(ent: Entity, A: Vec2, B: Vec2): Entity | null {
   if (ent instanceof PolylineEntity) {
     // Reverse winding so orientation is consistent after reflection.
     const pts = [...ent.points].reverse().map(r);
-    const e = new PolylineEntity(pts, ent.closed);
+    // With its rounded and cut corners, which are kept by vertex id.
+    const e = new PolylineEntity(pts, ent.closed, undefined, [...ent.vertexIds].reverse());
+    e.cornerRadii = new Map(ent.cornerRadii);
+    e.cornerTypes = new Map(ent.cornerTypes);
     e.isConstruction = ent.isConstruction;
     return e;
   }
@@ -229,7 +236,7 @@ export class MirrorTool implements Tool {
             // Don't mirror the axis line itself
             if (ent.id === hit.id) continue;
             const m = mirrorEntity(ent, hit.a, hit.b);
-            if (m) ctx.doc.add(m);
+            if (m) ctx.doc.addPiece(m);
             else skipped++;
           }
           if (skipped > 0) {
@@ -260,7 +267,7 @@ export class MirrorTool implements Tool {
         let skipped = 0;
         for (const ent of ctx.doc.selected) {
           const m = mirrorEntity(ent, A, B);
-          if (m) ctx.doc.add(m);
+          if (m) ctx.doc.addPiece(m);
           else skipped++;
         }
         if (skipped > 0) {

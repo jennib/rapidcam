@@ -17,9 +17,13 @@ import { refsFromSeeds } from "../src/cam/regions";
 import { rasterizeStock } from "../src/cam/stockRasterizer";
 import type { CAMOperation } from "../src/cam/types";
 import { CADDocument } from "../src/model/document";
-import { CircleEntity, RectEntity } from "../src/model/entities";
+import { CircleEntity, PolylineEntity, RectEntity } from "../src/model/entities";
+import type { Vec2 } from "../src/core/vec2";
+import { pointInPolygon } from "../src/core/polygon";
+import { distToSeg } from "../src/cam/tabs";
 import { usesRegionPick } from "../src/ui/camBar/dialog/opDialogState";
 
+const P = (x: number, y: number): Vec2 => ({ x, y });
 const R = 6; // a 12mm cutter
 /** The area to flatten: 40 × 30, well inside a 200 × 150 blank. */
 const AREA = { x0: 50, y0: 40, x1: 90, y1: 70 };
@@ -289,5 +293,54 @@ describe("which toolpaths pick by clicking inside an area", () => {
       expect(s(c, "entities", "region")).toBe(false);
     }
     expect(s("profile-outside", "regions", "region")).toBe(false);
+  });
+});
+
+// --- from one row to the next ---------------------------------------------------------
+describe("getting from one row to the next", () => {
+  /** An L (or a star) to flatten, and every cutting move the program makes on it. */
+  function flatten(ring: Vec2[], extra: Partial<CAMOperation>, seed: Vec2) {
+    const doc = flattenDoc();
+    doc.entities = doc.entities.filter((e) => !(e instanceof RectEntity));
+    doc.add(new PolylineEntity(ring, true));
+    Object.assign(doc.operations[0], { regions: refsFromSeeds(doc, [seed]), ...extra });
+    return generateGCode(doc.operations, doc);
+  }
+  const L = [P(50, 40), P(110, 40), P(110, 60), P(75, 60), P(75, 100), P(50, 100)];
+  const slack = 0.05;
+
+  test.each(["x", "y"] as const)("never crosses a notch in the shape (rows along %s)", (faceDirection) => {
+    // Each arm on its own is a run of rows; the way between them must not cut the corner.
+    const U = [P(50, 40), P(130, 40), P(130, 100), P(105, 100), P(105, 65), P(75, 65), P(75, 100), P(50, 100)];
+    // Which rows meet the notch, and from which end, depends on the spacing.
+    const jobs = [L, U].flatMap((ring) => [0.3, 0.4, 0.5, 0.6, 0.7].map((stepover) => ({ ring, stepover })));
+    for (const { ring, stepover } of jobs) {
+      let nearest = Infinity;
+      let cuts = 0;
+      const op = { faceStayInside: true, faceDirection, stepover };
+      for (const { a, b } of feedMoves(flatten(ring, op, P(55, 45)))) {
+        if (a.z >= 3 && b.z >= 3) continue;
+        for (let i = 0; i <= 20; i++) {
+          const p = P(a.x + ((b.x - a.x) * i) / 20, a.y + ((b.y - a.y) * i) / 20);
+          cuts++;
+          const edge = Math.min(...ring.map((q, k) => distToSeg(p, q, ring[(k + 1) % ring.length])));
+          nearest = Math.min(nearest, pointInPolygon(p, ring) ? edge : -edge);
+        }
+      }
+      expect(cuts).toBeGreaterThan(200);
+      expect(nearest).toBeGreaterThan(R - slack);
+    }
+  });
+
+  test("a shape with a sharp tip posts a program of a sane length", () => {
+    // The row at the very tip is a thousandth of a millimetre long; ramping in along it
+    // took hundreds of thousands of moves, or crashed.
+    const star = Array.from({ length: 16 }, (_, i) => {
+      const r = i % 2 ? 12 : 25;
+      return P(80 + r * Math.cos((i * Math.PI) / 8), 80 + r * Math.sin((i * Math.PI) / 8));
+    });
+    const code = flatten(star, {}, P(80, 80));
+    expect(feedMoves(code).length).toBeGreaterThan(10);
+    expect(code.split("\n").length).toBeLessThan(500);
   });
 });

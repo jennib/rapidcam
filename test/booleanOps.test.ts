@@ -112,6 +112,29 @@ describe("boolean operations", () => {
   });
 });
 
+describe("shapes drawn opposite ways round", () => {
+  const square = (x: number, y: number, clockwise: boolean) => {
+    const ring = [P(x, y), P(x + 100, y), P(x + 100, y + 100), P(x, y + 100)];
+    return new PolylineEntity(clockwise ? ring.reverse() : ring, true);
+  };
+  const P = (x: number, y: number) => ({ x, y });
+
+  it("are still united where they overlap", () => {
+    const r = rig();
+    r.select(r.doc.add(square(0, 0, false)), r.doc.add(square(50, 50, true)));
+    expect(booleanSelected(r.doc, "union").created).toBe(1);
+    expect(area(r.results()[0])).toBeCloseTo(17500, 0);
+  });
+
+  it("are both taken away where they overlap", () => {
+    const r = rig();
+    const plate = new RectEntity(P(-50, -50), P(250, 250));
+    r.select(r.doc.add(plate), r.doc.add(square(0, 0, false)), r.doc.add(square(50, 50, true)));
+    booleanSelected(r.doc, "subtract");
+    expect(r.results().map((e) => Math.round(area(e))).sort()).toEqual([17500, 90000]);
+  });
+});
+
 describe("what CAM sees afterwards", () => {
   it("machines the result and NOT the inputs", () => {
     const r = rig();
