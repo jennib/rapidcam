@@ -3068,7 +3068,16 @@ export const ja: TranslationDictionary = {
       "one": "{joints} 個のジョイントを確定しました。{shapes} 個の図形が通常のポリラインになりました。",
       "other": "{joints} 個のジョイントを確定しました。{shapes} 個の図形が通常のポリラインになりました。"
     },
-    "bakedDropped": "{joints} 個のジョイントを確定しました。{shapes} 個の図形が通常のポリラインになり、それらに付いていた寸法・拘束 {anchors} 個を削除しました。"
+    "bakedDropped": "{joints} 個のジョイントを確定しました。{shapes} 個の図形が通常のポリラインになり、それらに付いていた寸法・拘束 {anchors} 個を削除しました。",
+    "cutOut": {
+      "one": "この部品を切り抜く",
+      "other": "この {n} 個の部品を切り抜く"
+    },
+    "cutOutTip": "部品を材料の厚さいっぱいまで切り抜くツールパスを追加します。工具はライブラリからジョイントに合うものを選びます。ほかのツールパスと同じように変更できます。",
+    "cutOutBy": "切り抜くツールパス: {names}",
+    "cutOutName": "接合部品",
+    "cutOutAdded": "ツールパス「{name}」を {tool} で追加しました。",
+    "cutOutNoTool": "ツールパス「{name}」を追加しました。ライブラリに合うエンドミルがありません。このジョイントには {diameter} 以下が必要です。"
   },
   "stitch": {
     "noToolpaths": "タイル分割するツールパスがありません — 先に切削を生成してください。",

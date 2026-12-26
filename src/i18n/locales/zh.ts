@@ -3066,7 +3066,16 @@ export const zh: TranslationDictionary = {
       "one": "已固化 {joints} 个榫接——{shapes} 个图形现为普通多段线。",
       "other": "已固化 {joints} 个榫接——{shapes} 个图形现为普通多段线。"
     },
-    "bakedDropped": "已固化 {joints} 个榫接——{shapes} 个图形现为普通多段线；其上的 {anchors} 个尺寸或约束已删除。"
+    "bakedDropped": "已固化 {joints} 个榫接——{shapes} 个图形现为普通多段线；其上的 {anchors} 个尺寸或约束已删除。",
+    "cutOut": {
+      "one": "切下这个零件",
+      "other": "切下这 {n} 个零件"
+    },
+    "cutOutTip": "添加一条刀路，把零件从材料上完全切下，并从刀具库中选用适合该榫接的铣刀。它可以像其他刀路一样修改。",
+    "cutOutBy": "切下零件的刀路：{names}",
+    "cutOutName": "榫接零件",
+    "cutOutAdded": "已添加刀路“{name}”，使用 {tool}。",
+    "cutOutNoTool": "已添加刀路“{name}”。刀具库中没有合适的立铣刀：该榫接需要 {diameter} 或更小的铣刀。"
   },
   "stitch": {
     "noToolpaths": "没有可分块的刀路 — 请先生成切削。",

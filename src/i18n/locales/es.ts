@@ -3150,7 +3150,16 @@ export const es: TranslationDictionary = {
       "one": "{joints} unión fijada: {shapes} formas son ahora polilíneas simples.",
       "other": "{joints} uniones fijadas: {shapes} formas son ahora polilíneas simples."
     },
-    "bakedDropped": "{joints} unión(es) fijada(s): {shapes} formas son ahora polilíneas simples; se quitaron {anchors} cotas o restricciones que tenían."
+    "bakedDropped": "{joints} unión(es) fijada(s): {shapes} formas son ahora polilíneas simples; se quitaron {anchors} cotas o restricciones que tenían.",
+    "cutOut": {
+      "one": "Recortar esta pieza",
+      "other": "Recortar estas {n} piezas"
+    },
+    "cutOutTip": "Añade una trayectoria que recorta las piezas atravesando todo el material, con una fresa de tu biblioteca que cabe en la unión. Puedes cambiarla como cualquier otra trayectoria.",
+    "cutOutBy": "Recortado por la trayectoria: {names}",
+    "cutOutName": "Piezas unidas",
+    "cutOutAdded": "Trayectoria «{name}» añadida con {tool}.",
+    "cutOutNoTool": "Trayectoria «{name}» añadida. Ninguna fresa de tu biblioteca cabe: esta unión necesita {diameter} o menos."
   },
   "stitch": {
     "noToolpaths": "No hay trayectorias para dividir — genera algunos cortes primero.",

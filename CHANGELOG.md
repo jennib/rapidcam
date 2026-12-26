@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Simulate plays in the drawing.** The button is beside the slider. You can turn, pan and zoom while it plays, go to any toolpath from the list, and drag the time line both ways. The slider has a setting of its own while it plays: 100% until you change it, and saved with the design too.
 - **Side B in the drawing.** A job cut from both faces has a button for each. Side B turns the drawing and the part over, as you will on the machine.
 - **Round stock rolls up.** A rotary drawing shows its cuts unrolled. Turn the view and it rolls up into the bar.
+- **Cut out a finger joint's parts from the joint itself.** With a joint selected, the Finger Joint form has a button, **Cut out these 2 parts**. It adds a toolpath that goes around them, all the way through the material, with tabs, and with the end mill from your library that fits the joint. It is an ordinary toolpath that you can change, and it follows the joint when you change that. Parts that a toolpath cuts out already are left alone, and the form names that toolpath.
 
 ### Changed
 

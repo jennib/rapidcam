@@ -3136,7 +3136,16 @@ export const en = {
       "one": "Baked {joints} joint — {shapes} shapes are now plain polylines.",
       "other": "Baked {joints} joints — {shapes} shapes are now plain polylines."
     },
-    "bakedDropped": "Baked {joints} joint(s) — {shapes} shapes are now plain polylines; {anchors} dimensions or constraints on them were removed."
+    "bakedDropped": "Baked {joints} joint(s) — {shapes} shapes are now plain polylines; {anchors} dimensions or constraints on them were removed.",
+    "cutOut": {
+      "one": "Cut out this part",
+      "other": "Cut out these {n} parts"
+    },
+    "cutOutTip": "Adds a toolpath that cuts the parts free, all the way through, with a bit from your library that fits the joint. You can change it like any other toolpath.",
+    "cutOutBy": "Cut out by toolpath: {names}",
+    "cutOutName": "Joined parts",
+    "cutOutAdded": "Added toolpath \"{name}\" with {tool}.",
+    "cutOutNoTool": "Added toolpath \"{name}\". No end mill in your library fits: this joint needs {diameter} or less."
   },
   "stitch": {
     "noToolpaths": "No toolpaths to tile — generate some cuts first.",
