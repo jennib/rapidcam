@@ -16,9 +16,12 @@
  * selected the settings the next joint is made with.
  */
 
+import { loadLibrary } from "../cam/toolLibrary";
+import type { CAMOperation } from "../cam/types";
 import { distToSegment } from "../core/geom";
 import { formatLengthWithUnit } from "../core/units";
 import { dist, type Vec2 } from "../core/vec2";
+import { addJointCutOut, jointParts } from "../generators/jointCutOut";
 import { t, tPlural } from "../i18n";
 import type { CADDocument } from "../model/document";
 import { RectEntity } from "../model/entities";
@@ -112,6 +115,7 @@ export class FingerJointTool implements Tool {
   private hoverHandle: Handle | null = null;
   private drag: { handle: Handle; geo: NonNullable<ReturnType<typeof sideGeometry>>; value: number } | null = null;
   private ctx: ToolContext | null = null;
+  private stopWatching: (() => void) | null = null;
 
   onActivate(ctx: ToolContext): void {
     this.ctx = ctx;
@@ -144,9 +148,14 @@ export class FingerJointTool implements Tool {
       ctx.requestRender();
     }
     this.refreshPanel();
+    // The form stays open beside the toolpath list: a toolpath deleted there, or an
+    // undo, changes what it has to offer.
+    this.stopWatching = ctx.doc.onChange(() => this.refreshPanel());
   }
 
   onDeactivate(): void {
+    this.stopWatching?.();
+    this.stopWatching = null;
     this.panel?.close();
     this.panel = null;
     this.selected = [];
@@ -327,6 +336,10 @@ export class FingerJointTool implements Tool {
     }
     const ids = this.liveSelection(ctx.doc);
     if (ids.length === 0) return;
+    if (a === "cutOut") {
+      this.cutOut(ctx, ids);
+      return;
+    }
     ctx.pushHistory();
     if (a === "swap") swapSides(ctx.doc, ids);
     else if (a === "reverse") reverseDirection(ctx.doc, ids);
@@ -343,6 +356,34 @@ export class FingerJointTool implements Tool {
       );
     }
     this.changed(ctx);
+  }
+
+  /** Add the toolpath that cuts these joints' parts free. It opens and edits like any other. */
+  private cutOut(ctx: ToolContext, ids: readonly string[]): void {
+    const doc = ctx.doc;
+    const uncut = jointParts(doc, ids)?.uncut ?? [];
+    if (uncut.length === 0) return;
+    ctx.pushHistory();
+    const taken = new Set(doc.operations.map((o) => o.name));
+    const base = t("fingerJoint.cutOutName");
+    let name = base;
+    for (let n = 2; taken.has(name); n++) name = `${base} ${n}`;
+    const op = addJointCutOut(doc, uncut, name, loadLibrary());
+    if (!op) return;
+    this.changed(ctx);
+    const cutter = this.cutterOf(doc, op);
+    ctx.notify(
+      op.toolId
+        ? t("fingerJoint.cutOutAdded", { name, tool: cutter })
+        : t("fingerJoint.cutOutNoTool", { name, diameter: cutter }),
+    );
+  }
+
+  /** The bit a toolpath runs, as its user knows it: by name, or by size when it has none. */
+  private cutterOf(doc: CADDocument, op: CAMOperation): string {
+    return (
+      doc.tools.find((d) => d.id === op.toolId)?.name ?? formatLengthWithUnit(op.diameter, doc.displayUnit)
+    );
   }
 
   /** After any edit: tell the app (toolpaths, dirty state), refresh the form, redraw. */
@@ -371,6 +412,8 @@ export class FingerJointTool implements Tool {
     const doc = ctx.doc;
     const n = this.liveSelection(doc).length;
     panel.setSelected(n);
+    const parts = jointParts(doc, this.selected);
+    panel.setCutOut(parts && { parts: parts.uncut.length, cutBy: parts.cutBy.map((o) => `${o.name} (${this.cutterOf(doc, o)})`) });
     const j = this.primary(doc);
     if (j) {
       panel.setSettings(j);

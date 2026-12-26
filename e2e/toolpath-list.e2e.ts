@@ -150,5 +150,6 @@ test("a row's buttons show when it is pointed at, and cannot be hit before", asy
     });
   expect(await state()).toMatchObject({ opacity: "0", hit: false });
   await rows(page).first().hover();
-  expect(await state()).toEqual({ opacity: "1", hit: true, icons: [13, 13, 13, 13] });
+  // Waited for: Firefox can answer before it has drawn the row as pointed at.
+  await expect.poll(state).toEqual({ opacity: "1", hit: true, icons: [13, 13, 13, 13] });
 });

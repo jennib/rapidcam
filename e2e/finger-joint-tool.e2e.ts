@@ -2,6 +2,7 @@
 import { test, expect, openDoc } from "./appFixture";
 import { CADDocument } from "../src/model/document";
 import { RectEntity } from "../src/model/entities";
+import { defaultJointSettings } from "../src/model/fingerJoint";
 import { serializeDoc } from "../src/io/fileio";
 
 function twoPanels(): string {
@@ -172,4 +173,43 @@ test("a joint that cannot be drawn is marked on the drawing until it can be", as
     app.doc.emitChange();
   });
   await expect.poll(edgeColours).toEqual(["plain", "plain"]);
+});
+
+/**
+ * From the joint to its toolpath with one click: the button is in reach on a short window,
+ * the toolpath is in the list, and it opens in the toolpath form like any other.
+ */
+test("Cut out these parts adds a toolpath that opens and edits like any other", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 620 });
+  const doc = new CADDocument({ width: 200, height: 200 }, "mm");
+  doc.stockThickness = 6;
+  const a = doc.add(new RectEntity({ x: 40, y: 80 }, { x: 140, y: 180 }));
+  const b = doc.add(new RectEntity({ x: 40, y: 10 }, { x: 140, y: 60 }));
+  doc.fingerJoints.push({
+    id: "fj",
+    ...defaultJointSettings("mm", 6),
+    a: { entityId: b.id, edgeKey: "mid_t" },
+    b: { entityId: a.id, edgeKey: "mid_b" },
+  });
+  doc.syncJoints();
+  await openDoc(page, JSON.stringify(serializeDoc(doc, "joined")));
+  await page.locator('#toolpalette [data-tip="Finger Joint"]').click();
+  const cut = page.getByTestId("fj-cutOut");
+  await expect(cut).toHaveText("Cut out these 2 parts");
+  const box = await cut.boundingBox();
+  const panel = await page.locator(".fj-panel").boundingBox();
+  expect(box!.y + box!.height).toBeLessThanOrEqual(620);
+  // A line of its own, the width of the form.
+  expect(box!.width).toBeGreaterThan(panel!.width * 0.8);
+  await cut.click();
+  await expect(cut).toBeHidden();
+  await expect(page.getByTestId("fj-cutOut-note")).toHaveText("Cut out by toolpath: Joined parts (3mm End Mill)");
+
+  await page.keyboard.press("Escape");
+  await page.locator(".fj-panel").getByRole("button", { name: "Done" }).click();
+  await page.locator(".rtab", { hasText: "Toolpaths" }).click();
+  const row = page.locator(".tp-op-item .tp-op-name", { hasText: "Joined parts" });
+  await expect(row).toHaveCount(1);
+  await row.dblclick({ position: { x: 6, y: 8 } });
+  await expect(page.locator(".tp-toolpath-dialog")).toBeVisible();
 });

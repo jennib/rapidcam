@@ -3142,7 +3142,16 @@ export const fr: TranslationDictionary = {
       "one": "{joints} assemblage figé : {shapes} formes sont maintenant des polylignes simples.",
       "other": "{joints} assemblages figés : {shapes} formes sont maintenant des polylignes simples."
     },
-    "bakedDropped": "{joints} assemblage(s) figé(s) : {shapes} formes sont maintenant des polylignes simples ; {anchors} cotes ou contraintes qu’elles portaient ont été supprimées."
+    "bakedDropped": "{joints} assemblage(s) figé(s) : {shapes} formes sont maintenant des polylignes simples ; {anchors} cotes ou contraintes qu’elles portaient ont été supprimées.",
+    "cutOut": {
+      "one": "Découper cette pièce",
+      "other": "Découper ces {n} pièces"
+    },
+    "cutOutTip": "Ajoute une trajectoire qui découpe les pièces sur toute l’épaisseur, avec une fraise de votre bibliothèque qui convient à l’assemblage. Vous pouvez la modifier comme toute autre trajectoire.",
+    "cutOutBy": "Découpé par la trajectoire : {names}",
+    "cutOutName": "Pièces assemblées",
+    "cutOutAdded": "Trajectoire « {name} » ajoutée avec {tool}.",
+    "cutOutNoTool": "Trajectoire « {name} » ajoutée. Aucune fraise de votre bibliothèque ne convient : cet assemblage demande {diameter} au maximum."
   },
   "stitch": {
     "noToolpaths": "Aucune trajectoire à découper en tuiles — générez d'abord des usinages.",

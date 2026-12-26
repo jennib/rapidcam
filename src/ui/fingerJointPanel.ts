@@ -10,7 +10,7 @@
 
 import { StorageKeys } from "../core/storageKeys";
 import { formatLength, parseLength, type Unit } from "../core/units";
-import { t } from "../i18n";
+import { t, tPlural } from "../i18n";
 import {
   defaultJointSettings,
   FINGER_FILLETS,
@@ -25,7 +25,7 @@ import { uiScaleFactor } from "./overlayPlacement";
 const FIT_MARGIN = 12;
 const FIT_MIN_H = 200;
 
-export type FingerJointAction = "swap" | "reverse" | "bake" | "remove" | "close";
+export type FingerJointAction = "swap" | "reverse" | "bake" | "remove" | "cutOut" | "close";
 
 export interface FingerJointPanelHost {
   unit(): Unit;
@@ -95,6 +95,8 @@ export class FingerJointPanel {
   private filletSel: HTMLSelectElement;
   private status: HTMLElement;
   private actions = new Map<FingerJointAction, HTMLButtonElement>();
+  private cutOut: HTMLButtonElement;
+  private cutOutNote: HTMLElement;
 
   constructor(
     private host: FingerJointPanelHost,
@@ -217,6 +219,17 @@ export class FingerJointPanel {
     const ftr = document.createElement("div");
     ftr.className = "tp-dialog-footer";
     ftr.style.cssText = "flex-wrap:wrap;align-items:flex-end;";
+    // What comes after the joint, on a line of its own above what changes it.
+    this.cutOut = document.createElement("button");
+    this.cutOut.className = "btn";
+    this.cutOut.style.cssText = "flex:1 1 100%;";
+    this.cutOut.title = t("fingerJoint.cutOutTip");
+    this.cutOut.setAttribute("data-testid", "fj-cutOut");
+    this.cutOut.addEventListener("click", () => this.host.onAction("cutOut"));
+    this.cutOutNote = document.createElement("div");
+    this.cutOutNote.style.cssText = "flex:1 1 100%;font-size:12px;line-height:1.35;color:var(--text-dim);";
+    this.cutOutNote.setAttribute("data-testid", "fj-cutOut-note");
+    ftr.append(this.cutOut, this.cutOutNote);
     ftr.appendChild(acts);
     const close = document.createElement("button");
     close.className = "btn tp-apply-btn";
@@ -234,6 +247,7 @@ export class FingerJointPanel {
 
     this.refresh();
     this.setSelected(0);
+    this.setCutOut(null);
     document.body.appendChild(dialog);
     window.addEventListener("resize", this.onResize);
     this.fit();
@@ -274,6 +288,19 @@ export class FingerJointPanel {
   /** How many joints are selected: the joint actions need one. */
   setSelected(n: number): void {
     for (const [a, b] of this.actions) if (a !== "close") b.disabled = n === 0;
+  }
+
+  /**
+   * Offer to cut out this many parts, or name the toolpaths that already do, or
+   * neither (`null`: no joint picked, or none that can be cut).
+   */
+  setCutOut(offer: { parts: number; cutBy: string[] } | null): void {
+    const parts = offer?.parts ?? 0;
+    this.cutOut.style.display = parts > 0 ? "" : "none";
+    if (parts > 0) this.cutOut.textContent = tPlural("fingerJoint.cutOut", parts, { n: parts });
+    const done = !!offer && parts === 0;
+    this.cutOutNote.style.display = done ? "" : "none";
+    this.cutOutNote.textContent = done ? t("fingerJoint.cutOutBy", { names: offer.cutBy.join(", ") }) : "";
   }
 
   close(): void {

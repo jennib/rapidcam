@@ -104,20 +104,17 @@ function areaOf(verts: Pt[]): number {
 }
 
 /**
- * Entity ids that an existing operation already cuts — its own entities, its
+ * Entity ids that an operation cuts — its own entities, its
  * islands, and the boundaries its parametric regions name. A region names a
  * boundary as `"ent7#2"` for the second contour of a text entity, so the suffix
  * is stripped to get back to the entity.
  */
-function coveredIds(doc: CADDocument): Set<string> {
-  const ids = new Set<string>();
-  for (const op of doc.operations) {
-    for (const id of op.entityIds) ids.add(id);
-    for (const id of op.islandIds ?? []) ids.add(id);
-    for (const ref of op.regions ?? []) {
-      for (const loop of ref.containingLoops) {
-        for (const id of loop) ids.add(id.split("#")[0]);
-      }
+export function cutIds(op: CAMOperation): Set<string> {
+  const ids = new Set<string>(op.entityIds);
+  for (const id of op.islandIds ?? []) ids.add(id);
+  for (const ref of op.regions ?? []) {
+    for (const loop of ref.containingLoops) {
+      for (const id of loop) ids.add(id.split("#")[0]);
     }
   }
   return ids;
@@ -193,7 +190,7 @@ export function suggestDrawingOps(doc: CADDocument, library?: readonly ToolDef[]
   // Mill rules only: a laser and a tufting gun have their own toolpath types.
   if (doc.isLaser || doc.isTufting) return { ops: [], skipped: [] };
 
-  const covered = coveredIds(doc);
+  const covered = new Set(doc.operations.flatMap((op) => [...cutIds(op)]));
   const candidates = doc.entities.filter(
     (e: Entity) => !e.isConstruction && !(e instanceof PointEntity) && !covered.has(e.id),
   );
