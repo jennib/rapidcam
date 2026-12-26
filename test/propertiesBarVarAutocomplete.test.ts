@@ -70,7 +70,7 @@ describe("rectangle W/H", () => {
     rect.selected = true;
     const host = mount(doc);
 
-    for (const label of ["W", "H"]) {
+    for (const label of ["Width", "Height"]) {
       const offered = suggestions(host, field(host, label));
       expect(offered, `${label} suggestions`).toContain("width");
       expect(offered, `${label} suggestions`).toContain("gap");
@@ -84,12 +84,12 @@ describe("rectangle W/H", () => {
     const rect = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 40, y: 20 }));
     rect.selected = true;
     let host = mount(doc);
-    expect(suggestions(host, field(host, "W"))).not.toContain("depth");
+    expect(suggestions(host, field(host, "Width"))).not.toContain("depth");
 
     document.body.innerHTML = "";
     doc.addVariable(makeVariable("depth", "12", "mm"));
     host = mount(doc);
-    expect(suggestions(host, field(host, "W"))).toContain("depth");
+    expect(suggestions(host, field(host, "Width"))).toContain("depth");
   });
 });
 
@@ -115,7 +115,7 @@ describe("other parametric fields", () => {
     // Built-in keywords are always in scope, so there IS something to offer even
     // here — asserting a non-empty list keeps this honest rather than asserting
     // an absence that would pass if the feature were removed entirely.
-    const offered = suggestions(host, field(host, "W"));
+    const offered = suggestions(host, field(host, "Width"));
     expect(offered).toContain("stock");
     expect(offered).toContain("pi");
     expect(offered).toContain("counter");

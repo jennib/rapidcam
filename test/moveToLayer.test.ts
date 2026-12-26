@@ -8,7 +8,7 @@ import {
 } from "../src/model/document";
 import { CircleEntity, LineEntity, RectEntity } from "../src/model/entities";
 import { DesignTreePanel, setTreeDragPayload, getTreeDragPayload } from "../src/ui/designTree";
-import { LayersBar } from "../src/ui/layersBar";
+import { mountTree } from "./support/designTree";
 
 const flush = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
@@ -235,14 +235,12 @@ describe("LayersBar Context Menu and Actions", () => {
     host = document.createElement("div");
     document.body.appendChild(host);
     pushHistory = vi.fn();
-    new LayersBar(host, doc, pushHistory as any);
+    mountTree(host, doc, { pushHistory: pushHistory as any });
   });
 
   function rightClickLayer(name: string): void {
     const rows = [...host.querySelectorAll<HTMLElement>(".layer-row")];
-    const target = rows.find(
-      (r) => r.querySelector<HTMLInputElement>("input[type='text']")?.value === name,
-    );
+    const target = rows.find((r) => r.querySelector(".tree-label")?.textContent === name);
     if (!target) throw new Error(`Layer row "${name}" not found`);
     target.dispatchEvent(
       new MouseEvent("contextmenu", { bubbles: true, clientX: 20, clientY: 20 }),
@@ -292,11 +290,9 @@ describe("LayersBar Context Menu and Actions", () => {
     expect(other.selected).toBe(false);
   });
 
-  test("drag-and-drop entity onto layer row in LayersBar moves entity", () => {
+  test("drag-and-drop entity onto a layer row moves entity", () => {
     const rows = [...host.querySelectorAll<HTMLElement>(".layer-row")];
-    const engraveRow = rows.find(
-      (r) => r.querySelector<HTMLInputElement>("input[type='text']")?.value === "Engrave",
-    )!;
+    const engraveRow = rows.find((r) => r.querySelector(".tree-label")?.textContent === "Engrave")!;
 
     setTreeDragPayload({ type: "entity", id: line.id });
     engraveRow.dispatchEvent(new Event("dragover"));

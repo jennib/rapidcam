@@ -37,7 +37,7 @@ export const fr: TranslationDictionary = {
   "tools": {
     "designTree": "Arborescence",
     "designTreeTip": "Arborescence de conception (Mod+B)",
-    "designTreeAria": "Basculer l'arborescence de conception",
+    "designTreeAria": "Arborescence de conception à côté du dessin",
     "select": "Sélectionner",
     "line": "Ligne",
     "rect": "Rectangle",
@@ -98,7 +98,6 @@ export const fr: TranslationDictionary = {
     "origin": "Origine",
     "stock": "Brut",
     "title": "Arborescence de conception",
-    "closeTip": "Fermer l'arborescence (Mod+B)",
     "dimensions": "Cotations",
     "constraints": "Contraintes",
     "nothingDrawn": "Aucun élément dessiné pour l'instant.",
@@ -707,6 +706,9 @@ export const fr: TranslationDictionary = {
     "keepVariableBtn": "Conserver la variable"
   },
   "layers": {
+    "moreTip": "Plus d'options pour ce calque",
+    "workholding": "Bridage (brides, zones interdites)",
+    "clampHeight": "Hauteur des brides",
     "newLayerName": "Calque {n}",
     "defaultName": "Calque",
     "moveSelectionHere": "Déplacer la sélection ici",
@@ -2482,7 +2484,7 @@ export const fr: TranslationDictionary = {
   },
   "laser": {
     "layerNote": "La puissance, la vitesse et les passes viennent du calque « {layer} ».",
-    "layerNoteTip": "Modifiez-les dans le panneau Calques pour changer toutes les trajectoires qui découpent ce calque.",
+    "layerNoteTip": "Modifiez-les dans l'arborescence de conception pour changer toutes les trajectoires qui découpent ce calque.",
     "forkTip": "Donner à cette trajectoire sa propre puissance et sa propre vitesse, indépendamment du calque « {layer} »",
     "forkedNote": "Réglages personnalisés — ne suit pas le calque « {layer} ».",
     "followTip": "Reprendre la puissance, la vitesse et les passes du calque « {layer} »",
@@ -2740,7 +2742,7 @@ export const fr: TranslationDictionary = {
   "layerJob": {
     "skipItem": "« {layer} » — {why}",
     "noJobType": "aucun calque n'a encore de type de tâche",
-    "nothingToBuild": "Rien à construire : {why}. Définissez-en un avec le bouton faisceau dans le panneau Calques.",
+    "nothingToBuild": "Rien à construire : {why}. Définissez-en un avec le bouton faisceau dans l'arborescence de conception.",
     "workholding": "les calques de bridage ne sont pas découpés",
     "hidden": "le calque est masqué",
     "allHidden": "tout ce qu'il contient est masqué",
@@ -3957,6 +3959,7 @@ export const fr: TranslationDictionary = {
     "stockTitle": "Brut",
     "stockRotary": "Brut cylindrique : à régler dans les paramètres du projet",
     "stockChange": "Modifier dans les paramètres du projet",
+    "stockChangeShort": "Modifier",
     "dockMove": "Déplacer ce panneau",
     "dockRight": "Dans la colonne de droite",
     "dockLeft": "À gauche",
@@ -4041,7 +4044,7 @@ export const fr: TranslationDictionary = {
     "edit11": "Régénérer les répétitions périmées",
     "edit12": "Basculer la géométrie de construction",
     "edit13": "Zoomer sur la sélection",
-    "edit14": "Afficher / masquer l'arborescence",
+    "edit14": "Arborescence à côté du dessin / de retour dans le panneau",
     "edit15": "Désactiver l'accrochage pour ce déplacement",
     "edit16": "Sélection par cadre, même en partant d'un objet",
     "edit17": "Panoramique",

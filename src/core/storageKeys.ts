@@ -90,6 +90,8 @@ export const StorageKeys = {
   /** Where the side panels sit and how wide the side columns are,
    *  as JSON (ui/panelDock.ts). Absent: all on the right, 250 px. */
   panelLayout: "rcam:panel-layout",
+  /** Folded groups of the Properties panel, as JSON (ui/propertiesBar/groupFolds.ts). */
+  propertiesFolds: "rcam:properties-folds",
   /** Pre-rename keys already carried across, as a JSON array (core/storageMigration.ts). */
   migratedKeys: "rcam:migrated-keys",
   /** Ruida laser controller: the corner it homes to. */

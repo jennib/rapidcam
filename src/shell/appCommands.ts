@@ -121,7 +121,7 @@ export const APP_COMMANDS: AppCommand[] = [
   },
   {
     id: "toggle-design-tree",
-    label: "Show / hide the design tree",
+    label: "Design tree beside the drawing / back in the panel",
     // Ctrl+B, not a bare "B": that is already the Bezier tool
     // (tools/shortcuts.ts), and a modifier-less key that both draws and opens a
     // panel is not a trade worth making.

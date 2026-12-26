@@ -34,22 +34,15 @@ const selectedIds = (page: import("@playwright/test").Page): Promise<string[]> =
     return doc.entities.filter((e) => e.selected).map((e) => e.id);
   });
 
-/**
- * Open the flyout and wait for it to STOP MOVING.
- *
- * It animates 0 -> 250px, shifting and resizing as it goes, so a click issued
- * mid-slide is aimed where the control used to be and quietly lands on nothing.
- * That was worth about one failure in ninety — rare enough to look like a flaky
- * suite and to survive several wrong diagnoses.
- */
+/** Move the tree to the left of the drawing, where its folders start open. */
 async function openTree(page: import("@playwright/test").Page): Promise<void> {
   await page.locator("#design-tree-toggle").click();
   await expect
-    .poll(async () => (await page.locator(".design-tree-panel").boundingBox())?.width ?? 0)
-    .toBe(250);
+    .poll(() => page.locator("#left-dock .design-tree-panel").count())
+    .toBe(1);
 }
 
-test("live: the tree opens from the palette and lists the drawing", async ({ page }) => {
+test("live: the palette button moves the tree beside the drawing, where it lists all of it", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await openDoc(page, threeShapes());
 
@@ -57,15 +50,16 @@ test("live: the tree opens from the palette and lists the drawing", async ({ pag
   const toggle = page.locator("#design-tree-toggle");
   await expect(toggle).toBeVisible();
 
-  // Closed: present in the DOM but occupying nothing.
-  expect((await panel.boundingBox())?.width ?? 0).toBeLessThan(1);
+  // In the column on the right: a line for the layer, and none for what is on it.
+  await expect(panel.locator(".layer-row")).toBeVisible();
+  await expect(panel.locator(".tree-item")).toHaveCount(0);
 
   const canvasBefore = await page.locator("#canvas-host").boundingBox();
   await toggle.click();
 
-  // `toBeVisible` is not enough — a 0px-wide flyout satisfies it. Assert real
-  // width, and that the canvas gave the space up rather than being pushed off.
-  await expect.poll(async () => (await panel.boundingBox())?.width ?? 0).toBeGreaterThan(150);
+  // The canvas gives the space up rather than being pushed off.
+  await expect(page.locator("#left-dock .design-tree-panel")).toBeVisible();
+  await expect(page.locator("body")).toHaveClass(/design-tree-open/);
   const canvasAfter = await page.locator("#canvas-host").boundingBox();
   if (!canvasBefore || !canvasAfter) throw new Error("canvas host has no box");
   expect(canvasAfter.width).toBeLessThan(canvasBefore.width);
@@ -393,13 +387,11 @@ test("live: the tree holds still during a scale drag, then catches up", async ({
   await expect(rectRow).toHaveText("Rectangle 60.00 mm × 40.00 mm");
 
   // Select the rectangle from the tree, then drag its top-right scale handle.
-  // Wait for the flyout to finish sliding first: it shifts and resizes the
-  // canvas, so a screen position computed mid-animation misses the handle.
   await rectRow.click();
   await expect
-    .poll(async () => (await page.locator(".design-tree-panel").boundingBox())?.width ?? 0)
-    .toBe(250);
-  // The BOTTOM-LEFT handle, not the top-right: the open flyout takes 250px off
+    .poll(() => page.locator("#left-dock .design-tree-panel").count())
+    .toBe(1);
+  // The BOTTOM-LEFT handle, not the top-right: the tree takes 250px off
   // the canvas, which pushes the rectangle's far corner past its right edge, and
   // a press outside the canvas never reaches the tool at all.
   const handle = await toPx(page, [120, 20]);
@@ -516,17 +508,18 @@ test("live: an object's bin runs the app's real delete, warnings and all", async
   await expect(page.locator(".tree-row", { hasText: "Rectangle" })).toHaveCount(1);
 });
 
-test("live: Ctrl+B toggles the panel", async ({ page }) => {
+test("live: Ctrl+B moves the tree to the left and back", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await openDoc(page, threeShapes());
   const panel = page.locator(".design-tree-panel");
 
   await page.locator("#scene").click({ position: { x: 5, y: 5 } }); // focus the app, not the URL bar
   await page.keyboard.press("Control+b");
-  await expect.poll(async () => (await panel.boundingBox())?.width ?? 0).toBeGreaterThan(150);
+  await expect(page.locator("#left-dock").locator(panel)).toBeVisible();
 
   await page.keyboard.press("Control+b");
-  await expect.poll(async () => (await panel.boundingBox())?.width ?? 0).toBeLessThan(1);
+  await expect(page.locator("#right-panel").locator(panel)).toBeVisible();
+  await expect(page.locator("#left-dock")).toBeHidden();
 });
 
 /**

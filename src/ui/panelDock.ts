@@ -121,6 +121,9 @@ export class PanelDock {
   private menu = new ContextMenu();
   private buttons = new Map<DockPanel, { move: HTMLButtonElement; back: HTMLButtonElement }>();
 
+  /** A panel is somewhere else now. */
+  onPlaced: ((id: DockPanel) => void) | null = null;
+
   constructor(private readonly dom: PanelDockDom) {
     this.addWidthHandle(dom.rightPanel, "rightWidth", -1);
     this.addWidthHandle(dom.leftDock, "leftWidth", 1);
@@ -139,8 +142,8 @@ export class PanelDock {
     return this.layout.panels[id].place;
   }
 
-  /** Put a panel somewhere and remember it. */
-  move(id: DockPanel, to: PanelPlace): void {
+  /** Put a panel somewhere and remember it. `show`: bring its tab forward. */
+  move(id: DockPanel, to: PanelPlace, show = true): void {
     const state = this.layout.panels[id];
     if (to === "float" && state.left === undefined) {
       // First time: over the drawing, by the edge of the column it came from.
@@ -152,7 +155,7 @@ export class PanelDock {
     }
     state.place = to;
     this.place(id);
-    this.updateTabs(id);
+    this.updateTabs(show ? id : undefined);
     this.save();
   }
 
@@ -294,6 +297,7 @@ export class PanelDock {
     const back = this.buttons.get(id)?.back;
     if (back) back.hidden = state.place === "right";
     this.dom.leftDock.classList.toggle("in-use", this.dom.leftColumn.childElementCount > 0);
+    this.onPlaced?.(id);
   }
 
   /**

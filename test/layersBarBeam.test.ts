@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, test } from "vitest";
-import { LayersBar } from "../src/ui/layersBar";
+import { mountTree } from "./support/designTree";
 import { CADDocument } from "../src/model/document";
 import { LineEntity, RectEntity } from "../src/model/entities";
 import { mountCamBar } from "./support/camBar";
@@ -24,11 +24,11 @@ function laserDoc(): CADDocument {
   return doc;
 }
 
-/** Mount a LayersBar for `doc` and return its host. */
+/** Mount the Design Tree for `doc` and return its host. */
 function mountLayers(doc: CADDocument): HTMLElement {
   const host = document.createElement("div");
   document.body.appendChild(host);
-  new LayersBar(host, doc, () => {});
+  mountTree(host, doc);
   return host;
 }
 

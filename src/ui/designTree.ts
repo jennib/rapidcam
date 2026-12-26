@@ -1,7 +1,12 @@
 /**
- * Left flyout Design Tree (object list): a hierarchical, live view of
- * everything in the document — parts, layers, feature groups, entities,
- * dimensions and constraints — with per-object visibility, locking and naming.
+ * The Design Tree: a hierarchical, live view of everything in the document — parts,
+ * layers, feature groups, entities, dimensions and constraints — with per-object
+ * visibility, locking and naming. It is also where layers are made and set up
+ * (ui/layerRows.ts).
+ *
+ * It docks like every side panel (ui/panelDock.ts). In the right-hand column, under
+ * Properties, its folders start folded: a layer is one line there. On the left or
+ * floating they start open.
  *
  * The panel is a *view* of the document, never a second copy of it: every row
  * reads its state from the model on each rebuild, and every control mutates
@@ -11,12 +16,12 @@
  * Rebuilds are coalesced onto an animation frame, and skipped entirely while
  * the panel is closed, because `emitChange()` fires on hot paths (a scale drag
  * restores a snapshot per pointer move) and this tree can hold hundreds of
- * rows. A closed panel marks itself dirty and rebuilds when it reopens.
+ * rows. A closed panel marks itself dirty and rebuilds when it reopens. What is in
+ * a folded folder is not built at all.
  */
 
 import { formatAngle, formatLength, formatLengthWithUnit } from "../core/units";
 import { onLocaleChange, t, tPlural } from "../i18n";
-import { withMod } from "../shell/platformKeys";
 import {
   captureBlockTree,
   enterBlockEdit,
@@ -64,14 +69,18 @@ import {
 import { CONSTRAINT_ICONS } from "./constraintIcons";
 import { boardName } from "./boardNames";
 import { ContextMenu, type ContextMenuEntry } from "./contextMenu";
+import { LayerRows } from "./layerRows";
 import { promptDialog } from "./modal";
 import { STATE_ICONS } from "./stateIcons";
 import type { SolveStatusLabel } from "./statusBar";
 import { toast } from "./toast";
 
 export interface DesignTreeOptions {
+  /** The panel itself: the tree builds its title and its list straight into it. */
   container: HTMLElement;
   doc: CADDocument;
+  /** Whether it is in the right-hand column, under other panels. */
+  inColumn?: () => boolean;
   /** Highlight an entity on the canvas while the pointer is over its row. */
   onHoverEntity: (id: string | null) => void;
   onHoverDimension: (id: string | null) => void;
@@ -121,17 +130,22 @@ export class DesignTreePanel {
   /** Right-click menu shared by group-folder and entity rows. */
   private readonly menu = new ContextMenu();
 
+  private readonly layerRows: LayerRows;
+  private readonly inColumn: () => boolean;
+
   private readonly panelEl: HTMLElement;
   private readonly bodyEl: HTMLElement;
-  private titleEl: HTMLElement | null = null;
-  private closeBtn: HTMLButtonElement | null = null;
+  private titleEl!: HTMLElement;
+  private toggleBtn!: HTMLButtonElement;
 
-  private open = false;
+  private open = true;
   private dirty = true;
   private frame = 0;
+  /** A button is held on the list: a row replaced now would lose the click. */
+  private pressed = false;
   /** True between pointer-down and pointer-up on the canvas. See setSuspended. */
   private suspended = false;
-  /** Folder id → collapsed. Absent = expanded, so new folders open by default. */
+  /** Folder id → folded, for the ones the user folded or unfolded. See {@link isFolded}. */
   private readonly folded: Record<string, boolean> = {};
   /**
    * Key of the row whose name is being edited (`null` when none). Held across
@@ -178,54 +192,58 @@ export class DesignTreePanel {
     this.onCutPart = opts.onCutPart;
     this.onPutOnBoard = opts.onPutOnBoard;
 
-    this.panelEl = document.createElement("div");
-    this.panelEl.className = "design-tree-panel";
+    this.inColumn = opts.inColumn ?? (() => false);
+    this.layerRows = new LayerRows(
+      this.doc,
+      this.pushHistory,
+      this.menu,
+      (layer) => {
+        this.editing = `layer:${layer.id}`;
+        this.rebuild();
+      },
+      () => this.refresh(),
+    );
 
-    // The panel animates from 0 to its open width, so its contents live in a
-    // shell of fixed width and get clipped. Laying the header out inside a
-    // collapsing box instead would reflow it on every frame of the slide — and
-    // would park the close button outside the panel while closed, which the
-    // unreachable-controls sweep rightly calls a broken control.
-    const shell = document.createElement("div");
-    shell.className = "design-tree-shell";
-
+    this.panelEl = opts.container;
+    this.panelEl.classList.add("design-tree-panel");
     this.bodyEl = document.createElement("div");
     this.bodyEl.className = "design-tree-body";
-
-    shell.append(this.buildHeader(), this.bodyEl);
-    this.panelEl.appendChild(shell);
-    opts.container.appendChild(this.panelEl);
+    this.panelEl.append(this.buildHeader(), this.bodyEl);
+    // Pressing on a row commits the field that was being typed in, which redraws.
+    this.bodyEl.addEventListener("pointerdown", () => {
+      this.pressed = true;
+      const release = () => {
+        window.removeEventListener("pointerup", release, true);
+        window.removeEventListener("pointercancel", release, true);
+        window.removeEventListener("dragend", release, true);
+        // After the click, which comes right behind.
+        setTimeout(() => {
+          this.pressed = false;
+          if (this.dirty) this.refresh();
+        }, 0);
+      };
+      window.addEventListener("pointerup", release, true);
+      window.addEventListener("pointercancel", release, true);
+      window.addEventListener("dragend", release, true); // a drag need not end in either
+    });
 
     this.doc.onChange(() => this.refresh());
     onLocaleChange(() => {
       this.relabelHeader();
       if (this.open) this.rebuild();
+      else this.dirty = true;
     });
-    this.setOpen(false);
+    this.rebuild();
   }
 
   get isOpen(): boolean {
     return this.open;
   }
 
-  toggle(): void {
-    this.setOpen(!this.open);
-  }
-
+  /** Show the list, or only the title. */
   setOpen(open: boolean): void {
     this.open = open;
-    this.panelEl.classList.toggle("open", open);
-    // Both the palette button and the keyboard can open the panel, so the
-    // button's lit state hangs off the document rather than off whoever asked.
-    document.body.classList.toggle("design-tree-open", open);
-    // The panel is a flex sibling of the canvas host: opening or closing it
-    // changes the canvas width, and the canvas only resizes its backing store
-    // on a resize event. Fire one after the width transition finishes.
-    this.panelEl.addEventListener(
-      "transitionend",
-      () => window.dispatchEvent(new Event("resize")),
-      { once: true },
-    );
+    this.panelEl.classList.toggle("collapsed", !open);
     if (open && this.dirty) this.rebuild();
   }
 
@@ -289,36 +307,36 @@ export class DesignTreePanel {
   /** Queue a rebuild for the next frame (no-op while closed — see class docs). */
   refresh(): void {
     this.dirty = true;
-    if (!this.open || this.suspended || this.frame) return;
+    if (!this.open || this.suspended || this.pressed || this.frame) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
-      if (this.dirty) this.rebuild();
+      if (this.dirty && !this.pressed) this.rebuild();
     });
   }
 
   private buildHeader(): HTMLElement {
     const header = document.createElement("div");
-    header.className = "design-tree-header";
+    header.className = "layers-header design-tree-header";
 
-    const title = document.createElement("div");
-    title.className = "design-tree-title";
-    title.textContent = t("designTree.title");
-    this.titleEl = title;
+    this.titleEl = document.createElement("div");
+    this.titleEl.className = "layers-title design-tree-title";
+    this.toggleBtn = document.createElement("button");
+    this.toggleBtn.className = "layers-toggle";
+    this.toggleBtn.textContent = "›";
+    this.toggleBtn.addEventListener("click", () => this.setOpen(!this.open));
+    this.relabelHeader();
 
-    const closeBtn = document.createElement("button");
-    closeBtn.className = "tree-close-btn";
-    closeBtn.textContent = "«";
-    closeBtn.title = withMod(t("designTree.closeTip"));
-    closeBtn.addEventListener("click", () => this.setOpen(false));
-    this.closeBtn = closeBtn;
-
-    header.append(title, closeBtn);
+    header.append(this.titleEl, this.toggleBtn);
     return header;
   }
 
   private relabelHeader(): void {
-    if (this.titleEl) this.titleEl.textContent = t("designTree.title");
-    if (this.closeBtn) this.closeBtn.title = withMod(t("designTree.closeTip"));
+    this.titleEl.textContent = t("designTree.title");
+    this.toggleBtn.title = t("common.collapseExpand");
+  }
+
+  private isFolded(id: string): boolean {
+    return this.folded[id] ?? (this.inColumn() && !id.startsWith("group:"));
   }
 
   private rebuild(): void {
@@ -326,6 +344,9 @@ export class DesignTreePanel {
     // Chrome blurs a focused box as it comes off the page. A double-click selects
     // the row first, so without this every rename ended here, before a letter.
     this.clearing = true;
+    // A number typed into a layer's settings redraws the list; Tab has moved on by then.
+    const at = document.activeElement;
+    const key = at instanceof HTMLElement && this.bodyEl.contains(at) ? at.dataset.key : undefined;
     this.bodyEl.innerHTML = "";
     this.clearing = false;
     this.rowOrder = [];
@@ -343,13 +364,14 @@ export class DesignTreePanel {
     const parts = this.doc.isRotary || this.doc.isTufting ? [] : partRows(this.doc);
     if (parts.length > 0) this.bodyEl.appendChild(this.partsNode(parts));
 
+    this.bodyEl.appendChild(this.layerRows.heading());
+
     for (const layer of this.doc.layers) {
       const layerEnts = drawable.filter((e) => e.layerId === layer.id);
       const folder = this.folderNode({
         id: `layer:${layer.id}`,
         title: layer.name,
         count: layerEnts.length,
-        color: layer.color,
         visible: layer.visible,
         locked: layer.locked,
         labelTitle: t("designTree.makeActiveLayer"),
@@ -369,8 +391,15 @@ export class DesignTreePanel {
           this.doc.clearSelection();
           this.doc.emitChange();
         },
+        editKey: `layer:${layer.id}`,
+        onRename: (name) => {
+          this.pushHistory();
+          layer.name = name || t("layers.defaultName");
+          this.doc.emitChange();
+        },
       });
-      folder.rowEl.classList.toggle("active-layer", this.doc.activeLayerId === layer.id);
+      this.layerRows.dress(layer, folder.rowEl);
+      folder.rowEl.after(...this.layerRows.under(layer));
 
       folder.rowEl.addEventListener("dragover", (e) => {
         const payload = getTreeDragPayload();
@@ -431,9 +460,11 @@ export class DesignTreePanel {
         if (!def) continue;
         // A child whose parent is also on this layer is rendered by the parent.
         if (def.parentGroupId !== undefined && grouped.has(def.parentGroupId)) continue;
-        folder.childrenEl.appendChild(this.groupNode(def.id, def.name, ents, grouped));
+        if (folder.open) folder.childrenEl.appendChild(this.groupNode(def.id, def.name, ents, grouped));
+        else this.passGroup(def.id, ents, grouped);
       }
-      for (const ent of loose) folder.childrenEl.appendChild(this.entityNode(ent));
+      if (folder.open) for (const ent of loose) folder.childrenEl.appendChild(this.entityNode(ent));
+      else this.rowOrder.push(...loose);
 
       this.bodyEl.appendChild(folder.nodeEl);
     }
@@ -448,7 +479,8 @@ export class DesignTreePanel {
         count: dims.length,
         badge: "⟷",
       });
-      for (const dim of dims) folder.childrenEl.appendChild(this.dimensionNode(dim));
+      if (folder.open)
+        for (const dim of dims) folder.childrenEl.appendChild(this.dimensionNode(dim));
       this.bodyEl.appendChild(folder.nodeEl);
     }
 
@@ -463,19 +495,31 @@ export class DesignTreePanel {
         // there is a problem, this list is what you delete from to resolve it.
         status: this.solveStatus,
       });
-      for (const con of this.doc.constraints)
-        folder.childrenEl.appendChild(this.constraintNode(con));
+      if (folder.open)
+        for (const con of this.doc.constraints)
+          folder.childrenEl.appendChild(this.constraintNode(con));
       this.bodyEl.appendChild(folder.nodeEl);
     }
 
-    if (drawable.length === 0 && dims.length === 0) {
+    if (drawable.length === 0 && dims.length === 0 && !this.inColumn()) {
       const empty = document.createElement("div");
       empty.className = "design-tree-empty";
       empty.textContent = t("designTree.nothingDrawn");
       this.bodyEl.appendChild(empty);
     }
 
+    if (key) this.bodyEl.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)?.focus();
     this.revealSelection();
+  }
+
+  /** The members of a block in a folded folder, in the order their rows would have. */
+  private passGroup(groupId: string, ents: Entity[], siblings?: Map<string, Entity[]>): void {
+    this.rowOrder.push(...ents);
+    if (!siblings) return;
+    for (const child of childGroupsOf(this.doc, groupId)) {
+      const childEnts = siblings.get(child.id);
+      if (childEnts) this.passGroup(child.id, childEnts, siblings);
+    }
   }
 
   /**
@@ -493,7 +537,8 @@ export class DesignTreePanel {
     this.lastSelectionKey = key;
     const inParts = this.keepScroll;
     this.keepScroll = false;
-    if (inParts) return;
+    // In the column it would scroll Properties away from the shape just picked.
+    if (inParts || this.inColumn()) return;
     this.bodyEl
       .querySelector(".tree-row.selected:not(.tree-part-row)")
       ?.scrollIntoView({ block: "nearest" });
@@ -510,6 +555,7 @@ export class DesignTreePanel {
       badge: "▭",
       labelTitle: t("parts.titleTip"),
     });
+    if (!folder.open) return folder.nodeEl;
     for (const row of rows) folder.childrenEl.appendChild(this.partNode(row));
 
     const copy = document.createElement("button");
@@ -670,7 +716,6 @@ export class DesignTreePanel {
      * innerHTML — one field doing both would decide which by guessing.
      */
     badgeIcon?: string;
-    color?: string;
     visible?: boolean;
     locked?: boolean;
     labelTitle?: string;
@@ -682,30 +727,28 @@ export class DesignTreePanel {
     editKey?: string;
     /** Solve-status badge shown at the right of the row. */
     status?: SolveStatusLabel | null;
-  }): { nodeEl: HTMLElement; rowEl: HTMLElement; childrenEl: HTMLElement } {
+  }): { nodeEl: HTMLElement; rowEl: HTMLElement; childrenEl: HTMLElement; open: boolean } {
     const nodeEl = document.createElement("div");
     nodeEl.className = "tree-node";
 
     const rowEl = document.createElement("div");
     rowEl.className = "tree-row tree-folder-row";
 
-    const collapsed = this.folded[opts.id] === true;
+    const collapsed = this.isFolded(opts.id);
 
     const arrow = document.createElement("button");
     arrow.className = "tree-arrow";
     arrow.textContent = collapsed ? "▸" : "▾";
     arrow.title = collapsed ? t("common.expand") : t("common.collapse");
+    arrow.setAttribute("aria-label", `${arrow.title}: ${opts.title}`);
+    arrow.setAttribute("aria-expanded", String(!collapsed));
+    arrow.dataset.key = `fold:${opts.id}`;
 
     const label = document.createElement("div");
     label.className = "tree-label-group";
     if (opts.labelTitle) label.title = opts.labelTitle;
 
-    if (opts.color) {
-      const dot = document.createElement("span");
-      dot.className = "tree-color-dot";
-      dot.style.backgroundColor = opts.color;
-      label.appendChild(dot);
-    } else if (opts.badgeIcon) {
+    if (opts.badgeIcon) {
       const badge = document.createElement("span");
       badge.className = "tree-icon";
       badge.innerHTML = opts.badgeIcon;
@@ -746,14 +789,10 @@ export class DesignTreePanel {
 
     const childrenEl = document.createElement("div");
     childrenEl.className = "tree-children";
-    if (collapsed) childrenEl.style.display = "none";
 
     const fold = (): void => {
-      const next = !(this.folded[opts.id] === true);
-      this.folded[opts.id] = next;
-      childrenEl.style.display = next ? "none" : "";
-      arrow.textContent = next ? "▸" : "▾";
-      arrow.title = next ? t("common.expand") : t("common.collapse");
+      this.folded[opts.id] = !collapsed;
+      this.rebuild();
     };
     arrow.addEventListener("click", fold);
     // A label with its own job (select the group, activate the layer) keeps it;
@@ -761,7 +800,7 @@ export class DesignTreePanel {
     if (!opts.onLabelClick) label.addEventListener("click", fold);
 
     nodeEl.append(rowEl, childrenEl);
-    return { nodeEl, rowEl, childrenEl };
+    return { nodeEl, rowEl, childrenEl, open: !collapsed };
   }
 
   /**
@@ -822,6 +861,10 @@ export class DesignTreePanel {
     folder.rowEl.addEventListener("dragend", () => setTreeDragPayload(null));
     folder.rowEl.addEventListener("contextmenu", (ev) => this.showGroupMenu(ev, groupId));
 
+    if (!folder.open) {
+      this.passGroup(groupId, ents, siblings);
+      return folder.nodeEl;
+    }
     for (const ent of ents) folder.childrenEl.appendChild(this.entityNode(ent));
     // Nested child blocks come after this block's own geometry, so a folder
     // reads as "what I own, then what I contain".

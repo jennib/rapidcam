@@ -38,7 +38,7 @@ export const zh: TranslationDictionary = {
   "tools": {
     "designTree": "设计树",
     "designTreeTip": "设计树 (Mod+B)",
-    "designTreeAria": "切换设计树显示",
+    "designTreeAria": "将设计树放到图纸旁",
     "select": "选择",
     "line": "直线",
     "rect": "矩形",
@@ -99,7 +99,6 @@ export const zh: TranslationDictionary = {
     "origin": "原点",
     "stock": "毛坯",
     "title": "设计树",
-    "closeTip": "关闭设计树 (Mod+B)",
     "dimensions": "尺寸标注",
     "constraints": "约束",
     "nothingDrawn": "暂无绘制内容。",
@@ -688,6 +687,9 @@ export const zh: TranslationDictionary = {
     "keepVariableBtn": "保留变量"
   },
   "layers": {
+    "moreTip": "此图层的更多操作",
+    "workholding": "工装夹具（压板、禁入区）",
+    "clampHeight": "夹具高度",
     "newLayerName": "图层 {n}",
     "defaultName": "图层",
     "moveSelectionHere": "将所选移到此处",
@@ -2424,7 +2426,7 @@ export const zh: TranslationDictionary = {
   },
   "laser": {
     "layerNote": "功率、速度和遍数取自“{layer}”图层。",
-    "layerNoteTip": "在图层面板中修改，即可同时更改加工此图层的所有刀路。",
+    "layerNoteTip": "在设计树中修改，即可同时更改加工此图层的所有刀路。",
     "forkTip": "为此刀路单独设置功率和速度，不再跟随“{layer}”图层",
     "forkedNote": "自定义设置 — 不跟随“{layer}”图层。",
     "followTip": "重新从“{layer}”图层获取功率、速度和遍数",
@@ -2670,7 +2672,7 @@ export const zh: TranslationDictionary = {
   "layerJob": {
     "skipItem": "“{layer}” — {why}",
     "noJobType": "还没有图层设置了作业类型",
-    "nothingToBuild": "没有可生成的内容：{why}。请在图层面板中用激光按钮设置。",
+    "nothingToBuild": "没有可生成的内容：{why}。请在设计树中用激光按钮设置。",
     "workholding": "装夹图层不会被切割",
     "hidden": "图层已隐藏",
     "allHidden": "其上所有内容都已隐藏",
@@ -3875,6 +3877,7 @@ export const zh: TranslationDictionary = {
     "stockTitle": "毛坯",
     "stockRotary": "圆柱毛坯：请在项目设置中设定",
     "stockChange": "在项目设置中修改",
+    "stockChangeShort": "更改",
     "dockMove": "移动此面板",
     "dockRight": "在右侧栏中",
     "dockLeft": "在左侧",
@@ -3959,7 +3962,7 @@ export const zh: TranslationDictionary = {
     "edit11": "重新生成过时的阵列",
     "edit12": "切换构造几何",
     "edit13": "缩放至所选",
-    "edit14": "显示 / 隐藏设计树",
+    "edit14": "将设计树放到图纸旁 / 放回面板",
     "edit15": "本次移动禁用捕捉",
     "edit16": "框选（即使从对象上开始）",
     "edit17": "平移",

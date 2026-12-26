@@ -24,7 +24,7 @@ function doc(): string {
   return JSON.stringify(serializeDoc(d, "vars"));
 }
 
-test("live: rectangle W offers variable names while typing", async ({ page }) => {
+test("live: rectangle width offers variable names while typing", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await openDoc(page, doc());
   await page.evaluate(() => {
@@ -33,10 +33,10 @@ test("live: rectangle W offers variable names while typing", async ({ page }) =>
     d.emitChange();
   });
 
-  const wRow = page.locator("#propertiesbar .props-row").filter({ hasText: "W" }).first();
+  const wRow = page.locator("#propertiesbar .props-row").filter({ hasText: "Width" }).first();
   const inp = wRow.locator("input").first();
   const listId = await inp.getAttribute("list");
-  expect(listId, "the W field must be wired to a datalist").toBeTruthy();
+  expect(listId, "the Width field must be wired to a datalist").toBeTruthy();
 
   const opts = await page.evaluate((id) => {
     const dl = document.getElementById(id!) as HTMLDataListElement | null;

@@ -50,13 +50,12 @@ export class VariablesBar {
     this.content.className = "vars-content";
 
     this.listEl = document.createElement("div");
-    this.listEl.style.cssText = "display:flex;flex-direction:column;gap:4px;margin-bottom:8px;";
+    this.listEl.style.cssText = "display:flex;flex-direction:column;gap:4px;";
     this.content.appendChild(this.listEl);
 
     this.addBtn = document.createElement("button");
-    this.addBtn.className = "btn";
+    this.addBtn.className = "vars-add";
     this.addBtn.textContent = t("variables.addVariable");
-    this.addBtn.style.width = "100%";
     this.addBtn.onclick = () => this.addVariable();
     this.content.appendChild(this.addBtn);
 
