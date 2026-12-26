@@ -60,6 +60,7 @@ function assertReplayMatches(ops: CAMOperation[], doc: CADDocument): void {
     isLaser: !!recorded.laser,
     offX: recorded.offX ?? 0,
     offY: recorded.offY ?? 0,
+    cellMM: recorded.cellMM!,
   };
   const replayed = replayRaster(specs, ctx);
 
@@ -191,6 +192,7 @@ test("recorded specs survive serialization (the worker boundary)", () => {
     isLaser: !!hm.laser,
     offX: hm.offX ?? 0,
     offY: hm.offY ?? 0,
+    cellMM: hm.cellMM!,
   };
   expect(maxAbsDiff(replayRaster(roundTripped, ctx), hm.data)).toBeLessThan(1e-3);
 });

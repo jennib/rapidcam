@@ -54,14 +54,14 @@ export default defineConfig({
       use: {
         ...devices["Desktop Firefox"],
         // GitHub's runners have no graphics card, and Firefox refuses WebGL there unless
-        // told to use software. It lifts that refusal only: the limits the 3-D preview
-        // spec is about stay. The other half is the virtual screen in ci.yml.
+        // told to use software. It lifts that refusal only: the limits cuts-layer
+        // is about stay. The other half is the virtual screen in ci.yml.
         ...(process.env.CI
           ? { launchOptions: { firefoxUserPrefs: { "webgl.force-enabled": true } } }
           : {}),
       },
       testMatch:
-        /(tool-palette-sizing|welcome-gallery|welcome-hub-designs|properties-mixed-selection|preview-large-sheet|plugins|post-plugins|tool-import-plugins|selection-commands|bar-buttons|default-origin)\.e2e\.ts$/,
+        /(tool-palette-sizing|welcome-gallery|welcome-hub-designs|properties-mixed-selection|cuts-layer|cuts-view|plugins|post-plugins|tool-import-plugins|selection-commands|bar-buttons|default-origin)\.e2e\.ts$/,
     },
   ],
   // TEARDOWN ONLY. Never globalSetup — see e2e/freePort.ts.

@@ -9,7 +9,7 @@
  *
  * Two requests share the worker: the static preview (height field only) and the
  * toolpath timeline (height field + the ordered, serializable cut list the main
- * thread replays during ▶ Simulate, plus the base field when isolating one op).
+ * thread replays while a job plays).
  */
 
 import { initBundledFonts } from "../core/fontManager";
@@ -21,9 +21,9 @@ import type { CAMOperation } from "./types";
 interface RasterRequest {
   seq: number;
   file: RcamFile;
-  opsJson?: string;
-  simOpsJson?: string;
-  baseOpsJson?: string;
+  opsJson: string;
+  /** Hand back the ordered cuts too, for playing the job. */
+  record?: boolean;
 }
 
 /** The small slice of the worker scope this module needs (avoids the DOM/webworker lib clash). */
@@ -47,62 +47,13 @@ scope.onmessage = async (e) => {
     const doc = new CADDocument({ width: 1, height: 1 });
     applyFile(doc, file);
 
-    if (e.data.simOpsJson) {
-      // Timeline: record the ordered cuts, and rasterize the base (preceding ops)
-      // when isolating one toolpath. The specs are data-only, so they survive the
-      // postMessage; the main thread rebuilds the closures via materializeEvents.
-      const simOps = JSON.parse(e.data.simOpsJson) as CAMOperation[];
-      const baseOps = e.data.baseOpsJson ? (JSON.parse(e.data.baseOpsJson) as CAMOperation[]) : [];
-      const specs: RasterEventSpec[] = [];
-      const hm = rasterizeStock(simOps, doc, specs);
-      const buffers: Transferable[] = [hm.data.buffer as ArrayBuffer];
-      let baseData: ArrayBuffer | null = null;
-      if (baseOps.length > 0) {
-        baseData = rasterizeStock(baseOps, doc).data.buffer as ArrayBuffer;
-        buffers.push(baseData);
-      }
-      scope.postMessage(
-        {
-          seq,
-          data: hm.data.buffer,
-          gridW: hm.gridW,
-          gridH: hm.gridH,
-          stockW: hm.stockW,
-          stockH: hm.stockH,
-          stockT: hm.stockT,
-          laser: hm.laser,
-          cellMM: hm.cellMM,
-          offX: hm.offX,
-          offY: hm.offY,
-          silentOpIds: hm.silentOpIds,
-          specs,
-          baseData,
-        },
-        buffers,
-      );
-      return;
-    }
-
-    const ops = JSON.parse(e.data.opsJson ?? "[]") as CAMOperation[];
-    const hm = rasterizeStock(ops, doc);
-    const buffer = hm.data.buffer as ArrayBuffer;
-    scope.postMessage(
-      {
-        seq,
-        data: buffer,
-        gridW: hm.gridW,
-        gridH: hm.gridH,
-        stockW: hm.stockW,
-        stockH: hm.stockH,
-        stockT: hm.stockT,
-        laser: hm.laser,
-        cellMM: hm.cellMM,
-        offX: hm.offX,
-        offY: hm.offY,
-        silentOpIds: hm.silentOpIds,
-      },
-      [buffer],
-    );
+    const ops = JSON.parse(e.data.opsJson) as CAMOperation[];
+    // Data only, so they survive the postMessage; the main thread rebuilds what
+    // each one does via materializeEvents.
+    const specs: RasterEventSpec[] | undefined = e.data.record ? [] : undefined;
+    const { data, ...rest } = rasterizeStock(ops, doc, specs);
+    const buffer = data.buffer as ArrayBuffer;
+    scope.postMessage({ seq, data: buffer, ...rest, specs }, [buffer]);
   } catch (err) {
     scope.postMessage({ seq, error: err instanceof Error ? err.message : String(err) });
   }

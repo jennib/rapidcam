@@ -110,7 +110,6 @@ function revisionCloud(ctx: CanvasRenderingContext2D, cx: number, cy: number, r:
   }
 }
 import type { EntityStatusMap } from "../solver/solver";
-import type { LaserPreviewPath } from "../cam/lasergcode";
 import { rotaryWrapHint, tickLabel } from "./rotaryOverlay";
 import { sheetRects } from "../cam/nest/nestSheets";
 import { sheetName } from "../ui/boardNames";
@@ -136,6 +135,17 @@ const LABEL_GAP = 4;
  */
 function assertEveryEntityIsDrawn(_t: never): void {
   /* unreachable; the compile error above is the point */
+}
+
+/**
+ * Lines over cuts read well with the material shown up to this much. From here on they
+ * give way, so that the end of the slider is the finished part and nothing else.
+ */
+export const LINES_AND_CUTS = 0.7;
+
+/** How much of the drawing is left when the material under it is shown at `amount`, 0 to 1. */
+export function drawingOver(amount: number): number {
+  return Math.min(1, Math.max(0, (1 - amount) / (1 - LINES_AND_CUTS)));
 }
 
 export class Renderer {
@@ -177,15 +187,21 @@ export class Renderer {
    */
   showRotaryWrap = true;
   /**
-   * Flat laser-toolpath preview: cut paths in world coords drawn over the canvas
-   * (the laser analogue of the mill's 3D height-map preview). Null = off.
-   */
-  laserPreview: LaserPreviewPath[] | null = null;
-  /**
    * Compare With: the open document diffed against another file. Null = off,
    * which is every ordinary session.
    */
   diff: DiffView | null = null;
+  /**
+   * The material is drawn on a canvas under this one (ui/cutsView.ts). `amount` is
+   * how strongly, 0 to 1, and `drawing` how strongly the drawing is drawn over it.
+   * Null = nothing is under it, and the background is painted here.
+   */
+  under: { amount: number; drawing: number } | null = null;
+  /**
+   * How strongly the grid and what is written on the drawing are drawn, 0 to 1. They
+   * go as the view is turned: squashed or upside down, they cannot be read.
+   */
+  notes = 1;
 
   constructor(private canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext("2d");
@@ -216,9 +232,42 @@ export class Renderer {
     const ctx = this.ctx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, view.width, view.height);
-    ctx.fillStyle = COLORS.background;
-    ctx.fillRect(0, 0, view.width, view.height);
+    if (!this.under) {
+      ctx.fillStyle = COLORS.background;
+      ctx.fillRect(0, 0, view.width, view.height);
+    }
+    // From here on everything is drawn on the drawing's plane; see view/viewport.ts.
+    if (view.turned) ctx.transform(...view.planeTransform());
+    const kept = this.under?.drawing ?? 1;
+    if (kept > 0) this.drawDrawing(doc, view, overlay, kept === 1);
+    if (kept < 1) {
+      // The drawing gives way to the finished part. What the user is working on does
+      // not: what is selected or pointed at, regions being picked, and the marks where
+      // a cut goes into its neighbour.
+      this.fadeSoFar(kept);
+      this.drawRegionFills(doc, view);
+      this.drawEntities(doc, view, overlay, true);
+      if (!this.diff) this.drawCutMarks(view);
+    }
+    this.drawSelectedSegments(doc, view);
+    this.drawSelectedPoints(doc, view);
+    this.drawSelectionRect(view, overlay);
+    this.drawPreviews(view, overlay.previews);
+    this.drawSnap(view, overlay);
+    this.drawTransformBox(view, overlay);
+    if (overlay.alignmentGuides?.length) this.drawAlignmentGuides(view, overlay.alignmentGuides);
+    if (overlay.diagnostics?.length) this.drawDiagnostics(view, overlay.diagnostics);
+    if (overlay.stitchPreview) this.drawStitchPreview(view, overlay.stitchPreview);
+    if (overlay.flipPreview) this.drawFlipPreview(view, overlay.flipPreview);
+  }
 
+  /** The grid, the shapes, their toolpaths and what is written on them. */
+  private drawDrawing(
+    doc: CADDocument,
+    view: Viewport,
+    overlay: Overlay,
+    cutMarks: boolean,
+  ): void {
     this.drawGrid(doc, view);
     this.drawWorkArea(doc, view);
     // Under the geometry: the wrap is context for what's drawn, never a mark on it.
@@ -232,13 +281,12 @@ export class Renderer {
     // The unselected toolpaths' cutter paths, UNDER the drawing — see
     // `drawToolpathBackplot` for why the two halves are split around it.
     if (this.showToolpathBackplot) this.drawToolpathBackplot(doc, view, false);
-    if (this.showPartNotes && !this.diff) this.drawPartNotes(doc, view);
+    if (this.showPartNotes && !this.diff) this.written(() => this.drawPartNotes(doc, view));
     this.drawEntities(doc, view, overlay);
-    if (!this.diff) this.drawCutMarks(view);
+    if (cutMarks && !this.diff) this.drawCutMarks(view);
     // Clouds go over both, so a marked change is not covered by the geometry it
     // marks.
     if (this.diff) this.drawDiffMarkers(doc, view);
-    if (this.laserPreview) this.drawLaserPreview(view);
     // Over the geometry the toolpath was derived from, under the dimensions and
     // constraint badges: the path is what the machine does to the drawing, so it
     // reads as a layer on top of it, but it must not bury the annotations.
@@ -247,18 +295,30 @@ export class Renderer {
     // the toolpath overlay, so the View ▸ Toolpaths toggle hides them too.
     if (this.showToolpathBackplot) this.drawDrillMarkers(doc, view);
     if (this.showToolpathBackplot) this.drawReliefOverlays(doc, view);
-    if (this.showDimensions) this.drawDimensions(doc, view, overlay);
-    this.drawConstraints(doc, view, overlay);
-    this.drawSelectedSegments(doc, view);
-    this.drawSelectedPoints(doc, view);
-    this.drawSelectionRect(view, overlay);
-    this.drawPreviews(view, overlay.previews);
-    this.drawSnap(view, overlay);
-    this.drawTransformBox(view, overlay);
-    if (overlay.alignmentGuides?.length) this.drawAlignmentGuides(view, overlay.alignmentGuides);
-    if (overlay.diagnostics?.length) this.drawDiagnostics(view, overlay.diagnostics);
-    if (overlay.stitchPreview) this.drawStitchPreview(view, overlay.stitchPreview);
-    if (overlay.flipPreview) this.drawFlipPreview(view, overlay.flipPreview);
+    this.written(() => {
+      if (this.showDimensions) this.drawDimensions(doc, view, overlay);
+      this.drawConstraints(doc, view, overlay);
+    });
+  }
+
+  /** Draw something that is read, as strongly as {@link notes} says. */
+  private written(draw: () => void): void {
+    if (this.notes === 0) return;
+    this.ctx.save();
+    this.ctx.globalAlpha = this.notes;
+    draw();
+    this.ctx.restore();
+  }
+
+  /** Leave `amount` of everything drawn so far, whatever it was drawn with. */
+  private fadeSoFar(amount: number): void {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.fillStyle = `rgba(0,0,0,${amount})`;
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.restore();
   }
 
   // --- grid ----------------------------------------------------------------
@@ -267,6 +327,7 @@ export class Renderer {
     const unit = doc.displayUnit;
     const spec = computeGrid(view.scale, unit);
     const vb = view.visibleWorldBounds();
+    const box = view.planeBox();
 
     // Lines, axes and ruler numbers all count from the work origin (WCS zero),
     // the point the status bar and G-code call X0 Y0 — see gridTicks.
@@ -279,14 +340,14 @@ export class Renderer {
       // vertical lines (constant x)
       for (const { world: x } of gridTicks(vb.min.x, vb.max.x, stepMM, ox)) {
         const sx = Math.round(view.worldToScreen({ x, y: 0 }).x) + 0.5;
-        ctx.moveTo(sx, 0);
-        ctx.lineTo(sx, view.height);
+        ctx.moveTo(sx, box.y0);
+        ctx.lineTo(sx, box.y1);
       }
       // horizontal lines (constant y)
       for (const { world: y } of gridTicks(vb.min.y, vb.max.y, stepMM, oy)) {
         const sy = Math.round(view.worldToScreen({ x: 0, y }).y) + 0.5;
-        ctx.moveTo(0, sy);
-        ctx.lineTo(view.width, sy);
+        ctx.moveTo(box.x0, sy);
+        ctx.lineTo(box.x1, sy);
       }
       ctx.stroke();
     };
@@ -298,7 +359,12 @@ export class Renderer {
     drawLines(spec.majorMM, COLORS.gridMajor, 1);
 
     this.drawAxes(view, ox, oy);
-    this.drawGridLabels(view, spec.majorMM, unit, spec.labelDecimals, ox, oy);
+    // The grid would cross the material as a mesh, so it gives way as that comes in.
+    const left = this.notes * (1 - (this.under?.amount ?? 0));
+    if (left < 1) this.fadeSoFar(left);
+    // The rulers run along two edges of the view, which is where the grid's lines end
+    // only while it is looked at straight down.
+    if (!view.turned) this.drawGridLabels(view, spec.majorMM, unit, spec.labelDecimals, ox, oy);
   }
 
   /**
@@ -309,23 +375,24 @@ export class Renderer {
   private drawAxes(view: Viewport, ox: number, oy: number): void {
     const ctx = this.ctx;
     const origin = view.worldToScreen({ x: ox, y: oy });
+    const box = view.planeBox();
     ctx.lineWidth = 1.2;
     // Y axis (work x = 0) — vertical green line
-    if (origin.x >= 0 && origin.x <= view.width) {
+    if (origin.x >= box.x0 && origin.x <= box.x1) {
       const sx = Math.round(origin.x) + 0.5;
       ctx.strokeStyle = COLORS.axisY;
       ctx.beginPath();
-      ctx.moveTo(sx, 0);
-      ctx.lineTo(sx, view.height);
+      ctx.moveTo(sx, box.y0);
+      ctx.lineTo(sx, box.y1);
       ctx.stroke();
     }
     // X axis (work y = 0) — horizontal red line
-    if (origin.y >= 0 && origin.y <= view.height) {
+    if (origin.y >= box.y0 && origin.y <= box.y1) {
       const sy = Math.round(origin.y) + 0.5;
       ctx.strokeStyle = COLORS.axisX;
       ctx.beginPath();
-      ctx.moveTo(0, sy);
-      ctx.lineTo(view.width, sy);
+      ctx.moveTo(box.x0, sy);
+      ctx.lineTo(box.x1, sy);
       ctx.stroke();
     }
   }
@@ -386,10 +453,12 @@ export class Renderer {
     const y = Math.min(a.y, b.y);
     const w = Math.abs(b.x - a.x);
     const h = Math.abs(b.y - a.y);
+    // The fills stand in for the material, so they go as the material itself comes in.
+    const fills = 1 - (this.under?.amount ?? 0);
 
     ctx.save();
     ctx.fillStyle = COLORS.workArea;
-    ctx.globalAlpha = 0.35;
+    ctx.globalAlpha = 0.35 * fills;
     ctx.fillRect(x, y, w, h);
     ctx.globalAlpha = 1;
     ctx.strokeStyle = COLORS.workAreaBorder;
@@ -413,7 +482,7 @@ export class Renderer {
         const rw = Math.abs(rb.x - ra.x);
         const rh = Math.abs(rb.y - ra.y);
         ctx.fillStyle = COLORS.stock;
-        ctx.globalAlpha = 0.55;
+        ctx.globalAlpha = 0.55 * fills;
         ctx.fillRect(rx, ry, rw, rh);
         ctx.globalAlpha = 1;
         ctx.strokeStyle = COLORS.stockBorder;
@@ -741,7 +810,13 @@ export class Renderer {
     ctx.restore();
   }
 
-  private drawEntities(doc: CADDocument, view: Viewport, overlay: Overlay): void {
+  /** `liveOnly`: only what is selected or under the pointer. */
+  private drawEntities(
+    doc: CADDocument,
+    view: Viewport,
+    overlay: Overlay,
+    liveOnly = false,
+  ): void {
     const vb = view.visibleWorldBounds();
     // Edit Block is a CONTEXT, so the canvas has to show its boundary: anything
     // outside the block being edited is dimmed, the way Fusion, Illustrator and
@@ -775,6 +850,7 @@ export class Renderer {
       if (this.previewHiddenIds.has(e.id)) continue; // a ghost is standing in for it
 
       const isHover = overlay.hover === e.id;
+      if (liveOnly && !e.selected && !isHover) continue;
       const isToolpathHighlight = doc.toolpathHighlightIds?.has(e.id) ?? false;
       const dofStatus = this.entityStatus.get(e.id);
       const isStaleInstance = this.stalePatternEntityIds.has(e.id);
@@ -1145,6 +1221,8 @@ export class Renderer {
           if (heightfieldMeta(ie.imageId) || iw > cv.width) {
             ctx.imageSmoothingEnabled = false;
           }
+          // A picture covers the relief carved from it, so it gives way like the fills.
+          ctx.globalAlpha *= 1 - (this.under?.amount ?? 0);
           ctx.drawImage(cv, 0, 0, iw, ih);
           ctx.restore();
         }
@@ -1614,7 +1692,16 @@ export class Renderer {
     // mirrored at export). Dashes say "not cut where the drawing is drawn".
     const dashedLayer = layer.variant === "male" || layer.face === "bottom";
 
-    const stroke = (rapid: boolean) => {
+    // Its lines go straight onto the screen, turned here: as wide as in the top view,
+    // and ten times as quick as having the canvas put each through the turn. `flat`: one
+    // that has a real width, and lies on the drawing.
+    const stroke = (rapid: boolean, flat = false) => {
+      const [a, b, c, d, e, f] = view.turned && !flat ? view.planeTransform() : [1, 0, 0, 1, 0, 0];
+      const { scale, tx, ty } = view;
+      const [xx, xy, x0] = [a * scale, -c * scale, a * tx + c * ty + e];
+      const [yx, yy, y0] = [b * scale, -d * scale, b * tx + d * ty + f];
+      ctx.save();
+      if (!flat) ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       ctx.beginPath();
       let drew = false;
       for (const seg of layer.segments) {
@@ -1623,14 +1710,15 @@ export class Renderer {
         // `view.worldToScreen`, which allocates a Vec2 per call. This loop runs
         // over every point of every operation on every frame, and a measured
         // pocket is 180k points on its own — 180k short-lived objects per frame
-        // is GC pressure during a pan, for arithmetic that is two multiplies.
-        let lx = seg.pts[0].x * view.scale + view.tx;
-        let ly = -seg.pts[0].y * view.scale + view.ty;
+        // is GC pressure during a pan, for arithmetic that is four multiplies.
+        let lx = seg.pts[0].x * xx + seg.pts[0].y * xy + x0;
+        let ly = seg.pts[0].x * yx + seg.pts[0].y * yy + y0;
         ctx.moveTo(lx, ly);
         const last = seg.pts.length - 1;
         for (let i = 1; i <= last; i++) {
-          const sx = seg.pts[i].x * view.scale + view.tx;
-          const sy = -seg.pts[i].y * view.scale + view.ty;
+          const p = seg.pts[i];
+          const sx = p.x * xx + p.y * xy + x0;
+          const sy = p.x * yx + p.y * yy + y0;
           // Drop points that land on the pixel we are already at. A backplot is
           // tessellated for the MACHINE — 0.4mm arc chords — so zoomed out to
           // see the whole job most of those points are the same pixel, and
@@ -1647,6 +1735,7 @@ export class Renderer {
         drew = true;
       }
       if (drew) ctx.stroke();
+      ctx.restore();
     };
 
     if (focused) {
@@ -1666,7 +1755,7 @@ export class Renderer {
       ctx.globalAlpha = 0.16;
       ctx.lineWidth = layer.diameter * view.scale;
       ctx.strokeStyle = layer.color;
-      stroke(false);
+      stroke(false, true);
     }
 
     // Cut moves, over a casing in the canvas background colour.
@@ -1868,111 +1957,6 @@ export class Renderer {
       this.strokeBackplotLayer(layer, view, false, RELIEF_UNFOCUSED_ALPHA);
     }
     ctx.restore();
-  }
-
-  // --- laser preview -------------------------------------------------------
-  /**
-   * Draw the flat laser-toolpath preview: each cut path as a glowing red line in
-   * world coordinates. A wide translucent pass under a crisp core fakes the beam
-   * glow without a separate render target.
-   */
-  private drawLaserPreview(view: Viewport): void {
-    if (!this.laserPreview || this.laserPreview.length === 0) return;
-    const ctx = this.ctx;
-    ctx.save();
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-
-    // Vector cut/engrave paths draw as the beam glow + core; raster-engrave runs
-    // carry a per-run intensity and are shaded so the preview reads as a tonal
-    // image, not a wall of red.
-    const vector = this.laserPreview.filter((p) => p.intensity === undefined);
-    const raster = this.laserPreview.filter((p) => p.intensity !== undefined);
-
-    const strokeBatch = (paths: LaserPreviewPath[], width: number, color: string) => {
-      ctx.lineWidth = width;
-      ctx.strokeStyle = color;
-      ctx.beginPath();
-      for (const path of paths) {
-        if (path.pts.length < 2) continue;
-        const s = view.worldToScreen(path.pts[0]);
-        ctx.moveTo(s.x, s.y);
-        for (let i = 1; i < path.pts.length; i++) {
-          const p = view.worldToScreen(path.pts[i]);
-          ctx.lineTo(p.x, p.y);
-        }
-        if (path.closed) ctx.closePath();
-      }
-      ctx.stroke();
-    };
-
-    if (vector.length) {
-      strokeBatch(vector, 4, COLORS.laserCutGlow); // soft glow
-      strokeBatch(vector, 1.25, COLORS.laserCut); // crisp beam core
-    }
-
-    if (raster.length) this.drawRasterShaded(view, raster);
-    ctx.restore();
-  }
-
-  /**
-   * Draw raster-engrave runs shaded by beam power. Runs are bucketed by rounded
-   * intensity so each opacity level is one batched stroke (thousands of runs
-   * stay a handful of draw calls). Higher intensity ⇒ more opaque red, matching
-   * the darker image areas that burn hardest.
-   *
-   * Each run is stroked at its TRUE physical row height (mm → px), not a fixed
-   * width. Scan rows tile without overlapping, so at any zoom the canvas's
-   * coverage anti-aliasing turns them into a per-pixel fill fraction:
-   *  - a solid greyscale engrave lights every dot (coverage ≈ 1) ⇒ tone comes from
-   *    the per-bucket alpha;
-   *  - a dithered engrave lights a fraction of dots at full power (bucket ≈ max) ⇒
-   *    tone comes from the coverage = local dot density.
-   * Either way the shown value is coverage × intensity, so a mid-grey dithered area
-   * reads as mid-tone instead of the solid red a fixed 1.25px line used to smear it
-   * into once dots fell below one screen pixel.
-   */
-  private drawRasterShaded(view: Viewport, paths: LaserPreviewPath[]): void {
-    const ctx = this.ctx;
-    const BUCKETS = 12;
-    const byBucket: LaserPreviewPath[][] = Array.from({ length: BUCKETS + 1 }, () => []);
-    for (const p of paths) {
-      const b = Math.round((p.intensity ?? 0) * BUCKETS);
-      byBucket[b].push(p);
-    }
-
-    // A raster op has one row height throughout; take it from the runs (0.1mm
-    // fallback if somehow untagged). The tiny floor keeps a sub-pixel row faintly
-    // visible without over-covering it (that floor is exactly what caused the smear).
-    const rowMM = paths.find((p) => p.thickness && p.thickness > 0)?.thickness ?? 0.1;
-    ctx.lineWidth = Math.max(0.2, rowMM * view.scale);
-    ctx.lineCap = "butt"; // rows tile edge-to-edge; round caps would over-cover run ends
-    ctx.strokeStyle = COLORS.laserCut;
-
-    // Multiply so dense passes darken the image underneath like a burn instead of
-    // painting a solid red block over it.
-    ctx.globalCompositeOperation = "multiply";
-
-    for (let b = 0; b <= BUCKETS; b++) {
-      const bucket = byBucket[b];
-      if (bucket.length === 0) continue;
-      // Map intensity 0..1 to a visible alpha floor so even faint dots register.
-      ctx.globalAlpha = 0.12 + 0.88 * (b / BUCKETS);
-      ctx.beginPath();
-      for (const path of bucket) {
-        if (path.pts.length < 2) continue;
-        const s = view.worldToScreen(path.pts[0]);
-        ctx.moveTo(s.x, s.y);
-        const e = view.worldToScreen(path.pts[1]);
-        ctx.lineTo(e.x, e.y);
-      }
-      ctx.stroke();
-    }
-
-    // Restore the shared defaults (drawLaserPreview set lineCap "round").
-    ctx.globalCompositeOperation = "source-over";
-    ctx.globalAlpha = 1;
-    ctx.lineCap = "round";
   }
 
   // --- overlays ------------------------------------------------------------

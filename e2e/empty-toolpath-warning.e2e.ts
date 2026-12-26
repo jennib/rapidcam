@@ -1,5 +1,5 @@
 /**
- * "Why is my pocket not in the 3-D preview?" — in a browser that has layout.
+ * "Why is my pocket not in the cuts?" — in a browser that has layout.
  *
  * The reported design: a ⌀6mm keyring hole pocketed with a ⌀6mm end mill. The
  * region ref names the face inside BOTH loops, which is the hole itself, and the
@@ -14,16 +14,15 @@
  * of bug that has shipped from this repo before — hence the boundingBox checks.
  */
 import { readFileSync } from "node:fs";
-import { expect, FINISH_FIELD, openDoc, openPreview3D, test } from "./appFixture";
+import { expect, FINISH_FIELD, openDoc, showCuts, test } from "./appFixture";
 
 const rcam = readFileSync("e2e/fixtures/empty-pocket.rcam", "utf8");
 
-test("the 3-D preview says which toolpath removed nothing", async ({ page }) => {
+test("the drawing says which toolpath removed nothing", async ({ page }) => {
   await openDoc(page, rcam);
+  await showCuts(page, 60);
 
-  await openPreview3D(page);
-
-  const notice = page.locator(".webgl-silent-notice");
+  const notice = page.locator(".cuts-note");
   await expect(notice).toBeVisible();
   await expect(notice).toContainText("1 toolpath removes no material");
   // The actionable half — the op by name, and the reason.
@@ -35,10 +34,12 @@ test("the 3-D preview says which toolpath removed nothing", async ({ page }) => 
   expect(box?.width ?? 0).toBeGreaterThan(60);
   expect(box?.height ?? 0).toBeGreaterThan(10);
 
-  // It must not cover the preview's own controls.
-  const focus = await page.locator(".webgl-focus-select").boundingBox();
-  expect(focus).not.toBeNull();
-  if (box && focus) expect(box.y).toBeGreaterThanOrEqual(focus.y + focus.height - 1);
+  // It must not cover the slider, and it goes when it is put away.
+  const control = await page.locator(".cuts-control").boundingBox();
+  expect(control).not.toBeNull();
+  if (box && control) expect(box.y + box.height).toBeLessThanOrEqual(control.y + 1);
+  await notice.locator(".cuts-close").click();
+  await expect(notice).toBeHidden();
 });
 
 test("the area row warns while you pick, and clears when the bit shrinks", async ({ page }) => {

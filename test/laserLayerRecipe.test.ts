@@ -14,8 +14,9 @@
  */
 
 import { test, expect } from "vitest";
-import { generateLaserGCode, laserPreviewPaths } from "../src/cam/lasergcode";
+import { generateLaserGCode } from "../src/cam/lasergcode";
 import { generateMaterialTest } from "../src/cam/materialTest";
+import { rasterizeStock } from "../src/cam/stockRasterizer";
 import { opLayerId, resolveOpLaser, type CAMOperation, type LaserRecipe } from "../src/cam/types";
 import { CADDocument } from "../src/model/document";
 import { LineEntity, RectEntity } from "../src/model/entities";
@@ -244,24 +245,30 @@ test("two layers cut at their own settings in one program", () => {
   expect(g).toMatch(/F1800\b/);
 });
 
-test("the on-canvas preview resolves recipes the same way the generator does", () => {
+test("the cuts shown in the drawing follow the layer's numbers, as the program does", () => {
   const doc = laserDoc();
-  doc.entities.push(new RectEntity({ x: 0, y: 0 }, { x: 40, y: 20 }, "R1"));
+  doc.entities.push(new RectEntity({ x: 40, y: 20 }, { x: 80, y: 40 }, "R1"));
   const op = baseOp({ type: "profile", entityIds: ["R1"], kerfWidth: 0 });
 
-  // A kerf on the recipe must move the previewed path, or the preview is
-  // showing something the machine won't cut.
-  const plain = laserPreviewPaths([op], doc);
-  doc.layers[0].laser = { feedrate: 300, laserPower: 100, laserPasses: 1, kerfWidth: 4 };
-  const kerfed = laserPreviewPaths([op], doc);
-
-  const spanX = (ps: { pts: { x: number; y: number }[] }[]) => {
-    const xs = ps.flatMap((p) => p.pts.map((q) => q.x));
-    return Math.max(...xs) - Math.min(...xs);
+  /** From the first burnt column to the last, mm. */
+  const burntWidth = () => {
+    const { data, gridW, stockT, cellMM = 1 } = rasterizeStock([op], doc);
+    let lo = Infinity;
+    let hi = -Infinity;
+    data.forEach((h, i) => {
+      if (h >= stockT - 1e-6) return;
+      lo = Math.min(lo, i % gridW);
+      hi = Math.max(hi, i % gridW);
+    });
+    return (hi - lo) * cellMM;
   };
-  expect(plain.length).toBeGreaterThan(0); // control: there is a path at all
-  // "outside" profile with a 4mm kerf pushes the path out by half the kerf each side.
-  expect(spanX(kerfed)).toBeCloseTo(spanX(plain) + 4, 6);
+  const plain = burntWidth();
+  expect(plain).toBeGreaterThan(39); // control: the outline is there at all
+  op.diameter = 6; // left over from a mill, and no part of the program
+  expect(burntWidth()).toBeCloseTo(plain, 6);
+  // A kerf on the recipe moves an outside cut out by half of it on each side.
+  doc.layers[0].laser = { feedrate: 300, laserPower: 100, laserPasses: 1, kerfWidth: 4 };
+  expect(burntWidth() - plain).toBeCloseTo(4, 0);
 });
 
 // --- things that must NOT follow a layer -------------------------------------

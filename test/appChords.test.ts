@@ -52,6 +52,7 @@ function recordingContext(): { ctx: AppCommandContext; calls: string[] } {
       fileSave: () => calls.push("fileSave"),
       fileSaveAs: () => calls.push("fileSaveAs"),
       toggleDesignTree: () => calls.push("toggleDesignTree"),
+      toggleCuts: () => calls.push("toggleCuts"),
       showHelp: () => calls.push("showHelp"),
       showShortcuts: () => calls.push("showShortcuts"),
     },
@@ -59,7 +60,7 @@ function recordingContext(): { ctx: AppCommandContext; calls: string[] } {
 }
 
 describe("the session commands", () => {
-  it("are exactly these nine, with these chords", () => {
+  it("are exactly these ten, with these chords", () => {
     const rows = APP_COMMANDS.map(
       (c) => `${c.id}:${c.bindings.map((b) => captionLong(b)).join("/")}`,
     );
@@ -71,6 +72,7 @@ describe("the session commands", () => {
       "file-save:Ctrl+S",
       "file-save-as:Ctrl+Shift+S",
       "toggle-design-tree:Ctrl+B",
+      "toggle-cuts:Y",
       "help:F1",
       "shortcuts:?",
     ]);
@@ -89,6 +91,7 @@ describe("the session commands", () => {
       // As writing to the open file without asking is the whole failure mode.
       [key("s", { ctrl: true, shift: true }), "fileSaveAs"],
       [key("b", { ctrl: true }), "toggleDesignTree"],
+      [key("y"), "toggleCuts"],
       [key("F1"), "showHelp"],
       [key("?"), "showShortcuts"],
     ];
@@ -125,8 +128,8 @@ describe("the session commands", () => {
 
   it("a plain letter that is a tool shortcut is not swallowed", () => {
     // "b" is the Bezier tool, "n" and "o" are plain keys: only the Ctrl-modified
-    // forms belong to session commands.
-    for (const k of ["b", "n", "o", "s", "z", "y"]) {
+    // forms belong to session commands. (Y alone is one too: the cuts in the drawing.)
+    for (const k of ["b", "n", "o", "s", "z"]) {
       expect(appCommandForEvent(key(k))).toBeNull();
     }
   });
@@ -148,7 +151,7 @@ describe("the union", () => {
     const byTable = new Map<string, number>();
     for (const c of allChords()) byTable.set(c.table, (byTable.get(c.table) ?? 0) + 1);
     expect([...byTable.keys()].sort()).toEqual(["app", "edit"]);
-    // Ten chords across nine session commands — redo has two.
-    expect(byTable.get("app")).toBe(10);
+    // Eleven chords across ten session commands — redo has two.
+    expect(byTable.get("app")).toBe(11);
   });
 });

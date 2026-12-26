@@ -11,7 +11,7 @@ import type { CAMOperation } from "../src/cam/types";
  * produce (a 0.1 mm dot is ~0.2 cells at RES 4, so a swept line fell between grid
  * cells and marked nothing). Guards the one-cell stamp floor in makeStampFn.
  *
- * The preview harness (e2e/preview.e2e.ts) feeds a synthetic height field, so it
+ * The browser tests (e2e/cuts-layer.e2e.ts) feed a synthetic height field, so it
  * bypasses the stamp rasterizer — this unit test is what actually covers it.
  */
 const engraveOp = (over: Partial<CAMOperation>): CAMOperation => ({

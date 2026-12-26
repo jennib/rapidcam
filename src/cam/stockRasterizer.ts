@@ -88,6 +88,7 @@ import {
   chamferSharpSequence,
   DEFAULTS,
   isKnownOpType,
+  resolveOpLaser,
   resolveOpTool,
   startDepthOf,
   stepoverMM,
@@ -118,8 +119,8 @@ const MAX_CELLS = 4_000_000; // caps the R32F texture + mesh at a safe size
  * Visual-only surface relief (mm) for a laser engrave in the 3D preview.
  *
  * A laser scorches the surface rather than gouging it, so this stays shallow —
- * deep enough to register as material removed (above webglPreview's cut
- * threshold) and to give the burn edges a hint of relief, but not so deep it
+ * deep enough to register as material removed (above the cut mask's
+ * threshold in cutsLayer.ts) and to give the burn edges a hint of relief, but not so deep it
  * reads as a milled pocket. The burn is conveyed mainly by COLOUR in the shader
  * (see the laser branch of the flat-surface fragment shader), which normalizes
  * removed depth against this value to get a 0..1 burn intensity.
@@ -146,6 +147,8 @@ export interface HeightMap {
    * did not run the ops itself.
    */
   silentOpIds?: string[];
+  /** Where each op's cuts begin among the recorded ones, when they were recorded. */
+  starts?: { opId: string; at: number }[];
   /**
    * Physical size of one grid cell (mm). The rasterizer stamps at a uniform
    * `1/RES` mm per cell; the WebGL preview must map cells back to world mm with
@@ -196,8 +199,14 @@ function rasterSetup(doc: CADDocument) {
     // in the library moved the toolpath and not the picture of it. Pattern
     // targets are expanded here too, so an op on patterned geometry renders all
     // its instances and follows the count.
-    resolve: (op: CAMOperation): CAMOperation =>
-      resolveOpTool(expandOpPatternTargets(op, doc), doc.tools),
+    resolve: (op: CAMOperation): CAMOperation => {
+      const at = expandOpPatternTargets(op, doc);
+      if (!doc.isLaser) return resolveOpTool(at, doc.tools);
+      // A beam cuts as wide as its kerf, which a layer may set for its toolpaths. The
+      // diameter of a laser toolpath is a leftover, and the program does not use it.
+      const laser = resolveOpLaser(at, doc.layers, doc.entities);
+      return { ...laser, diameter: laser.kerfWidth ?? 0 };
+    },
   };
 }
 
@@ -213,6 +222,8 @@ export interface RasterEvent {
   y1: number;
   /** Tool tip height above the table (mm) — the reveal marker's world Y. */
   tip: number;
+  /** How far from the segment this can change the surface (mm). */
+  reach: number;
   /** The cutter for this event, so the reveal marker switches shape per toolpath. */
   tool?: RasterToolSpec;
   /** Feed rate for this move (mm/min); the reveal times it by this. */
@@ -272,6 +283,8 @@ export interface RasterReplayContext {
   isLaser: boolean;
   offX: number;
   offY: number;
+  /** The grid it was recorded on. A big sheet's is coarser than a small one's. */
+  cellMM: number;
 }
 
 function toolSpecOf(op: CAMOperation): RasterToolSpec {
@@ -292,6 +305,10 @@ export function materializeEvents(
   ctx: RasterReplayContext,
 ): RasterEvent[] {
   const { w, h, stockT, isLaser, offX, offY } = ctx;
+  // RES belongs to whatever was rasterized last, here or in this thread's own past:
+  // each event has to put its own back.
+  const res = Math.round(1 / ctx.cellMM);
+  RES = res;
   return specs.map((s) => {
     if (s.kind === "sweep") {
       const env = makeEnvelope(s.tool, s.surfaceT, isLaser);
@@ -299,12 +316,16 @@ export function materializeEvents(
       const b = { x: s.x1, y: s.y1 };
       return {
         kind: "sweep",
-        apply: (d2: Float32Array) => sweepSegment(d2, w, h, env, a, b, s.tip, offX, offY),
+        apply: (d2: Float32Array) => {
+          RES = res;
+          sweepSegment(d2, w, h, env, a, b, s.tip, offX, offY);
+        },
         x0: s.x0,
         y0: s.y0,
         x1: s.x1,
         y1: s.y1,
         tip: s.tip,
+        reach: env.reach(s.tip),
         tool: s.tool,
         feedrate: s.feedrate,
       };
@@ -312,12 +333,17 @@ export function materializeEvents(
     const paint = stampPaint(s.tool, w, h, stockT, isLaser);
     return {
       kind: "stamp",
-      apply: (d2: Float32Array) => paint(d2, s.x0 - offX, s.y0 - offY, s.tip),
+      apply: (d2: Float32Array) => {
+        RES = res;
+        paint(d2, s.x0 * res - offX, s.y0 * res - offY, s.tip);
+      },
       x0: s.x0,
       y0: s.y0,
       x1: s.x1,
       y1: s.y1,
       tip: s.tip,
+      // As far as the same tool sweeps: a stamp is a sweep of no length.
+      reach: makeEnvelope(s.tool, stockT, isLaser).reach(s.tip),
       tool: s.tool,
       feedrate: s.feedrate,
     };
@@ -363,7 +389,9 @@ export function rasterizeStock(
   before.set(data);
 
   const recorder: Recorder = record ?? null;
+  const starts: { opId: string; at: number }[] = [];
   for (const op of ops) {
+    if (record) starts.push({ opId: op.id, at: record.length });
     rasterizeOp(
       s.resolve(op),
       s.entityMap,
@@ -402,6 +430,7 @@ export function rasterizeStock(
     offX: s.offX,
     offY: s.offY,
     silentOpIds,
+    ...(record && { starts }),
   };
 }
 
@@ -1364,10 +1393,10 @@ function makeStampFn(
   return (cx, cy, d) => {
     record?.push({
       kind: "stamp",
-      x0: cx,
-      y0: cy,
-      x1: cx,
-      y1: cy,
+      x0: cx / RES,
+      y0: cy / RES,
+      x1: cx / RES,
+      y1: cy / RES,
       tip: d,
       tool,
       feedrate,

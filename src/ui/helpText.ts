@@ -10,7 +10,7 @@
 
 const MODIFIER = "(?:Ctrl|Cmd|Shift|Alt|Option|Space)";
 const KEY = "(?:[A-Z?]|F(?:[1-9]|1[0-2])|Esc|Escape|Enter|Tab|Space|Backspace|Delete|Home|End|[←→↑↓])";
-const MOUSE = "(?:Middle Mouse Button|Mouse (?:Scroll )?Wheel|(?:Left |Right )?Click(?: Drag)?)";
+const MOUSE = "(?:(?:Middle|Right) Mouse Button|Mouse (?:Scroll )?Wheel|(?:Left |Right )?Click(?: Drag)?)";
 const PRESS = `(?:(?:${MODIFIER} ?\\+ ?)*(?:${KEY}|${MOUSE})|${MODIFIER})`;
 const KEYS = new RegExp(`^${PRESS}(?: / ${PRESS})*$`);
 

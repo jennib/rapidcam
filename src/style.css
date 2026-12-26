@@ -98,7 +98,7 @@
 }
 
 /* Chrome that does NOT live inside those containers: dialogs, menus, the
-   tooltip, toasts, notices, and the buttons floating over the canvas. All are
+   tooltip, toasts, notices, and the controls floating over the canvas. All are
    appended to <body> or sit inside #canvas-host, so the rule above cannot
    reach them, and without this a 130% app opens a 100% dialog.
 
@@ -114,7 +114,8 @@
 .update-notice,
 .renest-notices,
 .toast,
-.floating-view-btn {
+.cuts-control,
+.cuts-note {
   zoom: var(--ui-scale);
 }
 
@@ -1725,321 +1726,14 @@ body.dock-dragging * {
   gap: 12px;
 }
 
-/* ---------- Main area (2D canvas + optional 3D split) ---------- */
+/* ---------- Main area (the drawing) ---------- */
 #main-area {
   flex: 1 1 auto;
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-}
-
-#split-divider {
-  flex: 0 0 5px;
-  background: var(--border);
-  cursor: col-resize;
-  transition: background 0.15s;
-}
-#split-divider:hover,
-#split-divider.dragging {
-  background: var(--accent-dim);
-}
-#split-divider.hidden {
-  display: none;
-}
-
-#webgl-host {
-  flex: 1 1 auto;
-  position: relative;
-  min-width: 0;
-  background: #1e1f24;
-  overflow: hidden;
-}
-#webgl-host.hidden {
-  display: none;
-}
-
-.webgl-status {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 10;
-  background: rgba(30, 31, 36, 0.85);
-  color: #f0a040;
-  border: 1px solid #6b4a18;
-  border-radius: 6px;
-  padding: 8px 14px;
-  font-size: 12px;
-  pointer-events: none;
-  text-align: center;
-}
-
-.webgl-reset-btn {
-  position: absolute;
-  bottom: 10px;
-  right: 10px;
-  z-index: 10;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 4px;
-  padding: 5px 10px;
-  cursor: pointer;
-  font-size: 12px;
-  opacity: 0.75;
-  transition: opacity 0.15s;
-}
-.webgl-reset-btn:hover {
-  opacity: 1;
-  border-color: var(--accent-dim);
-}
-
-.webgl-play-btn {
-  position: absolute;
-  bottom: 10px;
-  left: 10px;
-  z-index: 10;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 4px;
-  padding: 5px 10px;
-  cursor: pointer;
-  font-size: 12px;
-  opacity: 0.75;
-  transition: opacity 0.15s;
-}
-.webgl-play-btn:hover {
-  opacity: 1;
-  border-color: var(--accent-dim);
-}
-
-/* The 3-D preview's orientation triad.
-   Top-right and BELOW the toolpath filter — where Fusion, SolidWorks and
-   Onshape all put a view gizmo, and the one corner of this pane with nothing
-   else in it.
-   It shipped at top-LEFT first, which is the busiest corner here: the Side A /
-   Side B toggle and the simulation's tool label both sit at 10,10, and both are
-   `display: none` most of the time. Verified against a single-sided job, the
-   triad looked fine; opened on a two-sided one it was underneath the side
-   toggle. e2e/preview-overlays.e2e.ts now measures the whole pane instead. */
-.webgl-axes {
-  position: absolute;
-  top: 50px;
-  right: 10px;
-  width: 52px;
-  height: 52px;
-  z-index: 10;
-  pointer-events: none;
-  opacity: 0.9;
-}
-
-/* Icon + word in one button. An <svg> with no width/height falls back to
-   300×150, so every inline icon needs a size wherever it lands — the same trap
-   `.tree-icon svg` documents. `inline-flex` is what keeps the glyph on the
-   text's baseline rather than sitting it on the line box's bottom. */
-.webgl-play-btn,
-.webgl-reset-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.webgl-play-btn svg,
-.webgl-reset-btn svg {
-  width: 13px;
-  height: 13px;
-  flex: 0 0 auto;
-}
-
-.webgl-stop-btn {
-  position: absolute;
-  bottom: 10px;
-  left: 130px;
-  z-index: 10;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 4px;
-  padding: 5px 10px;
-  cursor: pointer;
-  font-size: 12px;
-  opacity: 0.75;
-  transition: opacity 0.15s;
-}
-.webgl-stop-btn:hover {
-  opacity: 1;
-  border-color: var(--accent-dim);
-}
-
-.webgl-scrub {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 44px;
-  z-index: 10;
-  width: auto;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-
-.webgl-focus-select,
-.webgl-sheet-select {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 10;
-  max-width: 200px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 4px;
-  padding: 4px 6px;
-  font-size: 12px;
-  opacity: 0.85;
-}
-
-/* Corner label naming the cutter during a simulation.
-   Below the Side A / Side B toggle rather than on top of it. Both were at
-   10,10, and both are showing at once exactly when it matters — simulating a
-   two-sided job — so the label covered the control that says which side you are
-   looking at. It had been that way since the side toggle landed; measuring the
-   whole pane for e2e/preview-overlays.e2e.ts is what surfaced it.
-   The pane now reads as two columns of chrome: side toggle then tool label down
-   the left, toolpath filter then orientation triad down the right. */
-.webgl-tool-label {
-  position: absolute;
-  top: 46px;
-  left: 10px;
-  z-index: 10;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 4px;
-  padding: 4px 8px;
-  font-size: 12px;
-  opacity: 0.85;
-  pointer-events: none;
-}
-
-/* Double-sided (flip) A/B preview toggle, top-left of the 3D pane. */
-/* The preview's top-right overlay cluster.
-   The close button, the "preview up to toolpath" scope select and the
-   removed-nothing notice were each absolutely positioned at top:10px/right:10px
-   with the same z-index, so they stacked: whichever was in the DOM last painted
-   over the rest, and the ✕ — static markup, therefore first — lost to a select
-   appended by JS. One flex frame owns the corner instead, and the pieces cannot
-   collide however many there come to be. */
-.webgl-topright {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-  /* Sized against the host, not its own content, so the notice below can wrap
-     rather than stretching the row it sits under. */
-  max-width: min(340px, calc(100% - 20px));
-  /* A positioning frame, not a surface: clicks fall through its empty space to
-     the preview underneath, and each child takes its own back. */
-  pointer-events: none;
-}
-.webgl-topright > *,
-.webgl-topright-row > * {
-  pointer-events: auto;
-}
-.webgl-topright-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-}
-/* Inside the cluster, flex does the placing — a child that keeps its own corner
-   offsets is back out of the flow and back on top of its neighbours. */
-.webgl-topright .floating-view-btn,
-.webgl-topright .webgl-focus-select,
-.webgl-topright .webgl-sheet-select,
-.webgl-topright .webgl-board-note {
-  position: static;
-  top: auto;
-  right: auto;
-}
-
-/* "Board A — the pocket." An inlay is one toolpath and two boards; the preview
-   can only draw the one the document models. Same corner as the silent notice,
-   which is where "what am I looking at" is already answered. */
-.webgl-board-note {
-  max-width: 100%;
-  padding: 7px 9px;
-  border-radius: 4px;
-  font-size: 11px;
-  line-height: 1.45;
-  color: var(--text-dim, #b9c1cc);
-  background: var(--panel, rgba(28, 32, 38, 0.92));
-  border: 1px solid var(--border, #39414c);
-}
-
-/* Both notices stop short of the axis marker, which hangs at 50,10 in the same corner. */
-.webgl-topright .webgl-board-note,
-.webgl-topright .webgl-silent-notice {
-  margin-right: 58px;
-}
-
-.webgl-topright .webgl-silent-notice {
-  position: static;
-  top: auto;
-  right: auto;
-}
-
-/* "This toolpath removed nothing." Sits under the scope selector, top-right —
-   the corner that already answers "what am I looking at". */
-.webgl-silent-notice {
-  max-width: 100%;
-  padding: 7px 9px;
-  border-radius: 4px;
-  font-size: 11px;
-  line-height: 1.4;
-  color: var(--warn);
-  background: color-mix(in srgb, var(--warn) 14%, var(--panel));
-  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
-  pointer-events: none;
-}
-
-.webgl-side-toggle {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  z-index: 10;
-  display: none; /* shown by JS only for a two-sided job */
-  gap: 0;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  overflow: hidden;
-}
-.webgl-side-toggle button {
-  background: var(--panel);
-  border: none;
-  color: var(--text);
-  padding: 5px 10px;
-  cursor: pointer;
-  font-size: 12px;
-  opacity: 0.75;
-  transition:
-    opacity 0.15s,
-    background 0.15s;
-}
-.webgl-side-toggle button + button {
-  border-left: 1px solid var(--border);
-}
-.webgl-side-toggle button:hover {
-  opacity: 1;
-}
-.webgl-side-toggle button.active {
-  background: var(--accent-dim);
-  color: #fff;
-  opacity: 1;
 }
 
 /* ---------- Canvas ---------- */
@@ -2047,6 +1741,7 @@ body.dock-dragging * {
   flex: 1 1 auto;
   position: relative;
   min-width: 0;
+  min-height: 0;
   background: var(--bg);
 }
 #scene {
@@ -2055,31 +1750,198 @@ body.dock-dragging * {
   height: 100%;
   cursor: crosshair;
 }
-
-.floating-view-btn {
+/* The material, under the drawing: ui/cutsView.ts */
+.cuts-layer {
   position: absolute;
-  top: 10px;
-  right: 10px;
-  padding: 6px 12px;
-  background: var(--bg-hover);
-  color: var(--fg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  cursor: pointer;
-  z-index: 10;
-  font-size: 14px;
-  font-weight: 500;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-  transition:
-    background 0.15s,
-    border-color 0.15s;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  animation: cuts-in 0.2s ease-out;
 }
-.floating-view-btn:hover {
-  background: var(--accent-dim);
+.cuts-layer + #scene {
+  position: relative; /* or the material, being positioned, is painted over it */
+}
+@keyframes cuts-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The slider and Simulate, in a bar under the drawing. The time line takes what is left
+   of it, so nothing moves when it comes and goes. */
+.cuts-control {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 38px;
+  padding: 0 10px 0 6px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 12px;
+}
+.cuts-control [hidden],
+.cuts-control[hidden],
+.cuts-note[hidden] {
+  display: none;
+}
+.cuts-turn {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: grab;
+  touch-action: none;
+}
+.cuts-turn:hover {
+  background: var(--bg-hover);
+}
+.cuts-turn:active {
+  cursor: grabbing;
+}
+.cuts-turn.turned {
   border-color: var(--accent);
 }
-.floating-view-btn.hidden {
-  display: none;
+.cuts-turn svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cuts-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.cuts-field input {
+  width: 110px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.cuts-field output {
+  width: 34px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cuts-sides {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.cuts-sides button,
+.cuts-play {
+  padding: 5px 9px;
+  background: none;
+  border: none;
+  color: var(--text);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cuts-sides button + button {
+  border-left: 1px solid var(--border);
+}
+.cuts-sides button:hover,
+.cuts-play:hover {
+  background: var(--bg-hover);
+}
+.cuts-sides button.active {
+  background: var(--accent-dim);
+  color: #fff;
+}
+.cuts-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+.cuts-play:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.cuts-play svg {
+  width: 13px;
+  height: 13px;
+}
+.cuts-player {
+  flex: 1 1 360px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.cuts-pick {
+  width: 150px;
+  padding: 3px 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  font: inherit;
+}
+.cuts-line {
+  flex: 1 1 120px;
+  min-width: 80px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.cuts-cutter {
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cuts-close {
+  flex: none;
+  padding: 2px 6px;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.cuts-close:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+/* What the picture leaves out, over the corner of it, clear of the ruler's numbers. */
+.cuts-note {
+  position: absolute;
+  left: 44px;
+  bottom: 26px;
+  z-index: 10;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: min(380px, calc(100% - 60px));
+  padding: 7px 6px 7px 12px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.cuts-note > div {
+  flex: 1;
+}
+.cuts-note.warn {
+  color: var(--warn);
+}
+.cuts-note p {
+  margin: 0;
+}
+.cuts-note p + p {
+  margin-top: 4px;
 }
 
 /* ---------- File menu dropdown ---------- */

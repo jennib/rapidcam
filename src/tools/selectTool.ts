@@ -342,7 +342,8 @@ export class SelectTool implements Tool {
     let hitDim: Dimension | null = null;
     let dimDist = Infinity;
 
-    for (const dim of ctx.doc.dimensions) {
+    // Dimensions are not drawn once the view is turned (Renderer.notes), so nor are they in the way.
+    for (const dim of ctx.view.facing === 0 ? [] : ctx.doc.dimensions) {
       const layout = dimensionLayout(dim, geo, ctx.doc.displayUnit, ctx.view.scale);
       if (!layout) continue;
       const labelScreenDist = dist(e.screen, ctx.view.worldToScreen(layout.textPos));
@@ -1483,6 +1484,7 @@ export function pickConstraintAt(
   view: Viewport,
   screen: Vec2,
 ): Constraint | null {
+  if (view.facing === 0) return null; // the badges are not drawn: Renderer.notes
   const byId = new Map(doc.entities.map((e) => [e.id, e]));
   const geo = (id: string) => byId.get(id);
   const stack = new Map<string, number>();

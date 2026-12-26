@@ -2,25 +2,11 @@ import { getUiScale, setUiScale, UI_SCALES } from "../core/uiScale";
 import { placeUnder } from "./overlayPlacement";
 import { t } from "../i18n";
 
-/**
- * The ONE name for the preview toggle. The menu row used to be relabelled
- * "Laser Preview" on a laser document while the button over the canvas stayed
- * "3D" / "Toggle 3D Preview" — two names for one control, and a user looking
- * for the 3D preview in a laser job found no row called that and concluded
- * laser jobs have none. They do: the same pane opens, and it shows the burn.
- *
- * `index.html` spells the button's title and aria-label from this word too;
- * `test/previewToggleLabel.test.ts` is what keeps the two surfaces in step.
- */
-export const PREVIEW_TOGGLE_LABEL = "3D Preview";
-
 export interface ViewMenuCallbacks {
   onFit: () => void;
   /** Zoom to the selection; `hasSelection` decides whether the row is live. */
   onZoomSelection: () => void;
   hasSelection: () => boolean;
-  onToggle3D: () => void;
-  is3DVisible: () => boolean;
   onToggleDimensions: () => void;
   areDimensionsVisible: () => boolean;
   /** Each part's name and grain arrow on the canvas (view/partNotes.ts). */
@@ -36,6 +22,22 @@ export interface ViewMenuCallbacks {
   onToggleRotaryWrap: () => void;
   isRotaryWrapVisible: () => boolean;
   isRotaryDoc: () => boolean;
+  /** The cuts under the drawing, and turning the two together (see cutsView.ts). */
+  cuts: () => {
+    readonly available: boolean;
+    readonly shown: boolean;
+    /** Seen from an angle. */
+    readonly turned: boolean;
+    /** Whether there is a job to play, and whether it is being played. */
+    readonly playable: boolean;
+    readonly playing: boolean;
+    /** Turn back to the top view when a drawing tool is picked. */
+    readonly autoTop: boolean;
+    toggle(): void;
+    toggleTurn(): void;
+    togglePlay(): void;
+    toggleAutoTop(): void;
+  };
 }
 
 export class ViewMenu {
@@ -118,6 +120,29 @@ export class ViewMenu {
       t("menu.zoomSelectionTip"),
     );
     this.separator();
+    const cuts = this.cb.cuts();
+    const cutsRow = (
+      name: string,
+      on: boolean,
+      key: string,
+      run: () => void,
+      live = cuts.available,
+    ): void =>
+      this.item(
+        `${on ? "✓ " : "   "}${t(`menu.${name}`)}`,
+        key,
+        () => {
+          this.close();
+          run();
+        },
+        !live,
+        t(`menu.${name}Tip`),
+      );
+    cutsRow("cuts", cuts.available && cuts.shown, "Y", () => cuts.toggle());
+    cutsRow("view3d", cuts.turned, "", () => cuts.toggleTurn());
+    cutsRow("simulate", cuts.playing, "", () => cuts.togglePlay(), cuts.playable);
+    cutsRow("autoTopView", cuts.autoTop, "", () => cuts.toggleAutoTop());
+    this.separator();
     const dimsOn = this.cb.areDimensionsVisible();
     this.item(
       `${dimsOn ? "✓ " : "   "}${t("menu.dimensions")}`,
@@ -174,17 +199,6 @@ export class ViewMenu {
         t("menu.rotaryWrapHintTip"),
       );
     }
-    const checked = this.cb.is3DVisible();
-    this.item(
-      (checked ? "✓ " : "   ") + (t("menu.preview3d") || PREVIEW_TOGGLE_LABEL),
-      "",
-      () => {
-        this.close();
-        this.cb.onToggle3D();
-      },
-      false,
-      t("menu.preview3dTip"),
-    );
     // How big the CHROME is drawn — distinct from everything above, which is
     // about the drawing. It lives in View rather than in either settings
     // surface because it is a property of the person at the machine, not of

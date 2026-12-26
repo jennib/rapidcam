@@ -40,6 +40,8 @@ export const EDITING_KEYS: [string, string][] = [
   ["Escape", "Cancel tool · clear selection"],
   ["Ctrl + click", "Pick individual points on a shape"],
   ["Double-click", "Select the connected chain of lines (or enter a block)"],
+  ["Y", "Show / hide the cuts in the drawing"],
+  ["Right drag / Shift + middle drag", "Turn the view"],
 ];
 
 export const CONSTRAINT_KEYS_HELP: [string, string][] = [

@@ -108,8 +108,11 @@ export interface ProjectManagerCallbacks {
   onDirtyChanged: () => void;
   onSolve: () => void;
   onFitView: () => void;
-  onCloseEditors: () => void;
+  /** The document is about to change under any open editor. `swap`: for another one altogether. */
+  onCloseEditors: (swap: boolean) => void;
   /** A file was opened: not a new project, an undo, or a draft put back. */
+  /** The blank drawing of a new project is ready, and nothing of it has been shown. */
+  onNewProject?: () => void;
   onOpened?: () => void;
   /** Highlight located DXF-import problems on the canvas (null clears them). */
   onDiagnostics: (diags: DxfDiagnostic[] | null) => void;
@@ -304,7 +307,7 @@ export class ProjectManager {
         ? this.history.undo(this.doc.snapshot())
         : this.history.redo(this.doc.snapshot());
     if (!snap) return;
-    this.cb.onCloseEditors();
+    this.cb.onCloseEditors(false);
     this.doc.restore(snap);
     this.cb.onSolve();
   }
@@ -347,7 +350,7 @@ export class ProjectManager {
       (cfg) => {
         this.isDocumentLoading = true;
         this.history = new History<DocSnapshot>();
-        this.cb.onCloseEditors();
+        this.cb.onCloseEditors(true);
         this.doc.clear();
         this.doc.stockThickness = cfg.stockThickness;
         this.doc.displayUnit = cfg.displayUnit;
@@ -392,6 +395,7 @@ export class ProjectManager {
         }
         this.currentFileName = cfg.name;
         this.currentFileHandle = null;
+        this.cb.onNewProject?.();
         dropDraft();
         this.doc.emitChange();
         this.cb.onFitView();
@@ -760,7 +764,7 @@ export class ProjectManager {
     track("ai_import_loaded");
     this.pushHistory();
     this.isDocumentLoading = true;
-    this.cb.onCloseEditors();
+    this.cb.onCloseEditors(true);
     applyFile(this.doc, file);
     this.currentFileName = name;
     // No file handle: a later Save prompts rather than overwriting whatever
@@ -1035,7 +1039,7 @@ export class ProjectManager {
     // afterwards, which is the one place that should.
     forgetHubOrigin();
     this.history = new History<DocSnapshot>();
-    this.cb.onCloseEditors();
+    this.cb.onCloseEditors(true);
     try {
       applyFile(this.doc, file);
     } catch (e) {
@@ -1342,6 +1346,18 @@ export class ProjectManager {
    * appear for something that is saved.
    */
   hubLinkChanged(): void {
+    this.refreshDraft();
+  }
+
+  /**
+   * The Show cuts slider was moved. It goes into the file with the next save, but it is not
+   * an edit: looking at a design must not ask to be saved.
+   */
+  cutsViewChanged(): void {
+    this.refreshDraft();
+  }
+
+  private refreshDraft(): void {
     if (this.isDirty || getDraftMeta()) this.scheduleAutosave();
   }
 
@@ -1793,7 +1809,7 @@ export class ProjectManager {
       // one that can be right for what is being restored.
       forgetHubOrigin();
       this.history = new History<DocSnapshot>();
-      this.cb.onCloseEditors();
+      this.cb.onCloseEditors(true);
       applyFile(this.doc, data);
       this.currentFileName = getDraftMeta()?.name ?? this.currentFileName;
       this.currentFileHandle = null;

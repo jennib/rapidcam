@@ -333,7 +333,7 @@ same reader the pre-flight uses. It is an error when:
   or `M2`), or a command follows the end;
 - a character is not plain ASCII;
 - a word appears that the GRBL program does not use and a block may not use;
-- the 3D preview's reader draws the program differently from the GRBL one.
+- the preview's reader draws the program differently from the GRBL one.
 
 These are shown with the rest of the pre-flight, naming the first line that
 differs. Like every pre-flight error, you can still export with **Export

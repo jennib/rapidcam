@@ -114,6 +114,9 @@ test("clicking the canvas still hits what it points at, at every size", async ({
 
     const hit = await page.evaluate(() => {
       const app = (window as any).__app;
+      // Bigger panels leave a smaller drawing area, and its lower edge may now be over
+      // what is clicked: fit it, as a user would.
+      app.fitView();
       // A point the app's own hit test agrees is on something.
       for (const e of app.doc.entities) {
         const b = e.bounds?.();
@@ -128,6 +131,8 @@ test("clicking the canvas still hits what it points at, at every size", async ({
       return null;
     });
     expect(hit, "nothing hit-testable in a new project").not.toBeNull();
+    const under = await page.evaluate((p) => document.elementFromPoint(p!.x, p!.y)?.id, hit);
+    expect(under, "control: the click lands on the canvas").toBe("scene");
 
     await page.evaluate(() => {
       const app = (window as any).__app;

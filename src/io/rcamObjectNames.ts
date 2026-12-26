@@ -198,6 +198,7 @@ const SCALAR_LABEL: Record<string, string> = {
   flip: "Double-sided setup",
   rotary: "Rotary setup",
   metadata: "Job metadata",
+  cutsView: "Show cuts slider",
   activeLayerId: "Active layer",
   counter: "Serial counter",
 };

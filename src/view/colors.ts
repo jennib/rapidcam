@@ -83,10 +83,6 @@ export const COLORS = {
   regionFill: "rgba(245,158,66,0.22)",
   regionFillHover: "rgba(245,158,66,0.42)",
 
-  // Flat laser toolpath preview (cut paths drawn over the 2D canvas).
-  laserCut: "#ff4d4d",
-  laserCutGlow: "rgba(255,77,77,0.35)",
-
   // Rotary (4th-axis) wrap hint — the degree ruler, quarter-turn guides and seam
   // edges drawn over a mill-rotary canvas. A magenta deliberately unused
   // elsewhere, so a wrap guide never reads as geometry, a dimension or a ghost.
