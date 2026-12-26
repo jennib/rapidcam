@@ -149,8 +149,9 @@ export const closedBox: Generator = {
       );
     };
     // `side` and `floor` are drawn from their edge line, with the tabs a board's
-    // thickness outside it.
-    const beside = outL + GAP + t;
+    // thickness outside it. The first column holds the front and the sides, and is as
+    // wide as the longer.
+    const beside = Math.max(outL, inW + 2 * t) + GAP + t;
     const panels = [
       keyed("front-wall", front, 0, 0),
       keyed("back-wall", front, 0, row),

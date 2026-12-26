@@ -11,6 +11,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Pockets cleared in rows no longer cut through the part.** Where a pocket steps in or splits into two arms, the cutter went straight from one row to the next, through whatever stood between them: up to 18 mm of it on a U-shaped pocket. It now follows the wall, or lifts. The 3D view draws the rows and not the moves between them, so it looked right there.
+- **Adaptive pockets post arcs a controller accepts, and stay out of the part.** About one arc in three was written from the wrong starting point, and GRBL stops on an arc like that (error 33). The moves between rings also went straight through islands and corners. Programs for adaptive pockets are longer now, because the missing moves are in them.
+- **A notch exactly as wide as the bit is cut.** A profile went past it without a word, so **Cross-Lap Boards** at their usual sizes (6 mm board, 6 mm bit) came out with no slots.
+- **A finishing allowance no longer sends the last lap through solid wood.** A notch only a little wider than the bit was skipped while roughing, and the finishing lap then took it at full depth in one go. It is now cut in the same steps as the rest, without the allowance.
+- **The finishing lap round an island stays off the wall.** With less room between island and wall than the bit is wide, the lap round the island cut into the wall. In a toolpath with several pockets, it also went round islands of pockets that were not cleared yet.
+- **Box parts no longer overlap.** The Finger-Joint Box, Closed Box and Sliding-Lid Box drew their panels on top of each other when the box was deeper than it was long.
+- **The drawing check stops reporting cuts that are right:** the reliefs in a pocket's corners, tabs on parts with joints, and islands you marked in the toolpath.
+- **Text and layer names survive an SVG or DXF export.** A layer name with a quote mark or < in it made an SVG that opened empty. Text went into an SVG on one line, not centred, in a font other programs do not have; it now goes as the shapes you see, as it already did in a DXF.
+- **The 3D view shows the whole stock when it opens.** Beside the drawing, both ends were out of sight.
+
 ## [3.2.1] — 2026-12-25
 
 The desktop app can open and save files again.

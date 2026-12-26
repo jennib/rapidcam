@@ -462,7 +462,21 @@ function inwardOutcome(nominal: Vec2[][], rm: number, dia: number): BoundaryOutc
  */
 function pocketOutcome(nominal: Vec2[][], r: number, dia: number): BoundaryOutcome {
   const outcome = inwardOutcome(nominal, r + MORPH_EPS, dia);
-  if (outcome.kind !== "dead") return outcome;
+  return outcome.kind === "dead" ? exactFitOutcome(nominal, r, dia) : outcome;
+}
+
+/**
+ * An inside profile's verdict: the inward one, except that an arm exactly as wide as
+ * the bit is not left. The engine goes into it (`profileOffset.ts`). A hole that is
+ * all of that width is still dead: only a pocket cuts one of those.
+ */
+function insideProfileOutcome(nominal: Vec2[][], r: number, dia: number): BoundaryOutcome {
+  const outcome = inwardOutcome(nominal, r + MORPH_EPS, dia);
+  return outcome.kind === "pieces" && outcome.pieces.length > 0 ? exactFitOutcome(nominal, r, dia) : outcome;
+}
+
+/** The inward verdict at the radius the engine uses for an exact fit. */
+function exactFitOutcome(nominal: Vec2[][], r: number, dia: number): BoundaryOutcome {
   const slot = inwardOutcome(nominal, r - EXACT_FIT_EPS, dia);
   if (slot.kind !== "pieces") return slot;
   // Running ε inside each wall leaves a hairline along it at most 2ε thick —
@@ -543,7 +557,6 @@ export function checkOpMachinability(doc: CADDocument, op: CAMOperation): LintFi
   const r = eff.diameter / 2;
   if (!(r > MORPH_EPS)) return [];
   const inward = op.type === "pocket" || op.side === "inside";
-  const rm = inward ? r + MORPH_EPS : r - MORPH_EPS;
 
   const sets = nominalSets(doc, op);
   if (sets.length === 0 || sets.reduce((n, s) => n + s.paths.length, 0) > MAX_LOOPS_PER_OP)
@@ -560,8 +573,8 @@ export function checkOpMachinability(doc: CADDocument, op: CAMOperation): LintFi
       op.type === "pocket"
         ? pocketOutcome(nominal, r, eff.diameter)
         : inward
-          ? inwardOutcome(nominal, rm, eff.diameter)
-          : outwardOutcome(nominal, rm);
+          ? insideProfileOutcome(nominal, r, eff.diameter)
+          : outwardOutcome(nominal, r - MORPH_EPS);
     if (outcome.kind === "dead") {
       deadBoundaries++;
       for (const id of ids) flagged.add(id);

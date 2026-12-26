@@ -67,6 +67,7 @@ import {
   type ClearingMove,
   clearCentreRegion,
   contourParallelClear,
+  cuttableRegion,
   exactFitSlot,
 } from "./clearing";
 import { facePlan, faceRegionPlan, type Rect, regionFacePasses, regionFaceSpan } from "./facing";
@@ -76,11 +77,13 @@ import { BLADE_LOADED, type BladeState, dragKnifeGcode, dragKnifeOffset } from "
 import { holesOf, threadGcode } from "./threadOp";
 import { generateTuftGCode } from "./tuftgcode";
 import { opLinePaths } from "./linePaths";
+import { clipLaps, pocketLaps } from "./pocketLap";
+import { finishLeavesRough, NO_ROOM_FOR_ALLOWANCE, roughAndFinish } from "./profileOffset";
 import { openSideSign, profileOpenLinePaths } from "./openOffset";
 import type { TuftMachine } from "./tufting/tuftMachine";
 import { chainLinesIntoPolygons, chainOpenCurvesIntoLoops, collectClosedLoops } from "./loops";
 import { expandOpPatternTargets } from "./patternExpand";
-import { rasterRows, rasterRowsWithIslands } from "./pocket";
+import { rasterRows, rasterRowsWithIslands, rowLink } from "./pocket";
 import { drillBottom, drillPastDepth } from "./drillTip";
 import {
   depthPasses,
@@ -253,20 +256,15 @@ function profilePolygon(
   // On the line: the tool centre IS the drawn line — no offset, so no wall for a
   // finishing lap to clean and no side for a lead to come in from.
   const onLine = op.side === "on";
-  const sideSign = op.side === "outside" ? 1 : -1;
 
   // Roughing leaves `allowance` of stock on the wall; the finishing lap then cuts
   // at the true offset to remove it. With no allowance the finish lap coincides
   // with roughing — a spring pass.
   const allowance = onLine ? 0 : finishAllowance(op);
-  const roughPaths = onLine ? [ccw] : offsetPolygon(ccw, sideSign * (toolR + allowance));
+  const cut = onLine ? null : roughAndFinish(ccw, op.side === "inside" ? "inside" : "outside", toolR, allowance);
+  const roughPaths = cut ? cut.rough : [ccw];
   if (roughPaths.length === 0) return [];
-  const finishPaths =
-    op.finishPass && !onLine
-      ? allowance > 0
-        ? offsetPolygon(ccw, sideSign * toolR)
-        : roughPaths
-      : [];
+  const finishPaths = op.finishPass && cut ? cut.wall : [];
 
   const tabs = op.tabs;
   const tabPlan = planTabs(tabs, op.depth, stockThickness);
@@ -291,7 +289,7 @@ function profilePolygon(
   // Only read when `useLead`, which "on" never is.
   const leadSide = op.side === "inside" ? "inside" : "outside";
 
-  const lines: string[] = [];
+  const lines: string[] = cut?.tight ? [NO_ROOM_FOR_ALLOWANCE] : [];
 
   // Arc-fit an open run of points starting at the current tool position
   // (pts[0]). Curved runs post as smooth G2/G3; straight runs fit to all lines
@@ -909,6 +907,18 @@ function pocketPolygon(
 
   const allowance = finishAllowance(op);
   const lines: string[] = [];
+  // Whether some arm of the pocket has room for the bit and not for the allowance
+  // too: clearing would pass it by, and the finishing lap would take it at full
+  // depth (see cam/profileOffset.ts).
+  const toolR = op.diameter / 2;
+  const noRoom =
+    allowance > 0 &&
+    finishLeavesRough(
+      cuttableRegion(verts, islands, toolR),
+      cuttableRegion(verts, islands, toolR + allowance),
+      toolR,
+      allowance,
+    );
 
   // Rest machining: replace the pocket with just the parts the earlier, bigger
   // tool could not reach, and clear each of those with the chosen strategy.
@@ -965,7 +975,7 @@ function pocketPolygon(
     // which changed the roughing allowance but never laid down the lap it names.
     // "Finishing pass" means the same lap on every other pocket; it means it
     // here too, and its cost shows up in the run-time estimate like any other.
-  } else if (allowance > 0) {
+  } else if (allowance > 0 && !noRoom) {
     // Shrink the region (and grow islands) by the allowance so clearing leaves a
     // skin on the true walls, which the finishing lap then removes.
     const ccw = signedArea(verts) >= 0 ? verts : [...verts].reverse();
@@ -977,6 +987,7 @@ function pocketPolygon(
     });
     for (const region of innerRegions) lines.push(...clear(region, grownIslands));
   } else {
+    if (noRoom) lines.push(NO_ROOM_FOR_ALLOWANCE);
     lines.push(...clear(verts, islands));
   }
 
@@ -1018,27 +1029,10 @@ function pocketWallFinish(
   oy: number,
   zOff: number,
 ): string[] {
-  const toolR = op.diameter / 2;
-  const ccw = signedArea(verts) >= 0 ? verts : [...verts].reverse();
-  const walls = offsetPolygon(ccw, -toolR);
-  if (walls.length === 0) return [];
-
-  // Dog-bone corner relief lives on the region walls (not the islands): the
-  const dogboneSide = op.type === "profile" && op.side === "outside" ? "outside" : "inside";
-  const wallLoops =
-    op.cornerStyle === "dogbone" || op.cornerStyle === "tbone"
-      ? walls.map((w) =>
-          addCornerReliefs(w, toolR, dogboneSide, op.cornerStyle as "dogbone" | "tbone"),
-        )
-      : walls;
-
+  const laps = pocketLaps(verts, islands, op);
+  if (laps.length === 0) return [];
   const lines: string[] = [`; finishing pass (full-depth wall) Z${n(op.depth)}`];
-  for (const w of wallLoops) lines.push(...finishContour(w, op.depth, op.depth, op, ox, oy, zOff));
-  for (const isl of islands) {
-    const pts = signedArea(isl) >= 0 ? isl : [...isl].reverse();
-    for (const k of offsetPolygon(pts, toolR))
-      lines.push(...finishContour(k, op.depth, op.depth, op, ox, oy, zOff));
-  }
+  for (const lap of laps) lines.push(...finishContour(lap, op.depth, op.depth, op, ox, oy, zOff));
   lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
   return lines;
 }
@@ -1291,10 +1285,12 @@ function emitClearingMoves(
    */
   arcFit = false,
 ): string[] {
-  /** Emit a run of points from the current position, as arcs where they fit. */
+  /** Go from wherever the cutter is to the first of a run of points, and along it: as
+   *  arcs where they fit. An arc is posted relative to where it starts, so the cutter
+   *  has to be there first. */
   const emitRun = (pts: Vec2[]): string[] => {
     if (!arcFit) return pts.map((p) => `G1 X${X(p.x, ox)} Y${Y(p.y, oy)}`);
-    const out: string[] = [];
+    const out: string[] = [`G1 X${X(pts[0].x, ox)} Y${Y(pts[0].y, oy)}`];
     let cur = pts[0];
     for (const mv of fitArcs(pts)) {
       if (mv.kind === "line") {
@@ -1421,6 +1417,8 @@ function pocketPolygonRaster(
         ? rasterRowsWithIslands(inset, islandKeepouts, stepover)
         : rasterRows(inset, stepover);
     if (rows.length === 0 && islandKeepouts.length === 0) continue;
+    const laps = clipLaps([inset], islandKeepouts);
+    const loops = [...laps.walls, ...laps.round];
 
     // Cut each depth level COMPLETELY (rough rows → finish walls) before
     // descending. The previous code roughed all depths then finished all
@@ -1435,34 +1433,26 @@ function pocketPolygonRaster(
       if (rows.length > 0) {
         lines.push(`; clearing pass Z${n(z)}`);
         // Each row contains 2*k points representing k intervals (one pair per interval).
-        // Consecutive rows connect via zig-zag G1 (safe: along outer boundary).
+        // Consecutive rows connect via zig-zag G1, where that stays in the pocket.
         // Multiple intervals within the same row require a lift/rapid between them
         // to avoid cutting through the island.
-        let entered = false;
+        let last: Vec2 | null = null;
         for (const row of rows) {
           for (let i = 0; i + 1 < row.length; i += 2) {
             const a = row[i],
               b = row[i + 1];
-            if (!entered) {
-              lines.push(...rampPlunge(a, b, prevZ, z, op, ox, oy, zOff));
-              entered = true;
-            } else if (i === 0) {
-              // First interval of a new row — zig-zag connection along outer boundary (safe).
-              lines.push(`G1 X${X(a.x, ox)} Y${Y(a.y, oy)}`);
-              lines.push(`G1 X${X(b.x, ox)} Y${Y(b.y, oy)}`);
-            } else {
-              // Additional interval within same row — lift over island, ramp back in.
-              lines.push(...rampPlunge(a, b, prevZ, z, op, ox, oy, zOff));
-            }
+            // An additional interval within a row is past an island: lift over it.
+            const link: Vec2[] | null = last && i === 0 ? rowLink(last, a, loops) : null;
+            if (link) for (const p of [...link, a, b]) lines.push(`G1 X${X(p.x, ox)} Y${Y(p.y, oy)}`);
+            else lines.push(...rampPlunge(a, b, prevZ, z, op, ox, oy, zOff));
+            last = b;
           }
         }
       }
 
       // Finish the outer wall, then each island wall, at this same depth.
       lines.push(`; finishing walls Z${n(z)}`);
-      lines.push(...finishContour(inset, prevZ, z, op, ox, oy, zOff));
-      for (const keepout of islandKeepouts)
-        lines.push(...finishContour(keepout, prevZ, z, op, ox, oy, zOff));
+      for (const loop of loops) lines.push(...finishContour(loop, prevZ, z, op, ox, oy, zOff));
 
       prevZ = z;
     }

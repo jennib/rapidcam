@@ -35,6 +35,8 @@ import { inflatePathsD, differenceD, unionD, JoinType, EndType, FillRule } from 
 import { signedArea } from "./offset";
 import type { ClearingMove } from "./clearing";
 import { cuttableRegion, concentricRings } from "./clearing";
+import { staysInside } from "./pocket";
+import { distToSeg } from "./tabs";
 
 /**
  * Points sampled around the cutter when measuring how buried it is. 24 gives 15°
@@ -170,16 +172,14 @@ function circlePoints(c: Vec2, r: number, n = TROCHOID_SEGMENTS): Vec2[] {
 function fitRadius(c: Vec2, want: number, centreRegion: Vec2[][]): number {
   // The tool centre may never leave the cuttable region or the cutter gouges a
   // wall, so a trochoidal circle has to fit inside it. Shrink until it does.
-  for (let r = want; r > want * 0.2; r *= 0.75) {
-    let ok = true;
-    for (const p of circlePoints(c, r, 12)) {
-      if (!inPaths(p, centreRegion)) {
-        ok = false;
-        break;
-      }
-    }
-    if (ok) return r;
-  }
+  // Measured to the wall itself: points tried round the circle let a corner of an
+  // island in between two of them.
+  if (!inPaths(c, centreRegion)) return 0;
+  let room = Infinity;
+  for (const loop of centreRegion)
+    for (let i = 0; i < loop.length; i++)
+      room = Math.min(room, distToSeg(c, loop[i], loop[(i + 1) % loop.length]));
+  for (let r = want; r > want * 0.2; r *= 0.75) if (r <= room + 0.01) return r;
   return 0;
 }
 
@@ -222,6 +222,28 @@ export function adaptiveClear(
   const walkStep = Math.max(0.2, toolR * WALK_STEP_FRACTION);
 
   const moves: ClearingMove[] = [];
+  let at: Vec2 | null = null;
+  // The cutter goes on from where it is only if the straight line there stays in the
+  // pocket, and off the stock that still stands: the next ring can be on the far side
+  // of an island, or in another arm. Otherwise it lifts.
+  const add = (loop: Vec2[], closed: boolean): void => {
+    if (loop.length < (closed ? 3 : 2)) return; // no move to make, so none is posted
+    const from: Vec2 | null = at;
+    const to = loop[0];
+    let link = from !== null && staysInside(from, to, centreRegion);
+    const far = from ? Math.hypot(to.x - from.x, to.y - from.y) : 0;
+    // A step to the circle or the ring alongside is part of the clearing. Any longer
+    // one has to find the ground clear.
+    if (from && far > 2 * (trochR + toolR)) {
+      for (let d = toolR; d < far - toolR && link; d += walkStep) {
+        const p = { x: from.x + ((to.x - from.x) * d) / far, y: from.y + ((to.y - from.y) * d) / far };
+        link = engagementDeg(p, toolR, material) <= limit;
+      }
+    }
+    moves.push({ loop, link, closed });
+    material = subtract(material, sweptArea(closed ? [...loop, loop[0]] : loop, toolR));
+    at = closed ? loop[0] : loop[loop.length - 1];
+  };
 
   // Innermost first, so the last cut is the outer wall — best surface finish,
   // same ordering rule the contour-parallel clearer uses.
@@ -245,8 +267,7 @@ export function adaptiveClear(
 
     if (!hot) {
       // Nothing overloaded — cut it as an ordinary loop.
-      moves.push({ loop: ring.loop.slice(), link: moves.length > 0, closed: true });
-      material = subtract(material, sweptArea([...ring.loop, ring.loop[0]], toolR));
+      add(ring.loop.slice(), true);
       continue;
     }
 
@@ -262,14 +283,10 @@ export function adaptiveClear(
     // itself.
     const circles = trochoidRun(pts, stepover, trochR, centreRegion);
     if (circles.length === 0) {
-      moves.push({ loop: ring.loop.slice(), link: moves.length > 0, closed: true });
-      material = subtract(material, sweptArea([...ring.loop, ring.loop[0]], toolR));
+      add(ring.loop.slice(), true);
       continue;
     }
-    for (const c of circles) {
-      moves.push({ loop: c.pts, link: true, closed: c.closed });
-      material = subtract(material, sweptArea(c.closed ? [...c.pts, c.pts[0]] : c.pts, toolR));
-    }
+    for (const c of circles) add(c.pts, c.closed);
   }
 
   return moves;

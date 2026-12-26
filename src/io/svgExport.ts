@@ -11,6 +11,7 @@
  * physical size.
  */
 
+import { textToContours } from "../cam/textOutlines";
 import { getImageCanvas } from "../core/imageManager";
 import { ORIGIN_ENTITY_ID, type CADDocument } from "../model/document";
 import {
@@ -33,6 +34,17 @@ const TAU = Math.PI * 2;
 /** Format a number to ≤3 decimal places, no trailing zeros. */
 function sv(v: number): string {
   return parseFloat(v.toFixed(3)).toString();
+}
+
+/** Text as it may stand in an XML file, in an attribute as well. A layer called
+ *  `Doors "A" & B` otherwise ends its attribute early, and the file opens as nothing. */
+function xml(s: string): string {
+  return s
+    .replace(/[^\P{Cc}\t\n\r]/gu, "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 /** Flip Y from CAM world (Y-up) to SVG canvas (Y-down). */
@@ -156,6 +168,7 @@ export function exportSvg(doc: CADDocument): SvgExportResult {
   const warnings: string[] = [];
   let skippedPoints = 0;
   let unresolvedImages = 0;
+  let plainTexts = 0;
   const W = doc.canvas.width;
   const H = doc.canvas.height;
 
@@ -185,8 +198,9 @@ export function exportSvg(doc: CADDocument): SvgExportResult {
     const ents = byLayer.get(layer.id) || [];
     if (ents.length === 0) continue;
 
+    const name = xml(layer.name);
     lines.push(
-      `  <g id="${layer.name}" inkscape:groupmode="layer" inkscape:label="${layer.name}" stroke="${layer.color}" stroke-width="0.5" fill="none">`,
+      `  <g id="${name}" inkscape:groupmode="layer" inkscape:label="${name}" stroke="${layer.color}" stroke-width="0.5" fill="none">`,
     );
 
     const groupMap = new Map<string, Entity[]>();
@@ -321,14 +335,36 @@ export function exportSvg(doc: CADDocument): SvgExportResult {
           );
         }
       } else if (e instanceof TextEntity) {
+        if (!e.text.trim()) return;
+        // The letters' own outlines, as the DXF export and the toolpath have them. The
+        // font cannot travel in the file, so as <text> the lettering came out in some
+        // other font, on one line, and neither centred nor mirrored.
+        const outlines = textToContours(e);
+        if (outlines.length > 0) {
+          const d = outlines.map(
+            (c) =>
+              `M ${c.points.map((p) => `${sv(p.x)} ${sv(fy(p.y, H))}`).join(" L ")}${c.closed ? " Z" : ""}`,
+          );
+          lines.push(
+            `${indent}<path d="${d.join(" ")}" stroke="none" fill="${layer.color}" fill-rule="evenodd" />`,
+          );
+          return;
+        }
+        plainTexts++;
         const x = sv(e.position.x);
         const y = sv(fy(e.position.y, H));
         const deg = sv((-e.angle * 180) / Math.PI);
         const tf = deg !== "0" ? ` transform="rotate(${deg}, ${x}, ${y})"` : "";
-        const escaped = e.text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const anchor = { left: "start", center: "middle", right: "end" }[e.align] ?? "start";
+        const rows = e.text
+          .split("\n")
+          .map(
+            (row, i) =>
+              `<tspan x="${x}" y="${sv(fy(e.position.y, H) + i * e.lineSpacing * e.sizeMM)}">${xml(row)}</tspan>`,
+          );
         // Stroke is disabled and fill is enabled so the text looks solid.
         lines.push(
-          `${indent}<text x="${x}" y="${y}" font-family="${e.fontId}, sans-serif" font-size="${sv(e.sizeMM)}" stroke="none" fill="${layer.color}"${tf}>${escaped}</text>`,
+          `${indent}<text x="${x}" y="${y}" font-family="${xml(e.fontId)}, sans-serif" font-size="${sv(e.sizeMM)}" text-anchor="${anchor}" stroke="none" fill="${layer.color}"${tf}>${rows.join("")}</text>`,
         );
       }
     };
@@ -336,7 +372,7 @@ export function exportSvg(doc: CADDocument): SvgExportResult {
     for (const e of ungrouped) renderEnt(e, "    ");
 
     for (const [gid, gents] of groupMap.entries()) {
-      lines.push(`    <g id="${gid}">`);
+      lines.push(`    <g id="${xml(gid)}">`);
       for (const e of gents) renderEnt(e, "      ");
       lines.push(`    </g>`);
     }
@@ -354,6 +390,11 @@ export function exportSvg(doc: CADDocument): SvgExportResult {
   if (unresolvedImages > 0) {
     warnings.push(
       `${unresolvedImages} image${unresolvedImages > 1 ? "s" : ""} skipped — the pixels were not available to embed`,
+    );
+  }
+  if (plainTexts > 0) {
+    warnings.push(
+      `${plainTexts} text${plainTexts > 1 ? "s" : ""} exported as plain text — the font was not available, so other programs will pick their own`,
     );
   }
   return { svg: lines.join("\n"), warnings };

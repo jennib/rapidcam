@@ -77,6 +77,8 @@ import {
 import { textToContours } from "./textOutlines";
 import { ballHeight, coneHeight, taperedBallHeight, toolContactField } from "./toolProfile";
 import { exactFitSlot } from "./clearing";
+import { relieveWall } from "./pocketLap";
+import { profileOffset } from "./profileOffset";
 import {
   type CAMOperation,
   chamferDepth,
@@ -1853,7 +1855,11 @@ function rasProfilePolygon(
   const onLine = op.side === "on";
   const paths = onLine
     ? [signedArea(verts) >= 0 ? verts : [...verts].reverse()]
-    : offsetPolygon(verts, op.side === "outside" ? toolR : -toolR);
+    : profileOffset(
+        signedArea(verts) >= 0 ? verts : [...verts].reverse(),
+        op.side === "outside" ? "outside" : "inside",
+        toolR,
+      );
   // Mirror the G-code so the preview shows dog-bone corner relief (inside only).
   const dogbone = !onLine && (op.cornerStyle === "dogbone" || op.cornerStyle === "tbone");
 
@@ -2052,16 +2058,7 @@ function rasPocketPolygon(
       // Finish pass along the walls of the machinable area — its own outer
       // boundary and the island walls it actually has, with dog-bone relief when
       // set, matching the G-code's wall lap. Interior clearing rows stay plain.
-      const dogboneSide = op.type === "profile" && op.side === "outside" ? "outside" : "inside";
-      const wall =
-        op.cornerStyle === "dogbone" || op.cornerStyle === "tbone"
-          ? addCornerReliefs(
-              region.outer,
-              toolR,
-              dogboneSide,
-              op.cornerStyle as "dogbone" | "tbone",
-            )
-          : region.outer;
+      const wall = relieveWall(region.outer, insets, op);
       for (const ring of [wall, ...region.holes]) {
         const n = ring.length;
         for (let i = 0; i < n; i++) sweep(ring[i], ring[(i + 1) % n], depth);

@@ -51,7 +51,9 @@ import {
   unionD,
 } from "clipper2-ts";
 import { type CADDocument, resolveOrigin } from "../model/document";
+import { EXACT_FIT_EPS } from "./clearing";
 import { drillBottom } from "./drillTip";
+import { outlineKeepOut } from "./jointTabs";
 import { nameInProgram } from "./postprocessors/base";
 import { tabsStayOn } from "./tabs";
 import { type CAMOperation, resolveOpTool } from "./types";
@@ -87,8 +89,12 @@ export interface TabCheck {
   found: number;
   /** Tab bridges the spec sets. */
   expected: number;
-  /** True when the spec sets a spacing, so the count may be off by one. */
-  approx: boolean;
+  /**
+   * The fewest and the most that still match the spec. Both are the count itself when
+   * the spec sets one and nothing keeps tabs off part of an outline.
+   */
+  least: number;
+  most: number;
 }
 
 export interface OpReport {
@@ -155,8 +161,7 @@ export function depthMismatch(r: OpReport): boolean {
 
 export function tabMismatch(r: OpReport): boolean {
   if (!r.tabs) return false;
-  const off = Math.abs(r.tabs.found - r.tabs.expected);
-  return r.tabs.approx ? off > 1 : off > 0;
+  return r.tabs.found < r.tabs.least || r.tabs.found > r.tabs.most;
 }
 
 // ---------------------------------------------------------------- program text
@@ -614,7 +619,8 @@ interface Intent {
 
 interface TabSpec {
   count: number;
-  approx: boolean;
+  least: number;
+  most: number;
   /** mm above the cut floor the bridges are left standing to. */
   height: number;
 }
@@ -680,6 +686,12 @@ function pocketIntent(op: CAMOperation, doc: CADDocument, toolR: number): Intent
   }
   if (picked.length === 0) return { skip: "no outlines" };
   const islandIds = new Set(op.islandIds ?? []);
+  for (const id of islandIds) {
+    if (op.entityIds.includes(id)) continue;
+    const pts = pickedLoop(doc, id);
+    if (!pts) return { skip: "an island is open or not a simple shape" };
+    picked.push({ id, pts });
+  }
   const isIsland = picked.map(
     (L, i) =>
       islandIds.has(L.id) ||
@@ -691,8 +703,7 @@ function pocketIntent(op: CAMOperation, doc: CADDocument, toolR: number): Intent
     if (isIsland[i]) islands = uni(islands, [L.pts]);
     else outer = uni(outer, [L.pts]);
   });
-  const region = diff(outer, islands);
-  return { intent: { must: shrink(region, toolR), may: grow(region, BAND) } };
+  return { intent: clearingIntent(outer, islands, op, toolR) };
 }
 
 /**
@@ -703,6 +714,7 @@ function pocketIntent(op: CAMOperation, doc: CADDocument, toolR: number): Intent
  */
 function regionIntent(op: CAMOperation, doc: CADDocument, toolR: number): IntentResult {
   let region: Polys = [];
+  let may: Polys = [];
   for (const ref of op.regions ?? []) {
     let area: Polys | null = null;
     const containing: P[][] = [];
@@ -729,8 +741,9 @@ function regionIntent(op: CAMOperation, doc: CADDocument, toolR: number): Intent
       else if (n > 0) return { skip: "an outline crosses the region's edge" };
     }
     region = uni(region, diff(area, islands));
+    may = uni(may, clearingIntent(area, islands, op, toolR).may);
   }
-  return { intent: { must: shrink(region, toolR), may: grow(region, BAND) } };
+  return { intent: { must: shrink(region, toolR), may } };
 }
 
 /**
@@ -742,7 +755,13 @@ function regionIntent(op: CAMOperation, doc: CADDocument, toolR: number): Intent
  * spur an overshoot into kept material, and it is not.
  */
 function reliefZones(ring: P[], reflex: boolean, reach: number): Polys {
-  const discs: Polys = [];
+  const discs = reliefCorners(ring, reflex).map((v) => discPoly(v.x, v.y, reach));
+  return discs.length === 0 ? [] : unionD(discs, FillRule.NonZero).map(toP);
+}
+
+/** The corners of a counter-clockwise ring that turn inward (`reflex`), or outward. */
+function reliefCorners(ring: P[], reflex: boolean): P[] {
+  const corners: P[] = [];
   const n = ring.length;
   for (let i = 0; i < n; i++) {
     const p = ring[(i - 1 + n) % n];
@@ -750,9 +769,22 @@ function reliefZones(ring: P[], reflex: boolean, reach: number): Polys {
     const q = ring[(i + 1) % n];
     // Counter-clockwise ring: a right turn (negative cross) is a reflex corner.
     const cross = (v.x - p.x) * (q.y - v.y) - (v.y - p.y) * (q.x - v.x);
-    if ((cross < 0) === reflex) discs.push(discPoly(v.x, v.y, reach));
+    if ((cross < 0) === reflex) corners.push(v);
   }
-  return discs.length === 0 ? [] : unionD(discs, FillRule.NonZero).map(toP);
+  return corners;
+}
+
+/**
+ * What a pocket must clear and may touch. The reliefs it asks for go into the corners
+ * of the area itself, past the drawn wall, as a profile's do; islands get none.
+ */
+function clearingIntent(outer: Polys, islands: Polys, op: CAMOperation, toolR: number): Intent {
+  const region = diff(outer, islands);
+  let may = grow(region, BAND);
+  if (op.cornerStyle === "dogbone" || op.cornerStyle === "tbone") {
+    for (const ring of outer) may = uni(may, diff(reliefZones(ccw(ring), false, 2 * toolR), islands));
+  }
+  return { must: shrink(region, toolR), may };
 }
 
 function profileIntent(op: CAMOperation, doc: CADDocument, toolR: number): IntentResult {
@@ -766,7 +798,8 @@ function profileIntent(op: CAMOperation, doc: CADDocument, toolR: number): Inten
   let may: Polys = [];
   // Tabs are placed on each outline, so the count in the spec is per outline.
   let tabCount = 0;
-  let tabApprox = false;
+  let tabLeast = 0;
+  let tabMost = 0;
   // Corner reliefs the op asks for (dogbone or T-bone) are allowed, not overshoot.
   const relief = op.cornerStyle === "dogbone" || op.cornerStyle === "tbone";
   let reliefs: Polys = [];
@@ -784,20 +817,36 @@ function profileIntent(op: CAMOperation, doc: CADDocument, toolR: number): Inten
       may = uni(may, band(centre, toolR + t));
     }
     if (tabsOn && op.tabs) {
-      const approx = op.tabs.strategy === "spacing" && (op.tabs.spacing ?? 0) > 0;
-      tabApprox = tabApprox || approx;
-      if (approx) {
-        const centre = outside ? miterOffset(O, toolR) : miterOffset(O, -toolR);
+      const spacing = op.tabs.strategy === "spacing" ? (op.tabs.spacing ?? 0) : 0;
+      let count = op.tabs.count;
+      let least = count;
+      let most = count;
+      if (spacing > 0) {
+        // The path goes into a notch exactly as wide as the bit, too.
+        const r = toolR - EXACT_FIT_EPS;
+        const centre = miterOffset(O, outside ? r : -r);
         const len = centre.length > 0 ? perimeter(centre[0]) : 0;
-        tabCount += Math.max(1, Math.round(len / (op.tabs.spacing ?? 1)));
-      } else {
-        tabCount += op.tabs.count;
+        // Corner reliefs lengthen the path the tabs are spaced along: into each and
+        // back out, a tool radius at the most.
+        const reliefLength = relief ? reliefCorners(pts, outside).length * 2 * toolR : 0;
+        count = Math.max(1, Math.round(len / spacing));
+        least = Math.max(1, count - 1);
+        most = Math.round((len + reliefLength) / spacing) + 1;
       }
+      // Tabs keep off a joint, so a part with joints gets as many as the rest of its
+      // edge has room for.
+      if (outlineKeepOut(pts, doc.stockThickness).length > 0) least = Math.min(1, least);
+      tabCount += count;
+      tabLeast += least;
+      tabMost += most;
     }
   }
   may = uni(may, reliefs);
   if (tabsOn && op.tabs) {
-    return { intent: { must, may }, tabs: { count: tabCount, approx: tabApprox, height: op.tabs.height } };
+    return {
+      intent: { must, may },
+      tabs: { count: tabCount, least: tabLeast, most: tabMost, height: op.tabs.height },
+    };
   }
   return { intent: { must, may } };
 }
@@ -946,7 +995,8 @@ export function checkProgram(doc: CADDocument, program: string, ops: CAMOperatio
       ? {
           found: countBridges(tabCell, g),
           expected: result.tabs.count,
-          approx: result.tabs.approx,
+          least: result.tabs.least,
+          most: result.tabs.most,
         }
       : undefined;
 

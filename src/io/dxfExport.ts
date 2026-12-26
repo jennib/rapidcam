@@ -39,7 +39,6 @@ import {
 } from "../model/entities";
 import { TAU } from "../core/geom";
 import { textToContours } from "../cam/textOutlines";
-import { isFontResolvable } from "../core/fontManager";
 
 export interface DxfExportResult {
   dxf: string;
@@ -49,6 +48,24 @@ export interface DxfExportResult {
 /** Format a coordinate: up to 6 decimals, no trailing zeros. */
 function nv(v: number): string {
   return parseFloat(v.toFixed(6)).toString();
+}
+
+/**
+ * Text as a DXF of this version can carry it. A layer name may not hold the characters
+ * AutoCAD keeps for itself: it turns the whole file away. Anything beyond plain ASCII
+ * goes as \U+XXXX, which readers of the 2000 format understand whatever language they
+ * run in.
+ */
+function dxfText(s: string): string {
+  return s
+    .replace(/\p{Cc}/gu, " ")
+    .replace(
+      /[^ -~]/g,
+      (c) => `\\U+${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`,
+    );
+}
+function dxfLayer(name: string): string {
+  return dxfText(name.replace(/[<>/\\":;?*|=,`]/g, "_")) || "0";
 }
 
 /** Radians → DXF degrees in [0, 360). */
@@ -76,7 +93,7 @@ export function exportDxf(doc: CADDocument): DxfExportResult {
   tag(0, "SECTION");
   tag(2, "ENTITIES");
 
-  const layerName = new Map(doc.layers.map((l) => [l.id, l.name || l.id]));
+  const layerName = new Map(doc.layers.map((l) => [l.id, dxfLayer(l.name || l.id)]));
   const visible = new Set(doc.layers.filter((l) => l.visible).map((l) => l.id));
   let skippedImages = 0;
 
@@ -231,22 +248,28 @@ export function exportDxf(doc: CADDocument): DxfExportResult {
       }
     } else if (e instanceof TextEntity) {
       if (!e.text) continue;
-      if (isFontResolvable(e.fontId)) {
+      const outlines = textToContours(e);
+      if (outlines.length > 0) {
         // Outline polylines: exact shapes on any receiving system (the font
         // itself can't travel inside a DXF).
-        for (const c of textToContours(e)) {
+        for (const c of outlines) {
           if (c.points.length >= 2) lwpolyline(c.points, c.closed, layer);
         }
-      } else {
+      } else if (e.text.trim()) {
         // No font to outline with — emit a DXF TEXT entity so the content at
-        // least survives (the receiving app renders it in its own font).
-        tag(0, "TEXT");
-        tag(8, layer);
-        tag(10, nv(e.position.x));
-        tag(20, nv(e.position.y));
-        tag(40, nv(e.sizeMM));
-        tag(50, nv(degNorm(e.angle)));
-        tag(1, e.text);
+        // least survives (the receiving app renders it in its own font). One per line:
+        // TEXT holds a single one, and a line break inside it ends the record.
+        e.text.split("\n").forEach((row, i) => {
+          if (!row.trim()) return;
+          const drop = i * e.lineSpacing * e.sizeMM;
+          tag(0, "TEXT");
+          tag(8, layer);
+          tag(10, nv(e.position.x + drop * Math.sin(e.angle)));
+          tag(20, nv(e.position.y - drop * Math.cos(e.angle)));
+          tag(40, nv(e.sizeMM));
+          tag(50, nv(degNorm(e.angle)));
+          tag(1, dxfText(row));
+        });
         warnings.push(
           `text "${e.text}" exported as a TEXT entity (font not available for outlining)`,
         );
