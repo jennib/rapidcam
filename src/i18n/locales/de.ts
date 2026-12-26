@@ -3149,7 +3149,16 @@ export const de: TranslationDictionary = {
       "one": "{joints} Zinkung festgeschrieben – {shapes} Formen sind jetzt einfache Polylinien.",
       "other": "{joints} Zinkungen festgeschrieben – {shapes} Formen sind jetzt einfache Polylinien."
     },
-    "bakedDropped": "{joints} Zinkung(en) festgeschrieben – {shapes} Formen sind jetzt einfache Polylinien; {anchors} Bemaßungen oder Abhängigkeiten daran wurden entfernt."
+    "bakedDropped": "{joints} Zinkung(en) festgeschrieben – {shapes} Formen sind jetzt einfache Polylinien; {anchors} Bemaßungen oder Abhängigkeiten daran wurden entfernt.",
+    "cutOut": {
+      "one": "Dieses Teil ausschneiden",
+      "other": "Diese {n} Teile ausschneiden"
+    },
+    "cutOutTip": "Fügt einen Werkzeugweg hinzu, der die Teile ganz durch das Material ausschneidet, mit einem Fräser aus deiner Bibliothek, der zur Zinkung passt. Du kannst ihn wie jeden anderen Werkzeugweg ändern.",
+    "cutOutBy": "Ausgeschnitten durch Werkzeugweg: {names}",
+    "cutOutName": "Verbundene Teile",
+    "cutOutAdded": "Werkzeugweg „{name}“ mit {tool} hinzugefügt.",
+    "cutOutNoTool": "Werkzeugweg „{name}“ hinzugefügt. Kein Schaftfräser deiner Bibliothek passt: Diese Zinkung braucht höchstens {diameter}."
   },
   "stitch": {
     "noToolpaths": "Keine Werkzeugwege zum Kacheln — erzeugen Sie zuerst einige Schnitte.",

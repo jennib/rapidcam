@@ -411,15 +411,7 @@ function jointToolFindings(doc: CADDocument, op: CAMOperation): LintFinding[] {
         ...at,
       });
     }
-    // The narrowest notch the tool has to enter: a's recesses are the gaps
-    // widened by the allowance; b's slots are the fingers widened by it. A reversed
-    // side is cut where it stood, so it has the other one's.
-    const notches: number[] = [];
-    const cutWidth = (side: "a" | "b") =>
-      ((side === "a") !== !!j[side].reversed ? j.gapW : j.fingerW) + j.allowance / 2;
-    if (aCut) notches.push(cutWidth("a"));
-    if (bCut) notches.push(cutWidth("b"));
-    const narrowest = Math.min(...notches);
+    const narrowest = narrowestNotch(j, cut);
     if (narrowest < eff.diameter - CORNER_RADIUS_EPS) {
       narrow.push({
         code: "finger-joint-notch-narrower-than-tool",
@@ -431,6 +423,40 @@ function jointToolFindings(doc: CADDocument, op: CAMOperation): LintFinding[] {
     }
   }
   return [...narrow, ...relief];
+}
+
+/**
+ * The narrowest notch of `j` on the panels in `cut`: a's recesses are the gaps
+ * widened by the allowance; b's slots are the fingers widened by it. A reversed
+ * side is cut where it stood, so it has the other one's.
+ */
+function narrowestNotch(j: FingerJointDef, cut: ReadonlySet<string>): number {
+  const width = (side: "a" | "b") =>
+    cut.has(j[side].entityId)
+      ? ((side === "a") !== !!j[side].reversed ? j.gapW : j.fingerW) + j.allowance / 2
+      : Number.POSITIVE_INFINITY;
+  return Math.min(width("a"), width("b"));
+}
+
+/**
+ * The widest cutter, mm, that gets into every joint on these panels: into the
+ * `notch`es, and into the corner `relief` where any is drawn. A toolpath whose tool
+ * is no wider raises none of the size warnings in {@link jointToolFindings}.
+ */
+export function widestJointCutter(
+  doc: CADDocument,
+  entityIds: readonly string[],
+): { notch: number; relief?: number } {
+  const cut = new Set(entityIds);
+  let notch = Number.POSITIVE_INFINITY;
+  let relief = Number.POSITIVE_INFINITY;
+  for (const j of doc.fingerJoints) {
+    if (doc.fingerJointProblems.has(j.id)) continue;
+    if (!cut.has(j.a.entityId) && !cut.has(j.b.entityId)) continue;
+    notch = Math.min(notch, narrowestNotch(j, cut));
+    if (j.fillet !== "none" && j.filletR > CORNER_RADIUS_EPS) relief = Math.min(relief, 2 * j.filletR);
+  }
+  return Number.isFinite(relief) ? { notch, relief } : { notch };
 }
 
 /** Relief is drawn, and the tool is too big to get into it. */
