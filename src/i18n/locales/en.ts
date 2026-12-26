@@ -3103,6 +3103,7 @@ export const en = {
     "selectAll": "Select All",
     "copySettings": "Copy Settings to All Selected",
     "statusPickA": "Click an edge to get the fingers.",
+    "statusPickAOrJoint": "Click an edge to get the fingers. These settings are for the next joint. Click a joint to change it.",
     "statusPickB": "Now click the edge it joins — that one gets the slots. Esc cancels.",
     "statusSelected": {
       "one": "{n} joint selected. Edit it here or drag its handles; click an arrow to flip the side the line keeps.",

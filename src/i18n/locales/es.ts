@@ -3117,6 +3117,7 @@ export const es: TranslationDictionary = {
     "selectAll": "Seleccionar todo",
     "copySettings": "Copiar ajustes a todo lo seleccionado",
     "statusPickA": "Haz clic en un borde para los dedos.",
+    "statusPickAOrJoint": "Haz clic en un borde para los dedos. Estos ajustes son para la próxima unión. Haz clic en una unión para cambiarla.",
     "statusPickB": "Ahora haz clic en el borde que une: ese lleva las ranuras. Esc cancela.",
     "statusSelected": {
       "one": "{n} unión seleccionada. Edítala aquí o arrastra sus tiradores; haz clic en una flecha para cambiar el lado que conserva la línea.",

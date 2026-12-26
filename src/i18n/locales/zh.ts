@@ -3033,6 +3033,7 @@ export const zh: TranslationDictionary = {
     "selectAll": "全选",
     "copySettings": "将设置复制到所有选中项",
     "statusPickA": "点击一条边作为指。",
+    "statusPickAOrJoint": "点击一条边作为指。这些设置用于下一个榫接。要修改已有的榫接，请点击它。",
     "statusPickB": "现在点击与之相接的边——它将是槽。按 Esc 取消。",
     "statusSelected": {
       "one": "已选择 {n} 个榫接。可在此编辑或拖动手柄；点击箭头可切换线保留的一侧。",

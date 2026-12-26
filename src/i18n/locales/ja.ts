@@ -3035,6 +3035,7 @@ export const ja: TranslationDictionary = {
     "selectAll": "すべて選択",
     "copySettings": "設定を選択中のすべてにコピー",
     "statusPickA": "指にする辺をクリックしてください。",
+    "statusPickAOrJoint": "指にする辺をクリックしてください。この設定は次に作るジョイント用です。既存のジョイントを変更するには、それをクリックしてください。",
     "statusPickB": "次に接合する辺をクリックしてください（そちらが溝になります）。Esc でキャンセル。",
     "statusSelected": {
       "one": "{n} 個のジョイントを選択中。ここで編集するかハンドルをドラッグ。矢印をクリックすると線が残す側を切り替えます。",
