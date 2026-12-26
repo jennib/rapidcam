@@ -25,6 +25,8 @@ import type { CADDocument, LayerDef } from "../model/document";
 import {
   ArcEntity,
   BezierEntity,
+  EllipseEntity,
+  PolyBezierEntity,
   CircleEntity,
   type Entity,
   LineEntity,
@@ -82,6 +84,8 @@ function hasCuttablePath(e: Entity): boolean {
     e instanceof PolylineEntity ||
     e instanceof ArcEntity ||
     e instanceof BezierEntity ||
+    e instanceof PolyBezierEntity ||
+    e instanceof EllipseEntity ||
     e instanceof TextEntity
   );
 }

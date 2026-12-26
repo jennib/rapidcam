@@ -11,9 +11,15 @@
 import { test, expect } from "vitest";
 import { lintGCode, buildLintContext, type LintContext } from "../src/cam/lint";
 import { generateGCode } from "../src/cam/gcode";
-import type { CAMOperation } from "../src/cam/types";
+import { type CAMOperation, DEFAULTS } from "../src/cam/types";
 import { CADDocument } from "../src/model/document";
-import { RectEntity, CircleEntity, RasterImageEntity } from "../src/model/entities";
+import {
+  CircleEntity,
+  type Entity,
+  PolylineEntity,
+  RasterImageEntity,
+  RectEntity,
+} from "../src/model/entities";
 import { registerEmbeddedImage } from "../src/core/imageManager";
 
 // A 100 × 80mm stock, top-origin: X/Y envelope [0,100]×[0,80], Z top 0, bottom −10.
@@ -1097,4 +1103,44 @@ test("out of bounds: a part just over a radius past the edge is still caught", (
   // 2mm overhang with a 3.175mm tool: the centre runs 3.6mm out, past the 1.6mm allowance.
   const { found } = flushDoc(-2);
   expect(found).toContain("out-of-bounds");
+});
+
+/** One toolpath on one shape, posted and checked as the export does. */
+function posted(shape: Entity, over: Partial<CAMOperation>, laser = false) {
+  const doc = new CADDocument({ width: 200, height: 200 }, "mm");
+  doc.stockThickness = 12;
+  if (laser) doc.machineKind = "laser";
+  const id = doc.add(shape).id;
+  doc.operations.push({
+    ...DEFAULTS,
+    ...{ id: "o", name: "Job", type: "pocket", side: "outside", entityIds: [id] },
+    ...{ diameter: 6, depth: -3, stepdown: 3, ...over },
+  } as CAMOperation);
+  const gcode = generateGCode(doc.operations, doc);
+  return lintGCode(gcode, buildLintContext(doc)).filter((f) => f.opId === "o" || f.message.includes('"Job"'));
+}
+
+test("a toolpath that has a shape and still cuts nothing is named", () => {
+  const open = [{ x: 40, y: 40 }, { x: 90, y: 40 }, { x: 70, y: 80 }];
+  const found = posted(new PolylineEntity(open, false), {});
+  expect(found.map((f) => f.code)).toEqual(["cuts-nothing"]);
+  // A program is plain ASCII, so there the name is spelled another way.
+  expect(posted(new PolylineEntity(open, false), { name: "Tasche für Ø8" })).toHaveLength(1);
+  // Closed, it is a pocket like any other. A drilled hole cuts too, whatever cycle it uses.
+  expect(posted(new PolylineEntity(open, true), {})).toEqual([]);
+  expect(
+    posted(new CircleEntity({ x: 50, y: 50 }, 3), { type: "drill", toolType: "drill" }).map((f) => f.code),
+  ).not.toContain("cuts-nothing");
+});
+
+test("on a laser too: a cut-out profile needs a closed shape there", () => {
+  const line = () => new PolylineEntity([{ x: 40, y: 40 }, { x: 90, y: 40 }], false);
+  expect(posted(line(), { type: "profile" }, true).map((f) => f.code)).toEqual(["cuts-nothing"]);
+  expect(posted(line(), { type: "engrave" }, true)).toEqual([]);
+});
+
+test("where another warning already says why, it is not said twice", () => {
+  const found = posted(new CircleEntity({ x: 50, y: 50 }, 2), {});
+  expect(found.length).toBeGreaterThan(0);
+  expect(found.map((f) => f.code)).not.toContain("cuts-nothing");
 });

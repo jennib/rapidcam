@@ -280,7 +280,9 @@ function isContourTarget(e: Entity): boolean {
     e instanceof LineEntity ||
     e instanceof ArcEntity ||
     e instanceof BezierEntity ||
-    e instanceof PolylineEntity
+    e instanceof PolylineEntity ||
+    e instanceof PolyBezierEntity ||
+    e instanceof EllipseEntity
   );
 }
 
@@ -289,10 +291,6 @@ export function isValidFor(e: Entity, combo: OpCombo): boolean {
   switch (combo) {
     case "profile-outside":
     case "profile-inside":
-      // An OPEN Pen curve too: a profile cuts beside an open line (outside =
-      // left, inside = right; cam/openOffset.ts). A closed one is not offered —
-      // the closed-shape machinery has no branch for it.
-      return isContourTarget(e) || (e instanceof PolyBezierEntity && !e.closed);
     case "pocket":
       return isContourTarget(e);
     case "engrave":
@@ -326,15 +324,15 @@ export function isValidFor(e: Entity, combo: OpCombo): boolean {
       // tuftGeometry.ts). A fill also takes open curves, for the same reason
       // a pocket does: they chain into a closed outline, and one that doesn't
       // is skipped with a note.
-      return isContourTarget(e) || e instanceof EllipseEntity || e instanceof PolyBezierEntity;
+      return isContourTarget(e);
     case "profile-on":
       // Every line the cutter can run along, open or closed — the same reader
       // as the other line-following toolpaths (cam/linePaths.ts).
-      return isContourTarget(e) || e instanceof EllipseEntity || e instanceof PolyBezierEntity;
+      return isContourTarget(e);
     case "drag-knife":
       // Every line the knife can follow — the same reader as Tuft Line
       // (cam/linePaths.ts), open or closed. An image has no line to follow.
-      return isContourTarget(e) || e instanceof EllipseEntity || e instanceof PolyBezierEntity;
+      return isContourTarget(e);
   }
 }
 

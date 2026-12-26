@@ -290,6 +290,26 @@ function emitPrim(
 
 // --- per-operation body ------------------------------------------------------
 
+/**
+ * Adds one traced line, with the beam switched to what that line needs, for a controller that
+ * keeps it lit through a G0 (`litInTravel`). Power per block (` S…`, from fills and images)
+ * becomes the M3 before it: Marlin takes no power from a G1 unless it was put in inline mode.
+ */
+function beamSwitcher(lines: string[], post: LaserGCodePost, power: string) {
+  let now = "0";
+  return (line: string): void => {
+    const cut = /^G[123] /.test(line);
+    const s = / S([\d.]+)$/.exec(line)?.[1];
+    const want = cut ? (s ?? power) : "0";
+    if (cut || line.startsWith("G0 ")) {
+      if (Number(want) !== Number(now))
+        lines.push(...(Number(want) > 0 ? post.beamOn(want) : post.beamOff()));
+      now = want;
+    }
+    lines.push(cut ? line.replace(/ S[\d.]+$/, "") : line);
+  };
+}
+
 function laserOpBody(
   op: CAMOperation,
   doc: CADDocument,
@@ -310,7 +330,10 @@ function laserOpBody(
   // on every cut move instead.
   const cut: CutCtx = { feed: op.feedrate, sWord: post.inlinePower ? ` S${power}` : "", power };
   const lines: string[] = [];
-  lines.push(...post.beamOn(power));
+  if (!post.litInTravel) lines.push(...post.beamOn(power));
+  const add = post.litInTravel
+    ? beamSwitcher(lines, post, power)
+    : (line: string) => void lines.push(line);
   if (post.pierce) lines.push(...post.pierce());
   for (const it of items) {
     if (it.kind === "note") {
@@ -320,7 +343,7 @@ function laserOpBody(
     // Append element-by-element, NOT `push(...emitPrim())`: a raster prim can
     // emit millions of lines, and spreading that as call arguments overflows the
     // stack. (Other emitters are small, but this keeps one safe path.)
-    for (const l of emitPrim(it, passes, cut, ox, oy, post, maxPower)) lines.push(l);
+    for (const l of emitPrim(it, passes, cut, ox, oy, post, maxPower)) add(l);
   }
   lines.push(...post.beamOff());
   return lines;

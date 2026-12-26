@@ -57,7 +57,14 @@ import { outlineKeepOut } from "./jointTabs";
 import { nameInProgram } from "./postprocessors/base";
 import { tabsStayOn } from "./tabs";
 import { type CAMOperation, resolveOpTool } from "./types";
-import { CircleEntity, type Entity, PolylineEntity, RectEntity } from "../model/entities";
+import {
+  CircleEntity,
+  EllipseEntity,
+  type Entity,
+  PolyBezierEntity,
+  PolylineEntity,
+  RectEntity,
+} from "../model/entities";
 
 export interface P {
   x: number;
@@ -452,6 +459,8 @@ function loopOf(e: Entity | undefined): P[] | null {
     const ring = e.outlinePoints(0.02);
     return ring.length >= 3 ? ring.map((p) => ({ x: p.x, y: p.y })) : null;
   }
+  if (e instanceof EllipseEntity || (e instanceof PolyBezierEntity && e.closed))
+    return e.outlinePoints(0.02).map((p) => ({ x: p.x, y: p.y }));
   return null;
 }
 

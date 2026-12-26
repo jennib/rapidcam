@@ -207,6 +207,18 @@ function pocketGcode(extra: Partial<CAMOperation>): string {
   return generateGCode(doc.operations, doc);
 }
 
+test("a round hole the bigger tool went right round has nothing left, wherever it is drawn", () => {
+  // A 14mm hole and a 12mm tool, moved about: what is left is under a hundredth of a
+  // millimetre thick, and in 46 of 60 places it was sent to be cut again.
+  for (let k = 0; k < 60; k++) {
+    const ring = Array.from({ length: 90 }, (_, i) => {
+      const a = (i * Math.PI) / 45;
+      return { x: 70 + k * 1.37 + 7 * Math.cos(a), y: 70 + k * 0.61 + 7 * Math.sin(a) };
+    });
+    expect(restRegions(ring, [], 6), `hole ${k}`).toEqual([]);
+  }
+});
+
 describe("as a pocket operation", () => {
   test("cuts only the corners, and says so", () => {
     const full = pocketGcode({});

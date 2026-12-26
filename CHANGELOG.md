@@ -13,6 +13,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A Marlin or LinuxCNC laser no longer burns a line between shapes.** On these two the beam stays on until the program switches it off, and the program did that only at the end of each toolpath. So it could burn from where the head stood to the first shape, and from each shape to the next. It is now off for every travel move, and for the run-up and run-down of a fill or a picture. GRBL and Smoothieware programs were right and have not changed.
+- **Ellipses and closed Pen curves can be cut like any other shape.** Profile, Pocket, V-Carve and Inlay refused them. Chamfer, and Engrave and Score on a laser, took them and then cut nothing.
+- **A toolpath that cuts nothing is named before you export.** A pocket on an open line, for example, was left out of the program with no warning.
+- **Fewer needless lifts in a pocket.** Stepping out to the last ring, the cutter often lifted, ramped in again and repeated a lap, depending only on where the pocket was drawn.
+- **A round hole that is already clear is not cut again.** A second pass with a smaller bit could go round a hole the bigger one had finished.
 - **Pockets cleared in rows no longer cut through the part.** Where a pocket steps in or splits into two arms, the cutter went straight from one row to the next, through whatever stood between them: up to 18 mm of it on a U-shaped pocket. It now follows the wall, or lifts. The 3D view draws the rows and not the moves between them, so it looked right there.
 - **Adaptive pockets post arcs a controller accepts, and stay out of the part.** About one arc in three was written from the wrong starting point, and GRBL stops on an arc like that (error 33). The moves between rings also went straight through islands and corners. Programs for adaptive pockets are longer now, because the missing moves are in them.
 - **A notch exactly as wide as the bit is cut.** A profile went past it without a word, so **Cross-Lap Boards** at their usual sizes (6 mm board, 6 mm bit) came out with no slots.

@@ -17,7 +17,13 @@
  */
 
 import type { CADDocument } from "../model/document";
-import type { Entity, EntityId } from "../model/entities";
+import {
+  EllipseEntity,
+  type Entity,
+  type EntityId,
+  PolyBezierEntity,
+  PolylineEntity,
+} from "../model/entities";
 
 /** True when `e` should reach the toolpath: not construction, and not hidden. */
 export function isMachinable(doc: CADDocument, e: Entity): boolean {
@@ -27,11 +33,30 @@ export function isMachinable(doc: CADDocument, e: Entity): boolean {
 }
 
 /**
+ * An ellipse and a Pen curve as the polyline they are drawn as, with the same id and layer;
+ * any other shape as it is.
+ *
+ * The generators ask what a shape is one type after another, and these two were missing from
+ * most of those lists: Chamfer, and Engrave and Score on a laser, took one and cut nothing,
+ * without a word. A polyline is in all of them.
+ */
+function asCut(e: Entity): Entity {
+  if (!(e instanceof EllipseEntity || e instanceof PolyBezierEntity)) return e;
+  const closed = e instanceof EllipseEntity || e.closed;
+  const line = new PolylineEntity(e.outlinePoints(), closed, e.id);
+  line.layerId = e.layerId;
+  line.isConstruction = e.isConstruction;
+  line.visible = e.visible;
+  if (e.fixtureHeight !== undefined) line.fixtureHeight = e.fixtureHeight;
+  return line;
+}
+
+/**
  * The id → entity map the G-code and stock-preview generators resolve against,
  * carrying only what may be cut.
  */
 export function machinableEntityMap(doc: CADDocument): Map<EntityId, Entity> {
-  return new Map(doc.entities.filter((e) => isMachinable(doc, e)).map((e) => [e.id, e]));
+  return new Map(doc.entities.filter((e) => isMachinable(doc, e)).map((e) => [e.id, asCut(e)]));
 }
 
 /**
