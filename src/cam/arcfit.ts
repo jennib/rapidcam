@@ -57,6 +57,10 @@ function sweptAngle(cx: number, cy: number, pts: Vec2[], i: number, j: number): 
   return total;
 }
 
+/** Whether the path from `a` to `b` to `c` turns by more than a right angle. */
+const turnsBack = (a: Vec2, b: Vec2, c: Vec2): boolean =>
+  (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y) < 0;
+
 export interface ArcFitOpts {
   /**
    * Max deviation (mm) of any spanned vertex/segment-midpoint from the fitted
@@ -90,6 +94,9 @@ export function fitArcs(path: Vec2[], opts: ArcFitOpts = {}): FitMove[] {
     let end = -1;
     let endCircle: { cx: number; cy: number; r: number } | null = null;
     for (let j = i + 2; j < n; j++) {
+      // In and back out along the same curve: every point is on the arc, and an arc
+      // from one end to the other would never go to the far one.
+      if (turnsBack(path[j - 2], path[j - 1], path[j])) break;
       const c = circleFrom3(path[i], path[(i + j) >> 1], path[j]);
       if (!c || c.r > maxR) break;
       let ok = true;

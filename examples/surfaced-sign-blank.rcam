@@ -155,7 +155,7 @@
       "safeZ": 5,
       "startDepth": -1,
       "depth": -21,
-      "stepdown": 5,
+      "stepdown": 4,
       "stepover": 0.4,
       "tabs": {
         "enabled": true,

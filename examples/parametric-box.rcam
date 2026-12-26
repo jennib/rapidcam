@@ -463,7 +463,7 @@
       "paramExprs": {
         "depth": "-(stock + 0.5)"
       },
-      "stepdown": 4.5,
+      "stepdown": 4,
       "stepover": 0.4,
       "tabs": {
         "enabled": true,

@@ -64,6 +64,8 @@ export interface AiIssue {
   /** Which check produced it: "json" | "schema" | "load" | "refs" | "blocks" | "solver" | "bounds" | "toolpath" | "lint". */
   check: string;
   message: string;
+  /** Which lint finding it is, for a reader that leaves some out. */
+  code?: string;
   /**
    * A lint finding's one-click fix, carried through so the box that reviews a file
    * just opened can offer the same button as pre-flight. Its ids are the file's own,
@@ -395,6 +397,7 @@ function docOnlyIssues(doc: CADDocument): AiIssue[] {
       severity: "warning" as const,
       check: "lint" as const,
       message: `${f.severity}: ${f.message}`,
+      code: f.code,
       ...(f.fix ? { fix: f.fix } : {}),
     }));
   } catch (e) {
@@ -468,6 +471,7 @@ function toolpathIssues(doc: CADDocument): AiIssue[] {
           severity: "warning",
           check: "lint",
           message: `${f.severity}: ${f.message}`,
+          code: f.code,
           ...(f.fix ? { fix: f.fix } : {}),
         });
       }

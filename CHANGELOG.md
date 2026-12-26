@@ -22,7 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- **A pass that is too deep for the bit is questioned even with no material chosen.** Before, only a job with a material was checked. Now a pass deeper than is published for that bit in any material gets a warning before you export, and choosing your material sets a tested depth.
+- **A pass that is too deep for the bit is questioned even with no material chosen.** Before, only a job with a material was checked. Now a pass deeper than is published for that bit in any material gets a warning before you export, and choosing your material sets a tested depth. Opening a design does not raise it.
 - **The toolpath list is easier to read.** Each toolpath is two lines: its name, then the tool, how deep it cuts and how long it takes. The depth says what it is, such as "11 mm deep", instead of a bare "-11.00". The badge has the colour of the toolpath's path on the drawing. The buttons show when you point at a row or click it, and a double-click opens the toolpath. What a toolpath cuts is in its tooltip.
 - **Generate G-code and Send to machine stay in view** at the bottom of the Toolpaths panel, and + Add Toolpath at the top, however long the list is. Above Generate is the job's total: toolpaths, tools and estimated time.
 
@@ -36,6 +36,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A finishing pass now works on finger joints with corner reliefs.** It is meant to leave a little wood on the walls and skim it off in a last light lap. On a part with reliefs, RapidCAM cut straight to size instead, and only a comment in the G-code said so. The reliefs are now cut pass by pass with the rest, and the walls keep their allowance for the last lap.
 - **The Finger Joint tool changes the joint you have.** With no joint selected, its settings are only for the next joint, and nothing said so: ticking **Allowance = project's joint clearance** looked as if it had worked, and the joint kept its old fit. When a drawing has one joint, opening the tool now selects it. When it has several, the panel says to click the one you want to change.
 - **A reversed finger joint has its clearance the right way round.** After **Reverse Direction**, the clearance made the fingers wider and the slots narrower, so the parts were too tight by the amount that should have been room. Joints that are not reversed were right. A design with a reversed joint is put right when you open it; export its G-code again.
 - **A finger joint that cannot be drawn now says so in the drawing, and in the toolpath form.** Its edges were left plain without a word until you exported. They are now marked in red with the reason beside them. When the sheet is too thin for the joint's corner relief, that is what it says, with the thickness it needs. It used to blame the fingers and gaps.
