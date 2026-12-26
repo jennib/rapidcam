@@ -1948,7 +1948,7 @@ function rasProfilePolygon(
   const prep = (raw: Vec2[]): Vec2[] => {
     const dogboneSide = op.type === "profile" && op.side === "outside" ? "outside" : "inside";
     const db = dogbone
-      ? addCornerReliefs(raw, toolR, dogboneSide, op.cornerStyle as "dogbone" | "tbone")
+      ? addCornerReliefs(raw, [ccw], toolR, dogboneSide, op.cornerStyle as "dogbone" | "tbone")
       : raw;
     const dir = orientForCut(db, op);
     return useLead ? startAtLongestEdgeMid(dir) : dir;
@@ -2135,7 +2135,7 @@ function rasPocketPolygon(
       // Finish pass along the walls of the machinable area — its own outer
       // boundary and the island walls it actually has, with dog-bone relief when
       // set, matching the G-code's wall lap. Interior clearing rows stay plain.
-      const wall = relieveWall(region.outer, insets, op);
+      const wall = relieveWall(region.outer, insets, verts, op);
       for (const ring of [wall, ...region.holes]) {
         const n = ring.length;
         for (let i = 0; i < n; i++) sweep(ring[i], ring[(i + 1) % n], depth);

@@ -377,7 +377,9 @@ function jointToolFindings(doc: CADDocument, op: CAMOperation): LintFinding[] {
     const ids = [aCut ? j.a.entityId : null, bCut ? j.b.entityId : null].filter((x): x is string => !!x);
     const at = { opId: op.id, entityIds: ids };
     const params = { name: op.name, diameter: eff.diameter, radius: +j.filletR.toFixed(3) };
-    if (j.fillet === "none" || j.filletR <= CORNER_RADIUS_EPS) {
+    // The toolpath's own Corner overcut relieves square corners too.
+    const relieved = op.cornerStyle === "dogbone" || op.cornerStyle === "tbone";
+    if (!relieved && (j.fillet === "none" || j.filletR <= CORNER_RADIUS_EPS)) {
       relief.push({
         code: "finger-joint-no-relief",
         severity: "warning",

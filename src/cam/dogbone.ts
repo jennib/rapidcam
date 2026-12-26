@@ -13,8 +13,13 @@
  * produces). At each convex corner of that loop (the corners that leave a
  * fillet), it injects an out-and-back spur; every other corner is untouched.
  *
- * T-bone relief (hiding the overcut along one wall instead of on the diagonal)
- * is a natural follow-up but not implemented here.
+ * T-bone relief hides the overcut along one wall instead of on the diagonal.
+ *
+ * A turn in the wall toolpath is NOT always a corner of the part. Inside a round
+ * relief the part already has, or at the mouth of a notch the tool cannot enter, the
+ * path turns sharply with no corner in front of it, and a spur there runs millimetres
+ * into the part. So every spur is checked against the finished outline
+ * ({@link reachesCorner}).
  */
 
 import type { Vec2 } from "../core/vec2";
@@ -23,6 +28,62 @@ import { signedArea } from "./offset";
 
 /** Corners tighter than this (interior angle) are too acute to relieve sanely. */
 const MIN_ANGLE = (20 * Math.PI) / 180;
+
+/**
+ * Turns flatter than this are the facets of a curve, or as good as: the tool leaves
+ * under 7% of its radius there, and a T-bone would cut a third of it into the wall to
+ * get it. A regular octagon (135°) still has corners.
+ */
+const MAX_ANGLE = (140 * Math.PI) / 180;
+
+/** Slack (mm) for the outline and its offset not agreeing exactly: offsets are to 0.01 mm. */
+const CORNER_TOL = 0.03;
+
+function distToSegment(p: Vec2, a: Vec2, b: Vec2): number {
+  const d = sub(b, a);
+  const l2 = dot(d, d);
+  const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, dot(sub(p, a), d) / l2));
+  return Math.hypot(p.x - a.x - t * d.x, p.y - a.y - t * d.y);
+}
+
+/**
+ * Whether the finished `outline` has the corner that the turn at `v` seems to run into.
+ *
+ * Two walls that meet at angle `ang`, each as far from `v` as the path was offset, have
+ * their corner at offset / sin(ang / 2) along the diagonal. Looking that way from `v`,
+ * the first thing met has to be that corner. A corner drawn with a small rounding, up to
+ * a quarter of the offset, still counts; a round the size of the tool does not, because
+ * there the turn has no walls beside it at all.
+ */
+function reachesCorner(p: Vec2, v: Vec2, q: Vec2, outline: readonly Vec2[][]): boolean {
+  const u = normalize(sub(p, v));
+  const w = normalize(sub(q, v));
+  const s = Math.sin(Math.acos(Math.max(-1, Math.min(1, dot(u, w)))) / 2);
+  const bis = normalize({ x: u.x + w.x, y: u.y + w.y });
+  if (s < 1e-6 || len(bis) === 0) return false;
+  const ray = { x: -bis.x, y: -bis.y };
+  let offset = Infinity;
+  let hit = Infinity;
+  for (const ring of outline) {
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i];
+      const b = ring[(i + 1) % ring.length];
+      offset = Math.min(offset, distToSegment(v, a, b));
+      const edge = sub(b, a);
+      const den = cross(ray, edge);
+      if (Math.abs(den) < 1e-12) continue;
+      const av = sub(a, v);
+      const along = cross(av, edge) / den;
+      const on = cross(av, ray) / den;
+      // The ray is aimed at a vertex, so the ends of both its edges count.
+      if (along > 0 && on >= -1e-6 && on <= 1 + 1e-6) hit = Math.min(hit, along);
+    }
+  }
+  const corner = offset / s;
+  const tol = CORNER_TOL / s;
+  const rounding = (offset / 4) * (1 / s - 1);
+  return hit <= corner + tol && hit >= corner - rounding - tol;
+}
 
 /**
  * Return the dog-bone or T-bone overcut point for the corner at `v` (with neighbours `p`
@@ -61,6 +122,7 @@ export function dogbonePoint(
 
   const ang = Math.acos(Math.max(-1, Math.min(1, dot(u, w)))); // interior angle
   if (ang < MIN_ANGLE) return null; // too acute to relieve
+  if (ang > MAX_ANGLE) return null; // a curve, not a corner
 
   if (style === "tbone") {
     // A T-bone relief extends parallel to one of the walls. To preserve the longer
@@ -94,10 +156,14 @@ export function dogbonePoint(
  * Insert corner relief spurs into a closed wall loop (vertices in order, the closing
  * edge implied — no repeated first point, matching `offsetPolygon` output).
  * Returns a new loop; the input is unchanged. A no-op loop (nothing to relieve)
- * comes back with the same vertices. `at` picks which corners may have one.
+ * comes back with the same vertices.
+ *
+ * `outline` is the finished geometry the loop was offset from: only its corners get
+ * a spur. `at` narrows that further.
  */
 export function addCornerReliefs(
   loop: Vec2[],
+  outline: readonly Vec2[][],
   toolR: number,
   side: "inside" | "outside" = "inside",
   style: "dogbone" | "tbone" = "dogbone",
@@ -115,7 +181,7 @@ export function addCornerReliefs(
     const q = ccw[(i + 1) % n];
     out.push({ x: v.x, y: v.y });
     const spur = at(v) ? dogbonePoint(p, v, q, toolR, side, style) : null;
-    if (spur) {
+    if (spur && reachesCorner(p, v, q, outline)) {
       out.push(spur);
       out.push({ x: v.x, y: v.y }); // return to the corner before continuing
     }

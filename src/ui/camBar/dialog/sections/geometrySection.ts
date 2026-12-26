@@ -350,6 +350,7 @@ export function buildGeometrySection(
       diameter: effectiveToolDiameter(doc, state),
       toolId: state.toolId,
       depth: state.depth,
+      cornerStyle: state.cornerStyle,
     };
     // A hole picked for an outside profile (the default, with everything imported selected) is the
     // commonest first mistake, and it is said here, beside the list, before Apply: the same finding

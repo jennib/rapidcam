@@ -9,15 +9,20 @@ const ccwOf = (p: Vec2[]): Vec2[] => (signedArea(p) >= 0 ? p : [...p].reverse())
 
 /**
  * `outer`, one loop of where the cutter's centre may go, with the corner reliefs the
- * operation asks for: at the pocket's own corners only. Where the cut round an island
- * meets a wall the loop has a corner too, and a relief there would go into both.
+ * operation asks for: at the corners of the pocket's `outline` only. Where the cut round
+ * an island meets a wall the loop has a corner too, and a relief there would go into both.
  */
-export function relieveWall(outer: Vec2[], walls: readonly Vec2[][], op: CAMOperation): Vec2[] {
+export function relieveWall(
+  outer: Vec2[],
+  walls: readonly Vec2[][],
+  outline: Vec2[],
+  op: CAMOperation,
+): Vec2[] {
   const style = op.cornerStyle;
   if (style !== "dogbone" && style !== "tbone") return outer;
   const isWallCorner = (v: Vec2): boolean =>
     walls.some((w) => w.some((c) => Math.abs(c.x - v.x) < 1e-3 && Math.abs(c.y - v.y) < 1e-3));
-  return addCornerReliefs(outer, op.diameter / 2, "inside", style, isWallCorner);
+  return addCornerReliefs(outer, [outline], op.diameter / 2, "inside", style, isWallCorner);
 }
 
 /**
@@ -44,5 +49,5 @@ export function pocketLaps(verts: Vec2[], islands: Vec2[][], op: CAMOperation): 
   if (walls.length === 0) return [];
   const round = islands.flatMap((isl) => offsetPolygon(ccwOf(isl), toolR));
   const laps = clipLaps(walls, round);
-  return [...laps.walls.map((w) => relieveWall(w, walls, op)), ...laps.round];
+  return [...laps.walls.map((w) => relieveWall(w, walls, verts, op)), ...laps.round];
 }

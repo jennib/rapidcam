@@ -74,6 +74,14 @@ describe("finger joint pre-flight", () => {
     expect(codes(setup({ fillet: "none" }).doc)).toEqual(["finger-joint-no-relief"]);
   });
 
+  it("…is fine when the toolpath relieves the corners itself, and the notch is still checked", () => {
+    const { doc } = setup({ fillet: "none" });
+    doc.operations[0].cornerStyle = "dogbone";
+    expect(codes(doc)).toEqual([]);
+    doc.operations[0].diameter = 8;
+    expect(codes(doc)).toEqual(["finger-joint-notch-narrower-than-tool"]);
+  });
+
   it("relief smaller than the tool can cut", () => {
     expect(codes(setup({ filletR: 1 }).doc)).toEqual(["finger-joint-relief-tighter-than-tool"]);
     expect(codes(setup({ filletR: 1.6 }).doc)).toEqual([]);
