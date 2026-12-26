@@ -91,6 +91,42 @@ test("the slider brings the cuts in under the drawing", async ({ page }) => {
   expect((await state(page)).kept).toEqual({ show: 0.7 });
 });
 
+test("the toolpath picked in the list is shown over the material at 100%", async ({ page }) => {
+  await openDoc(page, PLATE);
+  await page.locator(".rtab", { hasText: "Toolpaths" }).click();
+  await showCuts(page, 100);
+  /** How many pixels of the drawing have each toolpath's colour. */
+  const painted = () =>
+    page.evaluate(() => {
+      const c = document.querySelector("#scene") as HTMLCanvasElement;
+      const { data } = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
+      return [...document.querySelectorAll<HTMLElement>(".tp-op-item .tp-badge-path")].map((b) => {
+        const [r, g, bl] = getComputedStyle(b).backgroundColor.match(/\d+/g)!.map(Number);
+        let n = 0;
+        for (let i = 0; i < data.length; i += 4)
+          if (
+            data[i + 3] > 200 &&
+            Math.abs(data[i] - r) + Math.abs(data[i + 1] - g) + Math.abs(data[i + 2] - bl) < 12
+          )
+            n++;
+        return n;
+      });
+    });
+  // None picked: the finished part and no lines.
+  expect(await painted()).toEqual([0, 0]);
+  const rows = page.locator(".tp-op-item");
+  for (const i of [0, 1]) {
+    await rows.nth(i).locator(".tp-op-name").click();
+    await expect(rows.nth(i)).toHaveClass(/tp-op-active/);
+    await expect.poll(async () => (await painted())[i]).toBeGreaterThan(100);
+    expect((await painted())[1 - i]).toBe(0);
+    await page.waitForTimeout(700); // or the next click is a double one
+  }
+  // Clicked again, it goes.
+  await rows.nth(1).locator(".tp-op-name").click();
+  await expect.poll(painted).toEqual([0, 0]);
+});
+
 test("a shape drawn with the slider at 100% can be seen, and stays", async ({ page }) => {
   await openDoc(page, PLATE);
   await showCuts(page, 100);

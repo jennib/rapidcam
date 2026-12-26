@@ -35,7 +35,7 @@ export class CamSelectionManager {
     // that share a tool). Appears only when ≥1 toolpath is checked.
     const exportSelBtn = document.createElement("button");
     exportSelBtn.className = "cam-add-btn cam-export-sel-btn";
-    exportSelBtn.style.cssText = "width:100%;margin-top:6px;display:none;";
+    exportSelBtn.style.cssText = "display:none;";
     exportSelBtn.addEventListener("click", () => onExport(this.selectedOpIds));
     this.exportSelBtn = exportSelBtn;
     container.appendChild(exportSelBtn);
@@ -55,7 +55,7 @@ export class CamSelectionManager {
   ): HTMLButtonElement {
     const sendSelBtn = document.createElement("button");
     sendSelBtn.className = "cam-add-btn cam-send-sel-btn";
-    sendSelBtn.style.cssText = "width:100%;margin-top:6px;display:none;";
+    sendSelBtn.style.cssText = "display:none;";
     sendSelBtn.addEventListener("click", () => onSend(this.selectedOpIds));
     this.sendSelBtn = sendSelBtn;
     container.appendChild(sendSelBtn);

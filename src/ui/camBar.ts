@@ -32,12 +32,16 @@ import type { DialogBox } from "./camBar/dialog/dialogDom";
 import { buildOpItem, buildReliefGroupItem } from "./camBar/opItemBuilder";
 import { findReliefPair } from "../cam/reliefOps";
 import { opFace } from "../cam/flip";
+import { formatDuration } from "../cam/timeEstimate";
 import { formatLength } from "../core/units";
 import { onLocaleChange, t, tPlural } from "../i18n";
 
 export class CamBar {
   private content!: HTMLElement;
   private opsList!: HTMLElement;
+  /** Under the list and always in view: what the job comes to, and what sends it off. */
+  private footer!: HTMLElement;
+  private summary!: HTMLElement;
   private isCollapsed = false;
   private dragState = { srcIndex: null as number | null, srcCount: 1 };
 
@@ -87,6 +91,7 @@ export class CamBar {
       pushHistory: this.pushHistory,
     });
     this.estimateManager = new OpEstimateManager(this.doc, () => this.exportService.gcodeOpts());
+    this.estimateManager.onTimes = () => this.updateSummary();
     // Every op's cutter path on the canvas, backplotted by POSTING it — the
     // same worker and the same options the export uses, so the path drawn is
     // the path in the file. Expanding pattern instances is the generator's job,
@@ -136,34 +141,43 @@ export class CamBar {
     this.toggleBtn = toggle;
     this.host.appendChild(header);
 
+    // Above the list and outside its scrolling part, so a long job keeps it in view.
+    const add = document.createElement("div");
+    add.className = "cam-add-strip";
+    this.host.appendChild(add);
+    // What "+ Add Toolpath" will cut, when shapes are picked. The dialog starts
+    // from that selection, so say so before the click rather than after it.
+    this.selectionNote = document.createElement("div");
+    this.selectionNote.className = "cam-selection-note";
+    this.selectionNote.hidden = true;
+    add.appendChild(this.selectionNote);
+    this.doc.onChange(() => this.updateSelectionNote());
+    this.updateSelectionNote();
+
+    const addBtn = document.createElement("button");
+    addBtn.className = "cam-add-btn";
+    addBtn.textContent = t("cam.addToolpath");
+    addBtn.addEventListener("click", () => this.openDialog(null));
+    add.appendChild(addBtn);
+    this.addBtn = addBtn;
+
     this.content = document.createElement("div");
     this.content.className = "cam-content";
     this.host.appendChild(this.content);
+    this.footer = document.createElement("div");
+    this.footer.className = "cam-footer";
+    this.host.appendChild(this.footer);
+    this.summary = document.createElement("div");
+    this.summary.className = "cam-job-summary";
+    this.footer.appendChild(this.summary);
 
     this.opsList = document.createElement("div");
     this.opsList.className = "cam-ops-list";
     this.content.appendChild(this.opsList);
     this.content.appendChild(this.libraryNotice.root);
 
-    // What "+ Add Toolpath" will cut, when shapes are picked. The dialog starts
-    // from that selection, so say so before the click rather than after it.
-    this.selectionNote = document.createElement("div");
-    this.selectionNote.className = "cam-selection-note";
-    this.selectionNote.hidden = true;
-    this.content.appendChild(this.selectionNote);
-    this.doc.onChange(() => this.updateSelectionNote());
-    this.updateSelectionNote();
-
     const btnRow = document.createElement("div");
     btnRow.style.cssText = "display:flex;gap:6px;";
-
-    const addBtn = document.createElement("button");
-    addBtn.className = "cam-add-btn";
-    addBtn.style.flex = "1";
-    addBtn.textContent = t("cam.addToolpath");
-    addBtn.addEventListener("click", () => this.openDialog(null));
-    btnRow.appendChild(addBtn);
-    this.addBtn = addBtn;
 
     const libBtn = document.createElement("button");
     libBtn.className = "cam-add-btn";
@@ -234,46 +248,37 @@ export class CamBar {
     // Double-sided machining: a job setting, above the export separator.
     if (this.onFlipPreview) this.buildFlipRow();
 
-    const sep = document.createElement("div");
-    sep.className = "cam-sep";
-    this.content.appendChild(sep);
+    // What is ticked goes first: ticking a toolpath has to show where the ticks lead.
+    this.selectionManager.createButton(this.footer, (selectedIds) => {
+      void this.exportService.exportSelected(selectedIds);
+    });
+    this.selectionManager.createSendButton(this.footer, (selectedIds) => {
+      void this.exportService.sendSelected(selectedIds);
+    });
 
     const genBtn = document.createElement("button");
     genBtn.className = "cam-gen-btn";
     genBtn.textContent = t("cam.generateGcode");
     genBtn.addEventListener("click", () => void this.exportService.generate());
-    this.content.appendChild(genBtn);
+    this.footer.appendChild(genBtn);
     this.genBtn = genBtn;
 
     const sendBtn = document.createElement("button");
     sendBtn.className = "cam-add-btn";
-    sendBtn.style.cssText = "width:100%;margin-top:6px;";
     sendBtn.textContent = t("cam.sendGcode");
     sendBtn.title = t("cam.sendGcodeTip");
     sendBtn.addEventListener("click", () => void this.exportService.sendToMachine());
-    this.content.appendChild(sendBtn);
+    this.footer.appendChild(sendBtn);
     this.sendBtn = sendBtn;
 
-    this.selectionManager.createButton(this.content, (selectedIds) => {
-      void this.exportService.exportSelected(selectedIds);
-    });
-    this.selectionManager.createSendButton(this.content, (selectedIds) => {
-      void this.exportService.sendSelected(selectedIds);
-    });
+    const sep = document.createElement("div");
+    sep.className = "cam-sep";
+    this.content.appendChild(sep);
 
-    // Tiling is an EXPORT, so it sits with the exports: it writes one file per
-    // tile and changes nothing about the document. Two-sided is a job SETTING —
-    // it is stored on the document, tags operations with a face, and decides
-    // what Generate G-code produces — so it sits above the separator with the
-    // rest of the setup (see `buildFlipRow`).
-    //
-    // They used to be two identical-looking buttons side by side underneath
-    // Generate and Send, which is what made them confusing: nothing said that
-    // one was a mode you turn on and the other was a thing that happens once.
-    // Re-nest changes the DOCUMENT (it moves parts and sets the sheets), so it
-    // is setup, not export; it sits here only because the parts it packs are
-    // what the exports above cut, and a nested job's Generate writes one
-    // program per sheet.
+    // Below the separator: a job split over several sheets or several tiles. Two-sided
+    // is a job SETTING — it is stored on the document, tags operations with a face, and
+    // decides what Generate G-code produces — so it sits above it with the rest of the
+    // setup (see `buildFlipRow`), and never looks like one of these buttons.
     if (this.onRenest) {
       const nestBtn = document.createElement("button");
       nestBtn.className = "cam-add-btn";
@@ -512,9 +517,25 @@ export class CamBar {
     // colour follows the toolpath, not its position in the list.
     syncOpColors(this.doc);
     this.renderOpsList();
+    this.updateSummary();
     this.libraryNotice.refresh();
     this.estimateManager.scheduleOpEstimates();
     this.backplotManager.refresh();
+  }
+
+  /** "5 toolpaths · 2 tools · ~13 min". The time waits until every toolpath has one. */
+  private updateSummary(): void {
+    const ops = this.doc.operations;
+    this.summary.hidden = ops.length === 0;
+    if (ops.length === 0) return;
+    const parts = [tPlural("welcome.toolpathCount", ops.length)];
+    // A beam and a tufting gun are never changed.
+    if (!this.doc.isLaser && !this.doc.isTufting)
+      parts.push(tPlural("cam.jobTools", new Set(ops.map((o) => o.toolNumber)).size));
+    const seconds = this.estimateManager.totalSeconds();
+    if (seconds) parts.push(`~${formatDuration(seconds)}`);
+    this.summary.textContent = parts.join(" · ");
+    this.summary.title = seconds ? t("cam.jobTimeTip") : "";
   }
 
   private renderOpsList(): void {
@@ -547,7 +568,7 @@ export class CamBar {
     if (this.doc.operations.length === 0) {
       const empty = document.createElement("div");
       empty.className = "empty-state cam-ops-empty";
-      // No "+ Add Toolpath" button here — the persistent one just below the list
+      // No "+ Add Toolpath" button here — the persistent one just above the list
       // is always present, so an empty state used to show TWO identical buttons.
       empty.innerHTML = `
         <div class="empty-icon">⬚</div>

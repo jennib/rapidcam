@@ -289,6 +289,10 @@ export const ja: TranslationDictionary = {
     "generateGcode": "G コードを生成",
     "sendGcode": "マシンに送信",
     "sendGcodeTip": "USB（Chrome または Edge）でプログラムをマシンに送信するか、gSender、ncSender、GEditor で開きます",
+    "jobTools": {
+      "other": "工具 {count} 本"
+    },
+    "jobTimeTip": "各ツールパスの推定時間を合計したものです。工具交換の時間は含みません。",
     "exportTiles": "タイルとして書き出し…",
     "exportTilesTip": "マシンのテーブルより大きいデザインを、タイルごとに 1 つの G コードファイルに分割します",
     "exportSelected": {
@@ -2294,6 +2298,10 @@ export const ja: TranslationDictionary = {
     "kerf": "カーフ {kerf}",
     "perforated": "ミシン目",
     "beamLayer": "ビーム: {layer}",
+    "deep": "深さ {depth}",
+    "deepMax": "最大深さ {depth}",
+    "toPoint": "先端まで",
+    "rowTip": "ダブルクリックで編集します。ドラッグで順番を変えられます。",
     "fromDepth": "（{depth} から）",
     "beamLayerTip": "出力、速度、パス数は「{layer}」レイヤーから取得します。そのレイヤーのすべてのツールパスを変えるにはそこで編集し、このツールパスだけに設定するにはこのツールパスを開いてください。",
     "noLaserEquivalent": "警告 · レーザーに対応する加工がありません — 切断、罫書き、彫刻のいずれかを使ってください",

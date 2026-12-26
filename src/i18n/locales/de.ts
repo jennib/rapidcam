@@ -324,6 +324,11 @@ export const de: TranslationDictionary = {
     "generateGcode": "G-Code erzeugen",
     "sendGcode": "An Maschine senden",
     "sendGcodeTip": "Das Programm per USB an Ihre Maschine senden (Chrome oder Edge) oder in gSender, ncSender oder GEditor öffnen",
+    "jobTools": {
+      "one": "{count} Werkzeug",
+      "other": "{count} Werkzeuge"
+    },
+    "jobTimeTip": "Die geschätzten Laufzeiten der Werkzeugwege zusammengezählt. Werkzeugwechsel sind nicht eingerechnet.",
     "exportTiles": "Als Kacheln exportieren…",
     "exportTilesTip": "Einen Entwurf, der größer als der Maschinentisch ist, in eine G-Code-Datei pro Kachel aufteilen",
     "exportSelected": {
@@ -2343,6 +2348,10 @@ export const de: TranslationDictionary = {
     "kerf": "Schnittfuge {kerf}",
     "perforated": "perforiert",
     "beamLayer": "Strahl: {layer}",
+    "deep": "{depth} tief",
+    "deepMax": "max. {depth} tief",
+    "toPoint": "bis zur Spitze",
+    "rowTip": "Doppelklicken zum Bearbeiten. Ziehen, um die Reihenfolge zu ändern.",
     "fromDepth": "(ab {depth})",
     "beamLayerTip": "Leistung, Geschwindigkeit und Durchgänge kommen von der Ebene „{layer}“. Bearbeiten Sie sie dort, um jeden Werkzeugweg auf ihr zu ändern, oder öffnen Sie diesen Werkzeugweg, um ihm eigene zu geben.",
     "noLaserEquivalent": "Warnung · kein Laser-Äquivalent — verwenden Sie Schneiden, Ritzen oder Gravieren",

@@ -50,6 +50,7 @@ test("an outside profile too close to its neighbour is refused at pre-flight", a
   await expect(dlg).toHaveCount(0);
 
   // Export this one toolpath: the export preview gates the download.
+  await page.locator(".tp-op-item").first().hover(); // its buttons show then
   await page.locator("button[title='Export this toolpath']").first().click();
 
   const preflight = page.locator(".tp-dialog", { hasText: "Export preview" });

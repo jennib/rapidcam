@@ -546,7 +546,7 @@ describe("the panel keeps the canvas honest", () => {
     const groupCard = host.querySelector(".tp-op-group") as HTMLElement;
     expect(groupCard, "relief group card rendered").not.toBeNull();
     const groupEye = groupCard.querySelector(
-      ".tp-op-top .tp-op-actions .tp-icon-btn",
+      ".tp-op-top .tp-op-actions .tp-icon-btn[title*='both passes' i][title*='paths']",
     ) as HTMLButtonElement;
     expect(groupEye, "group eye button exists").not.toBeNull();
 

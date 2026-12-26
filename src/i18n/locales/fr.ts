@@ -318,6 +318,11 @@ export const fr: TranslationDictionary = {
     "generateGcode": "Générer G-code",
     "sendGcode": "Envoyer à la machine",
     "sendGcodeTip": "Envoyer le programme à votre machine par USB (Chrome ou Edge), ou l'ouvrir dans gSender, ncSender ou GEditor",
+    "jobTools": {
+      "one": "{count} outil",
+      "other": "{count} outils"
+    },
+    "jobTimeTip": "La somme des durées estimées des trajectoires. Les changements d'outil ne sont pas comptés.",
     "exportTiles": "Exporter en tuiles…",
     "exportTilesTip": "Découper un motif plus grand que le plateau en un fichier G-code par tuile",
     "exportSelected": {
@@ -2336,6 +2341,10 @@ export const fr: TranslationDictionary = {
     "kerf": "saignée {kerf}",
     "perforated": "perforé",
     "beamLayer": "faisceau : {layer}",
+    "deep": "prof. {depth}",
+    "deepMax": "prof. max {depth}",
+    "toPoint": "jusqu'à la pointe",
+    "rowTip": "Double-cliquez pour la modifier. Faites-la glisser pour changer l'ordre.",
     "fromDepth": "(depuis {depth})",
     "beamLayerTip": "La puissance, la vitesse et les passes viennent du calque « {layer} ». Modifiez-les là pour changer toutes ses trajectoires, ou ouvrez cette trajectoire pour lui donner ses propres réglages.",
     "noLaserEquivalent": "Attention · aucun équivalent laser — utilisez Découpe, Marquage ou Gravure",

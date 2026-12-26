@@ -310,6 +310,10 @@ export const zh: TranslationDictionary = {
     "generateGcode": "生成 G 代码",
     "sendGcode": "发送到机床",
     "sendGcodeTip": "通过 USB（Chrome 或 Edge）将程序发送到机床，或在 gSender、ncSender 或 GEditor 中打开",
+    "jobTools": {
+      "other": "{count} 把刀具"
+    },
+    "jobTimeTip": "各刀路预计时间的总和，不含换刀时间。",
     "exportTiles": "分块导出…",
     "exportTilesTip": "将大于工作台的设计按分块导出为独立的 G 代码文件",
     "exportSelected": {
@@ -2292,6 +2296,10 @@ export const zh: TranslationDictionary = {
     "kerf": "切缝 {kerf}",
     "perforated": "打孔",
     "beamLayer": "激光参数：{layer}",
+    "deep": "深 {depth}",
+    "deepMax": "最深 {depth}",
+    "toPoint": "切到尖端",
+    "rowTip": "双击可编辑。拖动可调整顺序。",
     "fromDepth": "（自 {depth}）",
     "beamLayerTip": "功率、速度和遍数来自“{layer}”图层。在图层中修改会同时改变其上所有刀路；也可打开此刀路为其单独设置。",
     "noLaserEquivalent": "警告 · 无激光对应工序 — 请使用切割、刻痕或雕刻",

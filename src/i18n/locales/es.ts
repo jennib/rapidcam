@@ -326,6 +326,11 @@ export const es: TranslationDictionary = {
     "generateGcode": "Generar código G",
     "sendGcode": "Enviar a la máquina",
     "sendGcodeTip": "Enviar el programa a su máquina por USB (Chrome o Edge), o abrirlo en gSender, ncSender o GEditor",
+    "jobTools": {
+      "one": "{count} herramienta",
+      "other": "{count} herramientas"
+    },
+    "jobTimeTip": "La suma de los tiempos estimados de las trayectorias. No cuenta los cambios de herramienta.",
     "exportTiles": "Exportar por mosaicos…",
     "exportTilesTip": "Dividir un diseño más grande que la mesa en un archivo de código G por mosaico",
     "exportSelected": {
@@ -2344,6 +2349,10 @@ export const es: TranslationDictionary = {
     "kerf": "sangría {kerf}",
     "perforated": "perforado",
     "beamLayer": "haz: {layer}",
+    "deep": "{depth} de prof.",
+    "deepMax": "máx. {depth} de prof.",
+    "toPoint": "hasta la punta",
+    "rowTip": "Doble clic para editarla. Arrástrala para cambiar el orden.",
     "fromDepth": "(desde {depth})",
     "beamLayerTip": "Potencia, velocidad y pasadas provienen de la capa \"{layer}\". Edítalas allí para cambiar todas las trayectorias de esa capa, o abre esta trayectoria para darle las suyas.",
     "noLaserEquivalent": "Advertencia · sin equivalente en láser — usa Corte, Marcado o Grabado",

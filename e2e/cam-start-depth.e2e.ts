@@ -103,5 +103,7 @@ test("a v-carve started on a pocket floor cuts into it", async ({ page }) => {
   ]);
 
   // The op row has to show the RANGE, or it reads the same as a 6mm-deep carve.
-  await expect(page.locator(".tp-op-item", { hasText: "V-Carve 1" })).toContainText("from -3.00");
+  await expect(page.locator(".tp-op-item", { hasText: "V-Carve 1" })).toContainText(
+    "max 6 mm deep (from 3)",
+  );
 });
