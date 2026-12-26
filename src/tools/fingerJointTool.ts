@@ -136,6 +136,13 @@ export class FingerJointTool implements Tool {
       },
       this.settings,
     );
+    // With one joint in the drawing, it is the one the form is opened for. Left unpicked,
+    // the form would take every change for the next joint and leave this one as it was.
+    const [only, ...others] = ctx.doc.fingerJoints;
+    if (only && others.length === 0 && jointableEdges(ctx.doc).some((e) => e.jointId === only.id)) {
+      this.selected = [only.id];
+      ctx.requestRender();
+    }
     this.refreshPanel();
   }
 
@@ -376,7 +383,8 @@ export class FingerJointTool implements Tool {
       return;
     }
     if (this.settings) panel.setSettings(this.settings);
-    panel.setStatus(this.pendingA ? t("fingerJoint.statusPickB") : t("fingerJoint.statusPickA"));
+    const first = doc.fingerJoints.length > 0 ? t("fingerJoint.statusPickAOrJoint") : t("fingerJoint.statusPickA");
+    panel.setStatus(this.pendingA ? t("fingerJoint.statusPickB") : first);
   }
 
   // --- picking ---------------------------------------------------------------

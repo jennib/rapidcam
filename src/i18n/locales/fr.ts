@@ -3109,6 +3109,7 @@ export const fr: TranslationDictionary = {
     "selectAll": "Tout sélectionner",
     "copySettings": "Copier les réglages vers la sélection",
     "statusPickA": "Cliquez un bord pour les doigts.",
+    "statusPickAOrJoint": "Cliquez un bord pour les doigts. Ces réglages sont pour le prochain assemblage. Cliquez un assemblage pour le modifier.",
     "statusPickB": "Cliquez maintenant le bord qu’il rejoint : il reçoit les encoches. Échap annule.",
     "statusSelected": {
       "one": "{n} assemblage sélectionné. Modifiez-le ici ou tirez ses poignées ; cliquez une flèche pour changer le côté que garde la ligne.",

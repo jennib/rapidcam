@@ -3116,6 +3116,7 @@ export const de: TranslationDictionary = {
     "selectAll": "Alle auswählen",
     "copySettings": "Einstellungen auf alle ausgewählten übertragen",
     "statusPickA": "Kante für die Finger anklicken.",
+    "statusPickAOrJoint": "Kante für die Finger anklicken. Diese Einstellungen gelten für die nächste Zinkung. Zum Ändern einer Zinkung diese anklicken.",
     "statusPickB": "Jetzt die Gegenkante anklicken – sie bekommt die Schlitze. Esc bricht ab.",
     "statusSelected": {
       "one": "{n} Zinkung ausgewählt. Hier bearbeiten oder an den Griffen ziehen; einen Pfeil anklicken, um die Seite zu wechseln, die die Linie behält.",
