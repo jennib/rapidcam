@@ -93,6 +93,21 @@ describe("finger joint pre-flight", () => {
     expect(codes(setup({}, 6).doc)).not.toContain("finger-joint-notch-narrower-than-tool");
   });
 
+  it("reversed, the notches are where the fingers were, and are measured there", () => {
+    // Fingers 8, gaps 12, a 9 mm bit: normally only the slots (8.05) are too narrow, in
+    // `base`; reversed it is `wall` that has them.
+    const { doc, base, wall } = setup({ fingerW: 8, gapW: 12, fillet: "none" }, 9);
+    const narrowOn = (id: string) =>
+      checkOpMachinability(doc, { ...doc.operations[0], entityIds: [id] }).some(
+        (f) => f.code === "finger-joint-notch-narrower-than-tool",
+      );
+    expect([narrowOn(wall.id), narrowOn(base.id)]).toEqual([false, true]);
+    doc.fingerJoints[0].a.reversed = true;
+    doc.fingerJoints[0].b.reversed = true;
+    doc.syncJoints();
+    expect([narrowOn(wall.id), narrowOn(base.id)]).toEqual([true, false]);
+  });
+
   it("a too-tight relief is said once, by its own name, and not as narrow features", () => {
     // The reported design: 8 mm fingers, 1.5 mm dog-bones, a 1/8" bit. The narrow-feature
     // warning sent the user to widen fingers that were fine.

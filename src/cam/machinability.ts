@@ -42,6 +42,7 @@ import type { Vec2 } from "../core/vec2";
 import type { CADDocument } from "../model/document";
 import { type CornerType, PolylineEntity, RECT_EDGE_KEYS, RectEntity } from "../model/entities";
 import type { FingerJointDef } from "../model/fingerJoint";
+import { jointProblem, jointProblemEnglish } from "../model/jointProblem";
 import { type CAMOperation, resolveOpTool } from "./types";
 import { collectClosedLoops, pointInPolygon } from "./loops";
 import { resolveRegion } from "./regions";
@@ -266,23 +267,17 @@ function checkDeclaredCornerRadii(doc: CADDocument): LintFinding[] {
 const CORNER_RADIUS_EPS = 1e-6;
 
 /**
- * Finger joints, checked by NUMBER — like a declared corner radius, a joint's
- * relief radius and notch widths are the user's statement about the part, so
- * they can be compared with the tool without modelling intent.
- *
- *  - A joint that could not be built (the app drew plain edges) is reported,
- *    whether or not a toolpath cuts it: the panels will not go together.
- *  - On a profile that cuts a jointed panel: relief smaller than the tool, no
- *    relief at all, and a notch the tool is too wide to enter. Those are about
- *    one toolpath, so they are in {@link jointToolFindings}.
+ * The joints that are drawn as plain edges because they could not be built, and why.
+ * With `entityIds`, only those on one of these shapes: the toolpath form asks about
+ * the shapes it cuts, and the export check about the whole document.
  */
-export function checkFingerJoints(doc: CADDocument): LintFinding[] {
+export function undrawnJointFindings(doc: CADDocument, entityIds?: readonly string[]): LintFinding[] {
   const findings: LintFinding[] = [];
-  if (doc.fingerJoints.length === 0) return findings;
-
   for (const j of doc.fingerJoints) {
-    const problem = doc.fingerJointProblems.get(j.id);
-    if (!problem) continue;
+    if (entityIds && !entityIds.includes(j.a.entityId) && !entityIds.includes(j.b.entityId)) continue;
+    const info = jointProblem(doc, j);
+    if (!info) continue;
+    const problem = info.reason;
     // One code; the reason picks the sentence. Literals inline, so the i18n
     // coverage scan (test/lintI18n.test.ts) sees every key this can ask for.
     const i18nKey =
@@ -300,17 +295,34 @@ export function checkFingerJoints(doc: CADDocument): LintFinding[] {
         "A finger joint is not drawn: one of its edges no longer exists (a corner was moved, added or deleted). Remove the joint and pick the edges again.",
       "finger-joint-too-short":
         "A finger joint is not drawn: its edges are too short for one finger with the border and gap widths set. Make the widths smaller.",
-      "finger-joint-cannot-build": `A finger joint is not drawn (${problem}). Open it in the Finger Joint tool to see why.`,
+      "finger-joint-cannot-build": `A finger joint is not drawn: ${jointProblemEnglish(info)} Open it in the Finger Joint tool to change it.`,
     };
     findings.push({
       code: "finger-joint-not-built",
       i18nKey,
       severity: "warning",
       message: text[i18nKey],
-      params: { reason: problem },
+      params: { reason: jointProblemEnglish(info), jointReason: info.reason, depth: info.depth, needs: info.needs },
       entityIds: [j.a.entityId, j.b.entityId],
     });
   }
+  return findings;
+}
+
+/**
+ * Finger joints, checked by NUMBER — like a declared corner radius, a joint's
+ * relief radius and notch widths are the user's statement about the part, so
+ * they can be compared with the tool without modelling intent.
+ *
+ *  - A joint that could not be built (the app drew plain edges) is reported,
+ *    whether or not a toolpath cuts it: the panels will not go together.
+ *  - On a profile that cuts a jointed panel: relief smaller than the tool, no
+ *    relief at all, and a notch the tool is too wide to enter. Those are about
+ *    one toolpath, so they are in {@link jointToolFindings}.
+ */
+export function checkFingerJoints(doc: CADDocument): LintFinding[] {
+  if (doc.fingerJoints.length === 0) return [];
+  const findings = undrawnJointFindings(doc);
 
   // Two joints meeting at a corner of one panel: the first finger of each sits
   // border + gap from the corner, and the other joint's mating panel is depth
@@ -400,10 +412,13 @@ function jointToolFindings(doc: CADDocument, op: CAMOperation): LintFinding[] {
       });
     }
     // The narrowest notch the tool has to enter: a's recesses are the gaps
-    // widened by the allowance; b's slots are the fingers widened by it.
+    // widened by the allowance; b's slots are the fingers widened by it. A reversed
+    // side is cut where it stood, so it has the other one's.
     const notches: number[] = [];
-    if (aCut) notches.push(j.gapW + j.allowance / 2);
-    if (bCut) notches.push(j.fingerW + j.allowance / 2);
+    const cutWidth = (side: "a" | "b") =>
+      ((side === "a") !== !!j[side].reversed ? j.gapW : j.fingerW) + j.allowance / 2;
+    if (aCut) notches.push(cutWidth("a"));
+    if (bCut) notches.push(cutWidth("b"));
     const narrowest = Math.min(...notches);
     if (narrowest < eff.diameter - CORNER_RADIUS_EPS) {
       narrow.push({

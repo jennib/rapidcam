@@ -8,7 +8,7 @@ import {
   pointInPolygon,
 } from "../../../../cam/loops";
 import { outlineGapFinding, profileHoleFinding } from "../../../../cam/lint";
-import { checkOpMachinability, regionReach } from "../../../../cam/machinability";
+import { checkOpMachinability, regionReach, undrawnJointFindings } from "../../../../cam/machinability";
 import { interiorPoint, regionAtPoint } from "../../../../cam/regions";
 import { textToContours } from "../../../../cam/textOutlines";
 import { type CAMOperation, DEFAULTS } from "../../../../cam/types";
@@ -358,7 +358,9 @@ export function buildGeometrySection(
     const hole = shape.type === "profile" && shape.side === "outside" ? profileHoleFinding(doc, probe) : null;
     // An outline with a gap too small to see is not a shape to the cutter: same reason, same place.
     const first = hole ?? outlineGapFinding(doc, probe);
-    const findings = first ? [first] : checkOpMachinability(doc, probe);
+    // Then a joint that is drawn as plain edges: the toolpath would cut exactly that.
+    const undrawn = first ? [] : undrawnJointFindings(doc, probe.entityIds);
+    const findings = first ? [first] : undrawn.length > 0 ? undrawn : checkOpMachinability(doc, probe);
     if (findings.length === 0) {
       reachWarn.style.display = "none";
       return;

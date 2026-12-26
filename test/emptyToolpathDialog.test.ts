@@ -230,6 +230,34 @@ test("a joint's tight relief is named, and the warning goes when the joint is ch
   await vi.waitFor(() => expect(reachWarn(dialog)?.style.display).toBe("none"));
 });
 
+test("a joint that could not be drawn is said in the form, with why, until the stock is put right", async () => {
+  const doc = new CADDocument({ width: 300, height: 250 });
+  doc.stockThickness = 0.6;
+  const a = new RectEntity({ x: 90, y: 100 }, { x: 110, y: 170 });
+  const b = new RectEntity({ x: 120, y: 100 }, { x: 140, y: 170 });
+  doc.entities.push(a, b);
+  doc.fingerJoints.push({
+    id: "fj",
+    ...defaultJointSettings("mm", 10),
+    a: { entityId: a.id, edgeKey: "mid_r" },
+    b: { entityId: b.id, edgeKey: "mid_l" },
+  });
+  doc.syncJoints();
+  a.selected = true;
+  const dialog = openDialog(doc);
+  setType(dialog, "profile-outside");
+  setDiameter(dialog, 3.175);
+
+  const warn = reachWarn(dialog);
+  expect(warn?.style.display).toBe("");
+  expect(warn?.textContent).toContain("A finger joint is not drawn: the material (0.60 mm) is too thin");
+
+  doc.stockThickness = 10;
+  doc.syncJoints();
+  doc.emitChange();
+  await vi.waitFor(() => expect(reachWarn(dialog)?.style.display).toBe("none"));
+});
+
 test("the boundary select carries the dialog select class, so it is styled and sized like the rest", () => {
   const { doc } = tagDoc();
   const dialog = openDialog(doc);
