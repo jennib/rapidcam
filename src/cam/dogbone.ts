@@ -94,13 +94,14 @@ export function dogbonePoint(
  * Insert corner relief spurs into a closed wall loop (vertices in order, the closing
  * edge implied — no repeated first point, matching `offsetPolygon` output).
  * Returns a new loop; the input is unchanged. A no-op loop (nothing to relieve)
- * comes back with the same vertices.
+ * comes back with the same vertices. `at` picks which corners may have one.
  */
 export function addCornerReliefs(
   loop: Vec2[],
   toolR: number,
   side: "inside" | "outside" = "inside",
   style: "dogbone" | "tbone" = "dogbone",
+  at: (corner: Vec2) => boolean = () => true,
 ): Vec2[] {
   const n = loop.length;
   if (n < 3 || toolR <= 0) return loop;
@@ -113,7 +114,7 @@ export function addCornerReliefs(
     const p = ccw[(i - 1 + n) % n];
     const q = ccw[(i + 1) % n];
     out.push({ x: v.x, y: v.y });
-    const spur = dogbonePoint(p, v, q, toolR, side, style);
+    const spur = at(v) ? dogbonePoint(p, v, q, toolR, side, style) : null;
     if (spur) {
       out.push(spur);
       out.push({ x: v.x, y: v.y }); // return to the corner before continuing

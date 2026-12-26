@@ -1,4 +1,6 @@
+import { pointInPolygon } from "../core/polygon";
 import type { Vec2 } from "../core/vec2";
+import { distToSeg } from "./tabs";
 
 /**
  * Rasterize a pocket with island keepouts via direct scanline interval subtraction.
@@ -152,4 +154,61 @@ function scanlineXs(y: number, verts: Vec2[]): number[] {
     if (a.y <= y !== b.y <= y) xs.push(a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y));
   }
   return xs.sort((a, b) => a - b);
+}
+
+/** How far (mm) a straight cut between two rows may stray past a curved wall. */
+const LINK_TOL = 0.02;
+
+/**
+ * Whether the straight line between two points stays where the cutter's centre may go.
+ * `loops` bound that: the wall, and round each island.
+ */
+export function staysInside(from: Vec2, to: Vec2, loops: readonly Vec2[][]): boolean {
+  const allowed = (p: Vec2): boolean =>
+    loops.reduce((inside, l) => (pointInPolygon(p, l) ? !inside : inside), false) ||
+    loops.some((l) => l.some((_, i) => onWall(p, l, i)));
+  const steps = Math.max(2, Math.min(400, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 0.25)));
+  for (let k = 1; k < steps; k++) {
+    const t = k / steps;
+    if (!allowed({ x: from.x + t * (to.x - from.x), y: from.y + t * (to.y - from.y) })) return false;
+  }
+  return true;
+}
+
+function onWall(p: Vec2, l: readonly Vec2[], i: number): boolean {
+  return distToSeg(p, l[i], l[(i + 1) % l.length]) <= LINK_TOL;
+}
+
+/**
+ * The way from the end of one row to the start of the next, at depth: the points to go
+ * through on the way there, none when the straight line will do, or null when the cutter
+ * has to lift. `loops` as for {@link staysInside}.
+ *
+ * Where a pocket steps in between two rows, the straight line cuts the corner off the
+ * part, so the cutter follows the wall. Where the next row is in another arm of the
+ * pocket, the wall is a long way round and it lifts.
+ */
+export function rowLink(from: Vec2, to: Vec2, loops: readonly Vec2[][]): Vec2[] | null {
+  if (staysInside(from, to, loops)) return [];
+  let best: Vec2[] | null = null;
+  let shortest = 2 * Math.hypot(to.x - from.x, to.y - from.y);
+  for (const l of loops) {
+    const n = l.length;
+    const at = l.findIndex((_, i) => onWall(from, l, i));
+    const end = l.findIndex((_, i) => onWall(to, l, i));
+    if (at < 0 || end < 0) continue;
+    const ahead: Vec2[] = [];
+    for (let i = at; i !== end; i = (i + 1) % n) ahead.push(l[(i + 1) % n]);
+    const back: Vec2[] = [];
+    for (let i = at; i !== end; i = (i - 1 + n) % n) back.push(l[i]);
+    for (const way of [ahead, back]) {
+      const path = [from, ...way, to];
+      let length = 0;
+      for (let i = 1; i < path.length; i++) length += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
+      if (length >= shortest) continue;
+      shortest = length;
+      best = way;
+    }
+  }
+  return best;
 }

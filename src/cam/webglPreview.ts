@@ -633,6 +633,35 @@ void main() {
 const DEFAULT_YAW = Math.PI / 4;
 const DEFAULT_PITCH = Math.atan(1 / Math.sqrt(2)); // ~35.26° isometric
 const DEFAULT_ZOOM = 1.0;
+/** The camera's vertical field of view, in radians. */
+const FOV_Y = 0.6;
+
+/**
+ * How far back the camera has to stand to see a block of `size` (world x, y, z, about
+ * the point it looks at) whole, from the direction of `yaw` and `pitch`, in a view
+ * `aspect` times as wide as it is high, with a little room to spare at the sides.
+ */
+export function distanceToSee(
+  size: readonly [number, number, number],
+  yaw: number,
+  pitch: number,
+  aspect: number,
+): number {
+  const [sy, cy, sp, cp] = [Math.sin(yaw), Math.cos(yaw), Math.sin(pitch), Math.cos(pitch)];
+  const halfHigh = Math.tan(FOV_Y / 2);
+  const halfWide = halfHigh * aspect * 0.94;
+  let dist = 0;
+  for (const sx of [-0.5, 0.5])
+    for (const sv of [-0.5, 0.5])
+      for (const sz of [-0.5, 0.5]) {
+        const [x, y, z] = [size[0] * sx, size[1] * sv, size[2] * sz];
+        const right = x * cy - z * sy;
+        const up = -x * sy * sp + y * cp - z * cy * sp;
+        const nearer = x * cp * sy + y * sp + z * cp * cy;
+        dist = Math.max(dist, nearer + Math.abs(right) / halfWide, nearer + Math.abs(up) / halfHigh);
+      }
+  return dist;
+}
 /**
  * The preview's zoom per wheel step is gentler than the design canvas's: one
  * mouse notch (a delta of 100) zoomed 0.92x here, 0.86x there. Raising the
@@ -2086,14 +2115,29 @@ export class WebGLPreview {
    * the axis (origin) and sizes to its length × diameter. Shared by draw / zoom /
    * pan so they never drift.
    */
-  private viewMetrics(): { diag: number; target: [number, number, number] } {
+  private viewMetrics(): { diag: number; dist: number; target: [number, number, number] } {
+    // A view higher than it is wide, as beside the drawing, shows less from side to side
+    // than from top to bottom, and the ends of the stock fell outside it. Judged from the
+    // angle the view opens at, so that turning the stock does not move the camera.
+    const aspect = (this.canvas.width || 1) / (this.canvas.height || 1);
+    const back = (diag: number, size: [number, number, number], yaw: number, pitch: number) =>
+      Math.max(diag * 1.4, distanceToSee(size, yaw, pitch, aspect)) / this.zoom;
     if (this.rotary) {
       const axialLen = this.rotary.wrapAxis === "x" ? this.stockH : this.stockW;
       const dia = this.rotaryRadius * 2;
-      return { diag: Math.hypot(axialLen, dia), target: [this.panX, this.panY, this.panZ] };
+      const diag = Math.hypot(axialLen, dia);
+      return {
+        diag,
+        dist: back(diag, [axialLen, dia, dia], 0, -Math.PI / 2),
+        target: [this.panX, this.panY, this.panZ],
+      };
     }
     const diag = Math.sqrt(this.stockW ** 2 + this.stockH ** 2 + this.stockT ** 2);
-    return { diag, target: [this.panX, this.stockT * 0.5 + this.panY, this.panZ] };
+    return {
+      diag,
+      dist: back(diag, [this.stockW, this.stockT, this.stockH], DEFAULT_YAW, DEFAULT_PITCH),
+      target: [this.panX, this.stockT * 0.5 + this.panY, this.panZ],
+    };
   }
 
   /**
@@ -2165,8 +2209,7 @@ export class WebGLPreview {
     gl.enable(gl.DEPTH_TEST);
 
     // Camera
-    const { diag, target } = this.viewMetrics();
-    const dist = (diag * 1.4) / this.zoom;
+    const { diag, dist, target } = this.viewMetrics();
     const eye = [
       target[0] + dist * Math.cos(this.pitch) * Math.sin(this.yaw),
       target[1] + dist * Math.sin(this.pitch),
@@ -2182,7 +2225,7 @@ export class WebGLPreview {
     lookAt(V, eye, target, up);
     const aspect = this.canvas.width / this.canvas.height;
     const P = mat4();
-    perspective(P, 0.6, aspect, 0.1, diag * 10);
+    perspective(P, FOV_Y, aspect, 0.1, dist + diag * 10);
     const MVP = mat4();
     mul4(MVP, P, V);
 
@@ -2283,7 +2326,7 @@ export class WebGLPreview {
    *   up    = (-sin(yaw)*sin(pitch), cos(pitch), -cos(yaw)*sin(pitch))
    */
   private panScreen(dx: number, dy: number): void {
-    const dist = (this.viewMetrics().diag * 1.4) / this.zoom;
+    const { dist } = this.viewMetrics();
     const speed = dist / (this.canvas.height || 1);
     const ry = this.yaw,
       rp = this.pitch;
@@ -2392,8 +2435,7 @@ export class WebGLPreview {
 
         // Zoom toward the point under the cursor on the stock top face (Y = stockT).
         // Build the current MVP before applying the zoom change.
-        const { diag, target } = this.viewMetrics();
-        const dist = (diag * 1.4) / this.zoom;
+        const { diag, dist, target } = this.viewMetrics();
         const eye = [
           target[0] + dist * Math.cos(this.pitch) * Math.sin(this.yaw),
           target[1] + dist * Math.sin(this.pitch),
@@ -2409,7 +2451,7 @@ export class WebGLPreview {
         ];
         lookAt(V, eye, target, up);
         const P = mat4();
-        perspective(P, 0.6, cssW / cssH, 0.1, diag * 10);
+        perspective(P, FOV_Y, cssW / cssH, 0.1, dist + diag * 10);
         const MVP = mat4();
         mul4(MVP, P, V);
 

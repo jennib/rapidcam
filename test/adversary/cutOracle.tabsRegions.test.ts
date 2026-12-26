@@ -55,7 +55,7 @@ describe("cut oracle: tabs", () => {
     const r = doc.add(new RectEntity({ x: 25, y: 25 }, { x: 145, y: 105 }));
     doc.operations = [op("cut", { entityIds: [r.id], depth: -11, stepdown: 2.5, tabs: TABS })];
     const rep = check(doc);
-    expect(rep.tabs).toEqual({ found: 4, expected: 4, approx: false });
+    expect(rep.tabs).toEqual({ found: 4, expected: 4, least: 4, most: 4 });
     expect(rep.missing).toBeLessThan(MIN_CELLS);
   });
 

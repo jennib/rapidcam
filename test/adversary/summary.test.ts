@@ -35,7 +35,7 @@ describe("drawing check summary", () => {
         name: "cut",
         outside: 40,
         missing: 25,
-        tabs: { found: 3, expected: 4, approx: false },
+        tabs: { found: 3, expected: 4, least: 4, most: 4 },
         programDepth: -2,
         designDepth: -3,
         programTool: 3,

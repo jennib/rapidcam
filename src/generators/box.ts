@@ -371,7 +371,8 @@ export const box: Generator = {
       keyed("back-wall", shift(back, 0, yBack)),
       keyed("left-wall", shift(left, 0, yLeft)),
       keyed("right-wall", shift(right, 0, yRight)),
-      keyed("bottom", shift(bottom, length + g, 0)),
+      // Beside the widest wall: the sides are longer than the front of a deep box.
+      keyed("bottom", shift(bottom, Math.max(length, width) + g, 0)),
     ];
     cutBottom(s, profiles[4]);
     // Grooves are POCKETS, not profile cuts — put them on their own layer so the

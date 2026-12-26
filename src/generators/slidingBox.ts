@@ -145,7 +145,7 @@ export const slidingBox: Generator = {
 
     // Layout: walls stacked in column 1, bottom and lid in column 2.
     const xCol1 = 0;
-    const xCol2 = outerL + g;
+    const xCol2 = Math.max(outerL, outerW) + g; // past the longest wall
 
     const yBack = 0;
     const yFront = totalH + g;
