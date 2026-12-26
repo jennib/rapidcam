@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [3.2.2] — 2026-12-26
+
+Cuts stay out of the part, and lasers switch off between shapes. If you use adaptive pockets, or a laser on Marlin or LinuxCNC, please update.
+
 ### Fixed
 
 - **A toolpath of a type RapidCAM does not know is no longer cut as a profile.** A file written by an AI assistant can have one ("facing" where the format says "face"), and so can a design from a newer RapidCAM. It was posted as a cut around the shape, without a warning, and the Toolpaths panel could not show it. Now it is left out of the program, the checks report it as an error, and the panel lists it so that you can pick a type or remove it.
