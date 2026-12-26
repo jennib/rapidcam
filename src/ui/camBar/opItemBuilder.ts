@@ -704,6 +704,9 @@ export function buildReliefGroupItem(
     ),
   );
   header.appendChild(actions);
+  header.addEventListener("click", (e) => {
+    if (e.detail === 2 && !(e.target as HTMLElement).closest(".tp-icon-btn")) onEditOp(finish);
+  });
   item.appendChild(header);
 
   item.appendChild(passRow("roughing", rough));

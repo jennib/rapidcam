@@ -254,6 +254,7 @@ test("the Add Toolpath dialog fits its controls too", async ({ page }) => {
     ).__app.doc;
     for (const e of doc.entities) e.selected = true;
     doc.emitChange();
+    (document.querySelector('.rtab[data-tab="cam"]') as HTMLElement).click();
     (document.querySelector(".cam-add-btn") as HTMLElement | null)?.click();
   });
 
@@ -284,6 +285,7 @@ test("the Add Toolpath dialog fits the tapered ball-nose's extra tip field", asy
     ).__app.doc;
     for (const e of doc.entities) e.selected = true;
     doc.emitChange();
+    (document.querySelector('.rtab[data-tab="cam"]') as HTMLElement).click();
     (document.querySelector(".cam-add-btn") as HTMLElement | null)?.click();
   });
 
@@ -311,6 +313,7 @@ test("the Add Toolpath dialog fits the V-carve depth row's longer label", async 
     ).__app.doc;
     for (const e of doc.entities) e.selected = true;
     doc.emitChange();
+    (document.querySelector('.rtab[data-tab="cam"]') as HTMLElement).click();
     (document.querySelector(".cam-add-btn") as HTMLElement | null)?.click();
   });
 
@@ -392,6 +395,7 @@ test("the 3-D Relief dialog keeps its roughing controls reachable on and off", a
     ).__app.doc;
     for (const e of doc.entities) e.selected = e.type === "image";
     doc.emitChange();
+    (document.querySelector('.rtab[data-tab="cam"]') as HTMLElement).click();
     (document.querySelector(".cam-add-btn") as HTMLElement | null)?.click();
   });
   await expect(page.locator(".tp-dialog")).toBeVisible();

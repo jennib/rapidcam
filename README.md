@@ -252,7 +252,7 @@ src/
 ├── ui/                 # UI panels — toolbar, bars, dialogs
 │   ├── toolPalette.ts
 │   ├── constraintBar.ts
-│   ├── camBar.ts          # Toolpath list + Add/Edit Toolpath dialog
+│   ├── camBar.ts          # Toolpath list + Add/Edit Toolpath form
 │   ├── camBarHelpers.ts   # Pure CAM helpers (op matching, region seeding)
 │   ├── statusBar.ts
 │   └── …

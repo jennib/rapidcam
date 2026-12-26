@@ -184,10 +184,10 @@ describe("Add Toolpath on an empty tufting drawing", () => {
   it("offers to start from a picture, which opens Image to Tufting in its place", async () => {
     const renderOps = vi.fn();
     const doc = tuftDoc();
-    openOpDialog({ doc, existing: null, renderOps });
+    openOpDialog({ doc, panel: document.body, existing: null, renderOps });
     expect(link()?.textContent).toBe("Start from a picture…");
     link()?.click();
-    expect(document.getElementById("tp-dialog-backdrop")).toBeNull();
+    expect(document.querySelector(".tp-toolpath-dialog")).toBeNull();
     expect(document.querySelector(".image-tuft-dialog")).not.toBeNull();
     // The rest is the dialog's own job: it creates the fills and the panel redraws.
     await pick();
@@ -199,12 +199,12 @@ describe("Add Toolpath on an empty tufting drawing", () => {
   it("isn't offered once the drawing has shapes, or on a mill", () => {
     const drawn = tuftDoc();
     drawn.add(new RectEntity({ x: 10, y: 10 }, { x: 50, y: 40 }));
-    openOpDialog({ doc: drawn, existing: null });
+    openOpDialog({ doc: drawn, panel: document.body, existing: null });
     expect(link()).toBeNull();
     closeAllModals();
     document.body.innerHTML = "";
-    openOpDialog({ doc: new CADDocument({ width: 200, height: 150 }), existing: null });
-    expect(document.getElementById("tp-dialog-backdrop")).not.toBeNull();
+    openOpDialog({ doc: new CADDocument({ width: 200, height: 150 }), panel: document.body, existing: null });
+    expect(document.querySelector(".tp-toolpath-dialog")).not.toBeNull();
     expect(link()).toBeNull();
   });
 });

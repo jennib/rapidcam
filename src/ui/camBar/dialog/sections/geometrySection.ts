@@ -56,6 +56,8 @@ export function buildGeometrySection(
    * picture ends up looking — the panel button sits behind this dialog.
    */
   onStartFromPicture?: () => void,
+  /** Clicks in the drawing are wanted for this now, and not for whatever tool is active. */
+  onPicking?: () => void,
 ): GeometrySectionController {
   let renderEntities!: () => void;
   let pickModeActive = false;
@@ -250,6 +252,7 @@ export function buildGeometrySection(
   };
 
   const startPickMode = () => {
+    onPicking?.();
     pickModeActive = true;
     pickBtn.classList.add("active");
     pickHint.style.display = "block";

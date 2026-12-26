@@ -988,7 +988,7 @@ body.dock-dragging * {
   min-width: 250px;
   min-height: 90px;
   max-width: calc(60 * var(--vw));
-  max-height: calc(80 * var(--vh));
+  max-height: min(calc(80 * var(--vh)), var(--room, 100vh));
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -2307,10 +2307,14 @@ body.dock-dragging * {
   align-items: center;
   gap: 2px;
   padding-left: 4px;
+  /* Only its buttons are in the way of the name under it. */
+  pointer-events: none;
+}
+.tp-op-actions .tp-icon-btn.tp-path-off {
+  pointer-events: auto;
 }
 .tp-op-actions .tp-icon-btn:not(.tp-path-off) {
   opacity: 0;
-  pointer-events: none;
 }
 .tp-op-item:hover > .tp-op-top > .tp-op-actions,
 .tp-op-group-child:hover > .tp-op-group-child-top > .tp-op-actions,
@@ -3135,31 +3139,15 @@ body.dock-dragging * {
   flex: 0 0 auto;
 }
 
-/* Sized to its CONTENT, not to the trigger: the longest label ("3-D Relief
-   (image or model)") is wider than the field, and clipping it to the trigger's
-   width put a horizontal scrollbar under the menu. Native menus grow instead. */
-/* Anchored to the field's RIGHT edge, growing leftward — not left-anchored.
-
-   Two things go wrong when it grows rightward. The longest label ("3-D Relief
-   (image or model)") is wider than the field, so the menu ran past the dialog's
-   right edge and clipped; and an absolutely-positioned `max-content` box still
-   extends its scroll container's scrollable area, so the dialog body grew a
-   horizontal scrollbar under everything. Growing left does neither: the field's
-   right edge is already near the dialog's, and overflow to the LEFT of a
-   content box creates no scroll in a left-to-right document.
-
-   Sized to its content rather than to the trigger, because clipping the labels
-   to a 228px field is what the menu exists to avoid. */
+/* As wide as the picker, which has a line of the form to itself. A name longer than that
+   wraps: the menu cannot be wider than the panel, whose edge would cut it off. */
 .tp-type-list {
   position: absolute;
   top: 100%;
   right: 0;
-  left: auto;
+  left: 0;
   margin-top: 3px;
   z-index: 50;
-  width: max-content;
-  min-width: 100%;
-  max-width: 380px;
   max-height: 340px;
   overflow-y: auto;
   overflow-x: hidden;
@@ -3377,11 +3365,109 @@ body.dock-dragging * {
   width: 0;
 }
 
-/* The toolpath dialog is wider than the 380px the other .tp-dialog panels share. German option
-   names ("Keiner (Verrundung belassen)") need about 230px in a select that had 193px, and the
-   text was cut off. TOOLPATH_DIALOG_WIDTH in camBar/dialog/dialogDom.ts must match this width. */
+/* The toolpath form: in the Toolpaths panel, where the list is until it opens. */
 .tp-dialog.tp-toolpath-dialog {
-  width: 440px;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: auto;
+  max-height: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.tp-toolpath-dialog > .tp-dialog-header,
+.tp-toolpath-dialog > .tp-dialog-footer {
+  border-radius: 0;
+}
+.tp-toolpath-dialog > .tp-dialog-header {
+  padding: 8px 12px;
+}
+.tp-toolpath-dialog > .tp-dialog-body {
+  min-height: 0;
+  padding: 12px;
+}
+.tp-toolpath-dialog > .tp-dialog-footer {
+  padding: 10px 12px 12px;
+}
+.tp-toolpath-dialog > .tp-dialog-footer > button {
+  flex: 1 1 0;
+}
+
+.tp-toolpath-dialog .tp-field > label {
+  width: 96px;
+}
+/* A menu too wide for what is left beside its label goes on a line of its own, whatever
+   language its options are in. */
+.tp-toolpath-dialog .tp-field:has(> select) {
+  flex-wrap: wrap;
+}
+.tp-toolpath-dialog .tp-field > select {
+  flex: 1 0 auto;
+  width: auto;
+  max-width: 100%;
+}
+/* Names, not numbers: the interface's font, which is a fifth narrower. */
+.tp-toolpath-dialog :is(select, .tp-type-trigger, .tp-type-opt, .tp-name-input) {
+  font-family: var(--font);
+}
+.tp-toolpath-dialog .tp-field .cbtn {
+  flex: 0 0 auto;
+  width: auto;
+  height: auto;
+  padding: 3px 6px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+/* The words go on under the drawing, or a long German one is a narrow strip of twelve lines. */
+.tp-toolpath-dialog .tp-type-hint {
+  display: flow-root;
+}
+.tp-toolpath-dialog .tp-type-art {
+  float: left;
+  box-sizing: border-box;
+  width: 118px;
+  height: 68px;
+  margin: 0 10px 4px 0;
+}
+.tp-toolpath-dialog .tp-preset-row {
+  flex-wrap: wrap;
+}
+.tp-toolpath-dialog .tp-preset-row > label {
+  flex: 1 0 100%;
+}
+.tp-toolpath-dialog .props-row > span {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: normal;
+}
+
+#cambar.form-open > :is(.cam-add-strip, .cam-content, .cam-footer),
+#cambar.collapsed > .tp-toolpath-dialog {
+  display: none;
+}
+
+#float-dock > #cambar.floating-panel > .tp-toolpath-dialog {
+  overflow: hidden;
+}
+
+/* It has its column to itself, and needs a little more width than a list does. */
+.rtab-content:has(> #cambar.form-open:not(.collapsed)) > :not(#cambar),
+.left-dock-column:has(> #cambar.form-open:not(.collapsed)) > :not(#cambar) {
+  display: none;
+}
+.left-dock-column:has(> #cambar.form-open:not(.collapsed)) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.left-dock-column > #cambar.form-open:not(.collapsed) {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+#right-panel:has(> .rtab-content.active > #cambar.form-open:not(.collapsed)),
+#left-dock:has(#cambar.form-open:not(.collapsed)),
+#float-dock > #cambar.floating-panel.form-open:not(.collapsed) {
+  min-width: 340px;
 }
 
 /* A row whose picker has long option names (dStackedField in dialogDom.ts): the label sits above
@@ -3394,7 +3480,7 @@ body.dock-dragging * {
 .tp-field.tp-stacked > label {
   width: auto;
 }
-.tp-field.tp-stacked > .unit {
+.tp-field.tp-stacked > :is(.unit, .tp-type-picker) {
   flex: 0 0 auto;
   width: 100%;
 }

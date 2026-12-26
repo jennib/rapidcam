@@ -118,7 +118,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "Tool Palette (Left Rail): Quick access to CAD drawing primitives (Line, Rect, Circle, Arc, Polyline, Bezier, Polygon, Slot, Text, Dimension, Measure, Fillet, Trim, Extend, Offset, Mirror, Rotate, Scale).",
           "Design Tree (Left Sidebar - Toggle with Ctrl+B): Hierarchical tree displaying your parts, all geometric entities, layers, and active constraints.",
           "Properties Panel (Right Sidebar): Real-time parameter inspector for selected entities, driving dimensions, constraint overrides, and layer styling.",
-          "Toolpaths Tab (Right Sidebar): Configure stock dimensions, create toolpath operations (Profile, Pocket, V-Carve, Drill, Laser), manage the Tool Library, and export G-Code. Each toolpath in the list shows its tool, how deep it cuts and its estimated time; its badge has the colour of its path on the drawing. Click one to bring its path forward, double-click to edit it, drag it to change the order. Its buttons show when you point at it. Generate G-code stays at the bottom, however long the list is.",
+          "Toolpaths Tab (Right Sidebar): Configure stock dimensions, create toolpath operations (Profile, Pocket, V-Carve, Drill, Laser), manage the Tool Library, and export G-Code. Each toolpath in the list shows its tool, how deep it cuts and its estimated time; its badge has the colour of its path on the drawing. Click one to bring its path forward, double-click to edit it in the same panel, drag it to change the order. Its buttons show when you point at it. Generate G-code stays at the bottom, however long the list is.",
           "Make the right-hand column wider: Drag its left edge. Double-click the edge to reset it.",
           "Move a panel (Properties, Variables, Layers, Project Settings, Toolpaths): Drag it by its title out over the drawing and it floats there; drop it on the left edge of the drawing, or on the right-hand column, and it docks. The two-squares button in its title offers the same places. A panel you moved out stays in view on both the Design and Toolpaths tabs, and the arrow button beside it puts it back. A tab with no panels left is hidden until one comes back, and so is the whole column when both are empty. The places are remembered on this computer.",
         ],
@@ -831,7 +831,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         heading: "Rough first, then finish",
         body: "A relief of any depth is two operations. Roughing hogs out the bulk in flat Z-levels with a big cutter, ramping into each one, and stops short of the surface by the Finish allowance. Finishing then follows the actual surface with a smaller round cutter and only has that last skim to remove. Both passes share one stock model, so the finish cuts only where material is genuinely left rather than tracing the whole field again.",
         tips: [
-          "Turn the roughing pass on with Roughing pass in the toolpath dialog; it gets its own Roughing Tool, Stepdown and Stepover, because it is a different cutter doing a different job.",
+          "Turn the roughing pass on with Roughing pass in the toolpath form; it gets its own Roughing Tool, Stepdown and Stepover, because it is a different cutter doing a different job.",
           "Skipping the roughing pass on a deep model asks the finishing cutter to take the full depth in one go, which is slow at best.",
           "Rest: previous tool ⌀ tells a second roughing pass which cutter already ran, so it clears only what that one could not reach.",
         ],
@@ -1072,7 +1072,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         tips: [
           "Lengths take fractions and units: type 1/8, 1/8\" or 3.175mm into a diameter, tip diameter, stepdown or safe Z. A value the box cannot read, or one out of range (a zero diameter, a negative safe Z), is shown in red with the reason, and the tool keeps its old value.",
           "Select several tools: Ctrl-click (Cmd-click on a Mac) adds or removes one, Shift-click selects a range, Ctrl+A selects all. Delete (the button or the Delete key) removes the whole selection after one confirmation. Toolpaths that use a deleted tool keep their own copy of it.",
-          "Reorder: drag tools up and down the list, or use the ↑ and ↓ buttons. Dragging a selected tool moves the whole selection. The order is also the order of the Load from Library list in the toolpath dialog.",
+          "Reorder: drag tools up and down the list, or use the ↑ and ↓ buttons. Dragging a selected tool moves the whole selection. The order is also the order of the Load from Library list in the toolpath form.",
         ],
       },
       {
@@ -1099,7 +1099,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "A toolpath whose feed, speed or tool size you edited has its own numbers and is not updated.",
           "With a material set, its published feeds and speeds stay, so changing those in the library shows no notice for a tool they cover.",
           "Changed the tool's type in the library, or deleted it? The job keeps its copy and there is no notice.",
-          "Load from Library in the toolpath dialog does the same for one tool, and says how many other toolpaths change with it. Nothing changes until you click Apply.",
+          "Load from Library in the toolpath form does the same for one tool, and says how many other toolpaths change with it. Nothing changes until you click Apply.",
         ],
       },
       {
@@ -1107,7 +1107,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         body: `Project Settings ▸ Material ▸ Type, also asked in New Project, says what the board is. Choosing one sets the spindle speed, feed rate, plunge rate and depth per pass (Stepdown) of every toolpath on a 1/8" or 1/4" flat end mill to the numbers ${CUT_SOURCE.publisher} publishes in its LongMill ${CUT_SOURCE.title} tables (${CUT_SOURCE.set}), tested on ${CUT_SOURCE.machine}. They are a starting point, not a promise: your machine, bit and board may want different ones.`,
         tips: [
           "What it sets: every tool in this job that has published numbers, and every toolpath that runs one, a depth per pass you typed included. A depth per pass that a formula drives is kept. A message says how many toolpaths changed and which tools have nothing published. Undo puts it all back.",
-          `Which tools: a flat end mill with 1 or 2 flutes, within ${Math.round(NEAREST_SIZE * 100)}% of 1/8" or 1/4". A 3 mm bit takes the 1/8" numbers and a 6 mm bit the 1/4" ones, and the toolpath dialog says which it uses. The built-in end mills have 2 flutes, and a job saved before flute counts existed gets theirs when it opens. For your own, set Flutes in the Tool Library, then load the tool into its toolpath again with Load from Library: a job keeps its own copy of each tool. An end mill with no flute count gets nothing: a single-flute bit on the two-flute numbers would take twice the chip it was tested at.`,
+          `Which tools: a flat end mill with 1 or 2 flutes, within ${Math.round(NEAREST_SIZE * 100)}% of 1/8" or 1/4". A 3 mm bit takes the 1/8" numbers and a 6 mm bit the 1/4" ones, and the toolpath form says which it uses. The built-in end mills have 2 flutes, and a job saved before flute counts existed gets theirs when it opens. For your own, set Flutes in the Tool Library, then load the tool into its toolpath again with Load from Library: a job keeps its own copy of each tool. An end mill with no flute count gets nothing: a single-flute bit on the two-flute numbers would take twice the chip it was tested at.`,
           "Not covered: V-bits, ball noses, drills, other sizes, bits with 3 or more flutes, and a toolpath that isn't on a Tool Library tool keep their own numbers.",
           "New toolpaths take the numbers too: a tool that joins the job while a material is set comes in with them. Your Tool Library itself never changes.",
           "Not set changes nothing: the numbers already in the job stay.",

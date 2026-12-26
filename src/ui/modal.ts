@@ -26,9 +26,12 @@ interface ModalEntry {
   close: () => void;
   escapable?: boolean;
   keepOnDocumentSwap?: boolean;
+  inUse?: () => boolean;
 }
 
 const stack: ModalEntry[] = [];
+/** The open ones that own the keyboard. A form in a panel does not while it is out of sight. */
+const inUse = () => stack.filter((e) => e.inUse?.() !== false);
 
 /**
  * Backdrop classes that count as "a modal" for shortcut-gating purposes.
@@ -45,13 +48,14 @@ const ESCAPABLE_SELECTOR = ".tp-backdrop";
 export function registerModal(
   el: HTMLElement,
   close: () => void,
-  opts: { escapable?: boolean; keepOnDocumentSwap?: boolean } = {},
+  opts: { escapable?: boolean; keepOnDocumentSwap?: boolean; inUse?: () => boolean } = {},
 ): () => void {
   const entry: ModalEntry = {
     el,
     close,
     escapable: opts.escapable ?? true,
     keepOnDocumentSwap: opts.keepOnDocumentSwap ?? false,
+    inUse: opts.inUse,
   };
   stack.push(entry);
   return () => {
@@ -62,13 +66,13 @@ export function registerModal(
 
 /** True while any dialog is open (registered, or a stray backdrop in the DOM). */
 export function isModalOpen(): boolean {
-  return stack.length > 0 || document.querySelector(BACKDROP_SELECTOR) != null;
+  return inUse().length > 0 || document.querySelector(BACKDROP_SELECTOR) != null;
 }
 
 /** Close the topmost modal (registered first, else the last editor backdrop). */
 function closeTopModal(): void {
-  if (stack.length > 0) {
-    const top = stack[stack.length - 1];
+  const top = inUse().pop();
+  if (top) {
     if (top.escapable !== false) {
       top.close();
     }

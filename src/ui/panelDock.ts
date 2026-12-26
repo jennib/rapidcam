@@ -42,6 +42,8 @@ const HOME: Record<DockPanel, DockTab> = {
 export const MIN_COLUMN = 250;
 export const MAX_COLUMN = 700;
 const MIN_FLOAT_HEIGHT = 90;
+/** A floating panel ends at the window's edge, and scrolls inside, down to this height. */
+const KEEP_HEIGHT = 260;
 /** How far a title must move before it is a drag and not a click. */
 const DRAG_START = 6;
 /** Dropping within this many pixels of the drawing's edge docks there. */
@@ -140,8 +142,7 @@ export class PanelDock {
   /** Put a panel somewhere and remember it. */
   move(id: DockPanel, to: PanelPlace): void {
     const state = this.layout.panels[id];
-    const first = to === "float" && state.left === undefined;
-    if (first) {
+    if (to === "float" && state.left === undefined) {
       // First time: over the drawing, by the edge of the column it came from.
       const z = uiScaleFactor();
       const area = this.dom.mainArea.getBoundingClientRect();
@@ -151,13 +152,6 @@ export class PanelDock {
     }
     state.place = to;
     this.place(id);
-    if (first) {
-      // Up, if that is what it takes to show all of it: a list's buttons are at the bottom.
-      const z = uiScaleFactor();
-      const below = this.dom.panels[id].getBoundingClientRect().bottom + 12 - window.innerHeight;
-      if (below > 0) state.top = Math.max(0, (state.top ?? 0) - below / z);
-      this.keepOnScreen(id);
-    }
     this.updateTabs(id);
     this.save();
   }
@@ -332,8 +326,11 @@ export class PanelDock {
     const w = el.getBoundingClientRect().width / z;
     const maxLeft = window.innerWidth / z - KEEP_VISIBLE;
     const maxTop = window.innerHeight / z - KEEP_VISIBLE;
+    const top = Math.min(Math.max(state.top ?? 0, 0), maxTop);
     el.style.left = `${Math.min(Math.max(state.left ?? 0, KEEP_VISIBLE - w), maxLeft)}px`;
-    el.style.top = `${Math.min(Math.max(state.top ?? 0, 0), maxTop)}px`;
+    el.style.top = `${top}px`;
+    // Its buttons are at the bottom: Generate, or Apply. The stylesheet has the other limit.
+    el.style.setProperty("--room", `${Math.max(KEEP_HEIGHT, window.innerHeight / z - top - 8)}px`);
   }
 
   /** The corner of a floating panel. Not CSS `resize`: Firefox jumps with it under `zoom`. */

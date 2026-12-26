@@ -110,7 +110,6 @@ import {
   showTooBigNotice,
 } from "./ui/renestNotice";
 import { crowdedParts } from "./cam/nest/outgrown";
-import type { DialogBox } from "./ui/camBar/dialog/dialogDom";
 import { CompareBar, type DiffToggleKey } from "./ui/compareBar";
 import { CompareList } from "./ui/compareList";
 import { ConstraintBar } from "./ui/constraintBar";
@@ -184,6 +183,9 @@ const ROTATE_CURSOR =
 export class App {
   private doc: CADDocument;
   private view = new Viewport();
+  /** The view before and after it was fitted for the toolpath form: see {@link toolpathForm}. */
+  private fittedForForm: Record<"was" | "now", { scale: number; tx: number; ty: number }> | null =
+    null;
   private renderer: Renderer;
   private snapEngine = new SnapEngine();
   private tools: ToolManager;
@@ -723,8 +725,14 @@ export class App {
         this.requestRender();
       },
       () => this.project.currentFileName,
-      () => this.drawingWindowBox(),
       () => this.openRenest(),
+      (now) => {
+        if (now !== "picking") this.toolpathForm(now === "open");
+        else if (this.tools.active.id !== "select") {
+          this.dismissSelectOther();
+          this.tools.activate("select");
+        }
+      },
     );
     const variablesBar = new VariablesBar(
       dom.variablesbar,
@@ -1126,6 +1134,38 @@ export class App {
     this.requestRender();
   };
 
+  /**
+   * The toolpath form has opened, or closed. Its column is wider than the list's, and it asks
+   * for shapes from the drawing: if that pushed some out of view, fit the drawing for as long
+   * as the form is up.
+   */
+  private toolpathForm(open: boolean): void {
+    const { view } = this;
+    const same = (v: { scale: number; tx: number; ty: number }) =>
+      v.scale === view.scale && v.tx === view.tx && v.ty === view.ty;
+    const allSeen = open && !view.turned && this.drawingInView();
+    this.handleResize();
+    if (allSeen && !this.drawingInView()) {
+      const { scale, tx, ty } = view;
+      this.fitView();
+      this.fittedForForm = {
+        was: { scale, tx, ty },
+        now: { scale: view.scale, tx: view.tx, ty: view.ty },
+      };
+    } else if (!open && this.fittedForForm) {
+      // Not if the user has moved or zoomed since.
+      if (!view.turned && same(this.fittedForForm.now)) Object.assign(view, this.fittedForForm.was);
+      this.fittedForForm = null;
+    }
+  }
+
+  private drawingInView(): boolean {
+    const b = this.doc.bounds();
+    if (!b) return true;
+    const [p, q] = [b.min, b.max].map((c) => this.view.worldOnScreen(c));
+    return p.x >= 0 && q.x <= this.view.width && q.y >= 0 && p.y <= this.view.height;
+  }
+
   // --- event wiring --------------------------------------------------------
   private bindEvents(): void {
     const c = this.canvas;
@@ -1162,37 +1202,6 @@ export class App {
   private canvasPoint(ev: MouseEvent): Vec2 {
     const rect = this.canvas.getBoundingClientRect();
     return { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
-  }
-
-  /**
-   * The drawing's extent in window pixels, for a dialog that must stay off it.
-   * Null for an empty drawing. Its corners go through the turn, if there is one.
-   */
-  private drawingWindowBox(): DialogBox | null {
-    const rect = this.canvas.getBoundingClientRect();
-    let box: DialogBox | null = null;
-    for (const e of this.doc.entities) {
-      if (e.id === ORIGIN_ENTITY_ID) continue;
-      const b = e.bounds();
-      const at = [b.min, b.max, { x: b.min.x, y: b.max.y }, { x: b.max.x, y: b.min.y }].map((p) =>
-        this.view.worldOnScreen(p),
-      );
-      const next = {
-        left: rect.left + Math.min(...at.map((p) => p.x)),
-        right: rect.left + Math.max(...at.map((p) => p.x)),
-        top: rect.top + Math.min(...at.map((p) => p.y)),
-        bottom: rect.top + Math.max(...at.map((p) => p.y)),
-      };
-      box = box
-        ? {
-            left: Math.min(box.left, next.left),
-            right: Math.max(box.right, next.right),
-            top: Math.min(box.top, next.top),
-            bottom: Math.max(box.bottom, next.bottom),
-          }
-        : next;
-    }
-    return box;
   }
 
   private toolEvent(ev: PointerEvent | MouseEvent, screen: Vec2): ToolPointerEvent {

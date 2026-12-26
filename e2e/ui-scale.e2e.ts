@@ -217,7 +217,7 @@ test("the toolpath dialog stays on screen at every size", async ({ page }) => {
     // an inner scroller, and a commit button you cannot reach is the failure
     // this test is really about.
     await expect(dlg.getByRole("button", { name: "Apply" })).toBeVisible();
-    await dlg.getByRole("button", { name: "Cancel" }).click();
+    await dlg.locator(".btn", { hasText: "Cancel" }).click();
   }
 });
 

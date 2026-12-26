@@ -1,6 +1,10 @@
 /**
- * Toolpath Add/Edit Dialog Orchestrator.
+ * The Add/Edit Toolpath form.
  * Assembles header, name/type controls, tool, cut, laser, tabs, lead, and geometry sections.
+ *
+ * It takes the place of the list in the Toolpaths panel, wherever that panel is docked, so
+ * the drawing it asks for shapes from is never behind it. Escape, and a new document,
+ * close it as they do a dialog.
  */
 
 import { collectClosedLoops } from "../../../cam/loops";
@@ -26,7 +30,7 @@ import { t } from "../../../i18n";
 import { opTypeDiagram } from "../opTypeDiagram";
 import { buildOpTypePicker } from "./opTypePicker";
 import { blurbFor, labelFor, OP_TYPE_BY_COMBO, opTypesFor } from "../opTypeInfo";
-import { buildDialogShell, dField, type DialogBox } from "./dialogDom";
+import { buildFormShell, dField, dStackedField } from "./dialogDom";
 import {
   createInitialOpState,
   OpDialogEvents,
@@ -51,20 +55,23 @@ import { openImageTuftDialog } from "../../imageTuftDialog";
 export interface OpDialogOptions {
   doc: CADDocument;
   existing: CAMOperation | null;
+  /** The Toolpaths panel, which has the class `form-open` while the form is in it. */
+  panel: HTMLElement;
   pushHistory?: () => void;
   renderOps?: () => void;
   highlightOp?: (op: CAMOperation | null) => void;
-  /** The drawing's extent in window pixels, so the dialog can stay off it. */
-  drawingBox?: () => DialogBox | null;
+  /** The form is gone. `opId` is the toolpath it was about: none for an Add that was cancelled. */
+  onClosed?: (opId: string | null) => void;
+  /** Clicks in the drawing are to pick shapes for it. */
+  onPicking?: () => void;
 }
 
-/** Closes the toolpath dialog that is up, if one is. */
+/** Closes the toolpath form that is up, if one is. */
 let closeOpenDialog: (() => void) | null = null;
 
 export function openOpDialog(options: OpDialogOptions): void {
-  const { doc, existing, pushHistory, renderOps, highlightOp, drawingBox } = options;
-  // The panel stays clickable under the dialog, so a second one can be asked for.
-  // That is a Cancel of the first, with everything a Cancel puts back.
+  const { doc, existing, panel, pushHistory, renderOps, highlightOp } = options;
+  // Opening a second one is a Cancel of the first, with everything a Cancel puts back.
   closeOpenDialog?.();
   highlightOp?.(null);
 
@@ -92,8 +99,10 @@ export function openOpDialog(options: OpDialogOptions): void {
   const reloads = new ToolReloads(doc, new Set([existing, pair].flatMap((o) => (o ? [o.id] : []))));
   let geomCleanup: () => void = () => {};
   let unregisterModal: () => void = () => {};
+  let opId = existing?.id ?? null;
 
   const closeDialog = () => {
+    seen?.disconnect();
     if (closeOpenDialog === closeDialog) closeOpenDialog = null;
     // Nothing left to put back once applied: `keep` has settled it.
     reloads.putBack();
@@ -105,14 +114,36 @@ export function openOpDialog(options: OpDialogOptions): void {
     doc.toolpathHighlightIds = null;
     doc.emitViewChange();
     unregisterModal();
-    document.getElementById("tp-dialog-backdrop")?.remove();
+    form.remove();
+    panel.classList.remove("form-open");
+    options.onClosed?.(opId);
   };
 
   closeOpenDialog = closeDialog;
 
-  // --- backdrop + draggable dialog shell ---
-  const { backdrop, dialog, body } = buildDialogShell(isNew, closeDialog, drawingBox);
-  unregisterModal = registerModal(backdrop, closeDialog);
+  const { form, body } = buildFormShell(isNew, closeDialog);
+  // Behind the Design tab, or in a folded panel, it is not in the way of anything: the
+  // keyboard is the drawing's again, and a click there picks nothing for it.
+  let shown = true;
+  let wasPicking = false;
+  const seen =
+    typeof ResizeObserver === "undefined"
+      ? null
+      : new ResizeObserver(() => {
+          const now = form.offsetHeight > 0;
+          if (now === shown) return;
+          shown = now;
+          if (!now) {
+            wasPicking = getPickActive();
+            if (wasPicking) stopPickMode();
+          } else if (wasPicking) {
+            // What was selected meanwhile was not for this, and picking starts from the selection.
+            for (const e of doc.entities) if (!state.entityIds.has(e.id)) e.selected = false;
+            startPickMode();
+            doc.emitChange();
+          }
+        });
+  unregisterModal = registerModal(form, closeDialog, { inUse: () => shown });
 
   // Name
   const nameInput = document.createElement("input");
@@ -153,7 +184,7 @@ Pairs with ${info.pairsWith}`
     }),
   });
   const typeSelect = typePicker.select;
-  body.appendChild(dField(t("toolpath.type"), typePicker.root));
+  body.appendChild(dStackedField(t("toolpath.type"), typePicker.root));
 
   // A caption for the type, because the type is the one field in this dialog you
   // cannot sanity-check by reading it back: every other row is a number you can
@@ -242,6 +273,7 @@ Pairs with ${info.pairsWith}`
           openImageTuftDialog({ doc, pushHistory, onDone: () => renderOps?.() });
         }
       : undefined,
+    options.onPicking,
   );
 
   // Geometry FIRST, above the tool and the numbers.
@@ -680,6 +712,7 @@ Pairs with ${info.pairsWith}`
 
     // Shown after the dialog closes, so it is not lost behind it.
     let placedNote: string | undefined;
+    opId = op.id;
     if (existingFinish) {
       const idx = doc.operations.findIndex((o) => o.id === existingFinish.id);
       if (idx >= 0) doc.operations[idx] = op;
@@ -772,9 +805,11 @@ Pairs with ${info.pairsWith}`
 
   footer.appendChild(cancelBtn);
   footer.appendChild(applyBtn);
-  dialog.appendChild(footer);
+  form.appendChild(footer);
 
-  document.body.appendChild(backdrop);
+  panel.classList.add("form-open");
+  panel.appendChild(form);
+  seen?.observe(form);
   // Synchronously — a deferred focus steals typed input (see ui/modal.ts).
   nameInput.select();
 }
