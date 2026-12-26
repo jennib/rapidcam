@@ -21,6 +21,7 @@ import {
   RasterImageEntity,
 } from "../../model/entities";
 import { machinableEntityMap } from "../machinable";
+import { addAll } from "../postprocessors/base";
 import { textToContours } from "../textOutlines";
 import {
   rasterEngrave,
@@ -142,7 +143,7 @@ export function laserFillGeometry(
   const segments: Vec2[][] = [];
   for (const region of groupContoursIntoRegions(contours)) {
     outlines.push(region.outer, ...region.holes);
-    segments.push(...fillSegments(region.outer, region.holes, spacing));
+    addAll(segments, fillSegments(region.outer, region.holes, spacing));
   }
   return { outlines, segments, skipped };
 }

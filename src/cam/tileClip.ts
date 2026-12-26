@@ -21,6 +21,7 @@
 import type { Vec2 } from "../core/vec2";
 import type { Bounds } from "../model/entities";
 import { type GProgram, type GMoveEvent, type GEvent, parseProgram } from "./gcodeMotion";
+import { addAll } from "./postprocessors/base";
 
 interface P3 {
   x: number;
@@ -332,14 +333,14 @@ export function clipProgramToTile(program: GProgram, rect: Bounds): ClipResult {
     if (run.pts.length === 1) {
       // A drill / peck plunge — one point, no segments for clipPolyline to keep.
       if (inRect(run.pts[0])) {
-        events.push(...emitSubPath(run.pts, safeZ, run, prevZ));
+        addAll(events, emitSubPath(run.pts, safeZ, run, prevZ));
         penDown = true;
         hasCuts = true;
       }
       continue;
     }
     for (const sub of clipPolyline(run.pts, rect)) {
-      events.push(...emitSubPath(sub, safeZ, run, prevZ));
+      addAll(events, emitSubPath(sub, safeZ, run, prevZ));
       penDown = true;
       hasCuts = true;
     }

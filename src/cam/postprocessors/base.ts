@@ -53,6 +53,15 @@ export function keepCommentsOnOneLine(lines: string[]): void {
   for (let i = 0; i < lines.length; i++) if (lines[i].startsWith(";")) lines[i] = oneLine(lines[i]);
 }
 
+/**
+ * Add `more` to the end of `list`. Not `list.push(...more)`: that hands every item over as an
+ * argument, and past roughly 120,000 of them the call overflows the stack. An adaptive pocket,
+ * a relief or a photo is longer than that.
+ */
+export function addAll<T>(list: T[], more: readonly T[]): void {
+  for (const m of more) list.push(m);
+}
+
 export function X(v: number, ox: number): string {
   return n(v - ox);
 }
