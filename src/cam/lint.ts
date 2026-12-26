@@ -34,6 +34,7 @@ import {
   cutterKey,
   OP_HONOURS_START_DEPTH,
   opTargetEntityIds,
+  isKnownOpType,
   resolveOpTool,
   seversOutline,
   startDepthOf,
@@ -972,6 +973,23 @@ function checkCutsNothing(
         `"${op.name}" cuts nothing. Its shapes may be the wrong kind (a pocket needs a closed ` +
         `outline), or the tool does not fit in them. Pick other shapes or another tool, or remove the toolpath.`,
       params: { name: op.name },
+      opId: op.id,
+      entityIds: op.entityIds,
+    }));
+}
+
+/** ERROR: a toolpath of a type this version does not know, which the program leaves out. */
+function checkUnknownOps(doc: CADDocument): LintFinding[] {
+  return doc.operations
+    .filter((op) => !isKnownOpType(op.type))
+    .map((op) => ({
+      code: "unknown-toolpath-type",
+      severity: "error",
+      message:
+        `"${op.name}" is a type of toolpath this RapidCAM does not know ("${op.type}"), so it is ` +
+        `left out of the program. Edit it and pick a type, or remove it. If the file comes from a ` +
+        `newer RapidCAM, update this one.`,
+      params: { name: op.name, type: op.type },
       opId: op.id,
       entityIds: op.entityIds,
     }));
@@ -2991,6 +3009,7 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
   const findings: (LintFinding | null)[] = [];
 
   findings.push(checkWrongHeadOps(doc));
+  findings.push(...checkUnknownOps(doc));
   // Every other document check here reasons about tools, depths and material;
   // a tufting job has none of those. The ones that don't still apply.
   if (ctx.machineKind === "tufting") {

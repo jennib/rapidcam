@@ -40,6 +40,7 @@ import {
   chamferDepth,
   chamferSharpSequence,
   DEFAULTS,
+  isKnownOpType,
   resolveOpTool,
   stepoverMM,
   startDepthOf,
@@ -2707,6 +2708,10 @@ function toolpathBody(
   const lines: string[] = [];
   const entityMap = machinableEntityMap(doc);
 
+  // Without this it would be cut as whatever branch it falls into: a profile.
+  const type: string = op.type;
+  if (!isKnownOpType(type)) return [`; NOTE: unknown toolpath type "${type}" — skipped`];
+
   // A tufting toolpath has no tool and no depth; only a tufting document posts
   // it (tuftgcode.ts). Here — a machine-type change after it was made — it is
   // skipped and said so, never cut as whatever branch it would fall into.
@@ -3561,7 +3566,7 @@ function emitProgram(
     const typeLabel =
       op.type === "profile"
         ? `Profile (${op.side === "on" ? "on the line" : op.side})`
-        : OP_HEADER_LABEL[op.type];
+        : (OP_HEADER_LABEL[op.type] ?? "Unknown toolpath");
     const toolLabel = knife
       ? `Drag Knife(offset ${n(dragKnifeOffset(op))}mm)`
       : op.toolType === "v-bit"

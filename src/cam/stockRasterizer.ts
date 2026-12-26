@@ -87,6 +87,7 @@ import {
   chamferDepth,
   chamferSharpSequence,
   DEFAULTS,
+  isKnownOpType,
   resolveOpTool,
   startDepthOf,
   stepoverMM,
@@ -541,6 +542,8 @@ function rasterizeOpOnce(
   offY: number,
   record: Recorder,
 ): void {
+  if (!isKnownOpType(op.type)) return; // the program skips it
+
   // A tufting gun pushes yarn through cloth and removes nothing. Left to the
   // entity walk below, its lines would preview as grooves carved at the op's
   // seeded mill depth — a picture of a cut no program makes.

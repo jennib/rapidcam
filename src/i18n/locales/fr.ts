@@ -2328,6 +2328,7 @@ export const fr: TranslationDictionary = {
     "selectForExport": "Sélectionner pour l'export groupé",
     "selectForExportBoth": "Sélectionner pour l'export groupé (les deux passes)",
     "dragToReorder": "Glisser pour réordonner",
+    "unknownType": "Type de trajectoire inconnu : {type}",
     "bottomFace": "Face inférieure — usinée après retournement, en miroir",
     "fill": "remplissage",
     "kerf": "saignée {kerf}",
@@ -4344,6 +4345,7 @@ export const fr: TranslationDictionary = {
     "fixture-collision-rapids-over-ceiling": "La trajectoire traverse le maintien de la pièce : {rapids} rapides passent sous le sommet d'un montage/serre-joint (à la ligne {line}). Les dégager nécessite un retrait de {needRetract}mm au-dessus du brut, mais votre retrait de sécurité maximal est de {limit}mm (Paramètres machine). Augmentez-le si la machine peut monter plus haut, ou déplacez le serre-joint hors du trajet. Ce chiffre concerne la POINTE de l'outil — le porte-outil n'est pas modélisé, donc une pince large, ou un serre-joint plus haut que le dégagement de l'outil, peut quand même toucher.",
     "fixture-collision-rapids-known": "La trajectoire traverse le maintien de la pièce : {rapids} rapides passent sous le sommet d'un montage/serre-joint (à la ligne {line}). Les dégager nécessite Z ≥ {needZ}mm. Relevez la hauteur de sécurité au moins à cette valeur, déplacez le serre-joint hors du trajet, ou indiquez un retrait de sécurité maximal dans les Paramètres machine et RapidCAM relèvera le déplacement pour vous. Ce chiffre concerne la POINTE de l'outil — le porte-outil n'est pas modélisé, donc une pince large, ou un serre-joint plus haut que le dégagement de l'outil, peut quand même toucher.",
     "exceeds-machine-travel": "Ce travail nécessite {spans}. Il ne peut pas s'exécuter sur cette machine quel que soit le point zéro choisi. Répartissez les pièces sur des plaques plus petites (Imbriquer les pièces), réduisez la pièce, découpez le travail (Tuiles), ou corrigez la taille du plateau dans les paramètres machine.",
+    "unknown-toolpath-type": "« {name} » est un type de trajectoire que ce RapidCAM ne connaît pas (« {type} ») : elle est absente du programme. Modifiez-la et choisissez un type, ou supprimez-la. Si le fichier vient d'un RapidCAM plus récent, mettez celui-ci à jour.",
     "cuts-nothing": "« {name} » ne coupe rien. Ses formes ne conviennent peut-être pas (une poche a besoin d'un contour fermé), ou l'outil n'y entre pas. Choisissez d'autres formes ou un autre outil, ou supprimez la trajectoire.",
     "empty-toolpath": {
       "one": "{count} trajectoire ({names}) n'a aucune géométrie et ne coupera rien — la forme à laquelle elle était liée a peut-être été supprimée. Réattribuez une géométrie ou supprimez la trajectoire.",

@@ -2335,6 +2335,7 @@ export const de: TranslationDictionary = {
     "selectForExport": "Für kombinierten Export auswählen",
     "selectForExportBoth": "Für kombinierten Export auswählen (beide Durchgänge)",
     "dragToReorder": "Zum Umordnen ziehen",
+    "unknownType": "Unbekannte Art von Werkzeugweg: {type}",
     "bottomFace": "Unterseite — nach dem Wenden geschnitten, gespiegelt",
     "fill": "Füllung",
     "kerf": "Schnittfuge {kerf}",
@@ -4351,6 +4352,7 @@ export const de: TranslationDictionary = {
     "fixture-collision-rapids-over-ceiling": "Der Werkzeugweg kreuzt die Spannmittel: {rapids} Eilgänge führen über eine Vorrichtung oder Klemme unterhalb ihrer Oberseite (erstmals in Zeile {line}). Um sie freizumachen, braucht es einen Rückzug auf {needRetract} mm über dem Rohling, Ihr höchster sicherer Rückzug beträgt jedoch {limit} mm (Maschineneinstellungen). Erhöhen Sie diesen Wert, wenn die Maschine höher heben kann, oder verschieben Sie die Klemme aus dem Verfahrweg. Diese Angabe gilt für die SPITZE des Werkzeugs — der Halter ist nicht modelliert, daher kann eine breite Spannzange oder eine Klemme, die höher ist als der Werkzeugauslauf, dennoch anstoßen.",
     "fixture-collision-rapids-known": "Der Werkzeugweg kreuzt die Spannmittel: {rapids} Eilgänge führen über eine Vorrichtung oder Klemme unterhalb ihrer Oberseite (erstmals in Zeile {line}). Um sie freizumachen, braucht es Z ≥ {needZ} mm. Heben Sie die sichere Z mindestens auf diesen Wert an, verschieben Sie die Klemme aus dem Verfahrweg, oder geben Sie RapidCAM in den Maschineneinstellungen einen höchsten sicheren Rückzug an — dann hebt es den Verfahrweg für Sie an. Diese Angabe gilt für die SPITZE des Werkzeugs — der Halter ist nicht modelliert, daher kann eine breite Spannzange oder eine Klemme, die höher ist als der Werkzeugauslauf, dennoch anstoßen.",
     "exceeds-machine-travel": "Dieser Auftrag braucht {spans}. Auf dieser Maschine kann er nicht laufen, egal wo Sie den Nullpunkt setzen. Verteilen Sie die Teile auf kleinere Platten (Teile verschachteln), verkleinern Sie das Teil, teilen Sie den Auftrag auf (Als Kacheln exportieren) oder korrigieren Sie die Tischgröße in den Maschineneinstellungen.",
+    "unknown-toolpath-type": "„{name}“ ist eine Art von Werkzeugweg, die dieses RapidCAM nicht kennt („{type}“), und fehlt deshalb im Programm. Bearbeiten Sie ihn und wählen Sie eine Art, oder entfernen Sie ihn. Stammt die Datei aus einem neueren RapidCAM, aktualisieren Sie dieses.",
     "cuts-nothing": "„{name}“ schneidet nichts. Vielleicht passt die Art der Formen nicht (eine Tasche braucht eine geschlossene Kontur), oder das Werkzeug passt nicht hinein. Wählen Sie andere Formen oder ein anderes Werkzeug, oder entfernen Sie den Werkzeugweg.",
     "empty-toolpath": {
       "one": "{count} Werkzeugweg ({names}) hat keine Geometrie und schneidet nichts — die Form, an die er gebunden war, wurde vielleicht gelöscht. Weisen Sie Geometrie neu zu oder entfernen Sie den Werkzeugweg.",

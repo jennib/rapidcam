@@ -126,7 +126,8 @@ export function comboOf(op: CAMOperation, doc?: CADDocument): OpCombo {
   if (op.type === "relief-rough") return "relief";
   if (op.type === "engrave" && doc && !doc.isLaser && reliefImageIds(op, doc).length > 0)
     return "relief";
-  return COMBO_OF_TYPE[op.type];
+  // A type this version does not know opens in the dialog as a plain profile, to be set right.
+  return COMBO_OF_TYPE[op.type] ?? "profile-outside";
 }
 
 export function autoName(combo: OpCombo, doc: CADDocument): string {
