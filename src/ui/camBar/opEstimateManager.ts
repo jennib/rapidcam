@@ -77,6 +77,8 @@ export class OpEstimateManager {
   private opEstRunning = false;
   private opEstAgain = false;
   private disposed = false;
+  /** Called when a time arrives that was not known when the list was drawn. */
+  public onTimes: (() => void) | null = null;
 
   constructor(
     private doc: CADDocument,
@@ -98,6 +100,18 @@ export class OpEstimateManager {
 
   public clearElements(): void {
     this.opEstEls.clear();
+  }
+
+  /** The times of every toolpath in the list added up, or null while one is missing. */
+  public totalSeconds(): number | null {
+    let total = 0;
+    for (const op of this.doc.operations) {
+      if (!this.opEstEls.has(op.id)) continue;
+      const s = this.getCached(op);
+      if (s === undefined) return null;
+      total += s;
+    }
+    return total;
   }
 
   public getCached(op: CAMOperation): number | undefined {
@@ -207,6 +221,7 @@ export class OpEstimateManager {
         const el = this.opEstEls.get(id);
         if (el) setEstimateLabel(el, `~${formatDuration(seconds)}`);
       }
+      this.onTimes?.();
     } catch (err) {
       // Not fatal — the list keeps its placeholders. Logged because the silent
       // version made a real worker failure indistinguishable from "no Worker
@@ -232,5 +247,6 @@ export class OpEstimateManager {
     this.opTimeCache.set(this.opTimeKey(op), seconds);
     const el = this.opEstEls.get(opId);
     if (el) setEstimateLabel(el, `~${formatDuration(seconds)}`);
+    this.onTimes?.();
   }
 }

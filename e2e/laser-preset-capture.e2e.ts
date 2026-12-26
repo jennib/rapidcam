@@ -88,6 +88,7 @@ test("saves the card's beam settings under a name you choose", async ({ page }) 
   await page.evaluate((key) => localStorage.removeItem(key), StorageKeys.laserPresets);
 
   await expect(captureBtn(page)).toHaveCount(1);
+  await page.locator(".tp-op-item").hover();
   await captureBtn(page).click();
   await page.waitForTimeout(300);
 
@@ -113,6 +114,7 @@ test("saves the card's beam settings under a name you choose", async ({ page }) 
 test("saves nothing when the name is cancelled", async ({ page }) => {
   await withOp(page, CELL_OP);
   await page.evaluate((key) => localStorage.removeItem(key), StorageKeys.laserPresets);
+  await page.locator(".tp-op-item").hover();
   await captureBtn(page).click();
   await page.waitForTimeout(300);
   await page.keyboard.press("Escape");
@@ -137,6 +139,7 @@ test("records what the layer actually cuts, not the operation's own numbers", as
   await page.waitForTimeout(250);
   await page.evaluate((key) => localStorage.removeItem(key), StorageKeys.laserPresets);
 
+  await page.locator(".tp-op-item").hover();
   await captureBtn(page).click();
   await page.waitForTimeout(300);
   await page.keyboard.press("Enter");
@@ -175,12 +178,14 @@ test("what it saves comes back out of the toolpath dialog's picker", async ({ pa
   // drifted on what "cut" means.
   await withOp(page, CELL_OP);
   await page.evaluate((key) => localStorage.removeItem(key), StorageKeys.laserPresets);
+  await page.locator(".tp-op-item").hover();
   await captureBtn(page).click();
   await page.waitForTimeout(300);
   await page.keyboard.press("Enter");
   await page.waitForTimeout(300);
 
   // Open that operation for editing and look in the preset picker.
+  await page.locator(".tp-op-item").first().hover();
   await page.locator('.tp-icon-btn[title="Edit"]').first().click();
   await page.waitForTimeout(400);
   await page.locator(".tp-preset-row button", { hasText: /load preset/i }).click();

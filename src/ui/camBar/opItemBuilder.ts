@@ -5,7 +5,7 @@
 import { opFace } from "../../cam/flip";
 import { addPreset, newPresetId, presetKindForOpType } from "../../cam/laserPresets";
 import { opPatternTargetCount } from "../../cam/patternExpand";
-import { shareReliefImage } from "../../cam/reliefOps";
+import { reliefImageIds, shareReliefImage } from "../../cam/reliefOps";
 import { formatDuration } from "../../cam/timeEstimate";
 import { dragKnifeOffset } from "../../cam/dragKnife";
 import { threadName } from "../../cam/threadOp";
@@ -135,6 +135,68 @@ export function toolLabelOf(op: CAMOperation): string {
     : getToolTypeLabel(op.toolType ?? "end-mill");
 }
 
+/** "T1 ⌀6 End Mill": which tool to put in, as short as it goes. */
+function toolText(op: CAMOperation, doc: CADDocument): string {
+  return `T${op.toolNumber} ⌀${Number(formatLength(op.diameter, doc.displayUnit))} ${toolLabelOf(op)}`;
+}
+
+/**
+ * How deep a toolpath cuts, in words. It used to be a bare "-10.00" after the tool.
+ *
+ * Not every type means the same by its depth. A V-carve's is the floor it stops at, and
+ * 0 is no floor at all; a picture is carved down to its depth only where it is darkest.
+ */
+export function depthText(op: CAMOperation, doc: CADDocument): string {
+  const u = doc.displayUnit;
+  const len = (mm: number) => Number(formatLength(Math.abs(mm), u));
+  const depth = `${len(op.depth)} ${u}`;
+  const upTo = op.type === "vcarve" || reliefImageIds(op, doc).length > 0;
+  const text =
+    op.type === "vcarve" && op.depth === 0
+      ? t("opItem.toPoint")
+      : t(upTo ? "opItem.deepMax" : "opItem.deep", { depth });
+  // A cut that starts below the surface needs both ends, or a row says "6 mm" for the
+  // three between 3 and 6.
+  const start = startDepthOf(op);
+  return start < 0 ? `${text} ${t("opItem.fromDepth", { depth: `${len(start)}` })}` : text;
+}
+
+function iconButton(title: string, svg: string, onClick: () => void): HTMLButtonElement {
+  const btn = document.createElement("button");
+  btn.className = "tp-icon-btn";
+  btn.title = title;
+  btn.setAttribute("aria-label", title);
+  btn.innerHTML = svg;
+  btn.addEventListener("click", onClick);
+  return btn;
+}
+
+/** The eye. A path that is switched off keeps it in view, so the row says so. */
+function eyeButton(
+  hidden: boolean,
+  show: string,
+  hide: string,
+  onClick: () => void,
+): HTMLButtonElement {
+  const btn = iconButton(
+    hidden ? show : hide,
+    hidden ? STATE_ICONS.eyeOff : STATE_ICONS.eye,
+    onClick,
+  );
+  btn.classList.toggle("tp-path-off", hidden);
+  return btn;
+}
+
+/**
+ * A click brings a toolpath's path forward; the second click of a double-click opens it,
+ * as in Vectric. Read from `detail`, because the first click rebuilds the list and the
+ * row that would have heard "dblclick" is gone.
+ */
+function onRowClick(e: MouseEvent, highlight: () => void, edit: () => void): void {
+  if (e.detail === 2) edit();
+  else if (e.detail < 2) highlight();
+}
+
 export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext): HTMLElement {
   const {
     doc,
@@ -155,16 +217,10 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   const item = document.createElement("div");
   item.className = "tp-op-item";
   item.draggable = true;
-  // What clicking the row DOES. The selected state itself is `tp-op-active`,
-  // added by `CamBar.renderOps` and styled in the operation's own colour — that
-  // already existed. What was missing is anywhere saying what the click changes
-  // on the DRAWING, which is not guessable from a highlight that also meant
-  // "this row is selected" before any path was drawn.
-  //
-  // "bring forward", not "show": every toolpath's cutter path is already on the
-  // drawing. Promising to show one would be a promise the click does not keep.
+  // The tooltip says what a click changes on the DRAWING, which a highlight alone does
+  // not. "Bring forward", not "show": every toolpath's path is already on the drawing.
   const isHighlighted = highlightedOpId === op.id;
-  item.title = isHighlighted ? t("opItem.highlighted") : t("opItem.highlightTip");
+  const tip = [op.name];
 
   item.addEventListener("dragstart", (e) => {
     dragState.srcIndex = index;
@@ -207,19 +263,31 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
 
   item.addEventListener("click", (e) => {
     if ((e.target as HTMLElement).closest(".tp-icon-btn,.tp-drag-handle")) return;
-    onHighlightOp(highlightedOpId === op.id ? null : op.id);
+    onRowClick(
+      e,
+      () => onHighlightOp(isHighlighted ? null : op.id),
+      () => onEditOp(op),
+    );
   });
 
-  const opColor = paletteColor(doc, op.id);
-  item.style.setProperty("--tp-color", opColor);
+  // The colour of its path on the drawing.
+  item.style.setProperty("--tp-color", paletteColor(doc, op.id));
 
-  // Two-row card: identity on top (checkbox · handle · swatch · badge · name),
-  // tool/params summary + actions below. A single row truncated the name to
-  // "Pr…" and wrapped the summary one word per line at the default width.
+  // Two lines: what it is, then what it does. Its buttons are on the first line and show
+  // when the row is pointed at or picked, so the name has the width the rest of the time.
   const topRow = document.createElement("div");
   topRow.className = "tp-op-top";
-  const botRow = document.createElement("div");
-  botRow.className = "tp-op-bot";
+  const line = document.createElement("div");
+  line.className = "tp-op-line";
+  /** Lines below those two, only when something is wrong. */
+  const notes: HTMLElement[] = [];
+  const warn = (text: string, title: string) => {
+    const el = document.createElement("div");
+    el.className = "tp-op-note";
+    el.textContent = text;
+    el.title = title;
+    notes.push(el);
+  };
 
   const sel = document.createElement("input");
   sel.type = "checkbox";
@@ -238,12 +306,8 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   handle.title = t("opItem.dragToReorder");
   topRow.appendChild(handle);
 
-  const swatch = document.createElement("span");
-  swatch.className = "tp-color-swatch";
-  topRow.appendChild(swatch);
-
   const badge = document.createElement("span");
-  badge.className = `tp-badge tp-badge-${op.type}`;
+  badge.className = "tp-badge tp-badge-path";
   badge.textContent =
     op.type === "profile"
       ? op.side === "on"
@@ -257,9 +321,11 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   // glyph in the chip was tried: at chip height it was unreadable, and the
   // wider chip wrapped the toolpath's name onto a second line.)
   const combo = comboOf(op, doc);
-  badge.title = isKnownOpType(op.type)
+  const typeName = isKnownOpType(op.type)
     ? labelFor(OP_TYPE_BY_COMBO[combo], doc.isLaser ? "laser" : doc.isTufting ? "tufting" : "mill")
     : t("opItem.unknownType", { type: (op as CAMOperation).type });
+  badge.title = typeName;
+  tip.push(typeName);
   topRow.appendChild(badge);
 
   // Double-sided: mark bottom-face ops so they're distinguishable in the list.
@@ -275,14 +341,10 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   const nameEl = document.createElement("div");
   nameEl.className = "tp-op-name";
   nameEl.textContent = op.name;
-  nameEl.title = op.name;
   topRow.appendChild(nameEl);
 
-  const info = document.createElement("div");
-  info.className = "tp-op-info";
   const params = document.createElement("div");
   params.className = "tp-op-params";
-  const toolLabel = toolLabelOf(op);
 
   // Laser ops have no tool/Z — summarise by power/passes/feed instead of the
   // mill's ⌀/depth (which read as a meaningless "⌀0mm … -3mm" for a laser).
@@ -327,68 +389,62 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
       (beamLayer ? ` · ${t("opItem.beamLayer", { layer: beamLayer.name })}` : "")
     : op.type === "drag-knife"
     ? // A knife has no diameter or spindle; its offset is what sets it apart.
-      `T${op.toolNumber} ${t("opItem.dragKnife", { offset: `${lenU(dragKnifeOffset(op))} ${doc.displayUnit}` })}  ${lenU(op.depth)}`
+      `T${op.toolNumber} ${t("opItem.dragKnife", { offset: `${lenU(dragKnifeOffset(op))} ${doc.displayUnit}` })}`
     : op.type === "thread"
-    ? `T${op.toolNumber} ${toolLabel} · ${threadName(op, doc.displayUnit)}  ${lenU(op.depth)}`
-    : `T${op.toolNumber} ⌀${lenU(op.diameter)} ${toolLabel}  ${lenU(op.depth)}` +
-      // A cut starting below the surface reads as a RANGE, so the list has to
-      // show both ends. Without this the row says "6mm" whether the op removes
-      // six millimetres or the three between −3 and −6.
-      (startDepthOf(op) < 0 ? ` ${t("opItem.fromDepth", { depth: lenU(startDepthOf(op)) })}` : "");
-  if (beamLayer) item.title = t("opItem.beamLayerTip", { layer: beamLayer.name });
+    ? `T${op.toolNumber} ${toolLabelOf(op)} · ${threadName(op, doc.displayUnit)}`
+    : toolText(op, doc);
+  const beamTip = beamLayer ? t("opItem.beamLayerTip", { layer: beamLayer.name }) : "";
 
   // A laser only cuts/scores/engraves: a milling-only op (pocket/drill/vcarve/
   // chamfer) left in a laser document won't produce a toolpath — flag it here
   // rather than letting it surface only as a "; NOTE:" buried in the G-code.
-  if (doc.isLaser && op.type !== "profile" && op.type !== "engrave" && op.type !== "score" && !isTuftOp(op)) {
-    params.textContent = t("opItem.noLaserEquivalent");
-    params.style.color = "var(--warn)";
-    item.title = t("opItem.noLaserEquivalentTip", { name: op.name, type: op.type });
+  const laserSkips =
+    doc.isLaser && op.type !== "profile" && op.type !== "engrave" && op.type !== "score";
+  if (laserSkips && !isTuftOp(op)) {
+    params.textContent = "";
+    warn(
+      t("opItem.noLaserEquivalent"),
+      t("opItem.noLaserEquivalentTip", { name: op.name, type: op.type }),
+    );
   }
   // A machine-type change leaves the other head's toolpaths behind; each
   // generator skips them, so the card says so rather than a buried NOTE.
   const wrongHead = doc.isTufting !== isTuftOp(op);
   if (wrongHead) {
-    params.textContent = t(doc.isTufting ? "opItem.notForTufting" : "opItem.tuftingOnly");
-    params.style.color = "var(--warn)";
+    params.textContent = "";
+    warn(t(doc.isTufting ? "opItem.notForTufting" : "opItem.tuftingOnly"), "");
   }
-  info.appendChild(params);
+  tip.push(params.textContent, beamTip);
+  line.appendChild(params);
+  if (!doc.isLaser && !doc.isTufting && !wrongHead) {
+    // Apart from the tool, which is what gives way when the panel is narrow.
+    const depth = document.createElement("div");
+    depth.className = "tp-op-depth";
+    depth.textContent = depthText(op, doc);
+    tip.push(depth.textContent);
+    line.appendChild(depth);
+  }
 
   // Estimated run time
   const cuts = op.type === "face" || (op.regions?.length ?? 0) + (op.entityIds?.length ?? 0) > 0;
-  const laserSkips =
-    doc.isLaser && op.type !== "profile" && op.type !== "engrave" && op.type !== "score";
   if (cuts && !laserSkips && !wrongHead) {
     const est = document.createElement("div");
-    est.className = "tp-op-params tp-op-time";
-    est.style.opacity = "0.7";
+    est.className = "tp-op-time";
     const cached = estimateManager.getCached(op);
     setEstimateLabel(est, cached !== undefined ? `~${formatDuration(cached)}` : "…");
     est.title = t(estimateManager.estimateTipKey(op));
-    info.appendChild(est);
+    line.appendChild(est);
     estimateManager.registerElement(op.id, est);
   }
 
   // Gouge warning
   const gouge = reliefRoughGougeWarning(op, doc);
-  if (gouge) {
-    const warn = document.createElement("div");
-    warn.className = "tp-op-params";
-    warn.style.color = "var(--warn)";
-    warn.textContent = t("opItem.gougeWarning");
-    warn.title = gouge;
-    info.appendChild(warn);
-  }
+  if (gouge) warn(t("opItem.gougeWarning"), gouge);
 
-  // Pattern hint
+  // What it cuts is in the tooltip: the drawing shows it, and a click brings it forward.
   const patternN = opPatternTargetCount(op, doc);
   if (patternN > 0 && op.followPattern !== false) {
-    const follows = document.createElement("div");
-    follows.className = "tp-op-params";
-    follows.style.opacity = "0.8";
-    follows.textContent = t("opItem.followsPattern", { n: patternN });
-    follows.title = t("opItem.followsPatternTip");
-    info.appendChild(follows);
+    tip.push(t("opItem.followsPattern", { n: patternN }));
   }
 
   // Geometry binding
@@ -401,57 +457,21 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   // with none picked cuts nothing exactly as a pocket would.
   const skimsJobExtent = op.type === "face" && op.faceTarget !== "region";
   if (!skimsJobExtent && nRegions === 0 && nEntities === 0) {
-    const warn = document.createElement("div");
-    warn.className = "tp-op-params";
-    warn.style.color = "var(--warn)";
-    warn.textContent = t("opItem.noGeometry");
-    warn.title = t("opItem.noGeometryTip");
-    info.appendChild(warn);
+    warn(t("opItem.noGeometry"), t("opItem.noGeometryTip"));
     item.classList.add("tp-op-empty");
   } else if (patternN <= 0 || op.followPattern === false) {
     // Non-pattern (or pattern opted-out): the pattern line above already states
     // the cut count for pattern ops.
     const n = nRegions || nEntities;
-    const bind = document.createElement("div");
-    bind.className = "tp-op-params";
-    bind.style.opacity = "0.6";
     // Facing binds to no shape: say what it skims instead of "cuts 0 shape".
-    bind.textContent = skimsJobExtent
+    tip.push(
+      skimsJobExtent
         ? t(op.faceTarget === "bed" ? "opItem.skimsSpoilboard" : "opItem.skimsBlank")
         : nRegions
           ? tPlural("opItem.cutsRegions", n)
-          : tPlural("opItem.cutsShapes", n);
-    bind.title = skimsJobExtent ? t("opItem.faceTip") : t("opItem.bindTip");
-    info.appendChild(bind);
+          : tPlural("opItem.cutsShapes", n),
+    );
   }
-  botRow.appendChild(info);
-
-  // Actions
-  const dlBtn = document.createElement("button");
-  dlBtn.className = "tp-icon-btn";
-  dlBtn.title = t("opItem.exportThis");
-  dlBtn.innerHTML = ICON_DOWNLOAD;
-  dlBtn.addEventListener("click", () => onExportOp(op, index));
-
-  const editBtn = document.createElement("button");
-  editBtn.className = "tp-icon-btn";
-  editBtn.title = t("common.edit");
-  editBtn.innerHTML =
-    `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">` +
-    `<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>` +
-    `<path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>` +
-    `</svg>`;
-  editBtn.addEventListener("click", () => onEditOp(op));
-
-  const delBtn = document.createElement("button");
-  delBtn.className = "tp-icon-btn tp-icon-del";
-  delBtn.title = t("common.delete");
-  delBtn.innerHTML =
-    `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">` +
-    `<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/>` +
-    `<path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/>` +
-    `</svg>`;
-  delBtn.addEventListener("click", () => onDeleteOp(op));
 
   /**
    * Capture this toolpath's beam settings as a reusable material preset.
@@ -468,14 +488,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
    * recipe is CUT with the layer's numbers, and its own fields are whatever they
    * happened to be. Saving those would record a recipe that was never run.
    */
-  const presetBtn = document.createElement("button");
-  presetBtn.className = "tp-icon-btn";
-  presetBtn.title = t("opItem.savePresetTip");
-  presetBtn.innerHTML =
-    `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">` +
-    `<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>` +
-    `</svg>`;
-  presetBtn.addEventListener("click", async () => {
+  const savePreset = async () => {
     const name = (
       await promptDialog({
         title: t("opItem.savePresetTitle"),
@@ -496,41 +509,54 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
       airAssist: beam.airAssist,
     });
     toast(t("opItem.presetSaved", { name }));
-  });
+  };
 
-  // Actions live at the right of the summary row.
   const actions = document.createElement("div");
   actions.className = "tp-op-actions";
   // Laser only, and only for the types a beam actually cuts — the same three
   // the beam-settings summary above is written for.
   if (doc.isLaser && (op.type === "profile" || op.type === "engrave" || op.type === "score")) {
-    actions.appendChild(presetBtn);
+    actions.appendChild(
+      iconButton(t("opItem.savePresetTip"), ICON_PRESET, () => void savePreset()),
+    );
   }
+  actions.appendChild(iconButton(t("common.edit"), ICON_EDIT, () => onEditOp(op)));
+  actions.appendChild(
+    iconButton(t("opItem.exportThis"), ICON_DOWNLOAD, () => onExportOp(op, index)),
+  );
+  const delBtn = iconButton(t("common.delete"), ICON_DELETE, () => onDeleteOp(op));
+  delBtn.classList.add("tp-icon-del");
+  actions.appendChild(delBtn);
   // Per-op path visibility — an eye, so a dense job can drop the ops it is not
   // studying. The global View ▸ Toolpaths switch still hides everything.
-  const eyeBtn = document.createElement("button");
-  eyeBtn.className = "tp-icon-btn";
-  const hidden = doc.hiddenBackplotOpIds.has(op.id);
-  eyeBtn.innerHTML = hidden ? STATE_ICONS.eyeOff : STATE_ICONS.eye;
-  eyeBtn.title = hidden ? t("opItem.showPath") : t("opItem.hidePath");
-  eyeBtn.addEventListener("click", () => onToggleOpVisibility(op.id));
-  actions.appendChild(eyeBtn);
-  actions.appendChild(dlBtn);
-  actions.appendChild(editBtn);
-  actions.appendChild(delBtn);
-  botRow.appendChild(actions);
+  actions.appendChild(
+    eyeButton(
+      doc.hiddenBackplotOpIds.has(op.id),
+      t("opItem.showPath"),
+      t("opItem.hidePath"),
+      () => onToggleOpVisibility(op.id),
+    ),
+  );
+  topRow.appendChild(actions);
 
-  item.appendChild(topRow);
-  item.appendChild(botRow);
-
+  item.append(topRow, line, ...notes);
+  item.title = [
+    ...tip.filter(Boolean),
+    "",
+    isHighlighted ? t("opItem.highlighted") : t("opItem.highlightTip"),
+    t("opItem.rowTip"),
+  ].join("\n");
   return item;
 }
 
-/** The same download glyph the ordinary card's export button draws inline. */
 const ICON_DOWNLOAD =
   `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">` +
   `<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>` +
   `<polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>` +
+  `</svg>`;
+const ICON_PRESET =
+  `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">` +
+  `<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>` +
   `</svg>`;
 const ICON_EDIT =
   `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">` +
@@ -621,11 +647,11 @@ export function buildReliefGroupItem(
   // Header: the whole job.
   //
   // It carries what every other card's header carries — a select checkbox, a
-  // colour swatch, an export button — because the relief card is the only one
+  // coloured badge, an export button — because the relief card is the only one
   // that did not, and each omission cost a real capability. Without the
   // checkbox a relief job could not join a combined export at all; without the
   // export button it could not be written to a file from the list; without the
-  // swatch it was the one job whose colour you had to find by clicking it.
+  // colour it was the one job whose colour you had to find by clicking it.
   const header = document.createElement("div");
   header.className = "tp-op-top";
 
@@ -649,11 +675,8 @@ export function buildReliefGroupItem(
   handle.textContent = "⠿";
   handle.title = t("opItem.dragToReorder");
   header.appendChild(handle);
-  const swatch = document.createElement("span");
-  swatch.className = "tp-color-swatch";
-  header.appendChild(swatch);
   const badge = document.createElement("span");
-  badge.className = "tp-badge tp-badge-relief";
+  badge.className = "tp-badge tp-badge-path";
   badge.textContent = "3D";
   header.appendChild(badge);
   const nameEl = document.createElement("div");
@@ -663,23 +686,22 @@ export function buildReliefGroupItem(
   header.appendChild(nameEl);
   const actions = document.createElement("div");
   actions.className = "tp-op-actions";
-  const groupHidden =
-    doc.hiddenBackplotOpIds.has(rough.id) && doc.hiddenBackplotOpIds.has(finish.id);
-  actions.appendChild(
-    iconButton(
-      groupHidden ? t("opItem.showBothPaths") : t("opItem.hideBothPaths"),
-      groupHidden ? STATE_ICONS.eyeOff : STATE_ICONS.eye,
-      () => onToggleOpsVisibility([rough.id, finish.id]),
-    ),
-  );
+  actions.appendChild(iconButton(t("common.edit"), ICON_EDIT, () => onEditOp(finish)));
   actions.appendChild(
     iconButton(t("opItem.exportRelief"), ICON_DOWNLOAD, () =>
       onExportOps([rough, finish], `op${index + 1}-${finish.name}`),
     ),
   );
-  actions.appendChild(iconButton(t("common.edit"), ICON_EDIT, () => onEditOp(finish)));
   actions.appendChild(
     iconButton(t("opItem.deleteBoth"), ICON_DELETE, () => onDeleteOps([rough, finish])),
+  );
+  actions.appendChild(
+    eyeButton(
+      doc.hiddenBackplotOpIds.has(rough.id) && doc.hiddenBackplotOpIds.has(finish.id),
+      t("opItem.showBothPaths"),
+      t("opItem.hideBothPaths"),
+      () => onToggleOpsVisibility([rough.id, finish.id]),
+    ),
   );
   header.appendChild(actions);
   item.appendChild(header);
@@ -720,11 +742,18 @@ export function buildReliefGroupItem(
     row.title = rowHighlighted ? t("opItem.passHighlighted") : t("opItem.passHighlightTip");
     row.addEventListener("click", (e) => {
       if ((e.target as HTMLElement).closest(".tp-icon-btn")) return;
-      onHighlightOp(highlightedOpId === op.id ? null : op.id);
+      onRowClick(
+        e,
+        () => onHighlightOp(rowHighlighted ? null : op.id),
+        () => onEditOp(op),
+      );
     });
 
     const top = document.createElement("div");
     top.className = "tp-op-group-child-top";
+    const swatch = document.createElement("span");
+    swatch.className = "tp-color-swatch";
+    top.appendChild(swatch);
     const stageEl = document.createElement("span");
     stageEl.className = "tp-op-group-stage";
     stageEl.textContent = t(`opItem.${stage}`);
@@ -738,14 +767,6 @@ export function buildReliefGroupItem(
     top.appendChild(est);
     const rowActions = document.createElement("div");
     rowActions.className = "tp-op-actions";
-    const passHidden = doc.hiddenBackplotOpIds.has(op.id);
-    rowActions.appendChild(
-      iconButton(
-        passHidden ? t("opItem.showPassPath") : t("opItem.hidePassPath"),
-        passHidden ? STATE_ICONS.eyeOff : STATE_ICONS.eye,
-        () => onToggleOpVisibility(op.id),
-      ),
-    );
     rowActions.appendChild(iconButton(t("common.edit"), ICON_EDIT, () => onEditOp(op)));
     rowActions.appendChild(
       iconButton(
@@ -754,23 +775,22 @@ export function buildReliefGroupItem(
         () => onDeleteOp(op),
       ),
     );
+    rowActions.appendChild(
+      eyeButton(
+        doc.hiddenBackplotOpIds.has(op.id),
+        t("opItem.showPassPath"),
+        t("opItem.hidePassPath"),
+        () => onToggleOpVisibility(op.id),
+      ),
+    );
     top.appendChild(rowActions);
     row.appendChild(top);
 
     const tool = document.createElement("span");
     tool.className = "tp-op-group-tool";
-    tool.textContent = `T${op.toolNumber} ⌀${formatLength(op.diameter, doc.displayUnit)} ${toolLabelOf(op)}`;
+    tool.textContent = `${toolText(op, doc)} · ${depthText(op, doc)}`;
     tool.title = tool.textContent;
     row.appendChild(tool);
     return row;
-  }
-
-  function iconButton(title: string, svg: string, onClick: () => void): HTMLButtonElement {
-    const btn = document.createElement("button");
-    btn.className = "tp-icon-btn";
-    btn.title = title;
-    btn.innerHTML = svg;
-    btn.addEventListener("click", onClick);
-    return btn;
   }
 }

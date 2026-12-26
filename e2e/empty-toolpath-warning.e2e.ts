@@ -51,6 +51,8 @@ test("the area row warns while you pick, and clears when the bit shrinks", async
 
   // Edit the offending pocket rather than rebuilding it — this is the op the
   // user already has, and editing is how they would meet the warning.
+  // A row's buttons show when it is pointed at.
+  await page.locator(".tp-op-item", { hasText: "Pocket 1" }).hover();
   await page
     .locator(".tp-op-item", { hasText: "Pocket 1" })
     .locator("button.tp-icon-btn[title='Edit']")

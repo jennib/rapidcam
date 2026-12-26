@@ -1064,6 +1064,29 @@ body.dock-dragging * {
   display: flex;
 }
 
+/* The Toolpaths tab does not scroll as one: Project Settings and the toolpath list each
+   scroll in their own part, so Generate stays in view under the list. */
+.rtab-content > #settingsbar:not(.collapsed) {
+  flex: 0 1 auto;
+  min-height: 120px;
+}
+
+.rtab-content > #settingsbar > .settings-content {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.rtab-content > #cambar:not(.collapsed) {
+  flex: 1 1 auto;
+  min-height: 230px;
+}
+
+.rtab-content > #cambar > .cam-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
 /* ---------- Settings bar ---------- */
 #settingsbar {
   flex: 0 0 auto;
@@ -2117,7 +2140,49 @@ body.dock-dragging * {
   flex-direction: column;
 }
 
-#cambar.collapsed .cam-content {
+#cambar.collapsed .cam-add-strip,
+#cambar.collapsed .cam-content,
+#cambar.collapsed .cam-footer {
+  display: none;
+}
+
+/* In the left column, where the panels do scroll as one, it holds on to the bottom. */
+.cam-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px 12px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+
+.cam-add-strip {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+#float-dock > #cambar.floating-panel > :is(.cam-add-strip, .cam-footer) {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+.cam-footer > button {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+.cam-job-summary {
+  flex: 1 0 100%;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.cam-job-summary[hidden] {
   display: none;
 }
 
@@ -2181,44 +2246,99 @@ body.dock-dragging * {
 .cam-ops-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-bottom: 6px;
+  /* To the panel's edges: the rows are divided by lines, not boxed. */
+  margin: -12px -12px 0;
 }
 
 /* --- toolpath list items --- */
 .tp-op-item {
+  --row-bg: var(--panel);
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  background: var(--panel-2);
-  border: 1px solid var(--text-dim);
-  border-radius: 4px;
-  padding: 6px 8px;
+  gap: 2px;
+  background: var(--row-bg);
+  border-bottom: 1px solid var(--border);
+  padding: 6px 12px 7px 16px;
   cursor: pointer;
 }
 .tp-op-top {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
 }
-.tp-op-bot {
+/* The tool, the depth, the time. The tool gives way first: a depth that is cut short
+   is a wrong depth. */
+.tp-op-line {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  align-items: baseline;
+  gap: 5px;
   min-width: 0;
-  /* indent the summary under the badge so it lines up past the checkbox column */
-  padding-left: 2px;
+  font-size: 11px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
+.tp-op-depth {
+  flex: 0 0 auto;
+  color: var(--text);
+}
+.tp-op-params:empty {
+  display: none;
+}
+.tp-op-params:not(:empty) + .tp-op-depth::before {
+  content: "· ";
+  color: var(--text-dim);
+}
+.tp-op-note {
+  font-size: 11px;
+  color: var(--warn);
+}
+/* Over the end of the name, on the row's own colour. They let the pointer through while
+   they cannot be seen, or a tap at the end of a row would hit Delete. */
 .tp-op-actions {
+  position: absolute;
+  right: -6px;
+  top: 50%;
+  transform: translateY(-50%);
   display: flex;
   align-items: center;
   gap: 2px;
-  flex: 0 0 auto;
-  margin-left: auto;
+  padding-left: 4px;
+}
+.tp-op-actions .tp-icon-btn:not(.tp-path-off) {
+  opacity: 0;
+  pointer-events: none;
+}
+.tp-op-item:hover > .tp-op-top > .tp-op-actions,
+.tp-op-group-child:hover > .tp-op-group-child-top > .tp-op-actions,
+.tp-op-active > .tp-op-top > .tp-op-actions,
+.tp-op-active > .tp-op-group-child-top > .tp-op-actions,
+.tp-op-actions:focus-within {
+  background: var(--row-bg);
+}
+.tp-op-item:hover > .tp-op-top > .tp-op-actions .tp-icon-btn,
+.tp-op-group-child:hover > .tp-op-group-child-top > .tp-op-actions .tp-icon-btn,
+.tp-op-active > .tp-op-top > .tp-op-actions .tp-icon-btn,
+.tp-op-active > .tp-op-group-child-top > .tp-op-actions .tp-icon-btn,
+.tp-op-actions:focus-within .tp-icon-btn {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* Nothing to point with: always there. */
+@media (hover: none) {
+  .tp-op-actions {
+    background: var(--row-bg);
+  }
+  .tp-op-actions .tp-icon-btn:not(.tp-path-off) {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 .tp-op-item:hover {
-  border-color: var(--accent-dim);
+  --row-bg: var(--panel-2);
 }
 .tp-op-item.tp-dragging {
   opacity: 0.4;
@@ -2234,21 +2354,25 @@ body.dock-dragging * {
   margin: 0 1px 0 0;
   cursor: pointer;
 }
+/* In the row's left margin. The whole row drags; this shows that it does. */
 .tp-drag-handle {
+  position: absolute;
+  left: -12px;
   cursor: grab;
-  flex: 0 0 auto;
   color: var(--text-dim);
-  font-size: 14px;
+  font-size: 12px;
   user-select: none;
-  padding: 0 2px;
+  opacity: 0;
+}
+.tp-op-item:hover .tp-drag-handle {
+  opacity: 1;
 }
 .tp-drag-handle:active {
   cursor: grabbing;
 }
 .tp-op-item.tp-op-active {
-  border-color: var(--tp-color, #f59e42);
-  box-shadow: inset 2px 0 0 var(--tp-color, #f59e42);
-  background: color-mix(in srgb, var(--tp-color, #f59e42) 8%, transparent);
+  --row-bg: color-mix(in srgb, var(--tp-color, #f59e42) 12%, var(--panel));
+  box-shadow: inset 3px 0 0 var(--tp-color, #f59e42);
 }
 .tp-color-swatch {
   flex: 0 0 auto;
@@ -2259,22 +2383,11 @@ body.dock-dragging * {
   opacity: 0.85;
 }
 
-/**
- * The type chip on a toolpath card. EVERY `CAMOpType` gets one.
- *
- * Only profile/engrave/score/drill had a rule, so the other six — PKT, CHM,
- * VCV, INL, FCE, RUF — inherited the bare `.tp-badge` below, whose background
- * is transparent. A V-carve job's three cards then read as two grey words and
- * one blue pill, and the pill meant nothing except that someone had written a
- * rule for `profile`. The base rule now carries a neutral chip so a type whose
- * colour is missing still looks like a badge; the per-type rules only tint it.
- *
- * `.tp-badge-relief-rough` and `.tp-badge-relief` are two different chips, not
- * a typo for each other. A relief job normally renders as a GROUP card whose
- * header carries `3D` in `.tp-badge-relief` (further down this file); a
- * roughing op standing on its own renders as an ordinary card, and takes
- * `tp-badge-relief-rough` from its op type. Only the first had a colour.
- */
+/* What kind of toolpath it is, in the colour of its path on the drawing. One colour per
+   row, and it means that path; the kinds used to have colours of their own as well. */
+.tp-op-name:has(~ .tp-op-actions .tp-path-off) {
+  padding-right: 18px;
+}
 .tp-badge {
   font-size: 10px;
   font-weight: 700;
@@ -2285,72 +2398,15 @@ body.dock-dragging * {
   background: var(--panel-2);
   color: var(--text);
 }
-.tp-badge-profile {
-  background: var(--accent-dim);
-  color: #fff;
-}
-.tp-badge-engrave {
-  background: #7c3aed;
-  color: #fff;
-}
-.tp-badge-score {
-  background: #0e7490;
-  color: #fff;
-}
-.tp-badge-drill {
-  background: #15803d;
-  color: #fff;
-}
-.tp-badge-pocket {
-  background: #b45309;
-  color: #fff;
-}
-.tp-badge-chamfer {
-  background: #9a3412;
-  color: #fff;
-}
-.tp-badge-vcarve {
-  background: #6d28d9;
-  color: #fff;
-}
-.tp-badge-inlay {
-  background: #a21caf;
-  color: #fff;
-}
-.tp-badge-relief-rough {
-  background: #5b21b6;
-  color: #fff;
-}
-.tp-badge-face {
-  background: #3f6212;
-  color: #fff;
-}
-.tp-badge-tuft-fill {
-  background: #be185d;
-  color: #fff;
-}
-.tp-badge-tuft-line {
-  background: #9d174d;
-  color: #fff;
-}
-.tp-badge-thread {
-  background: #4a6b8a;
-  color: #fff;
-}
-.tp-badge-drag-knife {
-  background: #475569;
-  color: #fff;
-}
-
-.tp-op-info {
-  flex: 1 1 auto;
-  min-width: 0;
+.tp-badge-path {
+  background: var(--tp-color, #f59e42);
+  color: #14161a;
 }
 
 /* A toolpath bound to no geometry — cuts nothing. Tint its edge so it stands
    out in the list, not just via the inline warning line. */
-.tp-op-item.tp-op-empty {
-  border-left: 3px solid var(--warn);
+.tp-op-item.tp-op-empty:not(.tp-op-active) {
+  box-shadow: inset 3px 0 0 var(--warn);
 }
 
 .tp-op-name {
@@ -2359,21 +2415,17 @@ body.dock-dragging * {
   font-size: 12px;
   font-weight: 600;
   color: var(--text);
-  line-height: 1.25;
-  /* Wrap to two lines instead of truncating, so "Panel — Profile (outside)"
-     reads at a glance rather than "Panel — Profile (o…". The title tooltip
-     still backstops anything longer. */
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  line-height: 1.35;
+  /* One line, like every other row. The tooltip has the rest. */
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tp-op-params {
-  font-size: 11px;
-  color: var(--text-dim);
-  font-family: var(--mono);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* The run-time rows — an ordinary op card, and a relief group's two children.
@@ -2385,7 +2437,13 @@ body.dock-dragging * {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-right: auto;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+/* Width is short, and "~5 min" needs no picture. */
+.tp-op-time svg,
+.tp-op-group-est svg {
+  display: none;
 }
 
 .tp-icon-btn {
@@ -2400,6 +2458,11 @@ body.dock-dragging * {
   justify-content: center;
   flex: 0 0 auto;
 }
+/* The eye comes without a size of its own, and was drawn at none. */
+.tp-icon-btn svg {
+  width: 13px;
+  height: 13px;
+}
 .tp-icon-btn:hover {
   background: var(--panel);
   color: var(--text);
@@ -2409,13 +2472,6 @@ body.dock-dragging * {
 }
 
 /* --- grouped relief card (roughing + finishing as one job) --- */
-.tp-op-group {
-  gap: 2px;
-}
-.tp-badge-relief {
-  background: #7c3aed;
-  color: #fff;
-}
 /* A relief pass. TWO lines, not one: on a single row the tool label was the
    flexible element between a stage name, a run time and two buttons, and it
    lost — measured at 16 of the 109 pixels its text needed, rendering as "T…".
@@ -2425,19 +2481,17 @@ body.dock-dragging * {
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-  /* indent under the badge/handle so the passes read as children of the job */
-  padding: 3px 2px 3px 18px;
+  /* indent under the badge so the passes read as children of the job */
+  padding: 3px 0 3px 18px;
   font-size: 11px;
   color: var(--text-dim);
 }
 .tp-op-group-child-top {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-}
-.tp-op-group-child + .tp-op-group-child {
-  border-top: 1px solid var(--text-dim);
 }
 /* The relief PASS whose cutter path is on the canvas.
    `.tp-op-item.tp-op-active` marks the whole group card, which is as fine as it
@@ -2462,15 +2516,10 @@ body.dock-dragging * {
      it. Still clipped rather than wrapped: a tool line that reflows changes the
      card's height as you edit, and the title attribute carries the full text. */
   min-width: 0;
-  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.tp-op-group-est {
-  flex: 0 0 auto;
-  font-family: var(--mono);
-  opacity: 0.7;
 }
 
 /* add + separator */
@@ -2581,7 +2630,7 @@ body.dock-dragging * {
 .cam-selection-note {
   font-size: 12px;
   color: var(--text-dim);
-  margin: 4px 0 6px;
+  margin: 0 0 6px;
 }
 .cam-selection-note[hidden] {
   display: none;

@@ -312,6 +312,11 @@ export const en = {
     "generateGcode": "Generate G-code",
     "sendGcode": "Send to machine",
     "sendGcodeTip": "Send the program to your machine over USB (Chrome or Edge), or open it in gSender, ncSender or GEditor",
+    "jobTools": {
+      "one": "{count} tool",
+      "other": "{count} tools"
+    },
+    "jobTimeTip": "The toolpaths' estimated run times added up. Changing tools is not counted.",
     "exportTiles": "Export as tiles…",
     "exportTilesTip": "Split a design larger than the machine bed into one G-code file per tile",
     "exportSelected": {
@@ -2330,6 +2335,10 @@ export const en = {
     "kerf": "kerf {kerf}",
     "perforated": "perforated",
     "beamLayer": "beam: {layer}",
+    "deep": "{depth} deep",
+    "deepMax": "max {depth} deep",
+    "toPoint": "to a point",
+    "rowTip": "Double-click to edit it. Drag it to change the order.",
     "fromDepth": "(from {depth})",
     "beamLayerTip": "Power, speed and passes come from the \"{layer}\" layer. Edit them there to change every toolpath on it, or open this toolpath to give it its own.",
     "noLaserEquivalent": "Warning · no laser equivalent — use Cut, Score, or Engrave",

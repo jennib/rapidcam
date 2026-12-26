@@ -144,9 +144,11 @@ describe("the relief card carries what every other card carries", () => {
     expect(exportSel?.textContent).toMatch(/2 selected/);
   });
 
-  test("it has a colour swatch, like every other toolpath", () => {
+  test("its badge has a path's colour, like every other toolpath", () => {
     const host = mount(reliefDoc());
-    expect(header(host).querySelector(".tp-color-swatch")).not.toBeNull();
+    expect(header(host).querySelector(".tp-badge-path")).not.toBeNull();
+    // And each pass shows its own, because each has its own path.
+    for (const row of rows(host)) expect(row.querySelector(".tp-color-swatch")).not.toBeNull();
   });
 
   test("it can be exported from the list, and the export takes both passes", () => {

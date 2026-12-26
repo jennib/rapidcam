@@ -140,7 +140,8 @@ export class PanelDock {
   /** Put a panel somewhere and remember it. */
   move(id: DockPanel, to: PanelPlace): void {
     const state = this.layout.panels[id];
-    if (to === "float" && state.left === undefined) {
+    const first = to === "float" && state.left === undefined;
+    if (first) {
       // First time: over the drawing, by the edge of the column it came from.
       const z = uiScaleFactor();
       const area = this.dom.mainArea.getBoundingClientRect();
@@ -150,6 +151,13 @@ export class PanelDock {
     }
     state.place = to;
     this.place(id);
+    if (first) {
+      // Up, if that is what it takes to show all of it: a list's buttons are at the bottom.
+      const z = uiScaleFactor();
+      const below = this.dom.panels[id].getBoundingClientRect().bottom + 12 - window.innerHeight;
+      if (below > 0) state.top = Math.max(0, (state.top ?? 0) - below / z);
+      this.keepOnScreen(id);
+    }
     this.updateTabs(id);
     this.save();
   }

@@ -239,13 +239,15 @@ export class Renderer {
     // From here on everything is drawn on the drawing's plane; see view/viewport.ts.
     if (view.turned) ctx.transform(...view.planeTransform());
     const kept = this.under?.drawing ?? 1;
+    // What stays is drawn once, after the fade, so that it is not laid over itself.
     if (kept > 0) this.drawDrawing(doc, view, overlay, kept === 1);
     if (kept < 1) {
       // The drawing gives way to the finished part. What the user is working on does
-      // not: what is selected or pointed at, regions being picked, and the marks where
-      // a cut goes into its neighbour.
+      // not: what is selected or pointed at, regions being picked, the toolpath picked in
+      // the list, and the marks where a cut goes into its neighbour.
       this.fadeSoFar(kept);
       this.drawRegionFills(doc, view);
+      if (this.showToolpathBackplot) this.drawPickedToolpath(doc, view);
       this.drawEntities(doc, view, overlay, true);
       if (!this.diff) this.drawCutMarks(view);
     }
@@ -266,7 +268,7 @@ export class Renderer {
     doc: CADDocument,
     view: Viewport,
     overlay: Overlay,
-    cutMarks: boolean,
+    all: boolean,
   ): void {
     this.drawGrid(doc, view);
     this.drawWorkArea(doc, view);
@@ -283,22 +285,28 @@ export class Renderer {
     if (this.showToolpathBackplot) this.drawToolpathBackplot(doc, view, false);
     if (this.showPartNotes && !this.diff) this.written(() => this.drawPartNotes(doc, view));
     this.drawEntities(doc, view, overlay);
-    if (cutMarks && !this.diff) this.drawCutMarks(view);
+    if (all && !this.diff) this.drawCutMarks(view);
     // Clouds go over both, so a marked change is not covered by the geometry it
     // marks.
     if (this.diff) this.drawDiffMarkers(doc, view);
     // Over the geometry the toolpath was derived from, under the dimensions and
     // constraint badges: the path is what the machine does to the drawing, so it
     // reads as a layer on top of it, but it must not bury the annotations.
-    if (this.showToolpathBackplot) this.drawToolpathBackplot(doc, view, true);
+    if (this.showToolpathBackplot && all) this.drawPickedToolpath(doc, view);
     // Drill-hole markers go over the geometry (see the method) but are part of
     // the toolpath overlay, so the View ▸ Toolpaths toggle hides them too.
-    if (this.showToolpathBackplot) this.drawDrillMarkers(doc, view);
+    if (this.showToolpathBackplot) this.drawDrillMarkers(doc, view, false);
     if (this.showToolpathBackplot) this.drawReliefOverlays(doc, view);
     this.written(() => {
       if (this.showDimensions) this.drawDimensions(doc, view, overlay);
       this.drawConstraints(doc, view, overlay);
     });
+  }
+
+  /** The path of the toolpath picked in the list, and its holes if it drills. */
+  private drawPickedToolpath(doc: CADDocument, view: Viewport): void {
+    this.drawToolpathBackplot(doc, view, true);
+    this.drawDrillMarkers(doc, view, true);
   }
 
   /** Draw something that is read, as strongly as {@link notes} says. */
@@ -1901,12 +1909,13 @@ export class Renderer {
    * Rapids stay focus-only — see `strokeBackplotLayer` — so the hole ORDER still
    * requires selecting the op.
    */
-  private drawDrillMarkers(doc: CADDocument, view: Viewport): void {
+  private drawDrillMarkers(doc: CADDocument, view: Viewport, wantFocused: boolean): void {
     const ctx = this.ctx;
     const focusId = doc.toolpathBackplotFocusId;
     for (const layer of doc.toolpathBackplots) {
       if (!layer.drill || !layer.diameter || layer.diameter <= 0) continue;
       const focused = layer.opId === focusId;
+      if (focused !== wantFocused) continue;
       ctx.save();
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
