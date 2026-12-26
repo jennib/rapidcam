@@ -41,6 +41,11 @@ export interface LaserGCodePost extends BaseLaserPost {
    * when false, {@link beamOn} sets it modally and cut moves carry no `S`.
    */
   readonly inlinePower: boolean;
+  /**
+   * True where M3 keeps the beam lit through a G0, so the program has to switch it off for
+   * every travel move and on again for the cut. GRBL's laser mode does that by itself.
+   */
+  readonly litInTravel?: boolean;
   /** Setup/comment lines emitted once after the G21/G90/G17 block. */
   programStart(): string[];
   /**

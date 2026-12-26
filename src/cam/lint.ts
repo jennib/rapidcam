@@ -933,6 +933,50 @@ function checkEmptyOps(doc: CADDocument): LintFinding | null {
   };
 }
 
+/** `; --- Pocket "name"  T1 …`, or `power:…` on a laser: greedy, so quotes in a name stay in it. */
+const SECTION_HEAD = /^; --- .*?"(.*)" {2}(?:T\d+ |power:)/;
+
+/**
+ * WARNING: a toolpath that has shapes and still has no cutting move in the program: a pocket on
+ * an open line, say. The program holds its heading and at most a note, which nobody reads there.
+ *
+ * Said only where no other finding speaks of the same toolpath: those know why.
+ */
+function checkCutsNothing(
+  gcode: string,
+  doc: CADDocument | undefined,
+  said: readonly (LintFinding | null)[],
+): LintFinding[] {
+  if (!doc) return [];
+  const posted = new Set<string>();
+  const cut = new Set<string>(); // by name, so of two toolpaths called the same, neither is blamed
+  let name: string | null = null;
+  for (const line of gcode.split("\n")) {
+    const head = SECTION_HEAD.exec(line);
+    if (head) {
+      name = head[1];
+      posted.add(name);
+    } else if (name !== null && /^(G[1235]|G8[1-9])\b/.test(line)) cut.add(name);
+  }
+  const idle = (op: CAMOperation) => {
+    const written = nameInProgram(op.name);
+    return posted.has(written) && !cut.has(written);
+  };
+  return doc.operations
+    .filter((op) => idle(op) && (op.entityIds.length > 0 || (op.regions?.length ?? 0) > 0))
+    .filter((op) => !said.some((f) => f && (f.opId === op.id || f.message.includes(`"${op.name}"`))))
+    .map((op) => ({
+      code: "cuts-nothing",
+      severity: "warning",
+      message:
+        `"${op.name}" cuts nothing. Its shapes may be the wrong kind (a pocket needs a closed ` +
+        `outline), or the tool does not fit in them. Pick other shapes or another tool, or remove the toolpath.`,
+      params: { name: op.name },
+      opId: op.id,
+      entityIds: op.entityIds,
+    }));
+}
+
 /**
  * WARNING: toolpaths made for a different machine head than the document's.
  *
@@ -3074,6 +3118,7 @@ export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
     findings.push(...checkStockEdgeNothingSkipped(gcode));
     findings.push(checkAssumedToolChanger(gcode, ctx));
   }
+  findings.push(...checkCutsNothing(gcode, ctx.doc, findings));
 
   return findings
     .filter((f): f is LintFinding => f !== null)

@@ -6,14 +6,15 @@ import { type LaserPost, scaledPower } from "./base";
  * `M5` stops, with `S` scaled to the configured max (`[SPINDLE]MAX_*`, commonly
  * 1000). Shops that instead gate the beam through **digital outputs**
  * (`M64`/`M65` on/off, `M67`/`M68` for analog power) should copy this file and
- * adapt `beamOn`/`beamOff` — that wiring needs explicit on/off around every cut
- * and travel, which this PWM head avoids.
+ * adapt `beamOn`/`beamOff`. A spindle keeps turning through a G0, so the beam is
+ * switched off for every travel move (`litInTravel`).
  */
 export const LINUXCNC_LASER: LaserPost = {
   id: "linuxcnc-laser",
   name: "LinuxCNC (PWM spindle)",
   kerfCompensated: true,
   inlinePower: false,
+  litInTravel: true,
   programStart: () => [
     "; Laser: LinuxCNC — beam driven as a PWM spindle (M3/M5 + S).",
     "; Digital-output setups (M64/M65 on/off, M67/M68 analog power) need a custom post.",

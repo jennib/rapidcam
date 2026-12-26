@@ -106,6 +106,10 @@ const MIN_REST_HALF_THICKNESS = 0.05;
 
 /** Whether a leftover region is anywhere thicker than the noise floor. */
 function isWorthCutting(r: RestRegion): boolean {
+  // Nothing smaller than this holds a circle that thick. Asked first, because Clipper can take
+  // a scrap of next to no area for one wound the other way, and GROW it by a shrinking offset:
+  // a 14 mm hole a 12 mm bit had cleared right round was cut again for a hair of 0.007 mm.
+  if (Math.abs(signedArea(r.outer)) < Math.PI * MIN_REST_HALF_THICKNESS ** 2) return false;
   const paths = [ccwize(r.outer), ...r.holes.map(ccwize)];
   return inflate(paths, -MIN_REST_HALF_THICKNESS).length > 0;
 }

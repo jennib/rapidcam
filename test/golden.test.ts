@@ -151,8 +151,12 @@ function laserGcode(): string {
 // way round and posts a part-turn `G2 ... Z` instead of a full one, and the run-time
 // comment drops. The level laps are the same lines. `enclosure` (an arc lead-in
 // keeps the plunge) and `laser` came out byte for byte identical: the controls.
+// `enclosure` re-baselined 2026-12-25: stepping from one ring of a pocket to the next
+// no longer lifts and ramps in again because of a rounding error at the outermost ring
+// (clearing.ts HOP_END). 276 lines shorter: lifts and repeated laps. The other three
+// did not move: the controls.
 const GOLDEN = {
-  enclosure: "893352a1b88b958a5cfbe70d1cdf9c76ae8d19ddd0c9c6a359e9008e1e7cde75",
+  enclosure: "ef435097c303c0109912dd34059cc124922066bae955a34631d56ca78fbfdfb2",
   rotary: "1f6b7a6af1ab9f58127ca35a65bbbf45da797367912b998766ca49bddce32728",
   laser: "f3e5f9507f27537af3aed24b87a86529e246937d36e48327912626e00a29c51a",
   centerBed: "d26b138009df8d74a2565cab32308ba4f629d74fe956677f1f95e1152c777ba5",

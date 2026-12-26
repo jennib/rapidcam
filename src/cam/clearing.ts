@@ -98,6 +98,10 @@ function segmentCrossesAnyPolygon(a: Vec2, b: Vec2, polys: Vec2[][]): boolean {
  * the straight hop clipping an un-cut island wall or poking outside the pocket
  * wall, so we also reject segments that cross a keep-out or the outer boundary.
  * When unsure, the caller lifts — lifting is always safe.
+ *
+ * The outermost ring IS the boundary, so a hop to it ends on the line it must not cross, and
+ * rounding decided whether it did: the same pocket drawn 16 mm over lifted there, ramped in
+ * again and went one more time round. So the hop is looked at up to just short of its end.
  */
 function linkIsSafe(
   a: Vec2,
@@ -107,10 +111,17 @@ function linkIsSafe(
   keepouts: Vec2[][],
 ): boolean {
   if (dist2(a, b) > toolR * toolR) return false;
-  if (segmentCrossesAnyPolygon(a, b, keepouts)) return false;
-  if (segmentCrossesAnyPolygon(a, b, boundaries)) return false;
+  const len = Math.sqrt(dist2(a, b));
+  if (len <= HOP_END) return true;
+  const t = 1 - HOP_END / len;
+  const end = { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
+  if (segmentCrossesAnyPolygon(a, end, keepouts)) return false;
+  if (segmentCrossesAnyPolygon(a, end, boundaries)) return false;
   return true;
 }
+
+/** How short of its end a hop is looked at (mm): twice what the ring's own points are rounded by. */
+const HOP_END = 0.02;
 
 /**
  * Generate ordered contour-parallel clearing moves for a pocket.
