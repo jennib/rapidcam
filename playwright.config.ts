@@ -61,7 +61,7 @@ export default defineConfig({
           : {}),
       },
       testMatch:
-        /(tool-palette-sizing|welcome-gallery|welcome-hub-designs|properties-mixed-selection|cuts-layer|cuts-view|toolpath-list|plugins|post-plugins|tool-import-plugins|selection-commands|bar-buttons|default-origin)\.e2e\.ts$/,
+        /(tool-palette-sizing|welcome-gallery|welcome-hub-designs|properties-mixed-selection|cuts-layer|cuts-view|toolpath-list|toolpath-form|plugins|post-plugins|tool-import-plugins|selection-commands|bar-buttons|default-origin)\.e2e\.ts$/,
     },
   ],
   // TEARDOWN ONLY. Never globalSetup — see e2e/freePort.ts.

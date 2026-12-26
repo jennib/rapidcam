@@ -143,8 +143,6 @@ export const StorageKeys = {
    *  `{ name, savedAt }` POINTER lives here; the payload is in IndexedDB. The
    *  two move together — see the note in `storageMigration.ts`. */
   autosaveDraft: "rcam:autosave-draft",
-  /** Last dragged position of the toolpath dialog. */
-  toolpathDialogPosition: "rcam:toolpath-dialog-position",
   /** Last position and size of the tool library dialog. */
   toolLibraryDialogPosition: "rcam:tool-library-dialog-position",
   /** Last dragged position of the Insert (generator) parameter dialogs, shared by

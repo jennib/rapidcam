@@ -28,7 +28,6 @@ import {
 import { openOpDialog } from "./camBar/dialog/opDialog";
 import { LibraryNotice } from "./camBar/libraryNotice";
 import { onLibraryChange } from "../cam/toolLibrary";
-import type { DialogBox } from "./camBar/dialog/dialogDom";
 import { buildOpItem, buildReliefGroupItem } from "./camBar/opItemBuilder";
 import { findReliefPair } from "../cam/reliefOps";
 import { opFace } from "../cam/flip";
@@ -72,6 +71,11 @@ export class CamBar {
   private backplotManager: CamBackplotManager;
   private highlighter: CamHighlighter;
   private selectionManager: CamSelectionManager;
+  /** Each toolpath's row in the list. A relief's two passes share one. */
+  private rows = new Map<string, HTMLElement>();
+  private pressed = false;
+  private redrawDue = false;
+  private releaseTimer = 0;
 
   constructor(
     private host: HTMLElement,
@@ -80,9 +84,10 @@ export class CamBar {
     private onStitchPreview?: (p: StitchPreview | null) => void,
     private onFlipPreview?: (p: FlipPreview | null) => void,
     private getProjectName?: () => string,
-    private drawingBox?: () => DialogBox | null,
     /** Open Re-nest parts on sheets; it needs the solver and undo, which live with the app. */
     private onRenest?: () => void,
+    /** The Add/Edit form has taken the list's place, wants shapes picked, or is gone. */
+    private onForm?: (now: "open" | "picking" | "closed") => void,
   ) {
     this.exportService = new CamExportService({
       doc: this.doc,
@@ -174,6 +179,7 @@ export class CamBar {
     this.opsList = document.createElement("div");
     this.opsList.className = "cam-ops-list";
     this.content.appendChild(this.opsList);
+    this.holdWhilePressed();
     this.content.appendChild(this.libraryNotice.root);
 
     const btnRow = document.createElement("div");
@@ -538,7 +544,30 @@ export class CamBar {
     this.summary.title = seconds ? t("cam.jobTimeTip") : "";
   }
 
+  /**
+   * Hold the list still while a mouse button is down in it. Times and paths arrive whenever
+   * they are ready, and a row replaced between press and release never gets its click.
+   */
+  private holdWhilePressed(): void {
+    this.opsList.addEventListener("pointerdown", () => {
+      window.clearTimeout(this.releaseTimer); // of the first click of a quick double one
+      this.pressed = true;
+      const ends = ["pointerup", "pointercancel", "dragend"];
+      const letGo = () => {
+        for (const end of ends) window.removeEventListener(end, letGo);
+        // The click comes after this event, and before a timer.
+        this.releaseTimer = window.setTimeout(() => {
+          this.pressed = false;
+          if (this.redrawDue) this.renderOpsList();
+        }, 0);
+      };
+      for (const end of ends) window.addEventListener(end, letGo);
+    });
+  }
+
   private renderOpsList(): void {
+    this.redrawDue = this.pressed;
+    if (this.pressed) return;
     // Tools (end mills / V-bits) are a milling concept — hide "Manage Tools" for
     // a laser and show "Material Test" instead. Re-evaluated here so it follows a
     // machine-type change.
@@ -563,6 +592,7 @@ export class CamBar {
     this.selectionManager.syncWithLiveOps(live);
 
     this.opsList.innerHTML = "";
+    this.rows.clear();
     this.estimateManager.clearElements();
 
     if (this.doc.operations.length === 0) {
@@ -681,6 +711,8 @@ export class CamBar {
         item.classList.add("tp-op-active");
       }
       this.opsList.appendChild(item);
+      this.rows.set(op.id, item);
+      if (groupedFinish) this.rows.set(groupedFinish.id, item);
     }
   }
 
@@ -694,18 +726,28 @@ export class CamBar {
     this.selectionNote.textContent = t("panels.selectionNote", { n: picked });
   }
 
+  /** Add or edit a toolpath, in the place of the list. */
   private openDialog(existing: CAMOperation | null): void {
+    const scrolled = this.content.scrollTop;
     openOpDialog({
       doc: this.doc,
       existing,
+      panel: this.host,
       pushHistory: this.pushHistory,
-      drawingBox: this.drawingBox,
       renderOps: () => this.renderOps(),
       highlightOp: (op) => {
         this.highlighter.highlightOp(op?.id ?? null);
         this.renderOps();
       },
+      // Back to the list where it was, with the toolpath in view.
+      onClosed: (id) => {
+        this.content.scrollTop = scrolled;
+        this.rows.get(id ?? "")?.scrollIntoView({ block: "nearest" });
+        this.onForm?.("closed");
+      },
+      onPicking: () => this.onForm?.("picking"),
     });
+    this.onForm?.("open");
   }
 
   /**
@@ -718,6 +760,7 @@ export class CamBar {
    */
   public dispose(): void {
     this.stopLibraryWatch();
+    window.clearTimeout(this.releaseTimer);
     this.estimateManager.dispose();
     this.backplotManager.dispose();
   }

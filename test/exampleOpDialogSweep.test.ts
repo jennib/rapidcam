@@ -84,7 +84,7 @@ describe("every bundled example's toolpaths open in the editor", () => {
       );
 
       for (let i = 0; i < editButtons.length; i++) {
-        document.getElementById("tp-dialog-backdrop")?.remove();
+        document.querySelector(".tp-toolpath-dialog")?.remove();
         editButtons[i].click();
         const dialog = document.querySelector(".tp-dialog");
         expect(dialog, `${file}: toolpath ${i + 1} did not open`).not.toBeNull();
@@ -97,7 +97,7 @@ describe("every bundled example's toolpaths open in the editor", () => {
           ).toBeGreaterThan(0);
         }
       }
-      document.getElementById("tp-dialog-backdrop")?.remove();
+      document.querySelector(".tp-toolpath-dialog")?.remove();
       host.remove();
     });
   }

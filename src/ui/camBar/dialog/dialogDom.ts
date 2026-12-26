@@ -9,7 +9,6 @@ import { clampOpParam, varMap } from "../../../model/variables";
 import { ContextMenu } from "../../contextMenu";
 import { varPickerEntries } from "../../propertiesBar";
 import { opLayerId } from "../../../cam/types";
-import { uiScaleFactor } from "../../overlayPlacement";
 import { t, tPlural } from "../../../i18n";
 import { CAM_TERMS } from "../../../cam/camTerms";
 
@@ -397,255 +396,31 @@ export function paramRow(
   return { el, inp, badge, setValue, updateBadge, syncView };
 }
 
-/** A rectangle in window pixels: the visual pixels `getBoundingClientRect` reports. */
-export interface DialogBox {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-}
-
-/** Area two boxes share; zero when they only touch or do not meet. */
-export function overlapArea(a: DialogBox, b: DialogBox): number {
-  const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
-  const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-  return w > 0 && h > 0 ? w * h : 0;
-}
-
-/**
- * The left edge a dialog should take so it covers as little of the drawing as
- * it can, while the user picks shapes from that drawing.
- *
- * Keeps `current` when that already clears the drawing. Otherwise it tries each
- * of `sides` (the edges a dialog docks to) and takes the one covering least. Ties
- * keep the earlier candidate, so a drawing far from the dialog moves nothing. A
- * drawing wider than the free space on both sides stays partly covered whichever
- * side wins: moving cannot clear that case, only getting out of the way can.
- */
-export function clearDialogLeft(
-  current: number,
-  dialog: { width: number; top: number; bottom: number },
-  drawing: DialogBox | null,
-  sides: readonly number[],
-): number {
-  if (!drawing) return current;
-  const coverAt = (left: number) =>
-    overlapArea({ left, right: left + dialog.width, top: dialog.top, bottom: dialog.bottom }, drawing);
-  let best = current;
-  let bestCover = coverAt(current);
-  for (const left of sides) {
-    if (bestCover === 0) break;
-    const cover = coverAt(left);
-    if (cover < bestCover) {
-      best = left;
-      bestCover = cover;
-    }
-  }
-  return best;
-}
-
-/** Backdrop + draggable dialog frame (header, close, body). */
-/**
- * Schema version for the remembered dialog position. Bump when a change makes
- * previously-saved positions actively wrong rather than merely stale — restoring
- * one then hides the new behaviour behind a localStorage entry the user cannot
- * see. Bumped to 1 when the dialog gained full-window height.
- */
-const POS_VERSION = 1;
-
-/**
- * Width of the toolpath dialog. style.css sets the same width on `.tp-toolpath-dialog`; keep
- * the two in step. It is exported so the position tests measure the dialog at its real width.
- */
-export const TOOLPATH_DIALOG_WIDTH = 440;
-
-export function buildDialogShell(
+/** The form's frame: its title, a close button, and the part that scrolls. */
+export function buildFormShell(
   isNew: boolean,
   onClose: () => void,
-  drawing?: () => DialogBox | null,
-): { backdrop: HTMLElement; dialog: HTMLElement; body: HTMLElement } {
-  const backdrop = document.createElement("div");
-  backdrop.id = "tp-dialog-backdrop";
-  backdrop.className = "tp-backdrop";
-  backdrop.style.pointerEvents = "none";
-  backdrop.style.background = "none";
+): { form: HTMLElement; body: HTMLElement } {
+  const form = document.createElement("div");
+  form.className = "tp-dialog tp-toolpath-dialog";
 
-  const dialog = document.createElement("div");
-  dialog.className = "tp-dialog tp-toolpath-dialog";
-  dialog.style.pointerEvents = "auto";
-  dialog.addEventListener("click", (e) => e.stopPropagation());
-  backdrop.appendChild(dialog);
-
-  // Position: restore the last dragged position; otherwise default to the right
-  // side of the screen (just left of the right-hand panel). Once the user drags
-  // it, that position is remembered (localStorage) and wins on the next open.
-  const DIALOG_W = TOOLPATH_DIALOG_WIDTH;
-  /** Gap kept between the dialog and the window edges. */
-  const MARGIN = 12;
-  /** Below this the dialog is unusable, so it stops shrinking and overflows instead. */
-  const MIN_H = 220;
-  const applyPos = (left: number, top: number) => {
-    // `left`/`top` are in the dialog's OWN space, but the window is measured in
-    // visual pixels, and this element carries the interface-size zoom. Without
-    // dividing, a 130% app clamps against a window it thinks is 30% larger than
-    // it is and sizes the dialog past the bottom of the screen — measured at
-    // 1075px tall in an 851px window. See ui/overlayPlacement.ts.
-    const z = uiScaleFactor();
-    const winW = window.innerWidth / z;
-    const winH = window.innerHeight / z;
-    const maxLeft = Math.max(0, winW - 100);
-    const maxTop = Math.max(0, winH - 50);
-    const t = Math.max(0, Math.min(top, maxTop));
-    dialog.style.position = "absolute";
-    dialog.style.margin = "0";
-    dialog.style.left = `${Math.max(0, Math.min(left, maxLeft))}px`;
-    dialog.style.top = `${t}px`;
-    // Height follows the position rather than a fixed fraction of the viewport.
-    // A constant `max-height: 82vh` (the CSS fallback) wasted whatever space was
-    // left below the dialog, which was most of it once the default top sat under
-    // the toolbars — and dragging the dialog upward gained nothing. This way the
-    // dialog always fills to the bottom of the window from wherever it sits.
-    dialog.style.maxHeight = `${Math.max(MIN_H, winH - t - MARGIN)}px`;
-  };
-
-  let positioned = false;
-  let start = { left: 0, top: MARGIN };
-  const storedPos = localStorage.getItem(StorageKeys.toolpathDialogPosition);
-  if (storedPos) {
-    try {
-      const { left, top, v } = JSON.parse(storedPos);
-      const lVal = parseFloat(left);
-      const tVal = parseFloat(top);
-      // Positions saved before POS_VERSION are ignored ONCE. They were chosen
-      // against a dialog that defaulted below the toolbars and was capped at
-      // 82vh, so restoring one reinstates exactly the low, short placement this
-      // change exists to remove — and the user has no way to know a stale
-      // localStorage entry is why the new default never appears. The next drag
-      // saves at the current version and is honoured from then on.
-      if (v === POS_VERSION && !Number.isNaN(lVal) && !Number.isNaN(tVal)) {
-        start = { left: lVal, top: tVal };
-        positioned = true;
-      }
-    } catch {
-      // Ignore malformed localStorage data
-    }
-  }
-  // The default docks to the right panel. Its edge is measured in window pixels,
-  // so it is divided into dialog space like everything else here.
-  const z = uiScaleFactor();
-  const rp = document.getElementById("right-panel")?.getBoundingClientRect();
-  const rightDefault = (rp ? rp.left : window.innerWidth) / z - DIALOG_W - 16;
-  // The left side starts past the tool palette, which sits at the window's left
-  // edge. A dialog over it hides every tool while it is open.
-  const palette = document.getElementById("toolpalette")?.getBoundingClientRect();
-  const leftDefault = (palette ? palette.right / z : 0) + MARGIN;
-  if (!positioned) {
-    // Top of the WINDOW, not top of the right panel. Aligning with the panel put
-    // the dialog below the constraint and align toolbars and cost it their
-    // height for nothing: those bars are empty at this x, so the dialog sat low
-    // and short while the space above it went unused. This dialog is the tallest
-    // in the app and the one that actually needs the room.
-    start = { left: rightDefault, top: MARGIN };
-  }
-  // The user picks shapes from the drawing with this open, so keep it off them.
-  const box = drawing?.() ?? null;
-  const drawingDialog = box && {
-    left: box.left / z,
-    right: box.right / z,
-    top: box.top / z,
-    bottom: box.bottom / z,
-  };
-  const dialogBox = { width: DIALOG_W, top: start.top, bottom: window.innerHeight / z - MARGIN };
-  let left = clearDialogLeft(start.left, dialogBox, drawingDialog, [rightDefault, leftDefault]);
-  // The palette wins over a stored position: a dialog that covers it leaves the
-  // tools unreachable, so it moves past the palette instead.
-  if (palette) {
-    const paletteDialog = {
-      left: palette.left / z,
-      right: palette.right / z,
-      top: palette.top / z,
-      bottom: palette.bottom / z,
-    };
-    const overPalette = overlapArea(
-      { left, right: left + DIALOG_W, top: dialogBox.top, bottom: dialogBox.bottom },
-      paletteDialog,
-    );
-    if (overPalette > 0) left = leftDefault;
-  }
-  applyPos(left, start.top);
-
-  // Re-clamp on window resize so the dialog can't strand off-screen when the
-  // viewport shrinks. Self-removes on the first resize after any close path
-  // (the backdrop is gone), so it needs no explicit teardown hook.
-  const onResize = () => {
-    if (!backdrop.isConnected) {
-      window.removeEventListener("resize", onResize);
-      return;
-    }
-    applyPos(parseFloat(dialog.style.left) || 0, parseFloat(dialog.style.top) || 0);
-  };
-  window.addEventListener("resize", onResize);
-
-  const dheader = document.createElement("div");
-  dheader.className = "tp-dialog-header";
-  dheader.style.cursor = "move";
-
-  let isDragging = false,
-    startX = 0,
-    startY = 0,
-    startLeft = 0,
-    startTop = 0;
-  const onMouseMove = (e: MouseEvent) => {
-    if (!isDragging) return;
-    // Pointer deltas are visual pixels; `left`/`top` are in the dialog's own
-    // pre-zoom space. Undivided, the dialog outruns the cursor at 130%.
-    const z = uiScaleFactor();
-    dialog.style.left = `${startLeft + (e.clientX - startX) / z}px`;
-    dialog.style.top = `${startTop + (e.clientY - startY) / z}px`;
-  };
-  const onMouseUp = () => {
-    isDragging = false;
-    document.removeEventListener("mousemove", onMouseMove);
-    document.removeEventListener("mouseup", onMouseUp);
-    localStorage.setItem(
-      StorageKeys.toolpathDialogPosition,
-      JSON.stringify({
-        v: POS_VERSION,
-        left: dialog.style.left,
-        top: dialog.style.top,
-      }),
-    );
-  };
-  dheader.addEventListener("mousedown", (e) => {
-    if ((e.target as HTMLElement).closest(".tp-dialog-close")) return;
-    isDragging = true;
-    startX = e.clientX;
-    startY = e.clientY;
-    const rect = dialog.getBoundingClientRect();
-    startLeft = rect.left;
-    startTop = rect.top;
-    dialog.style.position = "absolute";
-    dialog.style.margin = "0";
-    dialog.style.left = `${startLeft}px`;
-    dialog.style.top = `${startTop}px`;
-    document.addEventListener("mousemove", onMouseMove);
-    document.addEventListener("mouseup", onMouseUp);
-  });
-
-  const dtitle = document.createElement("h3");
-  dtitle.textContent = isNew ? t("toolpath.addTitle") : t("toolpath.editTitle");
-  dtitle.style.userSelect = "none";
-  dheader.appendChild(dtitle);
+  const header = document.createElement("div");
+  header.className = "tp-dialog-header";
+  const title = document.createElement("h3");
+  title.textContent = isNew ? t("toolpath.addTitle") : t("toolpath.editTitle");
+  header.appendChild(title);
   const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
   closeBtn.className = "tp-dialog-close";
   closeBtn.innerHTML = "&#x2715;";
+  closeBtn.title = t("common.cancel");
+  closeBtn.setAttribute("aria-label", t("common.cancel"));
   closeBtn.addEventListener("click", () => onClose());
-  dheader.appendChild(closeBtn);
-  dialog.appendChild(dheader);
+  header.appendChild(closeBtn);
+  form.appendChild(header);
 
   const body = document.createElement("div");
   body.className = "tp-dialog-body";
-  dialog.appendChild(body);
-
-  return { backdrop, dialog, body };
+  form.appendChild(body);
+  return { form, body };
 }

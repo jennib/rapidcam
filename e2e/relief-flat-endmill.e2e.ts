@@ -49,6 +49,7 @@ async function reliefDialog(page: Page) {
     const doc = (window as unknown as { __app: { doc: any } }).__app.doc;
     for (const e of doc.entities) e.selected = e.type === "image";
     doc.emitChange();
+    (document.querySelector('.rtab[data-tab="cam"]') as HTMLElement).click();
     (document.querySelector(".cam-add-btn") as HTMLElement | null)?.click();
   });
   const dialog = page.locator(".tp-dialog");

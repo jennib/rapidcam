@@ -75,6 +75,7 @@ async function openToolpathDialog(page: import("@playwright/test").Page): Promis
     ).__app.doc;
     for (const e of doc.entities) e.selected = e.type === "image";
     doc.emitChange();
+    (document.querySelector('.rtab[data-tab="cam"]') as HTMLElement).click();
     (document.querySelector(".cam-add-btn") as HTMLElement | null)?.click();
   });
   await expect(page.locator(".tp-dialog")).toBeVisible();
@@ -95,9 +96,10 @@ test("the Rest row shows for a pocket only — hidden for a relief and a profile
   const npd = page.locator("#npd-backdrop");
   await npd.getByRole("button", { name: "Create Project" }).click();
   await expect(npd).toHaveCount(0);
-  await page.evaluate(() =>
-    (document.querySelector(".cam-add-btn") as HTMLElement | null)?.click(),
-  );
+  await page.evaluate(() => {
+    (document.querySelector('.rtab[data-tab="cam"]') as HTMLElement).click();
+    (document.querySelector(".cam-add-btn") as HTMLElement | null)?.click();
+  });
   await expect(page.locator(".tp-dialog")).toBeVisible();
   // The Rest row is an advanced row. This test is about the op-TYPE gate, which
   // is a separate axis from the short form — so reveal the long form and let the

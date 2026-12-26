@@ -98,7 +98,6 @@ export const LegacyStorageKeys: ReadonlyArray<readonly [legacy: string, current:
   // start, and this key was written to match it.
   ["rcam-recents", "rcam:recents"],
   ["rapidcam:autosave-draft", "rcam:autosave-draft"],
-  ["rapidcam:toolpath-dialog-position", "rcam:toolpath-dialog-position"],
   ["rapidcam:tool-library-dialog-position", "rcam:tool-library-dialog-position"],
   ["rapidcam:defaultProjectSettings", "rcam:default-project-settings"],
   ["rapidcam:lastMachineKind", "rcam:last-machine-kind"],

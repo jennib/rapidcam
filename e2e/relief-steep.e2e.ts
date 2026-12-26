@@ -61,6 +61,7 @@ async function openToolpathDialog(page: import("@playwright/test").Page): Promis
     ).__app.doc;
     for (const e of doc.entities) e.selected = e.type === "image";
     doc.emitChange();
+    (document.querySelector('.rtab[data-tab="cam"]') as HTMLElement).click();
     (document.querySelector(".cam-add-btn") as HTMLElement | null)?.click();
   });
   await expect(page.locator(".tp-dialog")).toBeVisible();

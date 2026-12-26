@@ -186,6 +186,46 @@ describe("clicking", () => {
   const click = (el: HTMLElement, detail: number) =>
     el.dispatchEvent(new MouseEvent("click", { bubbles: true, detail }));
 
+  test("a list that would be redrawn between press and release waits for the click", async () => {
+    mount({ name: "Hinge cups" });
+    const pressed = row();
+    pressed.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    doc.operations[0].name = "Renamed";
+    doc.emitChange(); // a time or a path that arrives now
+    expect(row()).toBe(pressed);
+    pressed.dispatchEvent(new Event("pointerup", { bubbles: true }));
+    click(pressed, 1);
+    await new Promise((r) => setTimeout(r, 5));
+    expect(row()).not.toBe(pressed);
+    expect(row().querySelector(".tp-op-name")?.textContent).toBe("Renamed");
+    expect(row().classList.contains("tp-op-active")).toBe(true);
+  });
+
+  test("a row that is dragged away lets go of the list too", async () => {
+    mount({ name: "Hinge cups" });
+    const pressed = row();
+    pressed.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    doc.emitChange();
+    pressed.dispatchEvent(new Event("dragend", { bubbles: true })); // with no pointer event
+    await new Promise((r) => setTimeout(r, 5));
+    expect(row()).not.toBe(pressed);
+  });
+
+  test("nor is it redrawn under the second press of a quick double-click", async () => {
+    mount({ name: "Hinge cups" });
+    const pressed = row();
+    const pointer = (type: string) => pressed.dispatchEvent(new Event(type, { bubbles: true }));
+    pointer("pointerdown");
+    pointer("pointerup");
+    click(pressed, 1);
+    pointer("pointerdown");
+    await new Promise((r) => setTimeout(r, 5));
+    expect(row()).toBe(pressed);
+    pointer("pointerup");
+    click(pressed, 2);
+    expect(document.querySelector(".tp-dialog")).not.toBeNull();
+  });
+
   test("once brings its path forward, the second of a double-click opens it", () => {
     mount({ name: "Hinge cups" });
     click(row(), 1);

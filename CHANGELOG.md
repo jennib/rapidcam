@@ -24,6 +24,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **The toolpath list is easier to read.** Each toolpath is two lines: its name, then the tool, how deep it cuts and how long it takes. The depth says what it is, such as "11 mm deep", instead of a bare "-11.00". The badge has the colour of the toolpath's path on the drawing. The buttons show when you point at a row or click it, and a double-click opens the toolpath. What a toolpath cuts is in its tooltip.
 - **Generate G-code and Send to machine stay in view** at the bottom of the Toolpaths panel, and + Add Toolpath at the top, however long the list is. Above Generate is the job's total: toolpaths, tools and estimated time.
 
+- **Adding or editing a toolpath no longer puts a window over the drawing.** The form opens in the Toolpaths panel, in the place of the list, with Cancel and Apply always in view at the bottom. It goes with the panel, also when that floats or is docked on the left. You can look something up on the Design tab and come back to it. The column is a little wider while the form is open, and if that would push part of the drawing out of view, the drawing is fitted until you close it.
+
 ### Removed
 
 - **The separate 3D preview and its 3D button.** Everything it did is in the drawing now. The red lines it laid over a laser drawing are gone too: the toolpath lines and the burn show the same.
