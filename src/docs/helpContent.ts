@@ -116,11 +116,12 @@ export const HELP_TOPICS: HelpTopic[] = [
         tips: [
           "Top Menu Bar: Access project management (File), editing operations (Edit), viewport toggles (View), vector generator wizards (Insert), and documentation (Help).",
           "Tool Palette (Left Rail): Quick access to CAD drawing primitives (Line, Rect, Circle, Arc, Polyline, Bezier, Polygon, Slot, Text, Dimension, Measure, Fillet, Trim, Extend, Offset, Mirror, Rotate, Scale).",
-          "Design Tree (Left Sidebar - Toggle with Ctrl+B): Hierarchical tree displaying your parts, all geometric entities, layers, and active constraints.",
-          "Properties Panel (Right Sidebar): Real-time parameter inspector for selected entities, driving dimensions, constraint overrides, and layer styling.",
+          "Design Tree (under Properties): your parts, the layers, and the dimensions and constraints. Click a folder's arrow to see what is in it. The button at the top of the tool palette (Ctrl+B) moves the tree to the left of the drawing with its folders open; press it again to put it back.",
+          "Layers are in the Design Tree. Click a layer's name, or its dot, to draw on it. Click its colour to change it, and double-click its name to rename it. The ⋯ button has the rest: move the selection here, select everything on the layer, mark it as workholding (clamps and keep-outs), delete it. On a laser each layer also has a beam button, for its own power and speed.",
+          "Properties Panel (Right Sidebar): Real-time parameter inspector for selected entities, driving dimensions, constraint overrides, and the layer a shape is on. Click the title of a group, such as Rectangle or Transform, to fold it; it stays folded until you open it again.",
           "Toolpaths Tab (Right Sidebar): Configure stock dimensions, create toolpath operations (Profile, Pocket, V-Carve, Drill, Laser), manage the Tool Library, and export G-Code. Each toolpath in the list shows its tool, how deep it cuts and its estimated time; its badge has the colour of its path on the drawing. Click one to bring its path forward, double-click to edit it in the same panel, drag it to change the order. Its buttons show when you point at it. Generate G-code stays at the bottom, however long the list is.",
           "Make the right-hand column wider: Drag its left edge. Double-click the edge to reset it.",
-          "Move a panel (Properties, Variables, Layers, Project Settings, Toolpaths): Drag it by its title out over the drawing and it floats there; drop it on the left edge of the drawing, or on the right-hand column, and it docks. The two-squares button in its title offers the same places. A panel you moved out stays in view on both the Design and Toolpaths tabs, and the arrow button beside it puts it back. A tab with no panels left is hidden until one comes back, and so is the whole column when both are empty. The places are remembered on this computer.",
+          "Move a panel (Properties, Variables, Design Tree, Project Settings, Toolpaths): Drag it by its title out over the drawing and it floats there; drop it on the left edge of the drawing, or on the right-hand column, and it docks. The two-squares button in its title offers the same places. A panel you moved out stays in view on both the Design and Toolpaths tabs, and the arrow button beside it puts it back. A tab with no panels left is hidden until one comes back, and so is the whole column when both are empty. The places are remembered on this computer.",
         ],
       },
     ],
@@ -508,8 +509,8 @@ export const HELP_TOPICS: HelpTopic[] = [
         tips: [
           "Under-constrained (blue): the geometry has degrees of freedom left and can still move, turn or resize. This is the normal state while you are drafting.",
           "Fully constrained (its layer colour): every position, size and orientation is locked. Geometry drops back to the colour of its layer once nothing about it is free — that return to normal is the signal. Recommended for production parts.",
-          "Over-constrained / conflict (red): redundant or contradictory constraints. Open the Design Tree (Ctrl+B) and delete one of the constraints involved from the Constraints section.",
-          "The Design Tree (Ctrl+B) says the same thing per entity in words: its icon is blue for under-constrained, green for fully constrained and red for conflicting, with the state on hover.",
+          "Over-constrained / conflict (red): redundant or contradictory constraints. Open Constraints in the Design Tree and delete one of the constraints involved.",
+          "The Design Tree says the same thing per entity in words: its icon is blue for under-constrained, green for fully constrained and red for conflicting, with the state on hover.",
         ],
       },
     ],
@@ -696,7 +697,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "The parts list and the cut list",
-        body: "The Design Tree (Ctrl+B) starts with the parts in your drawing: each one's name, how many there are and the size of board it comes from. A part is a closed outline and everything inside it. You don't have to set anything up; draw or insert something and it is listed.",
+        body: "The Design Tree starts with the parts in your drawing: each one's name, how many there are and the size of board it comes from. A part is a closed outline and everything inside it. You don't have to set anything up; draw or insert something and it is listed.",
         tips: [
           "Click a part to select it on the drawing, with its holes and pockets. A row that says ×3 selects all three.",
           "Double-click a part to name it. The name belongs to its outline, so copies, mirrored copies and patterns have it too. Clear the name and the part goes back to a number, or to its name from Insert.",
@@ -745,7 +746,7 @@ export const HELP_TOPICS: HelpTopic[] = [
         body: "A job can be cut from more than one board: a drawer with 12 mm sides and a 6 mm bottom, for example. The stock is the first board. Each other board is drawn above it, with its thickness on its label. A part is cut from the board it lies on, and each board gets its own program, cut to its own thickness.",
         tips: [
           "For a box: in the Finger-Joint Box or the Sliding-Lid Box, set Bottom to Its own thickness and type the thickness. The grooves are drawn to fit it, and the bottom goes on a board that thick. The board is added if the job does not have one.",
-          "For any other part: right-click it in the parts list (Ctrl+B) and choose which board to cut it from, or Cut from a new board….",
+          "For any other part: right-click it in the parts list of the Design Tree and choose which board to cut it from, or Cut from a new board….",
           "To set a board's size, thickness and material, or to remove it, open Project Settings and look under Material.",
           "Set a cut-through toolpath's depth to = -stock. On each board, stock is that board's own thickness, so one toolpath cuts through them all. A depth you typed as a number is the same on every board, and the pre-flight check says when it is too deep for one.",
           "In a formula, the first board you add is board2, the next board3. Hold the pointer over a board in Project Settings to see its name.",
@@ -1643,7 +1644,7 @@ export const HELP_TOPICS: HelpTopic[] = [
             ["Escape", "Leave the block you are editing — one level per press."],
             ["Double-click", "Step into the block under the cursor (again for a nested child)."],
             ["Ctrl + Shift + G", "Explode Block — dissolve a block back to plain geometry."],
-            ["Ctrl + B", "Show or hide the Design Tree."],
+            ["Ctrl + B", "Design Tree to the left of the drawing, or back in the panel."],
             ["Delete / Backspace", "Delete selected entities or constraints."],
             ["Space + Drag", "Pan viewport canvas."],
             ["Middle-drag", "Pan the canvas — the same gesture as every other CAD app."],

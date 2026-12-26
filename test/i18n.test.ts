@@ -29,7 +29,7 @@ import { FileMenu } from "../src/ui/fileMenu";
 import { openFlipDialog } from "../src/ui/flipDialog";
 import { FLAG_ICONS } from "../src/ui/flagIcons";
 import { LanguageMenu } from "../src/ui/languageMenu";
-import { LayersBar } from "../src/ui/layersBar";
+import { mountTree } from "./support/designTree";
 import { getMachineKindLabel, getToolTypeLabel } from "../src/ui/modelLabels";
 import { openNewProjectDialog } from "../src/ui/newProjectDialog";
 import { showMachineSettingsDialog } from "../src/ui/postSettingsDialog";
@@ -518,18 +518,18 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     });
 
     const titleEl = host.querySelector(".design-tree-title") as HTMLElement;
-    const closeBtn = host.querySelector(".tree-close-btn") as HTMLElement;
+    const newLayer = () => host.querySelector(".layer-add-btn")?.textContent;
 
     expect(titleEl.textContent).toBe("Design Tree");
-    expect(closeBtn.title).toBe("Close the Design Tree (Ctrl+B)");
+    expect(newLayer()).toBe("+ New Layer");
 
     setLocaleSetting("fr");
     expect(titleEl.textContent).toBe("Arborescence de conception");
-    expect(closeBtn.title).toBe("Fermer l'arborescence (Ctrl+B)");
+    expect(newLayer()).toBe("+ Nouveau calque");
 
     setLocaleSetting("zh-CN");
     expect(titleEl.textContent).toBe("设计树");
-    expect(closeBtn.title).toBe("关闭设计树 (Ctrl+B)");
+    expect(newLayer()).toBe("+ 新建图层");
   });
 
   it("updates Toolpaths (CAM) strip buttons, empty state, and tooltips reactively", () => {
@@ -693,7 +693,7 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
       () => {},
       () => {},
     );
-    new LayersBar(lbHost, doc, () => {});
+    mountTree(lbHost, doc);
 
     // English checks
     expect(sbHost.querySelector(".settings-title")?.textContent).toBe("Project Settings");
@@ -702,9 +702,9 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
       "Select an object to edit its properties.",
     );
     expect(vbHost.querySelector(".vars-title")?.textContent).toBe("Variables");
-    expect(vbHost.querySelector("button.btn")?.textContent).toBe("+ Add variable");
-    expect(lbHost.querySelector(".layers-title")?.textContent).toBe("Layers");
-    expect(lbHost.querySelector("button.btn")?.textContent).toBe("+ New Layer");
+    expect(vbHost.querySelector("button.vars-add")?.textContent).toBe("+ Add variable");
+    expect(lbHost.querySelector(".tree-heading-title")?.textContent).toBe("Layers");
+    expect(lbHost.querySelector(".layer-add-btn")?.textContent).toBe("+ New Layer");
 
     // French checks
     setLocaleSetting("fr");
@@ -714,9 +714,9 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
       "Sélectionnez un objet pour modifier ses propriétés.",
     );
     expect(vbHost.querySelector(".vars-title")?.textContent).toBe("Variables");
-    expect(vbHost.querySelector("button.btn")?.textContent).toBe("+ Ajouter une variable");
-    expect(lbHost.querySelector(".layers-title")?.textContent).toBe("Calques");
-    expect(lbHost.querySelector("button.btn")?.textContent).toBe("+ Nouveau calque");
+    expect(vbHost.querySelector("button.vars-add")?.textContent).toBe("+ Ajouter une variable");
+    expect(lbHost.querySelector(".tree-heading-title")?.textContent).toBe("Calques");
+    expect(lbHost.querySelector(".layer-add-btn")?.textContent).toBe("+ Nouveau calque");
 
     // Chinese checks
     setLocaleSetting("zh-CN");
@@ -726,9 +726,9 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
       "请选择一个对象以编辑其属性。",
     );
     expect(vbHost.querySelector(".vars-title")?.textContent).toBe("变量");
-    expect(vbHost.querySelector("button.btn")?.textContent).toBe("+ 添加变量");
-    expect(lbHost.querySelector(".layers-title")?.textContent).toBe("图层");
-    expect(lbHost.querySelector("button.btn")?.textContent).toBe("+ 新建图层");
+    expect(vbHost.querySelector("button.vars-add")?.textContent).toBe("+ 添加变量");
+    expect(lbHost.querySelector(".tree-heading-title")?.textContent).toBe("图层");
+    expect(lbHost.querySelector(".layer-add-btn")?.textContent).toBe("+ 新建图层");
   });
 
   it("translates Machine Settings and Send Feedback dialogs across locales", () => {

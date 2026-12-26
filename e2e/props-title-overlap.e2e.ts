@@ -1,12 +1,10 @@
 /**
  * A properties section's title may not overlap the controls beneath it.
  *
- * `.props-section-title` is a faux fieldset legend: absolutely positioned so it
- * sits ON the section's border. Being out of flow, it pushes nothing aside, and
- * `.props-section` budgets exactly one line of top padding for it — so a title
- * long enough to WRAP drops its second line straight onto the section's first
- * row. That shipped: "Feature · Kumiko Panel (Asanoha)" laid its second line
- * over the group's Name field and its input.
+ * It is kept to one line and cut off with "…". It once sat ON the group's border, out of
+ * flow, so a title long enough to WRAP dropped its second line straight onto the first row.
+ * That shipped: "Feature · Kumiko Panel (Asanoha)" laid its second line over the group's
+ * Name field and its input.
  *
  * `unreachable-controls.e2e.ts` guards the neighbouring bug class and stayed
  * green throughout, correctly — it looks for content laid out past a hard

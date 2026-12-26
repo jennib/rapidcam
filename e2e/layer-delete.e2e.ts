@@ -1,7 +1,7 @@
 /**
- * Deleting a layer, through the real button and the real confirmation.
+ * Deleting a layer, through the real menu and the real confirmation.
  *
- * An e2e because the fault was UI code doing model work: `layersBar` filtered
+ * An e2e because the fault was UI code doing model work: the layers panel filtered
  * `doc.entities` and `doc.layers` directly rather than going through the
  * document, so it skipped every invariant the document keeps. Unit tests cover
  * `removeLayer`; only this covers whether the button calls it.
@@ -99,12 +99,11 @@ const state = (page: P) =>
     };
   });
 
-/** Click the delete button on row `i` of the layers panel. */
-const clickDelete = (page: P, i: number) =>
-  page.evaluate((n) => {
-    const rows = [...document.querySelectorAll(".layer-row")];
-    (rows[n].querySelector("button.danger") as HTMLButtonElement)?.click();
-  }, i);
+/** Delete Layer, from the menu of layer row `i`. */
+const clickDelete = async (page: P, i: number) => {
+  await page.locator(".layer-row").nth(i).locator(".layer-more").click();
+  await page.locator(".ctxmenu .fmenu-item", { hasText: "Delete Layer" }).click();
+};
 
 test("deleting a layer prunes everything that pointed at its geometry", async ({ page }) => {
   await openDoc(page, DOC);

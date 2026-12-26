@@ -347,6 +347,6 @@ it("a tied rectangle's W still grows from its lower-left corner", () => {
   doc.dimensions.push(
     makeDimension("vertical", { points: [corner("bl"), corner("tr")], value: 40, offset: 0 }),
   );
-  typeSize(doc, r, "W", "100");
+  typeSize(doc, r, "Width", "100");
   expect(r.bounds()).toEqual({ min: { x: 20, y: 30 }, max: { x: 120, y: 70 } });
 });

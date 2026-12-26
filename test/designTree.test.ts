@@ -72,7 +72,7 @@ function mount(doc: CADDocument, open = true): Harness {
     onDeleteSelection,
     onGroup,
   });
-  if (open) panel.setOpen(true);
+  panel.setOpen(open);
   return {
     panel,
     doc,
@@ -638,29 +638,27 @@ describe("persistence", () => {
 });
 
 describe("open / close", () => {
-  test("stays empty while closed and fills in on open", async () => {
+  test("closed it keeps only its title, and catches up when it opens", async () => {
     const h = mount(doc, false);
-    expect(labels(h)).toEqual([]);
+    expect(h.host.classList.contains("collapsed")).toBe(true);
+    const before = labels(h);
 
     doc.add(new RectEntity({ x: 0, y: 0 }, { x: 10, y: 10 }));
     await flush();
-    expect(labels(h)).toEqual([]); // closed panels don't rebuild
+    expect(labels(h)).toEqual(before); // closed panels don't rebuild
 
     h.panel.setOpen(true);
+    expect(h.host.classList.contains("collapsed")).toBe(false);
     expect(labels(h)).toContain("Rectangle 10.00 mm × 10.00 mm");
   });
 
-  test("toggle flips the open state and the body class the palette button reads", () => {
-    const h = mount(doc, false);
+  test("the button in the title closes and opens it", () => {
+    const h = mount(doc);
+    const button = h.host.querySelector<HTMLButtonElement>(".layers-toggle")!;
+    button.click();
     expect(h.panel.isOpen).toBe(false);
-
-    h.panel.toggle();
+    button.click();
     expect(h.panel.isOpen).toBe(true);
-    expect(document.body.classList.contains("design-tree-open")).toBe(true);
-
-    h.panel.toggle();
-    expect(h.panel.isOpen).toBe(false);
-    expect(document.body.classList.contains("design-tree-open")).toBe(false);
   });
 });
 
@@ -1068,7 +1066,7 @@ describe("suspension during a gesture", () => {
     doc.add(new RectEntity({ x: 0, y: 0 }, { x: 10, y: 10 }));
     h.panel.setSuspended(false);
     await flush();
-    expect(labels(h)).toEqual([]); // closed: still nothing rendered
+    expect(labels(h)).not.toContain("Rectangle 10.00 mm × 10.00 mm"); // closed: not redrawn
 
     h.panel.setOpen(true);
     expect(labels(h)).toContain("Rectangle 10.00 mm × 10.00 mm");
@@ -1472,14 +1470,10 @@ describe("multi-selection in the tree", () => {
     await flush();
     row(h, "Members").querySelector<HTMLElement>(".tree-arrow")?.click();
     await flush();
-    const hiddenByCollapse = (el: HTMLElement | null): boolean => {
-      for (let e = el; e; e = e.parentElement) if (e.style.display === "none") return true;
-      return false;
-    };
     expect(
-      hiddenByCollapse(row(h, "Rectangle 10.00 mm × 10.00 mm")),
-      "control: Members really is collapsed, so its member rows are not shown",
-    ).toBe(true);
+      labels(h),
+      "control: Members really is collapsed, so its member rows are not there",
+    ).not.toContain("Rectangle 10.00 mm × 10.00 mm");
 
     click(row(h, "Rectangle 5.00 mm × 5.00 mm")); // p, above the folder
     click(row(h, "Line 40.00 mm"), { shiftKey: true }); // the loose line, below it

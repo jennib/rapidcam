@@ -49,23 +49,19 @@ import { type LengthCodec, lengthCodec } from "../lengthCodec";
 /** What the Transform sections need from the panel around them. */
 export interface TransformHost {
   readonly doc: CADDocument;
-  /** The panel's section wrapper, so these look like every other section. */
-  createSection(title: string): HTMLElement;
+  /** The panel's folding group; `id` is its text key. */
+  createSection(id: string): HTMLElement;
   pushHistory(): void;
   solve(): void;
 }
 
 export class TransformSections {
   /**
-   * Aspect lock for the Scale section, and whether the family is folded away.
-   *
-   * Both live here rather than on the panel: they are this family's own UI
-   * state, and the panel rebuilds itself on every document change, so they have
-   * to outlive a rebuild. (`scaleLocked` is distinct from an image entity's own
+   * Aspect lock for the Scale section. Here because the panel rebuilds itself on
+   * every document change, and it has to outlive that. (`scaleLocked` is distinct from an image entity's own
    * `aspectLocked`, which persists on the entity.)
    */
   private scaleLocked = true;
-  private collapsed = true;
 
   constructor(private readonly host: TransformHost) {}
 
@@ -82,26 +78,8 @@ export class TransformSections {
     const cx = x + w / 2,
       cy = y + h / 2;
 
-    const toggle = document.createElement("div");
-    toggle.className = "props-transform-toggle";
-    const label = document.createElement("span");
-    label.textContent = t("properties.transform");
-    const chevron = document.createElement("span");
-    chevron.className = "props-transform-chevron";
-    chevron.textContent = this.collapsed ? "›" : "⌄";
-    toggle.append(label, chevron);
-    parent.appendChild(toggle);
-
-    const body = document.createElement("div");
-    body.className = "props-transform-body";
-    body.style.display = this.collapsed ? "none" : "flex";
+    const body = this.host.createSection("transform");
     parent.appendChild(body);
-
-    toggle.addEventListener("click", () => {
-      this.collapsed = !this.collapsed;
-      body.style.display = this.collapsed ? "none" : "flex";
-      chevron.textContent = this.collapsed ? "›" : "⌄";
-    });
 
     // Each section is told where to go, rather than reading a field the caller
     // swapped out from under it — see the note at the top of this file.
@@ -115,10 +93,21 @@ export class TransformSections {
     this.alignToStock(body);
   }
 
+  /** A titled part of the Transform group. */
+  private part(title: string): HTMLElement {
+    const el = document.createElement("div");
+    el.className = "props-part";
+    const h = document.createElement("div");
+    h.className = "props-section-title";
+    h.textContent = title;
+    el.appendChild(h);
+    return el;
+  }
+
   // --- bounding box ----------------------------------------------------------
 
   private position(parent: HTMLElement, x: number, y: number, w: number, h: number): void {
-    const sec = this.host.createSection(t("properties.boundingBox"));
+    const sec = this.part(t("properties.boundingBox"));
 
     const rowSize = document.createElement("div");
     rowSize.className = "props-row";
@@ -178,7 +167,7 @@ export class TransformSections {
   // --- scale -----------------------------------------------------------------
 
   private scale(parent: HTMLElement, w: number, h: number, minX: number, minY: number): void {
-    const sec = this.host.createSection(t("properties.scale"));
+    const sec = this.part(t("properties.scale"));
     const row = document.createElement("div");
     row.className = "props-row";
 
@@ -237,7 +226,7 @@ export class TransformSections {
   // --- rotate ----------------------------------------------------------------
 
   private rotate(parent: HTMLElement, cx: number, cy: number): void {
-    const sec = this.host.createSection(t("properties.rotate"));
+    const sec = this.part(t("properties.rotate"));
     const row = document.createElement("div");
     row.className = "props-row";
 
@@ -294,7 +283,7 @@ export class TransformSections {
   // --- flip ------------------------------------------------------------------
 
   private flip(parent: HTMLElement, cx: number, cy: number): void {
-    const sec = this.host.createSection(t("properties.flip"));
+    const sec = this.part(t("properties.flip"));
     const row = document.createElement("div");
     row.className = "props-row";
 
@@ -331,7 +320,7 @@ export class TransformSections {
   // --- align -----------------------------------------------------------------
 
   private align(parent: HTMLElement): void {
-    const sec = this.host.createSection(t("properties.align"));
+    const sec = this.part(t("properties.align"));
     const row = document.createElement("div");
     row.className = "props-row props-align-row";
 
@@ -424,7 +413,7 @@ export class TransformSections {
    * whole section (measured once, on the method this replaced).
    */
   private alignToStock(parent: HTMLElement): void {
-    const sec = this.host.createSection(t("properties.alignToStock"));
+    const sec = this.part(t("properties.alignToStock"));
     const doc = this.host.doc;
 
     // Each button checks there is something to move BEFORE calling this: the

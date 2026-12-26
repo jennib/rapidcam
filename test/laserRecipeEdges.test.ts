@@ -16,7 +16,7 @@
  */
 
 import { beforeEach, expect, test } from "vitest";
-import { LayersBar } from "../src/ui/layersBar";
+import { mountTree } from "./support/designTree";
 import { buildJobFromLayers } from "../src/cam/laserJob";
 import { generateLaserGCode } from "../src/cam/lasergcode";
 import { estimateGCodeTime } from "../src/cam/timeEstimate";
@@ -40,7 +40,7 @@ function docWith(recipe: LaserRecipe): CADDocument {
 }
 
 /**
- * Mount the layers panel ONCE and switch a recipe on.
+ * Mount the Design Tree ONCE and switch a recipe on.
  *
  * Returns a live accessor rather than the elements: the panel re-renders on
  * every change, so the inputs are replaced each time and a held reference goes
@@ -50,7 +50,7 @@ function docWith(recipe: LaserRecipe): CADDocument {
 function mountPanel(doc: CADDocument): () => HTMLInputElement[] {
   const host = document.createElement("div");
   document.body.appendChild(host);
-  new LayersBar(host, doc, () => {});
+  mountTree(host, doc);
   host.querySelector<HTMLButtonElement>("button.layer-beam-toggle")?.click();
   return () => [...host.querySelectorAll<HTMLInputElement>(".layer-beam-row input[type=number]")];
 }

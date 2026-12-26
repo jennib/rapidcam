@@ -45,7 +45,7 @@ export const es: TranslationDictionary = {
   "tools": {
     "designTree": "Árbol de diseño",
     "designTreeTip": "Árbol de diseño (Mod+B)",
-    "designTreeAria": "Alternar el árbol de diseño",
+    "designTreeAria": "Árbol de diseño junto al dibujo",
     "select": "Seleccionar",
     "line": "Línea",
     "rect": "Rectángulo",
@@ -106,7 +106,6 @@ export const es: TranslationDictionary = {
     "origin": "Origen",
     "stock": "Material",
     "title": "Árbol de diseño",
-    "closeTip": "Cerrar el árbol de diseño (Mod+B)",
     "dimensions": "Cotas",
     "constraints": "Restricciones",
     "nothingDrawn": "No hay nada dibujado todavía.",
@@ -715,6 +714,9 @@ export const es: TranslationDictionary = {
     "keepVariableBtn": "Conservar variable"
   },
   "layers": {
+    "moreTip": "Más opciones de esta capa",
+    "workholding": "Sujeción (bridas, zonas prohibidas)",
+    "clampHeight": "Altura de la brida",
     "newLayerName": "Capa {n}",
     "defaultName": "Capa",
     "moveSelectionHere": "Mover selección aquí",
@@ -2490,7 +2492,7 @@ export const es: TranslationDictionary = {
   },
   "laser": {
     "layerNote": "Potencia, velocidad y pasadas provienen de la capa \"{layer}\".",
-    "layerNoteTip": "Edítalas en el panel de Capas para aplicarlas a todas las trayectorias asociadas.",
+    "layerNoteTip": "Edítalas en el árbol de diseño para aplicarlas a todas las trayectorias asociadas.",
     "forkTip": "Asignar a esta trayectoria ajustes independientes de la capa \"{layer}\"",
     "forkedNote": "Ajustes personalizados — no siguen la capa \"{layer}\".",
     "followTip": "Volver a tomar potencia, velocidad y pasadas de la capa \"{layer}\"",
@@ -2748,7 +2750,7 @@ export const es: TranslationDictionary = {
   "layerJob": {
     "skipItem": "“{layer}” — {why}",
     "noJobType": "ninguna capa tiene asignado un tipo de trabajo",
-    "nothingToBuild": "Nada que generar: {why}. Asigna uno con el botón de haz en el panel de Capas.",
+    "nothingToBuild": "Nada que generar: {why}. Asigna uno con el botón de haz en el árbol de diseño.",
     "workholding": "las capas de sujeción no se mecanizan",
     "hidden": "la capa está oculta",
     "allHidden": "todos los elementos de la capa están ocultos",
@@ -3965,6 +3967,7 @@ export const es: TranslationDictionary = {
     "stockTitle": "Material bruto",
     "stockRotary": "Bruto cilíndrico: defínelo en Ajustes del proyecto",
     "stockChange": "Cambiar en Ajustes del proyecto",
+    "stockChangeShort": "Cambiar",
     "dockMove": "Mover este panel",
     "dockRight": "En la columna derecha",
     "dockLeft": "A la izquierda",
@@ -4049,7 +4052,7 @@ export const es: TranslationDictionary = {
     "edit11": "Regenerar patrones desactualizados",
     "edit12": "Alternar geometría de construcción",
     "edit13": "Zoom a la selección",
-    "edit14": "Mostrar / ocultar el árbol de diseño",
+    "edit14": "Árbol de diseño junto al dibujo / de vuelta en el panel",
     "edit15": "Desactivar ajuste automático para ese movimiento",
     "edit16": "Selección por marco, incluso sobre objetos",
     "edit17": "Desplazar lienzo (Pan)",

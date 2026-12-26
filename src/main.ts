@@ -65,7 +65,6 @@ function bootApp(): void {
 
   const canvas = document.getElementById("scene") as HTMLCanvasElement | null;
   const palette = document.getElementById("toolpalette");
-  const designtree = document.getElementById("design-tree-container");
   const topbar = document.getElementById("topbar");
   const layersbar = document.getElementById("layersbar");
   const settingsbar = document.getElementById("settingsbar");
@@ -82,7 +81,6 @@ function bootApp(): void {
   if (
     !canvas ||
     !palette ||
-    !designtree ||
     !topbar ||
     !layersbar ||
     !settingsbar ||
@@ -101,7 +99,6 @@ function bootApp(): void {
 
   const app = new App(canvas, {
     palette,
-    designtree,
     topbar,
     layersbar,
     settingsbar,
@@ -117,7 +114,7 @@ function bootApp(): void {
   });
   wireRightPanelTabs();
   // After App: the panels must have built their titles, and the stock card its place above them.
-  new PanelDock({
+  const dock = new PanelDock({
     rightPanel: document.getElementById("right-panel")!,
     tabs: {
       draw: {
@@ -135,6 +132,7 @@ function bootApp(): void {
     mainArea: document.getElementById("main-area")!,
     panels: { propertiesbar, variablesbar, layersbar, settingsbar, cambar },
   });
+  app.useDock(dock);
   // Desktop app only: files opened from the OS (double-click, "Open with").
   installDesktopFileOpen(async (text, name, handle) => {
     if (await app.project.openFileText(text, name, handle)) closeWelcomeScreen();

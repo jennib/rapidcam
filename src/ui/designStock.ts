@@ -55,7 +55,9 @@ export class DesignStock {
     const link = document.createElement("button");
     link.type = "button";
     link.className = "design-stock-link";
-    link.textContent = t("panels.stockChange");
+    link.textContent = t("panels.stockChangeShort");
+    link.title = t("panels.stockChange");
+    link.setAttribute("aria-label", link.title);
     link.addEventListener("click", () => {
       // Unless it was moved out, Project Settings lives on the Toolpaths tab. Switch
       // to it, then ask the settings bar to open (it starts collapsed).
@@ -72,6 +74,6 @@ export class DesignStock {
       return line;
     });
 
-    this.el.replaceChildren(title, size, ...others, link);
+    this.el.replaceChildren(title, link, size, ...others);
   }
 }

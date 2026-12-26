@@ -121,7 +121,7 @@ import { showError } from "./ui/errorNotice";
 import { localizedOpenFileText } from "./ui/fileText";
 import { openGeneratorDialog } from "./ui/generatorDialog";
 import { showHelpDialog } from "./ui/helpDialog";
-import { LayersBar } from "./ui/layersBar";
+import type { PanelDock } from "./ui/panelDock";
 import { closeAllModals, confirmDialog, isModalOpen } from "./ui/modal";
 import { constraintLabel } from "./ui/modelLabels";
 import { showMachineSettingsDialog } from "./ui/postSettingsDialog";
@@ -191,6 +191,7 @@ export class App {
   private tools: ToolManager;
   private statusBar: StatusBar;
   private designTree: DesignTreePanel;
+  private dock: PanelDock | null = null;
   private compareBar?: CompareBar;
   private compareList?: CompareList;
   /** Active Compare With session, or null when not comparing. */
@@ -300,7 +301,6 @@ export class App {
     private canvas: HTMLCanvasElement,
     dom: {
       palette: HTMLElement;
-      designtree: HTMLElement;
       topbar: HTMLElement;
       settingsbar: HTMLElement;
       propertiesbar: HTMLElement;
@@ -410,8 +410,9 @@ export class App {
     this.updateCursor();
 
     this.designTree = new DesignTreePanel({
-      container: dom.designtree,
+      container: dom.layersbar,
       doc: this.doc,
+      inColumn: () => (this.dock?.placeOf("layersbar") ?? "right") === "right",
       onHoverEntity: (id) => this.setTreeHover({ entity: id }),
       onHoverDimension: (id) => this.setTreeHover({ dimension: id }),
       onHoverConstraint: (id) => this.setTreeHover({ constraint: id }),
@@ -421,7 +422,7 @@ export class App {
       onCutPart: (row) => this.openCutPart(row),
       onPutOnBoard: (row, board) => this.putPartsOnBoard(row, board),
     });
-    new ToolPalette(dom.palette, this.tools, () => this.designTree.toggle());
+    new ToolPalette(dom.palette, this.tools, () => this.toggleDesignTree());
     const openMachineSettings = (): void =>
       showMachineSettingsDialog({
         doc: this.doc,
@@ -617,7 +618,6 @@ export class App {
         cuts: () => this.cuts,
       },
     });
-    new LayersBar(dom.layersbar, this.doc, this.project.pushHistory);
     new SettingsBar(dom.settingsbar, this.doc, this.project.pushHistory, () =>
       this.solver.onStockChanged(),
     );
@@ -915,7 +915,7 @@ export class App {
       fileOpen: () => void this.project.fileOpen(),
       fileSave: () => void this.project.fileSave(),
       fileSaveAs: () => void this.project.fileSaveAs(),
-      toggleDesignTree: () => this.designTree.toggle(),
+      toggleDesignTree: () => this.toggleDesignTree(),
       toggleCuts: () => this.cuts.toggle(),
       showHelp: () => showHelpDialog(),
       showShortcuts: () => showShortcutOverlay(),
@@ -1133,6 +1133,28 @@ export class App {
     this.view.setSize(width, height);
     this.requestRender();
   };
+
+  /** The side panels have their places. */
+  useDock(dock: PanelDock): void {
+    this.dock = dock;
+    const placed = () => {
+      // The palette button lights while the tree is at full height on the left.
+      document.body.classList.toggle("design-tree-open", dock.placeOf("layersbar") === "left");
+      this.designTree.refresh();
+    };
+    dock.onPlaced = (id) => {
+      if (id === "layersbar") placed();
+    };
+    placed();
+  }
+
+  /** The Design Tree beside the drawing at full height, or back in the column on the right. */
+  private toggleDesignTree(): void {
+    const left = this.dock?.placeOf("layersbar") === "left";
+    this.designTree.setOpen(true);
+    // Not to the front: from the Toolpaths tab, that would swap the panel being worked in.
+    this.dock?.move("layersbar", left ? "right" : "left", false);
+  }
 
   /**
    * The toolpath form has opened, or closed. Its column is wider than the list's, and it asks

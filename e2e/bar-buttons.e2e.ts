@@ -57,7 +57,7 @@ test("Variables opens its panel from either tab, folded or not, and keeps the se
   const open = page.locator("#constraintbar .vars-btn");
   const design = page.locator('.rtab[data-tab="draw"]');
   const toolpaths = page.locator('.rtab[data-tab="cam"]');
-  const add = page.locator("#variablesbar .vars-content > .btn");
+  const add = page.locator("#variablesbar .vars-add");
   const variables = () =>
     page.evaluate(() => (window as any).__app.doc.variables.length as number);
 

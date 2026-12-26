@@ -121,8 +121,8 @@ for (const n of [500, 2000]) {
     const setPanel = async (open: boolean): Promise<void> => {
       await toggle.click();
       await expect
-        .poll(async () => (await page.locator(".design-tree-panel").boundingBox())?.width ?? 0)
-        .toBe(open ? 250 : 0);
+        .poll(async () => (await page.locator("#left-dock .design-tree-panel").count()))
+        .toBe(open ? 1 : 0);
     };
 
     await scaleDrag(); // warm up
@@ -195,8 +195,8 @@ for (const n of [500, 2000]) {
     const setPanel = async (open: boolean): Promise<void> => {
       await toggle.click();
       await expect
-        .poll(async () => (await page.locator(".design-tree-panel").boundingBox())?.width ?? 0)
-        .toBe(open ? 250 : 0);
+        .poll(async () => (await page.locator("#left-dock .design-tree-panel").count()))
+        .toBe(open ? 1 : 0);
     };
 
     // One throwaway drag first. The very first drag of a session pays JIT and

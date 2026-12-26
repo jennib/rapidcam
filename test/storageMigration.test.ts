@@ -67,6 +67,8 @@ const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
   "uiScale",
   // Where the side panels sit (ui/panelDock.ts). New surface, new key, no predecessor.
   "panelLayout",
+  // Folded groups of the Properties panel (ui/propertiesBar/groupFolds.ts). New, no predecessor.
+  "propertiesFolds",
   // The cuts under the drawing (ui/cutsView.ts). New surface, new key, no predecessor.
   "cutsView",
   // Where the Insert (generator) dialogs were last dragged (ui/generatorDialog.ts).

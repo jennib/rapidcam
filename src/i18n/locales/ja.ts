@@ -40,7 +40,7 @@ export const ja: TranslationDictionary = {
   "tools": {
     "designTree": "デザインツリー",
     "designTreeTip": "デザインツリー (Mod+B)",
-    "designTreeAria": "デザインツリーの表示を切り替え",
+    "designTreeAria": "デザインツリーを図面の横に表示",
     "select": "選択",
     "line": "線",
     "rect": "長方形",
@@ -101,7 +101,6 @@ export const ja: TranslationDictionary = {
     "origin": "原点",
     "stock": "素材",
     "title": "デザインツリー",
-    "closeTip": "デザインツリーを閉じる (Mod+B)",
     "dimensions": "寸法",
     "constraints": "拘束",
     "nothingDrawn": "まだ何も描かれていません。",
@@ -690,6 +689,9 @@ export const ja: TranslationDictionary = {
     "keepVariableBtn": "変数を残す"
   },
   "layers": {
+    "moreTip": "このレイヤーのその他の操作",
+    "workholding": "治具（クランプ、進入禁止）",
+    "clampHeight": "クランプ高さ",
     "newLayerName": "レイヤー {n}",
     "defaultName": "レイヤー",
     "moveSelectionHere": "ここに選択を移動",
@@ -2426,7 +2428,7 @@ export const ja: TranslationDictionary = {
   },
   "laser": {
     "layerNote": "出力、速度、パス数は「{layer}」レイヤーから取得します。",
-    "layerNoteTip": "このレイヤーを切削するすべてのツールパスを変えるには、レイヤーパネルで編集してください。",
+    "layerNoteTip": "このレイヤーを切削するすべてのツールパスを変えるには、デザインツリーで編集してください。",
     "forkTip": "「{layer}」レイヤーとは別に、このツールパスに独自の出力と速度を設定します",
     "forkedNote": "個別の設定 — 「{layer}」レイヤーには従っていません。",
     "followTip": "出力、速度、パス数を「{layer}」レイヤーから再び取得します",
@@ -2672,7 +2674,7 @@ export const ja: TranslationDictionary = {
   "layerJob": {
     "skipItem": "「{layer}」 — {why}",
     "noJobType": "加工の種類がまだ設定されていないレイヤーがあります",
-    "nothingToBuild": "作るものがありません: {why}。レイヤーパネルのビームボタンで設定してください。",
+    "nothingToBuild": "作るものがありません: {why}。デザインツリーのビームボタンで設定してください。",
     "workholding": "治具レイヤーは切削しません",
     "hidden": "レイヤーが非表示です",
     "allHidden": "レイヤーの中身がすべて非表示です",
@@ -3877,6 +3879,7 @@ export const ja: TranslationDictionary = {
     "stockTitle": "素材",
     "stockRotary": "回転の素材: プロジェクト設定で指定してください",
     "stockChange": "プロジェクト設定で変更",
+    "stockChangeShort": "変更",
     "dockMove": "このパネルを移動",
     "dockRight": "右の列",
     "dockLeft": "左側",
@@ -3961,7 +3964,7 @@ export const ja: TranslationDictionary = {
     "edit11": "古くなったパターンを再生成",
     "edit12": "補助形状の切り替え",
     "edit13": "選択範囲に拡大",
-    "edit14": "デザインツリーの表示 / 非表示",
+    "edit14": "デザインツリーを図面の横へ / パネルに戻す",
     "edit15": "その移動ではスナップを無効化",
     "edit16": "範囲選択（オブジェクトの上から始めても可）",
     "edit17": "パン",

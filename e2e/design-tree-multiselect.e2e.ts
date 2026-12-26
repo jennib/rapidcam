@@ -61,12 +61,12 @@ function scene() {
 /** Entity rows in tree order. */
 const ROW = { p: 0, q: 1, a: 2, b: 3, c: 4, line: 5, circle: 6 };
 
-/** Open the flyout and wait for it to STOP MOVING (it slides 0 -> 250px; see design-tree.e2e.ts). */
+/** Move the tree to the left of the drawing, where its folders start open. */
 async function openTree(page: Page): Promise<void> {
   await page.locator("#design-tree-toggle").click();
   await expect
-    .poll(async () => (await page.locator(".design-tree-panel").boundingBox())?.width ?? 0)
-    .toBe(250);
+    .poll(() => page.locator("#left-dock .design-tree-panel").count())
+    .toBe(1);
 }
 
 const row = (page: Page, index: number) =>

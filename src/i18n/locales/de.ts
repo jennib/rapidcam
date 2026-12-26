@@ -43,7 +43,7 @@ export const de: TranslationDictionary = {
   "tools": {
     "designTree": "Entwurfsbaum",
     "designTreeTip": "Entwurfsbaum (Mod+B)",
-    "designTreeAria": "Entwurfsbaum ein- oder ausblenden",
+    "designTreeAria": "Entwurfsbaum neben die Zeichnung / zurück in den Bereich",
     "select": "Auswählen",
     "line": "Linie",
     "rect": "Rechteck",
@@ -104,7 +104,6 @@ export const de: TranslationDictionary = {
     "origin": "Ursprung",
     "stock": "Rohling",
     "title": "Entwurfsbaum",
-    "closeTip": "Entwurfsbaum schließen (Mod+B)",
     "dimensions": "Bemaßungen",
     "constraints": "Zwangsbedingungen",
     "nothingDrawn": "Noch nichts gezeichnet.",
@@ -713,6 +712,9 @@ export const de: TranslationDictionary = {
     "keepVariableBtn": "Variable behalten"
   },
   "layers": {
+    "moreTip": "Mehr zu dieser Ebene",
+    "workholding": "Spannmittel (Klemmen, Sperrzonen)",
+    "clampHeight": "Klemmenhöhe",
     "newLayerName": "Ebene {n}",
     "defaultName": "Ebene",
     "moveSelectionHere": "Auswahl hierher verschieben",
@@ -2489,7 +2491,7 @@ export const de: TranslationDictionary = {
   },
   "laser": {
     "layerNote": "Leistung, Geschwindigkeit und Durchgänge kommen von der Ebene „{layer}“.",
-    "layerNoteTip": "Bearbeiten Sie sie im Ebenen-Bereich, um jeden Werkzeugweg zu ändern, der diese Ebene schneidet.",
+    "layerNoteTip": "Bearbeiten Sie sie im Entwurfsbaum, um jeden Werkzeugweg zu ändern, der diese Ebene schneidet.",
     "forkTip": "Diesem Werkzeugweg eigene Leistung und Geschwindigkeit geben, unabhängig von der Ebene „{layer}“",
     "forkedNote": "Eigene Einstellungen — folgt nicht der Ebene „{layer}“.",
     "followTip": "Leistung, Geschwindigkeit und Durchgänge erneut aus der Ebene „{layer}“ übernehmen",
@@ -2747,7 +2749,7 @@ export const de: TranslationDictionary = {
   "layerJob": {
     "skipItem": "„{layer}“ — {why}",
     "noJobType": "Keine Ebene hat bisher eine Auftragsart",
-    "nothingToBuild": "Nichts zu erzeugen: {why}. Legen Sie eine Auftragsart mit der Strahl-Schaltfläche im Ebenen-Bereich fest.",
+    "nothingToBuild": "Nichts zu erzeugen: {why}. Legen Sie eine Auftragsart mit der Strahl-Schaltfläche im Entwurfsbaum fest.",
     "workholding": "Spannmittel-Ebenen werden nicht geschnitten",
     "hidden": "die Ebene ist ausgeblendet",
     "allHidden": "alles darauf ist ausgeblendet",
@@ -3964,6 +3966,7 @@ export const de: TranslationDictionary = {
     "stockTitle": "Rohling",
     "stockRotary": "Drehrohling: Legen Sie ihn in den Projekteinstellungen fest",
     "stockChange": "In den Projekteinstellungen ändern",
+    "stockChangeShort": "Ändern",
     "dockMove": "Dieses Panel verschieben",
     "dockRight": "In der rechten Spalte",
     "dockLeft": "Links",
@@ -4048,7 +4051,7 @@ export const de: TranslationDictionary = {
     "edit11": "Veraltete Muster neu erzeugen",
     "edit12": "Hilfsgeometrie umschalten",
     "edit13": "Auf Auswahl zoomen",
-    "edit14": "Entwurfsbaum ein- oder ausblenden",
+    "edit14": "Entwurfsbaum neben die Zeichnung / zurück in den Bereich",
     "edit15": "Fang für diese Bewegung deaktivieren",
     "edit16": "Rahmenauswahl, auch wenn sie über Objekten beginnt",
     "edit17": "Verschieben (schwenken)",

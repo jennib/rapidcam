@@ -178,13 +178,9 @@ test("the design tree fits its rows, including the eye and lock", async ({ page 
   doc.addConstraint(makeConstraint("perpendicular", { entities: [a.id, b.id] }));
   await openDoc(page, JSON.stringify(serializeDoc(doc, "one-rect")));
   await page.locator("#design-tree-toggle").click();
-  // Settle the open animation before sweeping. The panel slides 0 → 250px and
-  // its contents are a fixed-width shell it clips, so mid-flight the shell is
-  // legitimately wider than its parent. This guard is about controls that are
-  // permanently out of reach, not ones 100ms from arriving.
   await expect
-    .poll(async () => (await page.locator(".design-tree-panel").boundingBox())?.width ?? 0)
-    .toBe(250);
+    .poll(() => page.locator("#left-dock .design-tree-panel").count())
+    .toBe(1);
 
   // A long custom name is what squeezes a row: the label flexes and the two
   // action buttons sit to the right of it inside a 250px panel.
@@ -329,21 +325,23 @@ test("the Add Toolpath dialog fits the V-carve depth row's longer label", async 
   expect(await unreachableControls(page)).toEqual([]);
 });
 
-test("Delete Layer stays clickable — it is the control that was pushed out", async ({ page }) => {
+test("the last button of a layer's row stays clickable: Delete Layer was once pushed out", async ({ page }) => {
   await page.goto(APP_URL);
   await waitForApp(page);
   await crowdTheLayersPanel(page);
 
-  const del = page.locator("#layersbar .layer-row").first().locator("button.icon-btn").last();
-  await expect(del).toHaveAttribute("title", "Delete Layer");
-  await expect(del).toBeEnabled();
+  const last = page.locator("#layersbar .layer-row").first().locator("button.tree-action-btn").last();
+  await expect(last).toHaveAttribute("title", "More for this layer");
+  await expect(last).toBeEnabled();
 
   // `toBeVisible` passes for an element sitting outside its parent's box, so
   // assert what actually broke: its right edge is inside the panel.
-  const box = await del.boundingBox();
+  const box = await last.boundingBox();
   const panel = await page.locator("#layersbar").boundingBox();
-  if (!box || !panel) throw new Error("Delete button or panel has no box");
+  if (!box || !panel) throw new Error("the button or the panel has no box");
   expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width + 0.5);
+  await last.dispatchEvent("click"); // the start screen is in front
+  await expect(page.locator(".ctxmenu .fmenu-item", { hasText: "Delete Layer" })).toBeVisible();
 });
 
 /** A document with a single height-map image, so Add Toolpath can target it. */

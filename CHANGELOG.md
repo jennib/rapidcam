@@ -25,6 +25,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Generate G-code and Send to machine stay in view** at the bottom of the Toolpaths panel, and + Add Toolpath at the top, however long the list is. Above Generate is the job's total: toolpaths, tools and estimated time.
 
 - **Adding or editing a toolpath no longer puts a window over the drawing.** The form opens in the Toolpaths panel, in the place of the list, with Cancel and Apply always in view at the bottom. It goes with the panel, also when that floats or is docked on the left. You can look something up on the Design tab and come back to it. The column is a little wider while the form is open, and if that would push part of the drawing out of view, the drawing is fitted until you close it.
+- **Layers and the Design Tree are one list,** in the Design panel. A layer is one line there; its arrow shows what is on it. A layer's ⋯ button has the actions that were behind a right-click, and rename, workholding and delete. **Ctrl+B** moves the list to the left of the drawing with everything unfolded, and back.
+- **The fields in Properties line up,** and each group folds with a click on its title. A folded group stays folded. The layer of a shape is a field like the others, a rectangle's size is called Width and Height, and an empty panel takes little room.
 
 ### Removed
 

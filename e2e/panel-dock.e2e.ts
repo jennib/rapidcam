@@ -91,7 +91,7 @@ test("a panel floats, stays on both tabs, docks left, and goes back with one cli
   // It works out there.
   const rows = page.locator(`${layers} .layer-row`);
   const before = await rows.count();
-  await page.locator(`${layers} .layers-content > .btn`).click();
+  await page.locator(`${layers} .layer-add-btn`).click();
   await expect.poll(() => rows.count()).toBeGreaterThan(before);
 
   // On a smaller window it is moved in, so its title can still be reached.
@@ -236,7 +236,7 @@ test("floating at the larger interface size follows the pointer, and Variables f
   // The fx button goes to the panel, without changing tabs for it.
   await page.locator('.rtab[data-tab="cam"]').click();
   await page.locator("#constraintbar .vars-btn").click();
-  await expect(page.locator("#variablesbar .vars-content > .btn")).toBeFocused();
+  await expect(page.locator("#variablesbar .vars-add")).toBeFocused();
   await expect(page.locator('.rtab[data-tab="cam"]')).toHaveClass(/active/);
 });
 

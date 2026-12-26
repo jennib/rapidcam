@@ -266,7 +266,7 @@ describe("shortcut overlay — as it stands", () => {
       ["Ctrl+Shift+P", "Regenerate stale patterns"],
       ["X", "Toggle construction geometry"],
       ["Z", "Zoom to selection"],
-      ["Ctrl+B", "Show / hide the design tree"],
+      ["Ctrl+B", "Design tree beside the drawing / back in the panel"],
       ["Ctrl while dragging", "Disable snapping for that move"],
       ["Shift + drag", "Marquee select, even starting over objects"],
       ["Space + drag / middle drag", "Pan"],

@@ -89,7 +89,6 @@
 #topbar,
 #subbar,
 #toolpalette,
-#design-tree-container,
 #right-panel,
 #left-dock,
 .floating-panel,
@@ -1304,7 +1303,24 @@ body.dock-dragging * {
 .vars-content {
   display: flex;
   flex-direction: column;
-  padding: 12px;
+  padding: 8px 12px;
+}
+
+/* As quiet as "+ New Layer". */
+.vars-add {
+  align-self: flex-start;
+  margin-left: -6px;
+  padding: 4px 6px;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.vars-add:hover {
+  background: var(--hover);
 }
 
 /* ---------- Layers bar ---------- */
@@ -1313,10 +1329,6 @@ body.dock-dragging * {
   background: var(--panel);
   display: flex;
   flex-direction: column;
-}
-
-#layersbar.collapsed .layers-content {
-  display: none;
 }
 
 #layersbar.collapsed .layers-header {
@@ -1366,35 +1378,6 @@ body.dock-dragging * {
   color: var(--text);
 }
 
-.layers-content {
-  display: flex;
-  flex-direction: column;
-  padding: 12px;
-}
-
-/* One layer's row. The panel is ~225px and the row carries up to seven controls
-   (active, colour, name, visibility, lock, fixture, beam, delete). At the old
-   6px gaps and 4px 6px button padding the fixed controls alone came to ~207px,
-   so on a laser document the beam toggle and Delete were laid out PAST the
-   panel's right edge — Delete by 30px, i.e. unclickable. Tightened to fit, with
-   `flex-wrap` as a backstop so a future control pushes a row taller rather than
-   silently out of reach. Guarded by e2e/layers-panel-fit.e2e.ts, which measures
-   real layout — happy-dom has none, so the component tests could not see this. */
-.layer-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 3px;
-  padding: 4px 2px;
-  border-radius: 4px;
-}
-
-.layer-row input.dim[type="text"] {
-  flex: 1 1 44px;
-  min-width: 44px;
-  width: auto;
-}
-
 /* The layer's colour, as a colour and nothing else.
    `border: none` does not flatten an <input type="color">: the browser paints
    the swatch inside its own padded wrapper, so at 20×20 the actual colour was
@@ -1404,8 +1387,8 @@ body.dock-dragging * {
    the Firefox half. Keeping the native <input> keeps the OS colour picker. */
 .layer-color {
   flex: 0 0 auto;
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -1425,12 +1408,6 @@ body.dock-dragging * {
   border-radius: 3px;
 }
 
-.layer-row .icon-btn {
-  padding: 3px 3px;
-  font-size: 13px;
-  line-height: 1;
-}
-
 /* Per-layer laser beam recipe, shown under its layer's row. The panel is only
    ~210px wide, so the fields drop their spin buttons — Chrome's arrows take
    ~17px of a number input's content box, which clipped "100" to "1(". */
@@ -1438,11 +1415,20 @@ body.dock-dragging * {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  margin: -2px 0 6px 10px;
+  margin: 2px 8px 6px 24px;
   padding-left: 8px;
   border-left: 2px solid var(--border);
   font-size: 12px;
   color: var(--text-dim);
+}
+
+.layer-clamp-row {
+  flex-direction: row;
+  align-items: center;
+}
+
+.layer-clamp-row input.dim {
+  width: 56px;
 }
 
 .layer-beam-line {
@@ -1543,10 +1529,9 @@ body.dock-dragging * {
 }
 
 .props-content {
-  padding: 12px;
+  padding: 8px 12px 12px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
 }
 
 /* Shared empty-state layout: centered icon + message (+ optional CTA button).
@@ -1574,41 +1559,38 @@ body.dock-dragging * {
   opacity: 0.4;
 }
 
+.props-content > .props-empty {
+  padding: 10px 0 2px;
+}
+
 .props-section {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 10px 8px 8px;
-  border: 2px solid var(--text-dim);
-  border-radius: 4px;
+  padding-bottom: 10px;
 }
 
-/**
- * Sits ON the section's border like a fieldset legend, which is why it is
- * absolutely positioned — and therefore out of flow, so `.props-section`'s
- * 10px top padding budgets for exactly ONE line of it. A title long enough to
- * wrap drops its second line straight down onto the first row instead of
- * pushing anything aside; "Feature · Kumiko Panel (Asanoha)" was the first one
- * long enough to do it, over the group's Name field.
- *
- * So it is pinned to one line and ellipsized rather than given room for two:
- * a legend that reflows the border notch to two lines looks broken in its own
- * right, and the sections are a fixed-width panel where any title can get long
- * once a feature or generator is named freely. The full text stays reachable —
- * createSection sets it as the `title` attribute.
- */
+.props-section + .props-section {
+  border-top: 1px solid var(--border);
+}
+
+.props-section.folded {
+  padding-bottom: 0;
+}
+
+.props-section.folded > :not(.props-section-title) {
+  display: none;
+}
+
+/* One line, however long the feature's name is; the tooltip has all of it. */
 .props-section-title {
-  position: absolute;
-  top: -8px;
-  left: 8px;
-  max-width: calc(100% - 20px);
-  box-sizing: border-box;
-  white-space: nowrap;
+  display: block;
+  width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-  padding: 0 4px;
-  background: var(--panel);
+  white-space: nowrap;
+  text-align: left;
+  font-family: inherit;
   font-size: 11px;
   font-weight: 600;
   color: var(--text-dim);
@@ -1616,10 +1598,104 @@ body.dock-dragging * {
   letter-spacing: 0.04em;
 }
 
+button.props-section-title {
+  padding: 8px 0 4px;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+button.props-section-title::before {
+  content: "▾";
+  display: inline-block;
+  width: 14px;
+}
+
+.props-section.folded > button.props-section-title {
+  padding-bottom: 8px;
+}
+
+.props-section.folded > button.props-section-title::before {
+  content: "▸";
+}
+
+button.props-section-title:hover {
+  color: var(--text);
+}
+
+/* Transform's own parts. */
+.props-part {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+}
+
 .props-row {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+/* label | field | ƒx | unit, at the same places in every row. */
+.props-field {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr) minmax(20px, auto) 24px;
+}
+
+.props-field > span:first-of-type {
+  grid-column: 1;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+
+.props-content .props-field > :is(input, select, textarea) {
+  grid-column: 2;
+  width: 100%;
+  min-width: 0;
+}
+
+.props-content .props-field > :is(select, textarea, input:last-child),
+.props-field > .props-wide {
+  grid-column: 2 / -1;
+}
+
+.props-content .props-field > input[type="checkbox"] {
+  width: 16px;
+  margin: 0;
+  justify-self: start;
+}
+
+.props-field > .props-fx {
+  grid-column: 3;
+  text-align: center;
+}
+
+.props-field > .props-unit {
+  grid-column: 4;
+}
+
+.props-field > .btn {
+  grid-column: 3 / -1;
+}
+
+.props-field > :is(select, textarea) {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  padding: 3px 5px;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.props-field > textarea {
+  font-size: 13px;
+}
+
+/* "0 X": the list's scroll bar takes from the same width. */
+.props-vertex-list > .props-field {
+  grid-template-columns: 36px minmax(0, 1fr) minmax(20px, auto) 24px;
 }
 
 .props-vertex-list {
@@ -1702,7 +1778,7 @@ body.dock-dragging * {
   color: var(--bg);
 }
 
-.props-section > .btn {
+:is(.props-section, .props-part) > .btn {
   width: 100%;
 }
 
@@ -1716,37 +1792,6 @@ body.dock-dragging * {
   flex: 1;
   text-align: center;
   padding: 4px 0;
-}
-
-.props-transform-toggle {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 4px 6px;
-  cursor: pointer;
-  color: var(--text-dim);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  border: 1px dashed var(--border);
-  border-radius: 4px;
-  user-select: none;
-}
-
-.props-transform-toggle:hover {
-  color: var(--text);
-  border-color: var(--text-dim);
-}
-
-.props-transform-chevron {
-  font-size: 16px;
-  line-height: 1;
-}
-
-.props-transform-body {
-  flex-direction: column;
-  gap: 12px;
 }
 
 /* ---------- Main area (the drawing) ---------- */
@@ -2546,14 +2591,12 @@ body.dock-dragging * {
 
 /* The stock, read-only, at the top of the Design tab. Project Settings edits it. */
 .design-stock {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 8px 8px 4px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--panel-2);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 8px 12px;
+  background: var(--panel);
 }
 .design-stock-title {
   font-size: 11px;
@@ -2563,12 +2606,12 @@ body.dock-dragging * {
   letter-spacing: 0.04em;
 }
 .design-stock-size {
+  grid-column: 1 / -1;
   font-size: 13px;
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
 .design-stock-link {
-  align-self: flex-start;
   padding: 0;
   background: none;
   border: none;
@@ -5567,40 +5610,9 @@ button.btn.btn-primary:hover:not(:disabled) {
   border-color: var(--text-dim);
 }
 
-/* ---------- Design Tree (left flyout) ---------- */
-/* Closed is width:0, not display:none, so the open/close slide can animate and
-   so the transitionend that re-sizes the canvas actually fires. */
-#design-tree-container {
-  flex: 0 0 auto;
-  display: flex;
-  min-height: 0;
-}
-
+/* ---------- Design Tree ---------- */
 .design-tree-panel {
-  width: 0;
-  display: flex;
-  min-height: 0;
-  background: var(--panel);
-  overflow: hidden;
   user-select: none;
-  transition: width 0.15s ease;
-}
-
-.design-tree-panel.open {
-  width: 250px;
-}
-
-/* Fixed width so the rows never reflow as the panel slides — the panel clips it.
-   The right border lives here rather than on the panel so that an open panel's
-   content box is exactly 250px and nothing hangs 1px past it (box-sizing is
-   border-box globally). */
-.design-tree-shell {
-  flex: 0 0 auto;
-  width: 250px;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border-right: 1px solid var(--border);
 }
 
 /* The design-tree toggle opens a panel rather than a tool: give its icon the
@@ -5621,46 +5633,34 @@ body.design-tree-open #design-tree-toggle {
   color: #fff;
 }
 
-.design-tree-header {
-  flex: 0 0 auto;
+.design-tree-body {
+  padding: 4px 0 12px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+#layersbar.collapsed .design-tree-body {
+  display: none;
+}
+
+.tree-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 6px 8px 12px;
-  background: var(--panel-2);
-  border-bottom: 1px solid var(--border);
+  padding: 4px 4px 2px 12px;
 }
 
-.design-tree-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text);
-  letter-spacing: 0.02em;
-}
-
-.tree-close-btn {
-  background: transparent;
-  border: none;
-  border-radius: 4px;
-  color: var(--text-dim);
-  cursor: pointer;
-  font-size: 14px;
-  line-height: 1;
-  padding: 4px 7px;
-}
-.tree-close-btn:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-
-.design-tree-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-  padding: 4px 0 12px;
+.tree-heading-title {
   font-size: 11px;
-  color: var(--text);
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.tree-heading .layer-add-btn {
+  margin: 0 4px;
+  padding: 4px 6px;
 }
 
 .design-tree-empty {
@@ -5708,7 +5708,7 @@ body.design-tree-open #design-tree-toggle {
   border: none;
   color: var(--text-dim);
   cursor: pointer;
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1;
   padding: 3px 0;
 }
@@ -5745,12 +5745,35 @@ body.design-tree-open #design-tree-toggle {
   color: #cfe6ff;
 }
 
-.tree-color-dot {
+/* A layer: its controls stay in view, so nobody has to find them by hovering. */
+.layer-row {
+  gap: 4px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.layer-row input[type="radio"] {
   flex: 0 0 auto;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  border: 1px solid rgba(0, 0, 0, 0.35);
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.layer-row .tree-action-btn {
+  opacity: 0.75;
+}
+/* A long name takes another line: beside this many buttons it would be cut to a syllable. */
+.layer-row .tree-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.layer-row .tree-action-btn.on,
+.layer-row .tree-action-btn.off {
+  opacity: 1;
 }
 
 .tree-label {
@@ -5774,6 +5797,7 @@ body.design-tree-open #design-tree-toggle {
 .tree-row.selected .tree-part-size {
   color: #cfe6ff;
 }
+.layer-add-btn,
 .tree-cut-list-btn {
   margin: 2px 8px 6px;
   padding: 2px 6px;
@@ -5784,6 +5808,7 @@ body.design-tree-open #design-tree-toggle {
   font: inherit;
   cursor: pointer;
 }
+.layer-add-btn:hover,
 .tree-cut-list-btn:hover {
   background: var(--hover);
 }

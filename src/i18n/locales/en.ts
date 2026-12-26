@@ -31,7 +31,7 @@ export const en = {
   "tools": {
     "designTree": "Design Tree",
     "designTreeTip": "Design Tree (Mod+B)",
-    "designTreeAria": "Toggle the design tree",
+    "designTreeAria": "Design tree beside the drawing",
     "select": "Select",
     "line": "Line",
     "rect": "Rectangle",
@@ -92,7 +92,6 @@ export const en = {
     "origin": "Origin",
     "stock": "Stock",
     "title": "Design Tree",
-    "closeTip": "Close the Design Tree (Mod+B)",
     "dimensions": "Dimensions",
     "constraints": "Constraints",
     "nothingDrawn": "Nothing drawn yet.",
@@ -701,6 +700,9 @@ export const en = {
     "keepVariableBtn": "Keep Variable"
   },
   "layers": {
+    "moreTip": "More for this layer",
+    "workholding": "Workholding (clamps, keep-outs)",
+    "clampHeight": "Clamp height",
     "newLayerName": "Layer {n}",
     "defaultName": "Layer",
     "moveSelectionHere": "Move Selection Here",
@@ -2476,7 +2478,7 @@ export const en = {
   },
   "laser": {
     "layerNote": "Power, speed and passes come from the \"{layer}\" layer.",
-    "layerNoteTip": "Edit them in the Layers panel to change every toolpath cutting this layer.",
+    "layerNoteTip": "Edit them in the Design Tree to change every toolpath cutting this layer.",
     "forkTip": "Give this toolpath its own power and speed, independent of the \"{layer}\" layer",
     "forkedNote": "Custom settings — not following the \"{layer}\" layer.",
     "followTip": "Take power, speed and passes from the \"{layer}\" layer again",
@@ -2734,7 +2736,7 @@ export const en = {
   "layerJob": {
     "skipItem": "“{layer}” — {why}",
     "noJobType": "no layer has a job type yet",
-    "nothingToBuild": "Nothing to build: {why}. Set one with the beam button in the Layers panel.",
+    "nothingToBuild": "Nothing to build: {why}. Set one with the beam button in the Design Tree.",
     "workholding": "workholding layers are not cut",
     "hidden": "the layer is hidden",
     "allHidden": "everything on it is hidden",
@@ -3951,6 +3953,7 @@ export const en = {
     "stockTitle": "Stock",
     "stockRotary": "Rotary stock: set it in Project Settings",
     "stockChange": "Change in Project Settings",
+    "stockChangeShort": "Change",
     "dockMove": "Move this panel",
     "dockRight": "In the right-hand column",
     "dockLeft": "On the left",
@@ -4035,7 +4038,7 @@ export const en = {
     "edit11": "Regenerate stale patterns",
     "edit12": "Toggle construction geometry",
     "edit13": "Zoom to selection",
-    "edit14": "Show / hide the design tree",
+    "edit14": "Design tree beside the drawing / back in the panel",
     "edit15": "Disable snapping for that move",
     "edit16": "Marquee select, even starting over objects",
     "edit17": "Pan",

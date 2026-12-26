@@ -50,7 +50,7 @@ describe("DesignStock", () => {
 
     const block = column.querySelector<HTMLElement>(".design-stock");
     expect(block?.nextElementSibling).toBe(anchor);
-    expect(block?.querySelector(".design-stock-link")?.textContent).toBe(
+    expect(block?.querySelector<HTMLElement>(".design-stock-link")?.title).toBe(
       t("panels.stockChange"),
     );
   });

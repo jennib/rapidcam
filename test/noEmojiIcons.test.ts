@@ -138,7 +138,7 @@ describe("no emoji as interface icons", () => {
   // nothing, would satisfy all of them while reading zero bytes.
   it("actually reads the interface source trees", () => {
     expect(files.length).toBeGreaterThan(40);
-    expect(files.some((f) => f.endsWith("layersBar.ts"))).toBe(true);
+    expect(files.some((f) => f.endsWith("layerRows.ts"))).toBe(true);
     expect(files.some((f) => f.endsWith("stateIcons.ts"))).toBe(true);
     expect(files.some((f) => f.endsWith("transform.ts"))).toBe(true);
     // Outside the old scan, and shipped `▶ ⏸ ⟳` because of it.
