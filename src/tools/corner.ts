@@ -15,7 +15,7 @@
 
 import { type Vec2, dist } from "../core/vec2";
 import type { CADDocument } from "../model/document";
-import { type CornerType, LineEntity, PolylineEntity, RectEntity } from "../model/entities";
+import { type CornerType, type Entity, LineEntity, PolylineEntity, RectEntity } from "../model/entities";
 
 /**
  * Shape a rectangle's corner by setting its radius, rather than by cutting the
@@ -459,6 +459,17 @@ export function dropCornerJoin(doc: CADDocument, corner: LineCorner): void {
  * Constrain the inserted entity's two ends to the legs it bridges, so the
  * rounded/bevelled corner survives the next solve as one connected chain.
  */
+/**
+ * Add what goes between the two lines of a corner. Lines on one layer get it on that
+ * layer; between two layers it goes on the active one, as in AutoCAD. Never
+ * construction: corners are only found between lines that are cut.
+ */
+export function addCornerPiece(doc: CADDocument, corner: LineCorner, piece: Entity): void {
+  const { layerId } = corner.line1;
+  piece.layerId = layerId === corner.line2.layerId ? layerId : doc.activeLayerId;
+  doc.addPiece(piece);
+}
+
 /**
  * Bring both legs to the corner point and pin them together — AutoCAD's FILLET
  * with radius 0, which is how a great many corners get closed.

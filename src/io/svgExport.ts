@@ -31,9 +31,13 @@ import {
 
 const TAU = Math.PI * 2;
 
-/** Format a number to ≤3 decimal places, no trailing zeros. */
+/**
+ * Format a number to ≤6 decimal places, no trailing zeros. Three were not enough: SVG gives
+ * an arc by its ends and radius, and near a half or a full circle the reader's centre moves
+ * by far more than the rounding did (0.05 mm on the end of a 10 mm slot).
+ */
 function sv(v: number): string {
-  return parseFloat(v.toFixed(3)).toString();
+  return parseFloat(v.toFixed(6)).toString();
 }
 
 /** Text as it may stand in an XML file, in an attribute as well. A layer called

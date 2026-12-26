@@ -249,7 +249,7 @@ function applyLineTrim(line: LineEntity, clickT: number, ixs: LineIx[], doc: CAD
     doc.constraints = doc.constraints.filter((c) => !c.entities?.includes(line.id));
 
     line.b = { ...P1 };
-    doc.add(line2);
+    doc.addPiece(line2);
   }
 }
 
@@ -359,7 +359,7 @@ function applyCircleTrim(
   carryPartTags(circle, arc);
   // Add, repoint, then remove — see repointOnto. The arc has the circle's
   // centre and radius, so a radius dimension on it still measures the same arc.
-  doc.add(arc);
+  doc.addPiece(arc);
   repointOnto(doc, circle.id, [arc]);
   doc.remove(circle);
 }
@@ -408,8 +408,9 @@ function applyArcTrim(arc: ArcEntity, clickOff: number, ixs: ArcIx[], doc: CADDo
     arc2.layerId = arc.layerId;
     carryPartTags(arc, arc2);
 
-    // Remap constraints at the end point to the new entity.
-    for (const c of doc.constraints) {
+    // Remap what is anchored at the end point to the new entity: constraints and
+    // dimensions, as for a line.
+    for (const c of [...doc.constraints, ...doc.dimensions]) {
       for (const p of c.points ?? []) {
         if (p.entityId === arc.id && p.key === "end") p.entityId = arc2.id;
       }
@@ -418,7 +419,7 @@ function applyArcTrim(arc: ArcEntity, clickOff: number, ixs: ArcIx[], doc: CADDo
     doc.constraints = doc.constraints.filter((c) => !c.entities?.includes(arc.id));
 
     arc.endAngle = P1.theta;
-    doc.add(arc2);
+    doc.addPiece(arc2);
   }
 }
 
@@ -567,7 +568,7 @@ function applyPolylineTrim(target: Entity, h: PolyHit, doc: CADDocument): void {
       if (p) pieces.push(p);
     }
   }
-  for (const p of pieces) doc.add(p);
+  for (const p of pieces) doc.addPiece(p);
   repointOnto(doc, target.id, pieces);
   doc.remove(target);
 }
@@ -892,7 +893,7 @@ function applyChainTrim(
   carryPartTags(pb, second);
 
   const movedIds = new Set(far.map((n) => n.id));
-  for (const c of doc.constraints) {
+  for (const c of [...doc.constraints, ...doc.dimensions]) {
     for (const q of c.points ?? []) {
       if (q.entityId !== pb.id) continue;
       const k = parseNodeKey(q.key);
@@ -903,7 +904,7 @@ function applyChainTrim(
   doc.constraints = doc.constraints.filter((c) => !c.entities?.includes(pb.id));
 
   pb.nodes = near;
-  doc.add(second);
+  doc.addPiece(second);
 }
 
 /** The single bezier's crossings — the same question about its one cubic. */
@@ -956,8 +957,8 @@ function applyBezierTrim(bez: BezierEntity, clickT: number, ixs: number[], doc: 
     bez2.layerId = bez.layerId;
     carryPartTags(bez, bez2);
 
-    // Remap constraints at the p3 end to the new entity.
-    for (const c of doc.constraints) {
+    // Remap what is anchored at the p3 end to the new entity.
+    for (const c of [...doc.constraints, ...doc.dimensions]) {
       for (const p of c.points ?? []) {
         if (p.entityId === bez.id && p.key === "p3") p.entityId = bez2.id;
       }
@@ -966,7 +967,7 @@ function applyBezierTrim(bez: BezierEntity, clickT: number, ixs: number[], doc: 
     doc.constraints = doc.constraints.filter((c) => !c.entities?.includes(bez.id));
 
     setBezier(bez, bezierSubCurve(bez, 0, lo));
-    doc.add(bez2);
+    doc.addPiece(bez2);
   }
 }
 
@@ -1028,7 +1029,8 @@ export class TrimTool implements Tool {
 
   private hover: PreviewShape | null = null;
 
-  private hit(worldPos: Vec2, doc: CADDocument, scale: number): Hit | null {
+  /** What a click here would do; "one-crossing" for a closed shape cut at one point only. */
+  private hit(worldPos: Vec2, doc: CADDocument, scale: number): Hit | "one-crossing" | null {
     const worldThresh = HIT_PX / scale;
     let best: { ent: Entity; d: number } | null = null;
     for (const ent of doc.entities) {
@@ -1057,7 +1059,7 @@ export class TrimTool implements Tool {
       const thetas = circleIntersections(ent, doc);
       if (thetas.length === 0) return { kind: "erase", ent };
       // A single cut can't remove a span of a full circle.
-      if (thetas.length < 2) return null;
+      if (thetas.length < 2) return "one-crossing";
       return { kind: "circle", ent, clickTheta: normAngle(angleOf(worldPos, ent.center)), thetas };
     }
     if (ent instanceof ArcEntity) {
@@ -1075,7 +1077,7 @@ export class TrimTool implements Tool {
       // thing doing the cutting costs nothing.
       const us = chainIntersections(ent, doc);
       if (us.length === 0) return { kind: "erase", ent };
-      if (ent.closed && us.length < 2) return null; // one cut cannot open a ring span
+      if (ent.closed && us.length < 2) return "one-crossing"; // cannot open a ring span
       return { kind: "chain", ent, clickU: chainClickU(ent, worldPos), us };
     }
     const path = pathOf(ent);
@@ -1088,7 +1090,7 @@ export class TrimTool implements Tool {
       const crossings = polylinePathIntersections(points, closed, ent.id, doc);
       if (crossings.length === 0) return { kind: "erase", ent };
       // A single cut can't remove a span of a closed loop.
-      if (closed && crossings.length < 2) return null;
+      if (closed && crossings.length < 2) return "one-crossing";
       // Locate the click along the path.
       const cum = pathCum(points, closed);
       const m = cum.length - 1;
@@ -1160,13 +1162,17 @@ export class TrimTool implements Tool {
 
   onPointerMove(e: ToolPointerEvent, ctx: ToolContext): void {
     const h = this.hit(e.worldRaw, ctx.doc, ctx.view.scale);
-    this.hover = h ? this.previewFor(h) : null;
+    this.hover = h && h !== "one-crossing" ? this.previewFor(h) : null;
     ctx.requestRender();
   }
 
   onPointerDown(e: ToolPointerEvent, ctx: ToolContext): void {
     if (e.button !== 0) return;
     const h = this.hit(e.worldRaw, ctx.doc, ctx.view.scale);
+    if (h === "one-crossing") {
+      ctx.notify(t("toolMsgs.trimOneCrossing"));
+      return;
+    }
     if (!h) return;
     ctx.pushHistory();
     // Trimming REPLACES the entity — the pieces are new objects with new ids —

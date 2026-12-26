@@ -25,6 +25,7 @@ import {
   CORNER_EPS,
   type Corner,
   type CornerDirs,
+  addCornerPiece,
   closeCorner,
   cornerAngle,
   cornerLegsMeet,
@@ -152,7 +153,7 @@ function applyFillet(corner: Corner, radius: number, doc: CADDocument): boolean 
   dropCornerJoin(doc, corner);
 
   const arc = new ArcEntity(geo.C, radius, startAngle, endAngle);
-  doc.add(arc);
+  addCornerPiece(doc, corner, arc);
   joinCornerEnds(doc, corner, arc.id, arcStartKey, arcEndKey, "fillet");
 
   return true;

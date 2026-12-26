@@ -333,7 +333,6 @@ export class ProjectManager {
   }
 
   openSetupDialog(): void {
-    const hasWork = this.doc.entities.some((e) => e.id !== ORIGIN_ENTITY_ID);
     openNewProjectDialog(
       {
         // A new project is not the old one renamed: the drawing below is about
@@ -400,7 +399,7 @@ export class ProjectManager {
         this.markClean();
         track("project_new", { width: cfg.width, height: cfg.height, unit: cfg.displayUnit });
       },
-      { hasWork },
+      { hasWork: this.hasUnsavedWork },
     );
   }
 
@@ -523,12 +522,20 @@ export class ProjectManager {
   }
 
   /**
-   * If the current drawing has real work, ask before discarding it. Returns true
-   * to proceed (empty drawing, or user confirmed), false to abort.
+   * Whether there is a drawing here that is saved nowhere: changed since it was opened
+   * or saved, or recovered from a draft, which stays a draft until it is saved.
+   */
+  private get hasUnsavedWork(): boolean {
+    const hasWork = this.doc.entities.some((e) => e.id !== ORIGIN_ENTITY_ID);
+    return hasWork && (this.isDirty || getDraftMeta() !== null);
+  }
+
+  /**
+   * If the current drawing would be lost, ask before discarding it. Returns true to
+   * proceed (nothing to lose, or user confirmed), false to abort.
    */
   private async confirmDiscard(actionLabel: string): Promise<boolean> {
-    const hasWork = this.doc.entities.some((e) => e.id !== ORIGIN_ENTITY_ID);
-    if (!hasWork) return true;
+    if (!this.hasUnsavedWork) return true;
     return confirmDialog({
       title: t("dialog.discardTitle"),
       message: t("dialog.discardMessage", { action: actionLabel }),

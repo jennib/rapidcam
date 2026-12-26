@@ -301,7 +301,7 @@ export function explodeSelected(doc: CADDocument): ExplodeOutcome {
   // `doc.entities` — so the new lines have to BE there before the anchors are
   // moved onto them, and the old shape can only go once they have moved. Add,
   // repoint, then remove.
-  for (const ln of toAdd) doc.add(ln);
+  for (const ln of toAdd) doc.addPiece(ln);
   for (const r of repoints) repoint(doc, r.oldId, r.keyMap);
   for (const id of toRemove) doc.remove(id);
   for (const c of constraints) doc.addConstraint(c);

@@ -17,10 +17,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Adaptive pockets post arcs a controller accepts, and stay out of the part.** About one arc in three was written from the wrong starting point, and GRBL stops on an arc like that (error 33). The moves between rings also went straight through islands and corners. Programs for adaptive pockets are longer now, because the missing moves are in them.
 - **A notch exactly as wide as the bit is cut.** A profile went past it without a word, so **Cross-Lap Boards** at their usual sizes (6 mm board, 6 mm bit) came out with no slots.
 - **A finishing allowance no longer sends the last lap through solid wood.** A notch only a little wider than the bit was skipped while roughing, and the finishing lap then took it at full depth in one go. It is now cut in the same steps as the rest, without the allowance.
+- **A lead-in or lead-out no longer cuts into the part.** It was cut at the length you asked for even where there was no room: up to 4 mm into the far side of a slot, into the wall of a round hole, or into the next part on the sheet. It is now shorter there, or left out, and the program says so.
+- **Tabs on gears and other toothed parts are still there at the end.** A tab that fell between two teeth was cut off again as the cutter came back out of the gap. It now moves along to where it stays. In a small hole, four tabs could meet, and the cut then never went through; there are now as many as fit.
+- **Parts that share a cut line keep each other's tabs at the corners too.** With parts of different sizes one bit apart, a part whose corner came half way along its neighbour's tab cut that tab off on the way round.
+- **A pocket's finishing lap is fed down.** It dropped to full depth at travel speed, right beside the wall it was about to cut.
 - **The finishing lap round an island stays off the wall.** With less room between island and wall than the bit is wide, the lap round the island cut into the wall. In a toolpath with several pockets, it also went round islands of pockets that were not cleared yet.
 - **Box parts no longer overlap.** The Finger-Joint Box, Closed Box and Sliding-Lid Box drew their panels on top of each other when the box was deeper than it was long.
+- **Join keeps curves curved.** Joining curves drawn with the Bezier tool, or brought in from an SVG, made them straight lines between their ends. In a shape that closed, the last curve lost half its bend.
+- **Flattening a drawn area stays inside the line.** With "keep the edge inside the line" on, the cutter went straight from one row to the next at depth, across any notch in the shape or hole in it. It now follows the edge, or lifts.
+- **Flattening a shape with a sharp tip** no longer posts tens of thousands of tiny moves, or fails.
+- **Union merges shapes whichever way round they were drawn.** When one ran clockwise and the other did not, the part they share was cut out instead. Subtracting two overlapping shapes had the same fault.
+- **Join leaves a closed outline closed** when a loose line touches its corner.
+- **Arcs in an exported SVG are exact.** Rounding moved the round end of a slot by up to 0.06 mm, and could leave an outline open when the file came back in.
+- **Extending an arc never shortens it.** With nothing in the gap to extend to, it jumped to a line it already crossed and lost everything past it. It now says there is nothing to extend to.
+- **Trim says why when it can't.** Clicking a closed shape that is crossed at only one point did nothing, without a word.
+- **Pieces and copies stay on their layer.** With another layer active, trimming a line in two put one half on that layer, and so did Explode, Join, Mirror, patterns, Fillet and Chamfer. In construction mode the piece also became construction, so it was no longer cut.
+- **Mirror keeps rounded and cut corners** on polylines; the copy came out with sharp ones. A mirrored clamp keeps its height.
+- **A dimension on a trimmed arc or curve** stays at the end it was on.
+- **Opening another project asks about discarding only when there is something to lose.** It also asked about a drawing you had just saved, or opened and not touched.
 - **The drawing check stops reporting cuts that are right:** the reliefs in a pocket's corners, tabs on parts with joints, and islands you marked in the toolpath.
 - **Text and layer names survive an SVG or DXF export.** A layer name with a quote mark or < in it made an SVG that opened empty. Text went into an SVG on one line, not centred, in a font other programs do not have; it now goes as the shapes you see, as it already did in a DXF.
+- **The 3D view shows every cut of a profile with a finishing lap.** The roughing laps, which run a little farther out and have lead-ins of their own, were missing, and a curved lead-out was drawn at the wrong size. Where two parts share a cut line, it showed their tabs cut off; they stay.
 - **The 3D view shows the whole stock when it opens.** Beside the drawing, both ends were out of sight.
 
 ## [3.2.1] — 2026-12-25

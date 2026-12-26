@@ -3,6 +3,9 @@
 import { describe, expect, it } from "vitest";
 import { ArcEntity, PolylineEntity, LineEntity, type Entity } from "../src/model/entities";
 import { importSvg } from "../src/io/svgImport";
+import { exportSvg } from "../src/io/svgExport";
+import { CADDocument } from "../src/model/document";
+import { TAU } from "../src/core/geom";
 
 /**
  * SVG arc (`A`) import.
@@ -139,5 +142,27 @@ describe("SVG elliptical arc import", () => {
     expect(ents.filter((e) => e instanceof ArcEntity)).toHaveLength(1);
     const lines = ents.filter((e) => e instanceof LineEntity || e instanceof PolylineEntity);
     expect(lines.length, "both straight runs survive the arc between them").toBe(2);
+  });
+});
+
+describe("arcs that go out as SVG and come back", () => {
+  // SVG gives an arc by its ends and radius. Rounded to three decimals, those put the
+  // centre of a half circle 0.05 mm off, and of a nearly full one much farther.
+  const ends = (e: ArcEntity) => [e.startPoint, e.endPoint].map((p) => [p.x - e.center.x, p.y - e.center.y]).flat();
+  it.each([
+    ["half a circle", Math.PI],
+    ["nearly a full circle", TAU - 0.0006],
+  ])("%s turns about the same centre, at any angle", (_, span) => {
+    let off = 0;
+    for (let from = 0; from < TAU; from += 0.1) {
+      const doc = new CADDocument({ width: 200, height: 200 }, "mm");
+      const arc = new ArcEntity({ x: 134.1234, y: 118.4321 }, 5, from, (from + span) % TAU);
+      doc.add(arc);
+      const [back] = importSvg(exportSvg(doc).svg).entities as ArcEntity[];
+      expect(back).toBeInstanceOf(ArcEntity);
+      const was = ends(arc);
+      off = Math.max(off, ...ends(back).map((v, i) => Math.abs(v - was[i])));
+    }
+    expect(off).toBeLessThan(0.01);
   });
 });

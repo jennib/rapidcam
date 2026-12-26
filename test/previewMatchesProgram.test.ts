@@ -21,11 +21,12 @@ import { generateGCode } from "../src/cam/gcode";
 import { collectClosedLoops, pointInPolygon } from "../src/cam/loops";
 import { interiorPoint, refAtPoint, resolveRegion } from "../src/cam/regions";
 import { rasterizeStock } from "../src/cam/stockRasterizer";
-import type { CAMOperation, RegionRef } from "../src/cam/types";
+import { type CAMOperation, DEFAULTS, type RegionRef } from "../src/cam/types";
 import { loadFromFile } from "../src/core/fontManager";
 import type { Vec2 } from "../src/core/vec2";
 import { CADDocument } from "../src/model/document";
-import { CircleEntity, PolylineEntity, TextEntity } from "../src/model/entities";
+import { CircleEntity, type Entity, PolylineEntity, TextEntity } from "../src/model/entities";
+import { cutPoints } from "./support/cutPoints";
 
 let fontId: string;
 
@@ -226,5 +227,96 @@ describe("3-D preview agrees with the program", () => {
     // the boundary (once explicitly, once inside rasPocketPolygon) used to do.
     expect(xOf(firstCut)).toBeLessThanOrEqual(cell);
     expect(xOf(lastCut)).toBeGreaterThanOrEqual(2 * r - cell);
+  });
+});
+
+/**
+ * Both ways at once, against the program as posted: a flat end mill run along its own
+ * cutting moves has to leave what the preview shows, to within a cell or so of an edge.
+ */
+describe("the preview shows what the posted program cuts, and only that", () => {
+  const P = (x: number, y: number): Vec2 => ({ x, y });
+  const S = [P(60, 70), P(130, 70), P(130, 95), P(95, 95), P(95, 120), P(60, 120)];
+
+  function disagreement(doc: CADDocument): { cutButNotShown: number; shownButNotCut: number } {
+    const hm = rasterizeStock(doc.operations, doc);
+    const cell = hm.cellMM ?? hm.stockW / (hm.gridW - 1);
+    const R = doc.operations[0].diameter / 2;
+    const slack = 1.6 * cell;
+    const run = (r: number) => {
+      const field = new Float32Array(hm.data.length).fill(hm.stockT);
+      for (const c of cutPoints(generateGCode(doc.operations, doc), 0.3)) {
+        const h = hm.stockT + c.z;
+        for (let j = Math.ceil((c.y - r) / cell); j <= (c.y + r) / cell; j++)
+          for (let i = Math.ceil((c.x - r) / cell); i <= (c.x + r) / cell; i++) {
+            const k = j * hm.gridW + i;
+            if (Math.hypot(i * cell - c.x, j * cell - c.y) <= r && h < field[k]) field[k] = h;
+          }
+      }
+      return field;
+    };
+    const [narrow, wide] = [run(R - slack), run(R + slack)];
+    let cutButNotShown = 0;
+    let shownButNotCut = 0;
+    hm.data.forEach((h, k) => {
+      if (Math.max(0, h) > Math.max(0, narrow[k]) + 0.3) cutButNotShown++;
+      if (Math.max(0, h) < Math.max(0, wide[k]) - 0.3) shownButNotCut++;
+    });
+    expect(narrow.some((h) => h < hm.stockT - 0.5)).toBe(true); // the program did cut
+    return { cutButNotShown, shownButNotCut };
+  }
+
+  function job(shape: Entity, extra: Partial<CAMOperation>): CADDocument {
+    const doc = new CADDocument({ width: 200, height: 200 }, "mm");
+    doc.stockThickness = 12;
+    const id = doc.add(shape).id;
+    doc.operations.push({
+      ...DEFAULTS,
+      ...{ id: "o", name: "Job", type: "profile", side: "outside", entityIds: [id] },
+      ...{ diameter: 6, depth: -6, stepdown: 3 },
+      ...extra,
+    } as CAMOperation);
+    return doc;
+  }
+  const leads: Partial<CAMOperation> = {
+    leadIn: { type: "linear", length: 6 },
+    leadOut: { type: "arc", length: 3 },
+  };
+  const finish: Partial<CAMOperation> = { finishPass: true, finishAllowance: 1 };
+  const tabs = { enabled: true, count: 3, width: 8, height: 3 };
+
+  it.each<[string, () => CADDocument]>([
+    ["leads of two lengths", () => job(new PolylineEntity(S, true), leads)],
+    ["a finishing lap", () => job(new PolylineEntity(S, true), finish)],
+    ["a finishing lap with leads", () => job(new PolylineEntity(S, true), { ...finish, ...leads })],
+    ["a finishing lap round a circle", () => job(new CircleEntity(P(100, 100), 25), finish)],
+    [
+      "tabs, leads and a finishing lap",
+      () => job(new PolylineEntity(S, true), { ...finish, ...leads, tabs, depth: -12 }),
+    ],
+    [
+      "parts one cutter apart, each riding over the other's tabs",
+      () => {
+        const rect = (x: number, y: number, w: number, h: number) =>
+          new PolylineEntity([P(x, y), P(x + w, y), P(x + w, y + h), P(x, y + h)], true);
+        const four = { ...tabs, count: 4, width: 12 };
+        const doc = job(rect(20, 20, 80, 51), { tabs: four, depth: -12 });
+        doc.operations[0].entityIds.push(doc.add(rect(106, 20, 80, 126)).id);
+        return doc;
+      },
+    ],
+    [
+      "flattening, from one row to the next",
+      () => {
+        const doc = job(new PolylineEntity(S, true), { type: "face", entityIds: [], faceTarget: "region" });
+        const ref = refAtPoint(P(70, 80), collectClosedLoops(doc.entities)) as RegionRef;
+        Object.assign(doc.operations[0], { regions: [ref], faceTop: 0, depth: -2, stepover: 0.8 });
+        return doc;
+      },
+    ],
+  ])("%s", (_, make) => {
+    const { cutButNotShown, shownButNotCut } = disagreement(make());
+    expect(cutButNotShown).toBeLessThan(5);
+    expect(shownButNotCut).toBeLessThan(5);
   });
 });

@@ -4118,6 +4118,7 @@ export const de: TranslationDictionary = {
     "splineFirst": "Die Punkte anklicken, durch die die Kurve verlaufen muss, oder einen exakten X/Y-Wert eingeben",
     "splineNext": "Den nächsten Punkt anklicken · Enter beendet · zum Schließen auf den ersten Punkt klicken",
     "trimmedPolyline": "Gestutzt — die Kurve ist jetzt eine Polylinie.",
+    "trimOneCrossing": "Nur an einer Stelle gekreuzt. Eine geschlossene Form braucht zwei Kreuzungspunkte, zwischen denen gestutzt wird.",
     "trimmedUnfitted": "Gestutzt — die Kurve passt nicht mehr zu ihren Punkten.",
     "dimLabelDrag": "Ziehen, um die Beschriftung zu verschieben · die Bemaßungslinie ziehen, um die Bemaßung zu verschieben",
     "dimLineDrag": "Ziehen, um die Bemaßung zu verschieben · die Beschriftung ziehen, um sie allein zu verschieben",

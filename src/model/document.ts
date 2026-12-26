@@ -2155,6 +2155,10 @@ export class CADDocument {
     if (this.isConstructionMode && !e.isConstruction) {
       e.isConstruction = true;
     }
+    this.joinEditedBlock(e);
+  }
+
+  private joinEditedBlock(e: Entity): void {
     const editing = this.editingBlock;
     if (editing !== null) {
       const blk = this.groups.find((g) => g.id === editing);
@@ -2164,6 +2168,19 @@ export class CADDocument {
 
   add<T extends Entity>(e: T): T {
     this.adopt(e);
+    this.entities.push(e);
+    this.emitChange();
+    return e;
+  }
+  /**
+   * Add a piece or a copy of a shape already in the drawing, with the layer and the
+   * construction flag it was given from that shape. {@link add} is for a NEW shape and
+   * puts it on the active layer: a line on the default layer, trimmed in two while
+   * another layer was active, had its second half land there, and in construction mode
+   * that half stopped being cut.
+   */
+  addPiece<T extends Entity>(e: T): T {
+    this.joinEditedBlock(e);
     this.entities.push(e);
     this.emitChange();
     return e;

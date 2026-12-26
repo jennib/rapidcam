@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { CADDocument, docGeo } from "../src/model/document";
-import { CircleEntity, LineEntity, PolylineEntity } from "../src/model/entities";
+import { ArcEntity, BezierEntity, CircleEntity, type Entity, LineEntity, PolyBezierEntity, PolylineEntity } from "../src/model/entities";
+import { bezierNode, nodeKey } from "../src/model/polyBezier";
 import { TrimTool } from "../src/tools/trimTool";
 import type { ToolContext, ToolPointerEvent } from "../src/tools/tool";
 import { SnapEngine } from "../src/input/snapping";
@@ -95,6 +96,30 @@ describe("a trim that splits a line", () => {
     // where the original line now ends, and it is a perfectly resolvable answer.
     expect(measure(doc), "the dimension re-measured the stub").not.toBe(15);
     expect(measure(doc)).toBe(40);
+  });
+
+  const P = (x: number, y: number): Vec2 => ({ x, y });
+  const pen = () => {
+    const [a, b] = [bezierNode("a", P(0, 0), false), bezierNode("b", P(40, 0), false)];
+    a.outH = P(10, 10);
+    b.inH = P(30, 10);
+    return new PolyBezierEntity([a, b], false);
+  };
+  it.each<[string, () => Entity, string, string, Vec2]>([
+    ["an arc", () => new ArcEntity(P(20, 0), 20, 0, Math.PI), "end", "start", P(20, 20)],
+    ["a Bezier curve", () => new BezierEntity(P(0, 0), P(10, 10), P(30, 10), P(40, 0)), "p0", "p3", P(20, 7.5)],
+    ["a Pen curve", pen, nodeKey("a"), nodeKey("b"), P(20, 7.5)],
+  ])("and so does one across %s", (_, make, from, to, at) => {
+    const doc = new CADDocument({ width: 200, height: 200 });
+    const shape = doc.add(make());
+    doc.add(new LineEntity(P(15, -5), P(15, 30)));
+    doc.add(new LineEntity(P(25, -5), P(25, 30)));
+    const points = [from, to].map((key) => ({ entityId: shape.id, key }));
+    doc.dimensions.push({ ...widthDim(shape.id), points });
+    expect(measure(doc), "control: 40 before the trim").toBeCloseTo(40, 6);
+    click(makeCtx(doc), at);
+    expect(doc.entities.filter((e) => e.type === shape.type), "control: split in two").toHaveLength(2);
+    expect(measure(doc)).toBeCloseTo(40, 6);
   });
 
   it("a DRIVING dimension does not haul the geometry to a value nobody asked for", () => {

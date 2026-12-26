@@ -117,6 +117,11 @@ export interface FaceRegionPlan {
   edgeLaps: Vec2[][];
   /** Hole keep-outs (each hole grown by the tool radius), for an edge lap round each. */
   holeLaps: Vec2[][];
+  /**
+   * What bounds the tool centre: the lines it may reach, then the hole keep-outs. A move
+   * from one row to the next has to stay between them as well (see `rowLink`).
+   */
+  bounds: Vec2[][];
 }
 
 const swapXY = (pts: Vec2[]): Vec2[] => pts.map((p) => ({ x: p.y, y: p.x }));
@@ -190,6 +195,7 @@ export function faceRegionPlan(
     rows,
     edgeLaps: opts.stayInside ? centres : [],
     holeLaps: holeKeep,
+    bounds: [...centres, ...holeKeep],
   };
 }
 

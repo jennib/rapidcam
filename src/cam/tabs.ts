@@ -1,4 +1,5 @@
 import type { Vec2 } from "../core/vec2";
+import { offsetPolygon, signedArea } from "./offset";
 
 export interface TabRegion {
   sStart: number;
@@ -41,11 +42,17 @@ export function computeTabRegions(
   tabWidth: number,
 ): TabRegion[] {
   if (count <= 0 || tabWidth <= 0 || totalLength <= 0) return [];
+  return regionsAt(evenCentres(totalLength, count), totalLength, tabWidth);
+}
+
+const evenCentres = (total: number, count: number): number[] =>
+  Array.from({ length: count }, (_, i) => (total / count) * (i + 0.5));
+
+/** The spans of tabs centred on `centres`; one across the path's start is two. */
+function regionsAt(centres: readonly number[], totalLength: number, tabWidth: number): TabRegion[] {
   const half = tabWidth / 2;
-  const spacing = totalLength / count;
   const regions: TabRegion[] = [];
-  for (let i = 0; i < count; i++) {
-    const center = spacing * (i + 0.5);
+  for (const center of centres) {
     const start = center - half;
     const end = center + half;
     if (start < 0) {
@@ -100,8 +107,8 @@ interface CentreSpan {
  * the finger joints in `keepOut`. Both the program (cam/gcode.ts) and the 3-D
  * preview (cam/stockRasterizer.ts) call this, so they leave the same bridges.
  *
- * With no joints it is {@link computeTabRegions}: tabs spaced evenly round the
- * whole outline, exactly as every unjointed file has always cut.
+ * With no joints it is {@link evenTabs}: tabs spaced evenly round the whole
+ * outline, moved only where the cutter would cut them off again.
  *
  * On a jointed part, evenly spaced tabs land on the joints: on a face that
  * mates with the next panel and has to be sanded flat, or across an inside
@@ -135,7 +142,7 @@ export function placeTabRegions(
   toolDiameter = 0,
 ): TabRegion[] {
   const total = cumLens[path.length];
-  if (keepOut.length === 0) return computeTabRegions(total, count, tabWidth);
+  if (keepOut.length === 0) return evenTabs(path, cumLens, count, tabWidth, toolDiameter).regions;
   if (count <= 0 || tabWidth <= 0 || total <= 0) return [];
   const n = path.length;
   const half = tabWidth / 2;
@@ -188,7 +195,7 @@ export function placeTabRegions(
   // Spread the tab centres evenly along the candidate spans laid end to end.
   const C = spans.reduce((a, sp) => a + (sp.hi - sp.lo), 0);
   // Room for one tab per span, and another for each tab-and-a-half beyond it.
-  const room = spans.reduce((a, sp) => a + 1 + Math.floor((sp.hi - sp.lo) / (1.5 * tabWidth)), 0);
+  const room = spans.reduce((a, sp) => a + 1 + Math.floor((sp.hi - sp.lo) / (ROOM * tabWidth)), 0);
   count = Math.min(count, room);
   const regions: TabRegion[] = [];
   for (let k = 0; k < count; k++) {
@@ -256,6 +263,165 @@ function outermostRuns(
   return tagged
     .filter((t) => t.owner >= 0 && t.d >= (best.get(t.owner) ?? 0) - 0.01)
     .map((t) => t.span);
+}
+
+/** A tab with less of it left standing than this (a part of the whole) is moved. */
+const WHOLE_ENOUGH = 0.7;
+
+/** Room for one tab and the cut on to the next, in tab widths. */
+const ROOM = 1.5;
+
+/**
+ * Tabs evenly along `path`, each moved along it, by as little as will do, if the cutter
+ * comes back past it: between two teeth of a gear, or in any notch little wider than the
+ * bit, the way out cuts off what was left standing on the way in.
+ *
+ * On a lap too short for them all they would meet, and the cutter would ride over the
+ * whole of it and never reach full depth, so there are fewer. In a hole where the cutter
+ * leaves nothing in the middle there is nothing to hold, and there are none.
+ *
+ * `moved` says whether these are other than the plain even spacing.
+ */
+export function evenTabs(
+  path: readonly Vec2[],
+  cumLens: readonly number[],
+  count: number,
+  tabWidth: number,
+  toolDiameter: number,
+): { regions: TabRegion[]; moved: boolean } {
+  const total = cumLens[path.length];
+  if (count <= 0 || tabWidth <= 0 || total <= 0) return { regions: [], moved: false };
+  const ccw = signedArea(path as Vec2[]) >= 0 ? (path as Vec2[]) : [...path].reverse();
+  if (toolDiameter > 0 && offsetPolygon(ccw, -toolDiameter / 2).length === 0)
+    return { regions: [], moved: true };
+  const meet = tabWidth * count >= total;
+  if (meet) count = Math.max(1, Math.min(count, Math.floor(total / (ROOM * tabWidth))));
+  const even = evenCentres(total, count);
+  // Never so far that it meets the next one, which may be on its way here.
+  const most = (total / count - tabWidth) / 2;
+  if (toolDiameter <= 0 || standingTabWidth(tabWidth, toolDiameter) <= 0 || most <= 0)
+    return { regions: regionsAt(even, total, tabWidth), moved: meet };
+  let moved = meet;
+  const centres = even.map((centre) => {
+    const left = (at: number) => leftStanding(path, cumLens, at, tabWidth, toolDiameter);
+    let best = { at: centre, left: left(centre) };
+    for (let by = 1; by <= most && best.left < WHOLE_ENOUGH; by++)
+      for (const to of [centre + by, centre - by]) {
+        const at = (to + total) % total;
+        const l = left(at);
+        if (best.left < WHOLE_ENOUGH && l > best.left + 0.05) best = { at, left: l };
+      }
+    if (best.at !== centre) moved = true;
+    return best.at;
+  });
+  return { regions: regionsAt(centres, total, tabWidth), moved };
+}
+
+/** How much of a tab centred at `at` the rest of the lap leaves, as a part of the whole. */
+function leftStanding(
+  path: readonly Vec2[],
+  cumLens: readonly number[],
+  at: number,
+  tabWidth: number,
+  toolDiameter: number,
+): number {
+  const total = cumLens[path.length];
+  const n = path.length;
+  const r = toolDiameter / 2;
+  const standing = standingTabWidth(tabWidth, toolDiameter);
+  // Points over the tab: along the cut, and to both sides of its middle.
+  const pts: Vec2[] = [];
+  for (const u of [-0.45, -0.225, 0, 0.225, 0.45]) {
+    const s = (at + u * standing + total) % total;
+    const i = edgeAt(cumLens, s);
+    const len = cumLens[i + 1] - cumLens[i] || 1;
+    const ux = (path[(i + 1) % n].x - path[i].x) / len;
+    const uy = (path[(i + 1) % n].y - path[i].y) / len;
+    const on = s - cumLens[i];
+    for (const v of [-0.7 * r, 0, 0.7 * r])
+      pts.push({ x: path[i].x + ux * on - uy * v, y: path[i].y + uy * on + ux * v });
+  }
+  const mid = pts[7];
+  const reach = tabWidth / 2 + 2 * r;
+  const cut = new Set<number>();
+  for (let i = 0; i < n; i++) {
+    const a = path[i];
+    const b = path[(i + 1) % n];
+    if (Math.min(a.x, b.x) > mid.x + reach || Math.max(a.x, b.x) < mid.x - reach) continue;
+    if (Math.min(a.y, b.y) > mid.y + reach || Math.max(a.y, b.y) < mid.y - reach) continue;
+    const s0 = cumLens[i];
+    const len = cumLens[i + 1] - s0;
+    if (len < 1e-9) continue;
+    const on = (s: number): Vec2 => ({
+      x: a.x + ((s - s0) / len) * (b.x - a.x),
+      y: a.y + ((s - s0) / len) * (b.y - a.y),
+    });
+    for (const [lo, hi] of outsideTab(s0, s0 + len, at, tabWidth / 2, total)) {
+      const [p, q] = [on(lo), on(hi)];
+      for (let k = 0; k < pts.length; k++) if (distToSeg(pts[k], p, q) < r - 0.02) cut.add(k);
+    }
+  }
+  return 1 - cut.size / pts.length;
+}
+
+/** The edge that arc length `s` falls on. */
+function edgeAt(cumLens: readonly number[], s: number): number {
+  let lo = 0;
+  let hi = cumLens.length - 2;
+  while (lo < hi) {
+    const m = (lo + hi + 1) >> 1;
+    if (cumLens[m] <= s) lo = m;
+    else hi = m - 1;
+  }
+  return lo;
+}
+
+/** The parts of `s0`..`s1` farther than `half` from `at`, on a lap `total` long. */
+function outsideTab(s0: number, s1: number, at: number, half: number, total: number): [number, number][] {
+  let parts: [number, number][] = [[s0, s1]];
+  for (const c of [at - total, at, at + total])
+    parts = parts.flatMap(([a, b]): [number, number][] => {
+      if (c + half <= a || c - half >= b) return [[a, b]];
+      const out: [number, number][] = [];
+      if (c - half > a) out.push([a, c - half]);
+      if (c + half < b) out.push([c + half, b]);
+      return out;
+    });
+  return parts;
+}
+
+/**
+ * The tabs of `from`, one lap round a part, on `onto`, another lap round it a little
+ * farther out, so that both leave the same ones standing.
+ */
+export function sameTabsOn(
+  onto: readonly Vec2[],
+  from: readonly Vec2[],
+  regions: readonly TabRegion[],
+): TabRegion[] {
+  const lens = pathLengths(onto as Vec2[]);
+  const fromLens = pathLengths(from as Vec2[]);
+  const total = lens[onto.length];
+  return regions.flatMap((r) => {
+    const s = (r.sStart + r.sEnd) / 2;
+    const i = edgeAt(fromLens, s);
+    const a = from[i];
+    const b = from[(i + 1) % from.length];
+    const t = (s - fromLens[i]) / (fromLens[i + 1] - fromLens[i] || 1);
+    const p = { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
+    let nearest = Infinity;
+    let at = 0;
+    onto.forEach((u, k) => {
+      const v = onto[(k + 1) % onto.length];
+      const d = distToSeg(p, u, v);
+      if (d >= nearest) return;
+      nearest = d;
+      const len = lens[k + 1] - lens[k] || 1;
+      const along = ((p.x - u.x) * (v.x - u.x) + (p.y - u.y) * (v.y - u.y)) / len;
+      at = lens[k] + Math.max(0, Math.min(len, along));
+    });
+    return regionsAt([at], total, r.sEnd - r.sStart);
+  });
 }
 
 function isInTab(s: number, regions: TabRegion[]): boolean {
@@ -456,5 +622,154 @@ export function tabSliceLevels(tabTop: number, floor: number, stepdown: number):
   const out: number[] = [];
   for (let z = tabTop - step; z > floor + 1e-9; z -= step) out.push(z);
   out.push(floor);
+  return out;
+}
+
+/**
+ * The tabs a profile's lap along `path` rides over. `wall` is the lap along the wall when
+ * `path` is a roughing lap that keeps an allowance off it, and null otherwise: worked out
+ * apart, the two laps could put a tab in different places, and each cut the other's off.
+ */
+export function lapTabRegions(
+  path: Vec2[],
+  wall: Vec2[] | null,
+  tabs: { count: number; width: number; spacing?: number },
+  bySpacing: boolean,
+  keepOut: readonly TabKeepOut[],
+  toolDiameter: number,
+): TabRegion[] {
+  const cumLens = pathLengths(path);
+  const along = (total: number) => resolveTabCount(total, tabs.count, bySpacing ? tabs.spacing : undefined);
+  const count = along(cumLens[path.length]);
+  if (!wall || keepOut.length > 0) return placeTabRegions(path, cumLens, count, tabs.width, keepOut, toolDiameter);
+  const wallLens = pathLengths(wall);
+  const onWall = evenTabs(wall, wallLens, along(wallLens[wall.length]), tabs.width, toolDiameter);
+  if (onWall.moved) return sameTabsOn(path, wall, onWall.regions);
+  return computeTabRegions(cumLens[path.length], count, tabs.width);
+}
+
+/**
+ * Tabs shared between the loops of ONE outside-profile operation.
+ *
+ * Parts nested a cutter apart share a cut line: each one's lap runs half a tool
+ * outside its own edge, so neighbouring laps lie on top of each other (or
+ * within a cutter of it). Each loop places its tabs by its OWN perimeter, so the
+ * tabs one part left on that line sat right where its neighbour's full-depth
+ * pass went — and were cut away. On a real carcass sheet, three of four panels
+ * were held by nothing on the last pass.
+ *
+ * The fix is that every loop rides over every tab placed within a cutter of
+ * its path, its own and its neighbours'. Placing them needs every loop's tabs
+ * before the first is cut, so a tabbed outside profile is posted twice, and
+ * drawn twice in the 3D view:
+ * "record" collects where each loop puts its tabs (the output is discarded),
+ * "apply" posts it for real with the neighbours' tabs added. Generation is
+ * deterministic, so loop k in one pass is loop k in the other.
+ */
+export interface TabShare {
+  mode: "record" | "apply";
+  /** The next loop's index; reset between the two passes. */
+  next: number;
+  /** Per loop index: the XY spans its own tabs ride over. */
+  spans: Map<number, [Vec2, Vec2][]>;
+  /** The laps recorded already: each is asked about once for every pass over it. */
+  seen: WeakSet<object>;
+  /** A tab closer to a path than this is one the path's cutter would eat into. */
+  reach: number;
+}
+
+/** A new sharing for one operation, cut with a `diameter` tool. */
+export function newTabShare(diameter: number): TabShare {
+  // A neighbour tab a whole cutter away is only grazed. The margin is wider
+  // than the offset engine's rounding, which put 2D-apart parts' laps a
+  // hair under D apart and had them borrowing tabs across a real gap.
+  return { mode: "record", next: 0, spans: new Map(), seen: new WeakSet(), reach: diameter - 0.05 };
+}
+
+/**
+ * What loop `own` rides over on `path`: its own tabs, `regions`, and once every loop's are
+ * known, the ones its neighbours left within a cutter of it.
+ */
+export function shareTabs(
+  share: TabShare,
+  own: number,
+  path: Vec2[],
+  cumLens: number[],
+  regions: TabRegion[],
+): TabRegion[] {
+  if (share.mode === "apply") return regions.concat(borrowedTabRegions(path, cumLens, share, own));
+  if (share.seen.has(path)) return regions;
+  share.seen.add(path);
+  const mine = share.spans.get(own) ?? [];
+  for (const sg of splitPathForTabs(path, cumLens, regions)) if (sg.isTab) mine.push([sg.p0, sg.p1]);
+  share.spans.set(own, mine);
+  return regions;
+}
+
+/**
+ * The stretches of `path`, as arc lengths, on which its cutter would eat into a tab a
+ * neighbour left: beside the tab's span and nearer to it than `reach`. In any direction,
+ * because a lap that turns off a shared line half way along a tab cuts the tab on its way
+ * out too; only the edges running along the tab used to be looked at.
+ */
+function borrowedTabRegions(
+  path: Vec2[],
+  cumLens: number[],
+  share: TabShare,
+  own: number,
+): TabRegion[] {
+  const found: TabRegion[] = [];
+  const n = path.length;
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const { x, y } of path) {
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+  }
+  const by = share.reach;
+  for (const [idx, spans] of share.spans) {
+    if (idx === own) continue;
+    for (const [a, b] of spans) {
+      if (Math.max(a.x, b.x) < x0 - by || Math.min(a.x, b.x) > x1 + by) continue;
+      if (Math.max(a.y, b.y) < y0 - by || Math.min(a.y, b.y) > y1 + by) continue;
+      const sl = Math.hypot(b.x - a.x, b.y - a.y);
+      if (sl < 1e-9) continue;
+      const ux = (b.x - a.x) / sl;
+      const uy = (b.y - a.y) / sl;
+      for (let i = 0; i < n; i++) {
+        const p0 = path[i];
+        const p1 = path[(i + 1) % n];
+        // Where the edge is, as parts of its length, between two lines either side.
+        let lo = 0;
+        let hi = 1;
+        const between = (from: number, to: number, min: number, max: number): void => {
+          if (Math.abs(to - from) < 1e-9) {
+            if (from <= min || from >= max) hi = -1;
+            return;
+          }
+          const t = [(min - from) / (to - from), (max - from) / (to - from)];
+          lo = Math.max(lo, Math.min(...t));
+          hi = Math.min(hi, Math.max(...t));
+        };
+        const across = (p: Vec2) => ux * (p.y - a.y) - uy * (p.x - a.x);
+        between(across(p0), across(p1), -share.reach, share.reach);
+        if (hi <= lo) continue;
+        const along = (p: Vec2) => ux * (p.x - a.x) + uy * (p.y - a.y);
+        between(along(p0), along(p1), 0, sl);
+        const len = cumLens[i + 1] - cumLens[i];
+        if ((hi - lo) * len > 1e-6) found.push({ sStart: cumLens[i] + lo * len, sEnd: cumLens[i] + hi * len });
+      }
+    }
+  }
+  // Round a bend the stretches beside a tab's short edges do not quite meet. Going down in a
+  // gap narrower than the cutter would cut into the tab on both sides of it.
+  found.sort((p, q) => p.sStart - q.sStart);
+  const out: TabRegion[] = [];
+  for (const r of found) {
+    const last = out[out.length - 1];
+    if (last && r.sStart - last.sEnd < share.reach) last.sEnd = Math.max(last.sEnd, r.sEnd);
+    else out.push({ ...r });
+  }
   return out;
 }

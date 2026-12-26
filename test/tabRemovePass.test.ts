@@ -236,13 +236,25 @@ describe("with a finishing pass, the finishing lap is the one that cuts them", (
 });
 
 describe("the awkward laps", () => {
+  /**
+   * Two parts one cutter apart, where the small one's lap starts, at its corner (103, 83), on
+   * the tab in the middle of the big one's side. A lap's own tabs never cover its start: they
+   * are spaced from it, and there are fewer where they would meet.
+   */
+  const startsOnATab = (tabs: Partial<TabDef>): CADDocument => {
+    const doc = new CADDocument({ width: 300, height: 300 });
+    doc.stockThickness = STOCK;
+    const a = doc.add(new RectEntity({ x: 20, y: 20 }, { x: 100, y: 80 }));
+    const b = doc.add(new RectEntity({ x: 106, y: 20 }, { x: 232, y: 146 }));
+    const own = { enabled: true, count: 4, width: 12, height: 3, ...tabs };
+    doc.operations = [{ ...plate().op, entityIds: [a.id, b.id], tabs: own }];
+    return doc;
+  };
+
   test("tabs that cover the lap's start: it goes in at the tab top, not through the tab", () => {
-    // Two tabs wide enough to overlap round the whole outline, so the removal
-    // lap's first point is ON a tab. Plunging straight to depth there would
-    // drill the whole 3mm tab height in one go.
-    const { doc, op } = plate({ removePass: true, count: 2, width: 200 });
-    const w = walk(post(doc));
-    expect(standing(w, op.depth)).toEqual([]);
+    // Plunging straight to depth there would drill the whole 3mm tab height in one go.
+    const w = walk(post(startsOnATab({ removePass: true })));
+    expect(standing(w, -10.5)).toEqual([]);
     expect(w.maxCut).toBeLessThanOrEqual(1 + 1e-6);
   });
 
@@ -250,11 +262,9 @@ describe("the awkward laps", () => {
     // Found by the test above: with the option OFF, every pass below the tab
     // top plunged to its own depth at the lap's first point and only then
     // lifted over the tab, boring a cutter-sized hole down through it — the
-    // tab survived everywhere except at the one place the program began. The
-    // lap starts at the corner (123, 93).
-    const { doc } = plate({ count: 2, width: 200 });
-    const w = walk(post(doc));
-    expect(w.floor.get(key(123, 93))).toBeCloseTo(tabTop(3), 6);
+    // tab survived everywhere except at the one place the program began.
+    const w = walk(post(startsOnATab({})));
+    expect(w.floor.get(key(103, 83))).toBeCloseTo(tabTop(3), 6);
     expect(w.maxCut).toBeLessThanOrEqual(1 + 1e-6);
   });
 

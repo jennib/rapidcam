@@ -138,7 +138,8 @@ export function lineExtension(
 /**
  * New angle to extend `arc` to, based on which end the cursor is near. Returns
  * the endpoint to move ("start" sweeps CW, "end" sweeps CCW) and the angle of
- * the first entity it reaches, or null if nothing lies ahead.
+ * the first entity it reaches, or null if nothing lies ahead. Ahead ends at the
+ * arc's other end: going on from there would shorten it, from the wrong side.
  */
 export function arcExtension(
   arc: ArcEntity,
@@ -150,7 +151,7 @@ export function arcExtension(
   const end: "start" | "end" = dist(clickPos, sp) < dist(clickPos, ep) ? "start" : "end";
 
   let bestAngle: number | null = null;
-  let bestOff = Infinity;
+  let bestOff = normAngle(arc.startAngle - arc.endAngle) - EPS;
   for (const ent of others) {
     for (const p of circlePoints(arc.center, arc.radius, ent)) {
       const theta = Math.atan2(p.y - arc.center.y, p.x - arc.center.x);

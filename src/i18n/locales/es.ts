@@ -4119,6 +4119,7 @@ export const es: TranslationDictionary = {
     "splineFirst": "Haz clic en los puntos por donde pasa la curva o escribe X/Y exactas",
     "splineNext": "Haz clic en el siguiente punto · Enter finaliza · clic en el primer punto cierra",
     "trimmedPolyline": "Recortada — la curva ahora es una polilínea.",
+    "trimOneCrossing": "Solo se cruza en un punto. Una forma cerrada necesita dos cruces para recortar entre ellos.",
     "trimmedUnfitted": "Recortada — la curva ya no se ajusta a sus puntos originales.",
     "dimLabelDrag": "Arrastra la etiqueta para mover el texto · arrastra la línea para mover la cota",
     "dimLineDrag": "Arrastra la línea para mover la cota · arrastra la etiqueta para moverla sola",

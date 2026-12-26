@@ -9,11 +9,12 @@
  */
 import { describe, expect, it } from "vitest";
 import { CADDocument, docGeo } from "../src/model/document";
-import { ArcEntity, LineEntity, PolyBezierEntity } from "../src/model/entities";
+import { ArcEntity, BezierEntity, LineEntity, PolyBezierEntity, type PolylineEntity } from "../src/model/entities";
 import { bezierNode, nodeKey } from "../src/model/polyBezier";
 import { joinSelected } from "../src/tools/joinCommand";
 import { dimensionMeasure, type Dimension } from "../src/model/dimensions";
 import type { Vec2 } from "../src/core/vec2";
+const P = (x: number, y: number): Vec2 => ({ x, y });
 
 const widthDim = (refs: [string, string][], value = 60): Dimension => ({
   id: "d1",
@@ -54,6 +55,37 @@ describe("joining curves", () => {
     expect(new Set(pbs[0].nodes.map((n) => n.id)).size).toBe(3);
     expect(pbs[0].segment(0)).toEqual(A.segment(0));
     expect(pbs[0].segment(1)).toEqual(B.segment(0));
+  });
+
+  it("keeps the bend of curves drawn with the Bezier tool, whichever way they run", () => {
+    for (const turned of [false, true]) {
+      const doc = new CADDocument({ width: 400, height: 300 });
+      const A = doc.add(new BezierEntity(P(0, 0), P(10, 30), P(50, 30), P(60, 0)));
+      const B = turned
+        ? new BezierEntity(P(120, 40), P(110, 70), P(70, -20), P(60, 0))
+        : new BezierEntity(P(60, 0), P(70, -20), P(110, 70), P(120, 40));
+      doc.add(B);
+      A.selected = B.selected = true;
+      expect(joinSelected(doc).why).toBeNull();
+      const pb = doc.entities.find((e): e is PolyBezierEntity => e instanceof PolyBezierEntity)!;
+      expect(pb.segment(0)).toEqual([P(0, 0), P(10, 30), P(50, 30), P(60, 0)]);
+      expect(pb.segment(1)).toEqual([P(60, 0), P(70, -20), P(110, 70), P(120, 40)]);
+    }
+  });
+
+  it("keeps the bend of the curve that closes the shape", () => {
+    const doc = new CADDocument({ width: 400, height: 300 });
+    const A = curve(doc, { x: 0, y: 0 }, { x: 60, y: 0 });
+    const B = curve(doc, { x: 60, y: 0 }, { x: 0, y: 0 });
+    B.nodes[0].outH = { x: 50, y: 40 };
+    B.nodes[1].inH = { x: 10, y: 40 };
+    A.selected = B.selected = true;
+    expect(joinSelected(doc).why).toBeNull();
+    const pb = doc.entities.find((e): e is PolyBezierEntity => e instanceof PolyBezierEntity)!;
+    expect(pb.closed).toBe(true);
+    expect(pb.nodes).toHaveLength(2);
+    expect(pb.segment(0)).toEqual(A.segment(0));
+    expect(pb.segment(1)).toEqual(B.segment(0));
   });
 
   it("carries a line onto a curve as a straight run", () => {
@@ -104,5 +136,22 @@ describe("joining curves", () => {
     expect(joinSelected(doc).why).toBeNull();
     expect(doc.dimensions).toHaveLength(1);
     expect(measure(doc), "and it still measures the same span").toBe(60);
+  });
+});
+
+describe("a closed outline with a loose line at its corner", () => {
+  it.each([false, true])("closes, and leaves the line alone (curved: %s)", (curved) => {
+    const doc = new CADDocument({ width: 400, height: 300 });
+    const c = [P(0, 0), P(50, 0), P(50, 50), P(0, 50)];
+    c.forEach((p, i) => {
+      const q = c[(i + 1) % 4];
+      doc.add(curved && i === 0 ? new BezierEntity(p, P(10, -9), P(40, -9), q) : new LineEntity(p, q));
+    });
+    const loose = doc.add(new LineEntity(P(0, 0), P(-40, -40)));
+    for (const e of doc.entities) e.selected = true;
+    joinSelected(doc);
+    const [outline] = doc.entities.filter((e) => e.type !== "point" && e !== loose);
+    expect((outline as PolylineEntity | PolyBezierEntity).closed).toBe(true);
+    expect(doc.entities).toContain(loose);
   });
 });
