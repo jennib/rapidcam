@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from "vitest";
+import { loadLibrary } from "../src/cam/toolLibrary";
 import { DEFAULTS, type CAMOperation } from "../src/cam/types";
 import { checkRcamText } from "../src/io/aiCheck";
-import { serializeDoc } from "../src/io/fileio";
+import { applyFile, serializeDoc } from "../src/io/fileio";
 import { ProjectManager } from "../src/io/projectManager";
 import { CADDocument } from "../src/model/document";
 import { CircleEntity } from "../src/model/entities";
@@ -140,6 +141,36 @@ describe("the box that reviews a file just opened", () => {
     const dlg = await openAndReview(pm, drillFile("drill").file);
     expect(dlg.textContent).toMatch(/to size with Profile \(inside\)/);
     expect(dlg.querySelector(".tp-dialog-action")).toBeNull();
+  });
+
+  it("says nothing of how deep a pass is: that is for export, not a fault in the file", async () => {
+    for (const material of [undefined, "hardwood"] as const) {
+      const from = new CADDocument({ width: 200, height: 150 });
+      applyFile(from, drillFile("drill").file);
+      const em = loadLibrary().find((x) => x.id === "builtin-em-3175")!;
+      from.tools.push({ ...em });
+      from.operations.push({
+        ...from.operations[0],
+        id: "deep",
+        name: "Cut out",
+        type: "profile",
+        side: "inside",
+        toolId: em.id,
+        toolType: em.toolType,
+        diameter: em.diameter,
+        stepdown: 6,
+      } as CAMOperation);
+      from.material = material;
+      const job = serializeDoc(from, "holes");
+      // The control: the check does find it, and the CLI and the assistant still say so.
+      expect(checkRcamText(JSON.stringify(job)).issues.some((i) => /per pass is deeper/.test(i.message))).toBe(true);
+      const dlg = await openAndReview(manager().pm, job);
+      // Its other findings are still listed, so the box is there for them.
+      expect(dlg.textContent).toMatch(/\[lint\]/);
+      expect(dlg.textContent).not.toMatch(/per pass is deeper/);
+      closeAllModals();
+      document.body.innerHTML = "";
+    }
   });
 
   it("the drill edited before the button is taken: nothing changes, and the toast says why", async () => {

@@ -22,31 +22,71 @@ export function perimeter(paths: readonly Vec2[][]): number {
   return sum;
 }
 
-function distSqToSeg(p: Vec2, a: Vec2, b: Vec2): number {
+function nearestOnSeg(p: Vec2, a: Vec2, b: Vec2): Vec2 {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const len2 = dx * dx + dy * dy;
   const t = len2 < 1e-12 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
-  return (p.x - a.x - t * dx) ** 2 + (p.y - a.y - t * dy) ** 2;
+  return { x: a.x + t * dx, y: a.y + t * dy };
 }
 
-/** Whether `paths` goes anywhere farther than `beyond` from `from`. */
-function goesBeyond(paths: readonly Vec2[][], from: readonly Vec2[][], beyond: number): boolean {
+function distSqToSeg(p: Vec2, a: Vec2, b: Vec2): number {
+  const q = nearestOnSeg(p, a, b);
+  return (p.x - q.x) ** 2 + (p.y - q.y) ** 2;
+}
+
+/** An edge of one of several closed paths: on which path, after which vertex. */
+interface Edge {
+  path: number;
+  after: number;
+  a: Vec2;
+  b: Vec2;
+}
+
+/** The edges of the closed `paths` that come within `reach` of `p`. */
+function edgesNear(p: Vec2, paths: readonly Vec2[][], reach: number): Edge[] {
+  const out: Edge[] = [];
+  paths.forEach((f, path) => {
+    f.forEach((a, after) => {
+      const b = f[(after + 1) % f.length];
+      if (distSqToSeg(p, a, b) <= reach * reach) out.push({ path, after, a, b });
+    });
+  });
+  return out;
+}
+
+/** The point of `edges` nearest `p`. */
+function nearestOn(p: Vec2, edges: readonly Edge[]): { edge: Edge | null; at: Vec2; dist: number } {
+  let best = { edge: null as Edge | null, at: p, dist: Number.POSITIVE_INFINITY };
+  for (const edge of edges) {
+    const at = nearestOnSeg(p, edge.a, edge.b);
+    const dist = Math.hypot(p.x - at.x, p.y - at.y);
+    if (dist < best.dist) best = { edge, at, dist };
+  }
+  return best;
+}
+
+/** A test for whether a point is farther than `beyond` from the closed paths `from`. */
+function fartherFrom(from: readonly Vec2[][], beyond: number): (p: Vec2) => boolean {
   const lim = beyond * beyond;
   const segs = from.flatMap((f) => f.map((a, i) => [a, f[(i + 1) % f.length]] as const));
   // Both run round the same outline, so the edge near one point is near the next too.
   let near = 0;
-  return paths.some((path) =>
-    path.some((p) => {
-      for (let k = 0; k < segs.length; k++) {
-        const i = (near + k) % segs.length;
-        if (distSqToSeg(p, segs[i][0], segs[i][1]) > lim) continue;
-        near = i;
-        return false;
-      }
-      return true;
-    }),
-  );
+  return (p) => {
+    for (let k = 0; k < segs.length; k++) {
+      const i = (near + k) % segs.length;
+      if (distSqToSeg(p, segs[i][0], segs[i][1]) > lim) continue;
+      near = i;
+      return false;
+    }
+    return true;
+  };
+}
+
+/** Whether `paths` goes anywhere farther than `beyond` from `from`. */
+function goesBeyond(paths: readonly Vec2[][], from: readonly Vec2[][], beyond: number): boolean {
+  const far = fartherFrom(from, beyond);
+  return paths.some((path) => path.some(far));
 }
 
 /**
@@ -82,6 +122,11 @@ export function profileOffset(ccw: Vec2[], side: "outside" | "inside", toolR: nu
  * full depth of the cut. An outline with such a notch, or a hole that size, is
  * roughed to the wall itself, step by step like any other cut, and the lap goes over
  * it again. `tight` says that this was done.
+ *
+ * A corner relief is not such a notch. The bit fits it exactly, so roughing cannot get
+ * in from farther out, but it is no deeper than the bit's radius: each roughing pass
+ * dips into it and comes back ({@link dipIntoReliefs}), and the walls keep their
+ * allowance. Without that a finger joint, relieved at every corner, never got a skim.
  */
 export function roughAndFinish(
   ccw: Vec2[],
@@ -92,9 +137,105 @@ export function roughAndFinish(
   const wall = profileOffset(ccw, side, toolR);
   if (!(allowance > 0) || wall.length === 0) return { rough: wall, wall, tight: false };
   const rough = offsetPolygon(ccw, (side === "outside" ? 1 : -1) * (toolR + allowance));
-  const tight = rough.length === 0 || (isConcave(ccw) && finishLeavesRough(wall, rough, toolR, allowance));
-  return { rough: tight ? wall : rough, wall, tight };
+  if (rough.length === 0) return { rough: wall, wall, tight: true };
+  // Looked at along each edge, not only at its ends: the way into a relief bends.
+  const lap = wall.map(closelySpaced);
+  if (!isConcave(ccw) || !finishLeavesRough(lap, rough, toolR, allowance))
+    return { rough, wall, tight: false };
+  const dipped = dipIntoReliefs(ccw, lap, rough, toolR, allowance);
+  // Whatever the dips do not reach is a real notch.
+  if (finishLeavesRough(lap, dipped, toolR, allowance)) return { rough: wall, wall, tight: true };
+  return { rough: dipped, wall, tight: false };
 }
+
+/**
+ * `rough` with a move into each corner relief and straight back out, so that the
+ * finishing lap finds it already cut. Only where the way in is no longer than the
+ * bit's radius and an allowance, and stays as far off the outline as the wall path does.
+ */
+function dipIntoReliefs(
+  ccw: Vec2[],
+  wall: readonly Vec2[][],
+  rough: readonly Vec2[][],
+  toolR: number,
+  allowance: number,
+): Vec2[][] {
+  const out = rough.map((r) => [...r]);
+  const beyond = finishReach(toolR, allowance);
+  const longest = toolR + allowance;
+  const clearOf = (part: readonly Edge[], a: Vec2, b: Vec2): boolean => {
+    const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.05));
+    for (let k = 0; k <= steps; k++) {
+      const p = { x: a.x + ((b.x - a.x) * k) / steps, y: a.y + ((b.y - a.y) * k) / steps };
+      if (nearestOn(p, part).dist < toolR - EXACT_FIT_EPS - 1e-3) return false;
+    }
+    return true;
+  };
+  /**
+   * Out from the relief's end along the wall path, which is always clear of the part,
+   * to where that is next to roughing, and in again the same way. Not straight at the
+   * end: a T-bone has a corner on the way, and the lap would meet wood beside it.
+   */
+  const dip = (path: Vec2[], tip: number): void => {
+    const way: Vec2[] = [path[tip]];
+    // The path is closely spaced: keep only the points where the way in turns.
+    const add = (b: Vec2): void => {
+      const [q, r] = [way[way.length - 2], way[way.length - 1]];
+      if (q && Math.abs((r.x - q.x) * (b.y - r.y) - (r.y - q.y) * (b.x - r.x)) < 1e-6) way.pop();
+      way.push(b);
+    };
+    // Only what is near the relief matters, and a long joint has hundreds of them.
+    const reach = longest + beyond;
+    const part = edgesNear(path[tip], [ccw], reach + toolR);
+    const roughing = edgesNear(path[tip], out, reach);
+    let gone = 0;
+    for (let i = tip; ; i = (i - 1 + path.length) % path.length) {
+      const [a, b] = [path[i], path[(i - 1 + path.length) % path.length]];
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      const steps = Math.max(1, Math.ceil(len / 0.05));
+      for (let k = 0; k < steps; k++) {
+        if (gone + (len * k) / steps > longest) return;
+        const p = { x: a.x + ((b.x - a.x) * k) / steps, y: a.y + ((b.y - a.y) * k) / steps };
+        const from = nearestOn(p, roughing);
+        if (!from.edge || from.dist > beyond || !clearOf(part, from.at, p)) continue;
+        if (k > 0) add(p);
+        const move = [from.at, ...[...way].reverse(), ...way.slice(1), from.at];
+        // Where roughing already has a corner at that place, it is not said twice.
+        const here = from.edge.a;
+        if (Math.hypot(here.x - from.at.x, here.y - from.at.y) < 1e-6) move.shift();
+        out[from.edge.path].splice(from.edge.after + 1, 0, ...move.map((q) => ({ ...q })));
+        return;
+      }
+      gone += len;
+      add(b);
+    }
+  };
+  // Deepest first, so one dip to a relief's end serves the rest of it.
+  const far = fartherFrom(rough, beyond);
+  for (const path of wall)
+    path
+      .flatMap((p, i) => (far(p) ? [{ i, dist: nearestOn(p, edgesNear(p, rough, 2 * longest)).dist }] : []))
+      .sort((u, v) => v.dist - u.dist)
+      .forEach(({ i }) => {
+        if (edgesNear(path[i], out, beyond).length === 0) dip(path, i);
+      });
+  return out;
+}
+
+/** The closed path with a point at least every 0.1 mm. */
+function closelySpaced(path: Vec2[]): Vec2[] {
+  return path.flatMap((a, i) => {
+    const b = path[(i + 1) % path.length];
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.1));
+    return Array.from({ length: n }, (_, k) => ({
+      x: a.x + ((b.x - a.x) * k) / n,
+      y: a.y + ((b.y - a.y) * k) / n,
+    }));
+  });
+}
+
+/** How far past roughing the finishing lap may go: an inside corner, not a notch. */
+const finishReach = (toolR: number, allowance: number): number => Math.max(3 * allowance, toolR / 4);
 
 /**
  * Whether a finishing lap along `wall` goes somewhere the paths in `rough`, which kept
@@ -107,7 +248,7 @@ export function finishLeavesRough(
   toolR: number,
   allowance: number,
 ): boolean {
-  return wall.length > 0 && goesBeyond(wall, rough, Math.max(3 * allowance, toolR / 4));
+  return wall.length > 0 && goesBeyond(wall, rough, finishReach(toolR, allowance));
 }
 
 /** Said in the program where the allowance was not left. */

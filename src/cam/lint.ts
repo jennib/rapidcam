@@ -44,7 +44,7 @@ import type { MachineMotion } from "./timeEstimate";
 import { SPOILBOARD_NO_BED_NOTE, STOCK_EDGE_NOTHING_NOTE } from "./gcode";
 import { regionFacePasses, regionFaceSpan } from "./facing";
 import { finishAllowance } from "./finishAllowance";
-import { MATERIAL_NAME_EN, publishedCutFor } from "./materials";
+import { deepestPublishedCut, MATERIAL_NAME_EN, publishedCutFor } from "./materials";
 import { circumference, defaultRotarySettings, wrapAngleDeg } from "./klein";
 import { emittedFixtures, type Fixture } from "./fixtures";
 import { EPS, type Move, parseMoves } from "./moveStream";
@@ -1405,7 +1405,7 @@ function checkTabsOnShallowCut(doc: CADDocument): LintFinding[] {
 
 /**
  * WARNING: a pass deeper than the one published for this bit in the project's
- * material.
+ * material, or, when the project names none, in any material.
  *
  * Choosing a material sets every pass depth it covers (`cam/applyMaterial.ts`),
  * so this is what is left after that: a depth typed afterwards, one a formula
@@ -1420,14 +1420,30 @@ function checkTabsOnShallowCut(doc: CADDocument): LintFinding[] {
 function checkDeeperThanPublished(doc: CADDocument): LintFinding[] {
   const findings: LintFinding[] = [];
   const material = doc.material;
-  if (!material || isLaser(doc.machineKind)) return findings;
+  if (isLaser(doc.machineKind)) return findings;
   for (const op of doc.operations) {
     if (op.type !== "profile" && op.type !== "pocket" && op.type !== "engrave") continue;
     const tool = op.toolId ? doc.tools.find((t) => t.id === op.toolId) : undefined;
-    const cut = tool ? publishedCutFor(tool, material) : undefined;
+    if (!tool) continue;
+    const cut = material ? publishedCutFor(tool, material) : deepestPublishedCut(tool);
     if (!cut) continue;
     const pass = Math.min(op.stepdown, Math.abs(op.depth));
     if (!(pass > cut.stepdown + EPS)) continue;
+    if (!material) {
+      findings.push({
+        code: "deeper-than-any-published",
+        severity: "warning",
+        message:
+          `"${op.name}": ${r(pass)}mm per pass is deeper than Sienci Labs publishes for a ${cut.size} ` +
+          `end mill in any material (${cut.stepdown}mm at most). A pass this deep can push the bit off ` +
+          `its line, so parts come out the wrong size, or break it. Choose the material you are ` +
+          `cutting in Project Settings to get a tested depth, or set the Stepdown to ` +
+          `${cut.stepdown}mm or less.`,
+        params: { name: op.name, pass: r(pass), published: cut.stepdown, size: cut.size },
+        entityIds: op.entityIds,
+      });
+      continue;
+    }
     findings.push({
       code: "deeper-than-published",
       severity: "warning",

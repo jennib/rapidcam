@@ -90,3 +90,14 @@ describe("fitArcs", () => {
     expect(last.to.y).toBeCloseTo(pts[pts.length - 1].y, 6);
   });
 });
+
+it("a path that goes in along a curve and back out is followed to its far end", () => {
+  const arc = (deg: number) => ({
+    x: 5 * Math.cos((deg * Math.PI) / 180),
+    y: 5 * Math.sin((deg * Math.PI) / 180),
+  });
+  const there = [0, 5, 10, 15, 20, 25, 30].map(arc);
+  const path = [...there, ...there.slice(0, -1).reverse()];
+  const ends = fitArcs(path).map((m) => m.to);
+  expect(ends.some((p) => Math.hypot(p.x - arc(30).x, p.y - arc(30).y) < 1e-9)).toBe(true);
+});

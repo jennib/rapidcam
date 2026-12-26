@@ -187,7 +187,7 @@ export const example: Example = {
         // Through the board and 1mm into the spoilboard, so the part comes free
         // rather than leaving a skin.
         depth: -(STOCK + 1),
-        stepdown: 5,
+        stepdown: 4,
         stepover: 0.4,
         tabs: { enabled: true, count: 4, width: 8, height: 3 },
         leadIn: { type: "arc", length: 3 },

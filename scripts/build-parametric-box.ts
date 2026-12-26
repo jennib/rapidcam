@@ -233,7 +233,7 @@ export const example: Example = {
       // box-joint-tab-slot uses), so the cut cannot stop short of the new thickness.
       depth: -(STOCK + 0.5),
       paramExprs: { depth: "-(stock + 0.5)" },
-      stepdown: 4.5,
+      stepdown: 4,
       stepover: 0.4,
       tabs: { enabled: true, count: 4, width: 10, height: 3 },
       leadIn: { type: "arc", length: 3 },

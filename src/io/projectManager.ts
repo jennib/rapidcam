@@ -487,7 +487,10 @@ export class ProjectManager {
       const [{ checkRcamText, buildErrorReport }, { loadSchemaValidator }, { applyLintFix, lintFixActions }] =
         await Promise.all([import("./aiCheck"), import("../ui/aiAssistantDialog"), import("../ui/lintFixApply")]);
       const validator = await loadSchemaValidator();
-      const result = checkRcamText(JSON.stringify(file), validator ?? undefined);
+      const checked = checkRcamText(JSON.stringify(file), validator ?? undefined);
+      // How deep a pass goes is a choice about the cut, not a fault in the file.
+      // Pre-flight asks about it at export; opening a design does not.
+      const result = { ...checked, issues: checked.issues.filter((i) => !i.code?.startsWith("deeper-than-")) };
       if (result.issues.length === 0) return;
       track("open_check_issues", { issues: result.issues.length });
       const shown = result.issues.slice(0, 8);
