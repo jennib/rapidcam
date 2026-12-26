@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **A pass that is too deep for the bit is questioned even with no material chosen.** Before, only a job with a material was checked. Now a pass deeper than is published for that bit in any material gets a warning before you export, and choosing your material sets a tested depth.
 - **The toolpath list is easier to read.** Each toolpath is two lines: its name, then the tool, how deep it cuts and how long it takes. The depth says what it is, such as "11 mm deep", instead of a bare "-11.00". The badge has the colour of the toolpath's path on the drawing. The buttons show when you point at a row or click it, and a double-click opens the toolpath. What a toolpath cuts is in its tooltip.
 - **Generate G-code and Send to machine stay in view** at the bottom of the Toolpaths panel, and + Add Toolpath at the top, however long the list is. Above Generate is the job's total: toolpaths, tools and estimated time.
 

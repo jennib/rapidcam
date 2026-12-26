@@ -166,6 +166,20 @@ export function publishedCutFor(
 }
 
 /**
+ * The row with the deepest pass published for `tool` in ANY material, or undefined. For
+ * a job that names no material: a pass deeper than this one is deeper than the bit was
+ * tested at in anything, so it can be questioned without guessing the board.
+ */
+export function deepestPublishedCut(tool: CutterForLookup): PublishedCut | undefined {
+  let best: PublishedCut | undefined;
+  for (const material of MATERIAL_IDS) {
+    const cut = publishedCutFor(tool, material);
+    if (cut && (!best || cut.stepdown > best.stepdown)) best = cut;
+  }
+  return best;
+}
+
+/**
  * True when `tool` would take a published row in `material` if only its flute
  * count were known: an end mill of a published size that has none. The one case
  * a person can fix, so the app names the cause instead of "nothing published".

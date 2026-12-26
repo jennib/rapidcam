@@ -4279,6 +4279,7 @@ export const zh: TranslationDictionary = {
     "tab-width-under-tool": "“{name}”：已启用搭桥，但用 ⌀{diameter}mm 刀具切削 {tabWidth}mm 宽的搭桥会使其完全消失 — 刀具会在搭桥两端各切除半个直径的宽度，因此搭桥宽度必须大于刀具直径。最后一刀完成后将没有任何东西固定住零件。此 {standingTab}mm 的搭桥请至少设为 {minTabWidth}mm。",
     "tabs-on-shallow-cut": "“{name}”：已启用搭桥，但此次切削只切入了 {stock}mm 毛坯中的 {depth}mm，零件从未被切透分离，搭桥也就无物可固定。请将深度设为至少 {stock}mm 以切透，或者如果此走刀本就只需浅切，请关闭搭桥。",
     "deeper-than-published": "“{name}”：每次 {pass}mm 比 Sienci Labs 为 {material} 中 {size} 平底铣刀公布的 {published}mm 更深。比材料测试值更深的下刀正是断刀的原因。请把每次下刀深度设为 {published}mm 或更小，或在项目设置中选择你要加工的材料。",
+    "deeper-than-any-published": "“{name}”：每次 {pass}mm 比 Sienci Labs 为 {size} 平底铣刀在任何材料中公布的深度都更深（最多 {published}mm）。这么深的下刀可能把铣刀推离路线，使零件尺寸不对，或使铣刀折断。请在项目设置中选择你要加工的材料以获得经过测试的深度，或把每次下刀深度设为 {published}mm 或更小。",
     "relief-pass-mismatch": "同一图像上的多个浮雕走刀所描述的表面并不一致：{problems}。每次走刀都是从图像本身及其各自的深度推导表面，因此不一致意味着留下的加工余量并非下一把刀具所预期的样子 — 它会遇到一堵高低不平、甚至全深度的材料墙。二次精加工（rest）走刀受影响更大：它通过比较两者来推算前一把刀具留下了什么，不一致只会让它得到错误的结果。请将共用同一图像的每条刀路设置保持一致。",
     "relief-stepover-gap": {
       "other": "{count} 条浮雕刀路（{names}）的扫描行距大于刀具直径，导致相邻走刀永远无法相接 — 雕刻结果会在走刀之间留下全高度的未切削材料脊。请根据目标残留高度设置行距，或设为刀具直径的 {fraction}%。"

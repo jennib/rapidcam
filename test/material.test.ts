@@ -349,10 +349,42 @@ describe("pre-flight: a pass deeper than published", () => {
     expect(findings(doc).map((x) => x.code)).toContain("deeper-than-published");
   });
 
-  test("control: nothing without a material", () => {
+  /**
+   * With no material chosen nothing was said at all: a finger joint in 6mm birch ply was
+   * cut 4.445mm a pass with a 1/8" bit, and came out about 0.4mm a wall too big.
+   */
+  test("with no material, warns only past the deepest published for the bit in any material", () => {
     const doc = fingerBox("mm");
-    doc.operations.find((o) => o.type === "profile")!.stepdown = 6;
-    expect(findings(doc).map((x) => x.code)).not.toContain("deeper-than-published");
+    const profile = doc.operations.find((o) => o.type === "profile")!;
+    const tool = jobTool(doc, profile.toolId!);
+    Object.assign(tool, { diameter: 3.175, flutes: 2 });
+    const codes = () => findings(doc).map((x) => x.code);
+    profile.depth = -6;
+
+    // 4.1mm is published for this bit in softwood, so it may well be right.
+    profile.stepdown = 4.1;
+    expect(codes()).not.toContain("deeper-than-any-published");
+    profile.stepdown = 4.445;
+    const f = findings(doc).filter((x) => x.code === "deeper-than-any-published");
+    expect(f).toHaveLength(1);
+    expect(f[0].severity).toBe("warning");
+    expect(f[0].params).toMatchObject({ pass: "4.45", published: 4.1, size: '1/8"' });
+    expect(lintMessage(f[0])).toBe(f[0].message);
+    // One warning or the other, never both, and it does not claim a material.
+    expect(codes()).not.toContain("deeper-than-published");
+
+    // One shallow pass is not a deep one.
+    profile.depth = -3;
+    expect(codes()).not.toContain("deeper-than-any-published");
+    profile.depth = -6;
+    // A bit nothing is published for keeps its own numbers, unquestioned.
+    delete tool.flutes;
+    expect(codes()).not.toContain("deeper-than-any-published");
+    tool.flutes = 2;
+    // Doing what it says answers it.
+    applyMaterial(doc, "hardwood");
+    expect(profile.stepdown).toBe(1.9);
+    expect(codes().filter((c) => c.startsWith("deeper-than"))).toEqual([]);
   });
 });
 
