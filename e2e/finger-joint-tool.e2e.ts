@@ -126,3 +126,50 @@ test("the panel fits a short window: its buttons stay on screen, the settings sc
   expect(m.panelBottom).toBeLessThanOrEqual(m.win);
   for (const b of m.buttonBottoms) expect(b).toBeLessThanOrEqual(m.win);
 });
+
+/**
+ * A stock 0.025 in thick, where 0.25 was meant, left both panels with plain edges and
+ * not a word. The unit specs hold what is said; this holds that the app draws it.
+ */
+test("a joint that cannot be drawn is marked on the drawing until it can be", async ({ page }) => {
+  const doc = new CADDocument({ width: 300, height: 380 }, "in");
+  doc.stockThickness = 0.635;
+  const a = doc.add(new RectEntity({ x: 50, y: 50 }, { x: 100.8, y: 334 }));
+  const b = doc.add(new RectEntity({ x: 151.6, y: 50 }, { x: 202.4, y: 334 }));
+  doc.fingerJoints.push({
+    id: "fj",
+    fingerW: 12.7,
+    gapW: 12.7,
+    borderW: 6.35,
+    allowance: 0.127,
+    depthA: 0.635,
+    depthB: 0.635,
+    depthFromSheet: true,
+    fillet: "dogbone",
+    filletR: 1.5875,
+    a: { entityId: a.id, edgeKey: "mid_r" },
+    b: { entityId: b.id, edgeKey: "mid_l" },
+  });
+  await openDoc(page, JSON.stringify(serializeDoc(doc, "thin stock")));
+
+  /** The colour halfway between the middle and the end of each jointed edge, clear of the words. */
+  const edgeColours = () =>
+    page.evaluate(() => {
+      const app = (window as any).__app;
+      const dpr = window.devicePixelRatio || 1;
+      return [100.8, 151.6].map((x) => {
+        const s = app.view.worldToScreen({ x, y: 270 });
+        const d = app.canvas.getContext("2d").getImageData(Math.round(s.x * dpr), Math.round(s.y * dpr), 1, 1).data;
+        return d[0] > 180 && d[1] < 130 && d[2] < 130 ? "warned" : "plain";
+      });
+    });
+  await expect.poll(edgeColours).toEqual(["warned", "warned"]);
+
+  await page.evaluate(() => {
+    const app = (window as any).__app;
+    app.doc.stockThickness = 6.35;
+    app.doc.syncJoints();
+    app.doc.emitChange();
+  });
+  await expect.poll(edgeColours).toEqual(["plain", "plain"]);
+});

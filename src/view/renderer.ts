@@ -38,6 +38,7 @@ import {
 } from "../model/constraints";
 import { dimensionLayout, setDimLabelMeasurer } from "../model/dimensions";
 import type { CutMark } from "./cutMarks";
+import type { JointMark } from "./jointMarks";
 import { NOTE_FONT, noteMoved, type PartNote, placeNote } from "./partNotes";
 import type { Viewport } from "./viewport";
 import { computeGrid, gridTicks } from "./grid";
@@ -171,6 +172,8 @@ export class Renderer {
   partNotes: readonly PartNote[] = [];
   /** Made by the app when the drawing settles (view/cutMarks.ts). */
   cutMarks: readonly CutMark[] = [];
+  /** The finger joints drawn as plain edges, and why (view/jointMarks.ts). Asked for on every frame. */
+  jointMarks: (doc: CADDocument) => readonly JointMark[] = () => [];
   /**
    * View preference (transient, not persisted): draw the job's cutter paths on
    * the 2-D canvas. Toggled from View ▸ Toolpaths. The paths are still computed
@@ -250,6 +253,7 @@ export class Renderer {
       if (this.showToolpathBackplot) this.drawPickedToolpath(doc, view);
       this.drawEntities(doc, view, overlay, true);
       if (!this.diff) this.drawCutMarks(view);
+      if (!this.diff) this.drawJointMarks(doc, view);
     }
     this.drawSelectedSegments(doc, view);
     this.drawSelectedPoints(doc, view);
@@ -286,6 +290,7 @@ export class Renderer {
     if (this.showPartNotes && !this.diff) this.written(() => this.drawPartNotes(doc, view));
     this.drawEntities(doc, view, overlay);
     if (all && !this.diff) this.drawCutMarks(view);
+    if (all && !this.diff) this.drawJointMarks(doc, view);
     // Clouds go over both, so a marked change is not covered by the geometry it
     // marks.
     if (this.diff) this.drawDiffMarkers(doc, view);
@@ -803,17 +808,62 @@ export class Renderer {
         // Below the strip: on it, the selected part's handles would cover the words.
         labels.push({ text: mark.label, x: (x0 + x1) / 2, y: y1 + 20 });
     }
-    for (const { text, x, y } of labels) {
-      const w = ctx.measureText(text).width + 12;
-      ctx.fillStyle = COLORS.background;
-      ctx.strokeStyle = COLORS.cutInto;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.rect(Math.round(x - w / 2) + 0.5, Math.round(y - 10) + 0.5, Math.round(w), 20);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = COLORS.cutInto;
-      ctx.fillText(text, x, y + 1);
+    for (const { text, x, y } of labels) this.warnPlate(text, x, y);
+    ctx.restore();
+  }
+
+  /** Words on a plate, centred on a point, in the colour of a mark that warns. */
+  private warnPlate(text: string, x: number, y: number): void {
+    const ctx = this.ctx;
+    const w = ctx.measureText(text).width + 12;
+    ctx.fillStyle = COLORS.background;
+    ctx.strokeStyle = COLORS.cutInto;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.rect(Math.round(x - w / 2) + 0.5, Math.round(y - 10) + 0.5, Math.round(w), 20);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = COLORS.cutInto;
+    ctx.fillText(text, x, y + 1);
+  }
+
+  /** Over the geometry: the edges of a finger joint that could not be drawn, and why. */
+  private drawJointMarks(doc: CADDocument, view: Viewport): void {
+    const marks = this.jointMarks(doc);
+    if (marks.length === 0) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.font = NOTE_FONT;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.strokeStyle = COLORS.cutInto;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (const [p, q] of marks.flatMap((m) => m.edges)) {
+      const a = view.worldToScreen(p);
+      const b = view.worldToScreen(q);
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+    }
+    ctx.stroke();
+    // A box has a joint at every corner, and one cause stops them all: a reason that
+    // would land on another is left out rather than written over it.
+    const placed: { x: number; y: number; half: number }[] = [];
+    for (const { edges, at, label } of marks) {
+      const s = view.worldToScreen(at);
+      const seen = [s, ...(edges[0] ?? []).map((p) => view.worldToScreen(p))];
+      const xs = seen.map((p) => p.x);
+      const ys = seen.map((p) => p.y);
+      if (Math.max(...xs) < 0 || Math.max(...ys) < 0) continue;
+      if (Math.min(...xs) > view.width || Math.min(...ys) > view.height) continue;
+      const half = ctx.measureText(label).width / 2 + 6;
+      // Kept whole on the canvas where it fits: panels are often laid out at its edge,
+      // and zoomed in on the middle of a joint its foot is out of sight.
+      const x = 2 * half + 8 > view.width ? view.width / 2 : Math.min(Math.max(s.x, half + 4), view.width - half - 4);
+      const y = Math.min(Math.max(s.y + 20, 14), view.height - 14);
+      if (placed.some((o) => Math.abs(o.y - y) < 24 && Math.abs(o.x - x) < o.half + half)) continue;
+      placed.push({ x, y, half });
+      this.warnPlate(label, x, y);
     }
     ctx.restore();
   }

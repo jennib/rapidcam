@@ -232,6 +232,43 @@ describe("jointProfile — which size the edge keeps, and reversal", () => {
     const rev = sample(ok(jointProfile(L, s, "slots", "outside", true)).parts);
     expect(rev.map((p) => p.y)).toEqual(fwd.map((p) => -p.y));
   });
+
+  // Reversed, what was a finger is a notch, and the clearance has to change sides with
+  // it. It did not: the fingers grew and the slots shrank, and the parts clashed by
+  // exactly the clearance asked for.
+  it.each([
+    ["outside", false],
+    ["outside", true],
+    ["inside", false],
+    ["inside", true],
+  ] as const)("the two sides have the clearance between them, and no clash (%s, reversed %s)", (keep, reversed) => {
+    const set = vectric({ allowance: 0.5, fingerW: 9, gapW: 7 });
+    /** Where this side stands out toward the other part, as spans along the edge. */
+    const proud = (role: "fingers" | "slots") => {
+      const flat = ok(jointProfile(L, set, role, keep, reversed)).parts.filter((p) => Math.abs(p.a.y - p.b.y) < 1e-9);
+      const top = Math.min(...flat.map((p) => p.a.y));
+      return flat.filter((p) => p.a.y === top).map((p) => [p.a.x, p.b.x] as const);
+    };
+    const a = proud("fingers");
+    const b = proud("slots");
+    expect(Math.min(a.length, b.length), "control").toBeGreaterThan(1);
+    const spans = [...a.map((s) => ({ s, side: "a" })), ...b.map((s) => ({ s, side: "b" }))].sort(
+      (p, q) => p.s[0] - q.s[0],
+    );
+    expect(spans[0].s[0]).toBeCloseTo(0, 9);
+    for (let i = 1; i < spans.length; i++) {
+      expect(spans[i].side).not.toBe(spans[i - 1].side);
+      // Half the clearance at each wall: a finger has two.
+      expect(spans[i].s[0] - spans[i - 1].s[1]).toBeCloseTo(0.25, 9);
+    }
+  });
+
+  it("reversed, refuses the clearance that would leave no finger", () => {
+    const set = (over: Partial<FingerJointSettings>) => vectric({ allowance: 5, ...over });
+    const bad = (r: ReturnType<typeof jointProfile>) => (r.ok ? "drawn" : r.problem);
+    expect(bad(jointProfile(L, set({ gapW: 2 }), "fingers", "outside", true))).toBe("gap-too-narrow");
+    expect(bad(jointProfile(L, set({ fingerW: 2 }), "slots", "outside", true))).toBe("finger-too-narrow");
+  });
 });
 
 describe("jointProfile — refusals", () => {

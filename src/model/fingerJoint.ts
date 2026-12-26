@@ -26,7 +26,9 @@
  * edges run — the fingers on one land on the slots of the other either way.
  *
  * Allowance is the TOTAL clearance between a finger and its slot: half comes
- * off each finger and half is added to each slot (a quarter per wall).
+ * off each finger and half is added to each slot (a quarter per wall). Reversed,
+ * the spans that were notches stand out and the others are cut, so each wall
+ * moves the other way.
  */
 
 import type { Vec2 } from "../core/vec2";
@@ -127,6 +129,7 @@ export type JointProblem =
   | "finger-too-narrow"
   | "gap-too-narrow"
   | "fillet-too-big"
+  | "too-shallow"
   | "shaped-corner"
   | "bad-settings";
 
@@ -191,11 +194,15 @@ export function jointProfile(
   const lay = fingerLayout(L, s);
   if (!lay) return { ok: false, problem: "too-short" };
 
-  const q = s.allowance / 4; // per wall
-  // The finger loses q at each wall; the slot gains q at each wall. So the gap
-  // BETWEEN slots shrinks by 2q, which must leave material standing.
-  if (role === "fingers" && s.fingerW - 2 * q <= EPS) return { ok: false, problem: "finger-too-narrow" };
-  if (role === "slots" && s.gapW - 2 * q <= EPS) return { ok: false, problem: "gap-too-narrow" };
+  const perWall = s.allowance / 4;
+  // What stands out loses it at each wall and what is cut gains it. On the drawn side
+  // of the line A's fingers stand and B's slots are cut; reversed, A is cut there and B
+  // stands. What stands is a finger wide on one side of the joint and a gap wide on the
+  // other, and something has to be left of it.
+  const standsFinger = (role === "fingers") !== reversed;
+  if ((standsFinger ? s.fingerW : s.gapW) - 2 * perWall <= EPS)
+    return { ok: false, problem: standsFinger ? "finger-too-narrow" : "gap-too-narrow" };
+  const q = reversed ? -perWall : perWall;
 
   // The intervals that stand on the drawn line ("high", y = 0); everything else
   // is recessed to y = depth.
@@ -272,6 +279,11 @@ function dropCollinear(pts: Vec2[]): Vec2[] {
   return out;
 }
 
+/** The least depth a corner relief fits in: how much of a finger's side it takes. */
+export function reliefDepth(kind: FingerFillet, r: number): number {
+  return kind === "dogbone" ? r * Math.SQRT2 : kind === "tbone-finger" ? 2 * r : 0;
+}
+
 /**
  * Relieve every INSIDE corner of the step polyline. In edge-local coordinates
  * the part lies on the +y side, i.e. to the LEFT of travel, so an inside
@@ -335,10 +347,17 @@ function relieve(pts: Vec2[], kind: FingerFillet, r: number): ProfileResult {
     cuts.set(i, { inPt, outPt, arc: { kind: "arc", a: inPt, b: outPt, center: C, radius: r, ccw } });
   }
 
+  let shallow = false;
   for (let i = 0; i + 1 < pts.length; i++) {
-    const segLen = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
-    if (used[i] > segLen + 1e-7) return { ok: false, problem: "fillet-too-big" };
+    const dx = Math.abs(pts[i + 1].x - pts[i].x);
+    const dy = Math.abs(pts[i + 1].y - pts[i].y);
+    if (used[i] <= Math.hypot(dx, dy) + 1e-7) continue;
+    // Along the edge it is a finger or a gap; across it, the depth. The width is the
+    // one to name when both are too small: more depth alone would not help.
+    if (dx > dy) return { ok: false, problem: "fillet-too-big" };
+    shallow = true;
   }
+  if (shallow) return { ok: false, problem: "too-shallow" };
 
   const parts: LocalPart[] = [];
   let cur = pts[0];

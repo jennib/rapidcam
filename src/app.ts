@@ -114,6 +114,7 @@ import { CompareBar, type DiffToggleKey } from "./ui/compareBar";
 import { CompareList } from "./ui/compareList";
 import { ConstraintBar } from "./ui/constraintBar";
 import { ContextMenu, type ContextMenuEntry } from "./ui/contextMenu";
+import { jointReasonText } from "./ui/lintMessages";
 import { DesignTreePanel, describeEntity } from "./ui/designTree";
 import type { NewDimVariable } from "./ui/dimAssignment";
 import { DimEditor } from "./ui/dimEditor";
@@ -148,6 +149,7 @@ import type {
   StitchPreview,
 } from "./view/overlay";
 import { cutMarks, cutMarksKey, marksStillTrue } from "./view/cutMarks";
+import { jointMarks } from "./view/jointMarks";
 import { partNotes } from "./view/partNotes";
 import { Renderer } from "./view/renderer";
 import { Viewport } from "./view/viewport";
@@ -319,6 +321,7 @@ export class App {
     // Drawing on, or importing into, this blank is a way to start a drawing too.
     this.doc.origin = getDefaultOrigin();
     this.renderer = new Renderer(canvas);
+    this.renderer.jointMarks = (doc) => jointMarks(doc, (j) => jointReasonText(doc, j));
     this.cuts = new CutsView({
       doc: this.doc,
       view: this.view,

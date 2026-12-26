@@ -39,6 +39,7 @@ import {
 import { resolveJointEdge } from "../model/fingerJointSync";
 import type { ContextMenuEntry } from "../ui/contextMenu";
 import { type FingerJointAction, FingerJointPanel, loadJointSettings, saveJointSettings } from "../ui/fingerJointPanel";
+import { jointReasonText } from "../ui/lintMessages";
 import type { PreviewShape } from "../view/overlay";
 import { ICONS } from "./icons";
 import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
@@ -366,9 +367,9 @@ export class FingerJointTool implements Tool {
     const j = this.primary(doc);
     if (j) {
       panel.setSettings(j);
-      const problem = doc.fingerJointProblems.get(j.id);
+      const problem = jointReasonText(doc, j);
       if (problem) {
-        panel.setStatus(t("fingerJoint.statusProblem", { reason: t(`fingerJoint.problem.${problem}` as never) }), true);
+        panel.setStatus(problem, true);
       } else {
         panel.setStatus(tPlural("fingerJoint.statusSelected", n, { n }));
       }

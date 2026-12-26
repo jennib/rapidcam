@@ -22,6 +22,9 @@
 import type { LintFinding, LintFix } from "../cam/lint";
 import { isMaterialId } from "../cam/materials";
 import { t, tPlural } from "../i18n";
+import type { CADDocument } from "../model/document";
+import type { FingerJointDef } from "../model/fingerJoint";
+import { jointProblem } from "../model/jointProblem";
 import { materialLabel } from "./materialLabels";
 
 /**
@@ -65,6 +68,22 @@ function withMaterialName(
   return { ...params, material: materialLabel(params.materialId) };
 }
 
+/** A `jointReason` param becomes `reason`, why the joint is not drawn, in the reader's language. */
+function withJointReason(
+  params: Record<string, string | number> | undefined,
+): Record<string, string | number> | undefined {
+  if (!params || typeof params.jointReason !== "string") return params;
+  return { ...params, reason: t(`fingerJoint.problem.${params.jointReason}` as never, params) };
+}
+
+/** "This joint is not drawn: …", for the drawing and the Finger Joint tool. Empty when it is drawn. */
+export function jointReasonText(doc: CADDocument, j: FingerJointDef): string {
+  const info = jointProblem(doc, j);
+  if (!info) return "";
+  const { reason, ...sizes } = info;
+  return t("fingerJoint.statusProblem", { reason: t(`fingerJoint.problem.${reason}` as never, sizes) });
+}
+
 type Item = NonNullable<LintFinding["items"]>[number];
 
 /** One item's own template, under the shared `_items` namespace. */
@@ -93,7 +112,7 @@ function resolveExtraItems(items: LintFinding["extraItems"]): string {
 /** A pre-flight finding's message in the reader's language; its English otherwise. */
 export function lintMessage(f: LintFinding): string {
   const key = `lintFindings.${f.i18nKey ?? f.code}`;
-  let params = withMaterialName(withOpPhrase(withToolpathWord(f.params)));
+  let params = withJointReason(withMaterialName(withOpPhrase(withToolpathWord(f.params))));
   const problems = resolveItems(f.items);
   if (problems !== undefined) params = { ...params, problems };
   if (f.extraItems) params = { ...params, extra: resolveExtraItems(f.extraItems) };

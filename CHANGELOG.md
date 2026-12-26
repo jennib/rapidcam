@@ -34,6 +34,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A reversed finger joint has its clearance the right way round.** After **Reverse Direction**, the clearance made the fingers wider and the slots narrower, so the parts were too tight by the amount that should have been room. Joints that are not reversed were right. A design with a reversed joint is put right when you open it; export its G-code again.
+- **A finger joint that cannot be drawn now says so in the drawing, and in the toolpath form.** Its edges were left plain without a word until you exported. They are now marked in red with the reason beside them. When the sheet is too thin for the joint's corner relief, that is what it says, with the thickness it needs. It used to blame the fingers and gaps.
 - **A Dog-bone or T-bone corner overcut no longer cuts into a part whose corners are already relieved.** With it on for a finger joint that has its own corner relief, the program drove several millimetres into the fingers at every inside corner. It now cuts only into corners that the drawing has. The 3D preview had the same fault. If you exported such a job, export it again.
 - **A finger joint without corner relief is not reported when the toolpath's own Corner overcut relieves it.**
 - **A finger joint's tight corner relief is named when you make the toolpath.** The form said that the features were too narrow and that you should widen them, when the fingers were fine. It now says to set the Relief radius, and to what. The number it gives is one that works: 1.59 mm for a 1/8" bit, where it was 1.587. The warning goes away as soon as you change the joint beside the form.
