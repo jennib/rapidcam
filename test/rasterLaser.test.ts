@@ -266,3 +266,32 @@ test("output size: a 50×40mm photo-like gradient stays bounded by tone levels, 
   expect(litMoves).toBeLessThanOrEqual(rows * 110);
   expect(litMoves).toBeGreaterThan(rows); // it does vary, so more than one run/row
 });
+
+test("on Marlin each dot gets its own power from M3, and the beam is off between dots", () => {
+  const id = registerGrid([
+    [0, 255, 128, 0],
+    [255, 0, 255, 0],
+  ]);
+  const doc = new CADDocument({ width: 100, height: 100 });
+  const ent = doc.add(new RasterImageEntity(id, { x: 10, y: 20 }, 8, 4, 0));
+  for (const laserOverscan of [0, 1]) {
+    const op = engraveOp([ent.id], { rasterDotPitch: 2, laserOverscan });
+    // What burns, as "power: move": from M3 on Marlin, from the cut's own S word on GRBL.
+    const burns = (post: string, laserMaxPower: number) => {
+      const out: string[] = [];
+      let s = 0;
+      for (const l of generateLaserGCode([op], doc, { postProcessor: post, laserMaxPower }).split("\n")) {
+        const own = / S(\d+)/.exec(l)?.[1];
+        if (/^M[35] /.test(l)) s = Number(own ?? 0);
+        if (post === "marlin" && l.startsWith("G0")) expect(s).toBe(0);
+        if (post !== "marlin" && l.startsWith("G1") && own) s = Number(own);
+        if (l.startsWith("G1") && s > 0) out.push(`${s}: ${l.replace(/ [FS]\d+/g, "")}`);
+      }
+      return out;
+    };
+    const marlin = burns("marlin", 255);
+    expect(marlin.length).toBeGreaterThan(3);
+    expect(new Set(marlin.map((b) => b.split(":")[0])).size).toBe(2); // black and grey
+    expect(marlin).toEqual(burns("grbl-constant", 255));
+  }
+});
