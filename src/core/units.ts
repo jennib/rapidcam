@@ -113,6 +113,17 @@ export function formatLength(mm: number, unit: Unit, precision?: number): string
   return fromMM(mm, unit).toFixed(p);
 }
 
+/**
+ * {@link formatLength} for a field where the last digit matters, such as a fit: a digit
+ * more when the size needs it, to a micron or a ten-thousandth of an inch. 1/16" is
+ * "0.0625" and a 1/8" bit is "3.175", where the usual "0.063" and "3.17" are other sizes.
+ */
+export function formatLengthFine(mm: number, unit: Unit): string {
+  const usual = formatLength(mm, unit);
+  const fine = formatLength(mm, unit, unit === "in" ? 4 : 3).replace(/0+$/, "");
+  return fine.length > usual.length ? fine : usual;
+}
+
 /** Format with the unit suffix, e.g. "10.00 mm". */
 export function formatLengthWithUnit(mm: number, unit: Unit, precision?: number): string {
   return `${formatLength(mm, unit, precision)} ${unit}`;

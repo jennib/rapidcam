@@ -471,7 +471,7 @@ export class FingerJointTool implements Tool {
     if (!j || ctx.doc.fingerJointProblems.has(j.id)) return [];
     const geo = sideGeometry(ctx.doc, j, "a");
     if (!geo) return [];
-    const lay = fingerLayout(geo.L, j);
+    const lay = fingerLayout(geo.L, j, Math.max(geo.L, sideGeometry(ctx.doc, j, "b")?.L ?? 0));
     if (!lay) return [];
     const at = (s: number) => ({ x: geo.a.x + geo.u.x * s, y: geo.a.y + geo.u.y * s });
     return [

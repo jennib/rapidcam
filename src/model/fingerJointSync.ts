@@ -23,9 +23,10 @@ import {
 } from "./fingerJoint";
 import { type Entity, PolylineEntity, RECT_EDGE_KEYS, RectEntity, baseAnchorKey } from "./entities";
 import type { Vec2 } from "../core/vec2";
+import { outlineCrosses } from "./outlineCrossing";
 
 /** Why a joint is not drawn, beyond the profile's own reasons. */
-export type JointSyncProblem = JointProblem | "same-shape" | "not-closed" | "edge-taken";
+export type JointSyncProblem = JointProblem | "same-shape" | "not-closed" | "edge-taken" | "cuts-through";
 
 export interface JointSyncDoc {
   entities: Entity[];
@@ -167,15 +168,17 @@ export function syncFingerJoints(doc: JointSyncDoc): Map<string, JointSyncProble
       problems.set(j.id, "edge-taken");
       continue;
     }
-    const L = edgeLen(A);
-    if (Math.abs(L - edgeLen(B)) > JOINT_LENGTH_TOL) {
+    const lenA = edgeLen(A);
+    const lenB = edgeLen(B);
+    const length = Math.max(lenA, lenB);
+    if (Math.abs(lenA - lenB) > JOINT_LENGTH_TOL) {
       problems.set(j.id, "length-mismatch");
       continue;
     }
     const keepA = j.a.keep ?? "outside";
     const keepB = j.b.keep ?? "outside";
-    const pa = jointProfile(L, j, "fingers", keepA, !!j.a.reversed);
-    const pb = jointProfile(L, j, "slots", keepB, !!j.b.reversed);
+    const pa = jointProfile(lenA, j, "fingers", keepA, !!j.a.reversed, length);
+    const pb = jointProfile(lenB, j, "slots", keepB, !!j.b.reversed, length);
     if (!pa.ok || !pb.ok) {
       problems.set(j.id, (!pa.ok ? pa.problem : (pb as { problem: JointProblem }).problem) as JointSyncProblem);
       continue;
@@ -187,15 +190,49 @@ export function syncFingerJoints(doc: JointSyncDoc): Map<string, JointSyncProble
       role: "fingers",
       keep: keepA,
       reversed: !!j.a.reversed,
+      length,
     });
     B.ent.edgeJoints.set(baseAnchorKey(j.b.edgeKey), {
       settings: j,
       role: "slots",
       keep: keepB,
       reversed: !!j.b.reversed,
+      length,
     });
   }
+  dropCrossing(doc, problems);
   return problems;
+}
+
+/**
+ * Take away the joints that do not fit the shape they are on: cut out through its far
+ * side, or into another joint. Each may be fine by itself, so it is the finished outline
+ * that is looked at, and as with an edge, the earlier joint in the list stays.
+ */
+function dropCrossing(doc: JointSyncDoc, problems: Map<string, JointSyncProblem>): void {
+  const crosses = (e: RectEntity | PolylineEntity): boolean => outlineCrosses(e.outlineParts() ?? []);
+  for (const ent of doc.entities) {
+    if (!(ent instanceof RectEntity || ent instanceof PolylineEntity) || ent.edgeJoints.size === 0) continue;
+    if (!crosses(ent)) continue;
+    // Drawn across itself in the first place: that is not the joints' doing.
+    const drawn = ent instanceof RectEntity ? ent.corners() : ent.points;
+    if (outlineCrosses(drawn.map((a, i) => ({ kind: "line", a, b: drawn[(i + 1) % drawn.length] })))) continue;
+    const specs = [...ent.edgeJoints];
+    ent.edgeJoints.clear();
+    for (const [key, spec] of specs) {
+      ent.edgeJoints.set(key, spec);
+      if (!crosses(ent)) continue;
+      ent.edgeJoints.delete(key);
+      const j = doc.fingerJoints.find((x) => x === spec.settings);
+      if (!j) continue;
+      problems.set(j.id, "cuts-through");
+      // The other side goes with it: half a joint fits nothing.
+      const other = spec.role === "fingers" ? j.b : j.a;
+      const mate = doc.entities.find((e) => e.id === other.entityId);
+      if (mate instanceof RectEntity || mate instanceof PolylineEntity)
+        mate.edgeJoints.delete(baseAnchorKey(other.edgeKey));
+    }
+  }
 }
 
 /** The joints that touch a given shape. */

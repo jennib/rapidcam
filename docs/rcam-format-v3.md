@@ -1000,15 +1000,18 @@ side `b` the matching slots. Omitted when there are none.
   `borderW + gapW` at least the material thickness, or the fingers of the two
   joints run into each other; pre-flight warns (`finger-joint-corner-crowded`).
 - **Corner relief** is drawn into the outline (`fillet`, `filletR`), so a round
-  cutter reaches each inside corner. Use a radius at least the cutter's.
+  cutter reaches each inside corner. Use a radius at least the cutter's; the
+  cutter's own is enough.
 - **`keep`** (per side): `"outside"` (default) — the drawn line is the outside
   of the joint and everything is cut in from it; `"inside"` — the line is the
   base of the joint and the fingers stand proud of it. **`reversed`** mirrors
   that side's comb to the other side of the line.
 - **A joint that cannot be built is not drawn** — both edges stay plain and the
   app reports why (edges of different length, an edge that no longer exists, an
-  edge too short for one finger, a fillet too big for its finger). It is never
-  moved onto another edge.
+  edge too short for one finger, a fillet too big for its finger, a joint that
+  comes out through the far side of its panel or runs into another joint on it).
+  Of two joints that run into each other, the earlier in the list is drawn. It is
+  never moved onto another edge.
 
 ## Features (generator output)
 

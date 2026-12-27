@@ -148,15 +148,19 @@ export interface FingerLayout {
 /**
  * Fit as many whole fingers as the edge holds between its borders, with a gap
  * at each end, and centre them. Null when not even one finger fits.
+ *
+ * `countFor` is the length that decides how many: the joint's, which is the same for
+ * both of its edges. They may differ by up to {@link JOINT_LENGTH_TOL}, and counted each
+ * by its own, 102 mm took seven fingers and 101.9995 mm took six slots.
  */
-export function fingerLayout(L: number, s: FingerJointSettings): FingerLayout | null {
+export function fingerLayout(L: number, s: FingerJointSettings, countFor = L): FingerLayout | null {
   const f = s.fingerW;
   const g = s.gapW;
   const b = s.borderW;
   if (!(f > 0) || !(g >= 0) || !(b >= 0) || !(L > 0)) return null;
   const usable = L - 2 * b;
   // usable = n·f + (n+1)·g  →  n = (usable − g) / (f + g)
-  const count = Math.floor((usable - g) / (f + g) + 1e-9);
+  const count = Math.floor((countFor - 2 * b - g) / (f + g) + 1e-9);
   if (count < 1) return null;
   const leftover = usable - (count * f + (count + 1) * g);
   return { count, first: b + leftover / 2 + g, pitch: f + g };
@@ -176,7 +180,7 @@ const EPS = 1e-9;
 
 /**
  * The comb for one side of a joint, in edge-local coordinates (see the module
- * comment), with the inside corners relieved.
+ * comment), with the inside corners relieved. `countFor` as in {@link fingerLayout}.
  */
 export function jointProfile(
   L: number,
@@ -184,6 +188,7 @@ export function jointProfile(
   role: JointRole,
   keep: JointKeep = "outside",
   reversed = false,
+  countFor = L,
 ): ProfileResult {
   if (![s.fingerW, s.gapW, s.borderW, s.allowance, s.depthA, s.depthB, s.filletR].every(Number.isFinite))
     return { ok: false, problem: "bad-settings" };
@@ -191,7 +196,7 @@ export function jointProfile(
   const depth = role === "fingers" ? s.depthA : s.depthB;
   if (!(depth > 0)) return { ok: false, problem: "bad-settings" };
 
-  const lay = fingerLayout(L, s);
+  const lay = fingerLayout(L, s, countFor);
   if (!lay) return { ok: false, problem: "too-short" };
 
   const perWall = s.allowance / 4;
@@ -284,6 +289,11 @@ export function reliefDepth(kind: FingerFillet, r: number): number {
   return kind === "dogbone" ? r * Math.SQRT2 : kind === "tbone-finger" ? 2 * r : 0;
 }
 
+/** How far a corner relief goes sideways into the finger beside it. */
+export function reliefBite(kind: FingerFillet, r: number): number {
+  return kind === "dogbone" ? r * (1 - Math.SQRT1_2) : kind === "tbone-finger" ? r : 0;
+}
+
 /**
  * Relieve every INSIDE corner of the step polyline. In edge-local coordinates
  * the part lies on the +y side, i.e. to the LEFT of travel, so an inside
@@ -359,6 +369,14 @@ function relieve(pts: Vec2[], kind: FingerFillet, r: number): ProfileResult {
   }
   if (shallow) return { ok: false, problem: "too-shallow" };
 
+  // A finger has a relief at its root from each side. Where the two meet, it is cut off:
+  // two 1.6 mm T-bones into a 3 mm finger leave nothing holding it.
+  const bite = reliefBite(kind, r);
+  for (let i = 1; i + 4 < pts.length; i++) {
+    if (!cuts.has(i) || cuts.has(i + 1) || cuts.has(i + 2) || !cuts.has(i + 3)) continue;
+    if (Math.abs(pts[i + 3].x - pts[i].x) - 2 * bite <= 1e-6) return { ok: false, problem: "fillet-too-big" };
+  }
+
   const parts: LocalPart[] = [];
   let cur = pts[0];
   for (let i = 1; i < pts.length; i++) {
@@ -412,7 +430,16 @@ function passesCcw(C: Vec2, a: Vec2, b: Vec2, m: Vec2): boolean {
 /** A world-space outline part, the shape entities.ts uses. */
 export type WorldPart =
   | { kind: "line"; a: Vec2; b: Vec2 }
-  | { kind: "arc"; center: Vec2; radius: number; startAngle: number; endAngle: number; ccw: boolean };
+  | {
+      kind: "arc";
+      center: Vec2;
+      radius: number;
+      startAngle: number;
+      endAngle: number;
+      ccw: boolean;
+      /** Drawn in straight lines, they lie outside the arc (`arcPoints` in entities.ts). */
+      roomy?: boolean;
+    };
 
 /**
  * Map an edge-local profile onto the real edge from `p0` to `p1`. `insideLeft`
@@ -440,6 +467,7 @@ export function profileToWorld(parts: LocalPart[], p0: Vec2, p1: Vec2, insideLef
       endAngle: Math.atan2(b.y - c.y, b.x - c.x),
       // A CW ring mirrors the local frame, which reverses every arc's sense.
       ccw: insideLeft ? p.ccw : !p.ccw,
+      roomy: true,
     };
   });
 }
@@ -464,6 +492,8 @@ export interface EdgeJointSpec {
   role: JointRole;
   keep: JointKeep;
   reversed: boolean;
+  /** The length both sides of the joint count their fingers by ({@link fingerLayout}). */
+  length: number;
 }
 
 /**
@@ -478,7 +508,9 @@ export function edgeJointParts(
   insideLeft: boolean,
 ): WorldPart[] | null {
   const L = Math.hypot(p1.x - p0.x, p1.y - p0.y);
-  const prof = jointProfile(L, spec.settings, spec.role, spec.keep, spec.reversed);
+  // An edge moved since the last sync is not that length any more, and counts by its own.
+  const countFor = Math.abs(L - spec.length) <= JOINT_LENGTH_TOL ? spec.length : L;
+  const prof = jointProfile(L, spec.settings, spec.role, spec.keep, spec.reversed, countFor);
   return prof.ok ? profileToWorld(prof.parts, p0, p1, insideLeft) : null;
 }
 

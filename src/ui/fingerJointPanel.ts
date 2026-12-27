@@ -9,7 +9,7 @@
  */
 
 import { StorageKeys } from "../core/storageKeys";
-import { formatLength, parseLength, type Unit } from "../core/units";
+import { formatLengthFine, parseLength, type Unit } from "../core/units";
 import { t, tPlural } from "../i18n";
 import {
   defaultJointSettings,
@@ -340,6 +340,8 @@ export class FingerJointPanel {
     i.setAttribute("data-testid", `fj-${key}`);
     i.setAttribute("aria-label", label);
     const commit = () => {
+      // Enter in a field nobody typed in. What it shows may be rounded, so it is not read back.
+      if (i.value === formatLengthFine(this.s[key], this.host.unit())) return;
       const v = parseLength(i.value, this.host.unit());
       // Allowance and a relief radius may be 0; a finger, gap or depth may not.
       const min0 = key === "allowance" || key === "filletR" || key === "borderW";
@@ -367,7 +369,7 @@ export class FingerJointPanel {
   private refresh(): void {
     const unit = this.host.unit();
     for (const [k, i] of this.inputs) {
-      if (document.activeElement !== i) i.value = formatLength(this.s[k], unit);
+      if (document.activeElement !== i) i.value = formatLengthFine(this.s[k], unit);
     }
     this.fromSheet.checked = this.s.depthFromSheet;
     this.fromProject.checked = this.s.allowanceFromProject === true;

@@ -3137,7 +3137,8 @@ export const es: TranslationDictionary = {
       "bad-settings": "un ancho o una profundidad no es un número positivo.",
       "same-shape": "los dos lados están en la misma forma.",
       "not-closed": "la polilínea no está cerrada.",
-      "edge-taken": "uno de sus bordes ya tiene otra unión."
+      "edge-taken": "uno de sus bordes ya tiene otra unión.",
+      "cuts-through": "atraviesa el lado opuesto de una pieza o entra en otra unión de la misma. Haz la pieza más ancha o la unión menos profunda."
     },
     "refuseSameEdge": "Ese es el borde que ya elegiste: haz clic en el borde que une.",
     "refuseSameShape": "Elige el borde de la otra pieza: los dos lados de una unión no pueden estar en la misma forma.",
@@ -4497,6 +4498,7 @@ export const es: TranslationDictionary = {
     "finger-joint-no-relief": "\"{name}\": una unión de dedos no tiene alivio de esquina, así que la herramienta de ⌀{diameter} mm deja una esquina interior redondeada en cada dedo y la unión no cerrará. Elige Hueso de perro o Hueso en T en la herramienta Unión de dedos.",
     "finger-joint-relief-tighter-than-tool": "\"{name}\": el alivio de esquina de una unión de dedos es R{radius} mm, menor de lo que corta la herramienta de ⌀{diameter} mm, así que las esquinas interiores no quedan limpias y la unión no cerrará. Pon el Radio del alivio en al menos {minR} mm en la herramienta Unión de dedos.",
     "finger-joint-notch-narrower-than-tool": "\"{name}\": una unión de dedos tiene muescas de {width} mm, más estrechas que la herramienta de ⌀{diameter} mm, que no puede cortarlas. Usa una herramienta más pequeña o ensancha dedos y huecos.",
+    "finger-joint-cut-on-wrong-side": "\"{name}\": esta trayectoria recorta una pieza con unión de dedos sobre su línea o por dentro, así que los dedos salen demasiado estrechos y las ranuras demasiado anchas. Usa Perfil (exterior / izquierda).",
     "finger-joint-corner-crowded": "Dos uniones de dedos se juntan en una esquina, y margen más hueco ({have} mm) es menor que el grosor del material ({need} mm), así que los dedos de las dos uniones chocan ahí. Pon el ancho de margen en al menos {border} mm.",
     "unreachable-features-dead": "\"{name}\": ninguna parte de su geometría es accesible para la herramienta de ⌀{diameter} mm — la trayectoria estará vacía.",
     "unreachable-features-some": {

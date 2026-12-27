@@ -8,6 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { generateGCode } from "../src/cam/gcode";
+import { checkMachinability } from "../src/cam/machinability";
 import { collectClosedLoops } from "../src/cam/loops";
 import { rasterizeStock } from "../src/cam/stockRasterizer";
 import type { CAMOperation } from "../src/cam/types";
@@ -82,10 +83,8 @@ const inside = (p: Vec2, ring: Vec2[]): boolean => {
   return hit;
 };
 
-/** How far the cutter goes past the drawn outlines, at its worst, in the posted program. */
-function deepestGouge(doc: CADDocument, keepInside = true): number {
-  const rings = collectClosedLoops(doc.entities).map((l) => l.verts);
-  expect(rings.length).toBe(doc.fingerJoints.length ? 2 : 1);
+/** Where the posted program sends the cutter's centre, in the drawing. */
+function postedPoints(doc: CADDocument): Vec2[] {
   const { ox, oy } = resolveOrigin(doc);
   const pts = generateGCode(doc.operations, doc)
     .split("\n")
@@ -93,6 +92,14 @@ function deepestGouge(doc: CADDocument, keepInside = true): number {
     .filter((m) => m !== null)
     .map((m) => ({ x: Number(m[1]) + ox, y: Number(m[2]) + oy }));
   expect(pts.length).toBeGreaterThan(20); // CONTROL: the program was read
+  return pts;
+}
+
+/** How far the cutter goes past the drawn outlines, at its worst, in the posted program. */
+function deepestGouge(doc: CADDocument, keepInside = true): number {
+  const rings = collectClosedLoops(doc.entities).map((l) => l.verts);
+  expect(rings.length).toBe(doc.fingerJoints.length ? 2 : 1);
+  const pts = postedPoints(doc);
   let worst = Number.NEGATIVE_INFINITY;
   for (const p of pts) {
     for (const ring of rings) {
@@ -111,15 +118,38 @@ describe("a dog-bone toolpath on a joint that is already relieved", () => {
     expect(deepestGouge(joined("dogbone", 1.6, "dogbone"))).toBeLessThan(0.05);
   });
 
-  // Reliefs just over the bit's radius, well over it, and just under it.
+  // Reliefs the bit fits: its own radius, just over it, and well over it.
   for (const fillet of ["dogbone", "tbone-base", "tbone-finger"] as const)
-    for (const filletR of [1.5, 1.5875, 1.6, 1.75, 2])
+    for (const filletR of [1.5875, 1.6, 1.75, 2])
       for (const style of ["dogbone", "tbone"] as const)
         it(`${fillet} R${filletR} in the joint, ${style} on the toolpath`, () => {
           const plain = deepestGouge(joined(fillet, filletR, "none"));
           expect(plain).toBeLessThan(0.05); // CONTROL: the measure is right without it
           expect(deepestGouge(joined(fillet, filletR, style))).toBeLessThan(0.1);
         });
+
+  // A relief the bit cannot get into is no relief: the corner is as closed to it as a
+  // square one, and gets the overcut a square one gets.
+  describe("a relief too small for the bit", () => {
+    /** Wood left between the cutter and the first gap's inside corner. */
+    const left = (doc: CADDocument): number =>
+      Math.min(...postedPoints(doc).map((p) => Math.hypot(p.x - 64, p.y - 65.1))) - R;
+
+    for (const fillet of ["dogbone", "tbone-base", "tbone-finger"] as const)
+      for (const filletR of [0.3, 0.6, 0.9, 1.2, 1.4, 1.5, 1.55])
+        it(`${fillet} R${filletR}: the toolpath's overcut clears the corner, and cuts no more than in a square one`, () => {
+          expect(left(joined(fillet, filletR, "none")), "CONTROL: without it").toBeGreaterThan(0.6);
+          for (const style of ["dogbone", "tbone"] as const) {
+            const doc = joined(fillet, filletR, style);
+            expect(left(doc), style).toBeLessThan(0.01);
+            expect(deepestGouge(doc), style).toBeLessThan(deepestGouge(joined("none", 0, style)) + 0.01);
+            expect(checkMachinability(doc), `${style}: it closes, so nothing is said`).toEqual([]);
+          }
+          expect(checkMachinability(joined(fillet, filletR, "none")).map((f) => f.code)).toEqual([
+            "finger-joint-relief-tighter-than-tool",
+          ]);
+        });
+  });
 
   it("with a finishing allowance too", () => {
     const over = { finishPass: true, finishAllowance: 0.3 };

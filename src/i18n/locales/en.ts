@@ -3123,7 +3123,8 @@ export const en = {
       "bad-settings": "a width or depth is not a positive number.",
       "same-shape": "both sides are on the same shape.",
       "not-closed": "the polyline is not closed.",
-      "edge-taken": "one of its edges already has another joint."
+      "edge-taken": "one of its edges already has another joint.",
+      "cuts-through": "it cuts out through the far side of a part, or into another joint on it. Make the part wider, or the joint shallower."
     },
     "refuseSameEdge": "That is the edge you already picked — click the edge it joins.",
     "refuseSameShape": "Pick the edge on the other part: both sides of a joint can't be on one shape.",
@@ -4483,6 +4484,7 @@ export const en = {
     "finger-joint-no-relief": "\"{name}\": a finger joint has no corner relief, so the ⌀{diameter} mm tool leaves a rounded inside corner at every finger and the joint will not close. Choose Dog Bone or T-Bone in the Finger Joint tool.",
     "finger-joint-relief-tighter-than-tool": "\"{name}\": a finger joint's corner relief is R{radius} mm, smaller than the ⌀{diameter} mm tool can cut, so the inside corners will not clear and the joint will not close. Set Relief radius in the Finger Joint tool to at least {minR} mm.",
     "finger-joint-notch-narrower-than-tool": "\"{name}\": a finger joint has notches {width} mm wide, narrower than the ⌀{diameter} mm tool, so it cannot cut them. Use a smaller tool, or widen the fingers and gaps.",
+    "finger-joint-cut-on-wrong-side": "\"{name}\": this toolpath cuts out a finger-jointed part on its line or inside it, so the fingers come out too narrow and the slots too wide. Use Profile (outside / left).",
     "finger-joint-corner-crowded": "Two finger joints meet at a corner, and border plus gap ({have} mm) is less than the material thickness ({need} mm), so fingers from the two joints run into each other there. Make Border Width at least {border} mm.",
     "unreachable-features-dead": "\"{name}\": no part of its geometry is reachable by the ⌀{diameter} mm tool — the toolpath will be empty.",
     "unreachable-features-some": {

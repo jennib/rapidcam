@@ -43,7 +43,7 @@ import type { CADDocument } from "../model/document";
 import { type CornerType, PolylineEntity, RECT_EDGE_KEYS, RectEntity } from "../model/entities";
 import type { FingerJointDef } from "../model/fingerJoint";
 import { jointProblem, jointProblemEnglish } from "../model/jointProblem";
-import { type CAMOperation, resolveOpTool } from "./types";
+import { type CAMOperation, resolveOpTool, seversOutline } from "./types";
 import { collectClosedLoops, pointInPolygon } from "./loops";
 import { resolveRegion } from "./regions";
 import { EXACT_FIT_EPS } from "./clearing";
@@ -371,7 +371,9 @@ export function checkFingerJoints(doc: CADDocument): LintFinding[] {
  * the toolpath form and export say the same thing.
  */
 function jointToolFindings(doc: CADDocument, op: CAMOperation): LintFinding[] {
-  if (op.type !== "profile" || op.side === "on" || doc.fingerJoints.length === 0) return [];
+  if (op.type !== "profile" || doc.fingerJoints.length === 0) return [];
+  const wrongSide = jointWrongSide(doc, op);
+  if (wrongSide || op.side === "on") return wrongSide ? [wrongSide] : [];
   const eff = resolveOpTool(op, doc.tools);
   const toolR = eff.diameter / 2;
   if (!(toolR > 0)) return [];
@@ -389,7 +391,8 @@ function jointToolFindings(doc: CADDocument, op: CAMOperation): LintFinding[] {
     const ids = [aCut ? j.a.entityId : null, bCut ? j.b.entityId : null].filter((x): x is string => !!x);
     const at = { opId: op.id, entityIds: ids };
     const params = { name: op.name, diameter: eff.diameter, radius: +j.filletR.toFixed(3) };
-    // The toolpath's own Corner overcut relieves square corners too.
+    // The toolpath's own Corner overcut clears a corner with no relief, and one whose
+    // relief the bit cannot get into.
     const relieved = op.cornerStyle === "dogbone" || op.cornerStyle === "tbone";
     if (!relieved && (j.fillet === "none" || j.filletR <= CORNER_RADIUS_EPS)) {
       relief.push({
@@ -399,7 +402,7 @@ function jointToolFindings(doc: CADDocument, op: CAMOperation): LintFinding[] {
         params,
         ...at,
       });
-    } else if (reliefTooTight(j, toolR)) {
+    } else if (!relieved && reliefTooTight(j, toolR)) {
       // Rounded UP: the number is there to be typed in, and 1.5875 written as
       // 1.587 is still too small.
       const minR = Math.ceil(toolR * 100 - 1e-6) / 100;
@@ -423,6 +426,29 @@ function jointToolFindings(doc: CADDocument, op: CAMOperation): LintFinding[] {
     }
   }
   return [...narrow, ...relief];
+}
+
+/**
+ * A jointed part cut free on the line, or inside it: the bit takes its width off the
+ * fingers and adds it to the slots, so whatever the clearance, nothing fits. The size of
+ * the relief and the notches no longer matters then, so this is said alone.
+ */
+function jointWrongSide(doc: CADDocument, op: CAMOperation): LintFinding | null {
+  if ((op.side !== "inside" && op.side !== "on") || !seversOutline(op, { thickness: doc.stockThickness, isLaser: false })) return null;
+  const cut = new Set(op.entityIds);
+  const entityIds = doc.fingerJoints
+    .filter((j) => !doc.fingerJointProblems.has(j.id))
+    .flatMap((j) => [j.a.entityId, j.b.entityId])
+    .filter((id, i, all) => cut.has(id) && all.indexOf(id) === i);
+  if (entityIds.length === 0) return null;
+  return {
+    code: "finger-joint-cut-on-wrong-side",
+    severity: "warning",
+    message: `"${op.name}": this toolpath cuts out a finger-jointed part on its line or inside it, so the fingers come out too narrow and the slots too wide. Use Profile (outside / left).`,
+    params: { name: op.name },
+    opId: op.id,
+    entityIds,
+  };
 }
 
 /**
