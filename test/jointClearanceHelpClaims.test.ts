@@ -49,6 +49,12 @@ describe("the help's Joint clearance section", () => {
     expect(text).toContain("the dialog lists what each slot adds to the board");
   });
 
+  test("sends finger joints to their own test, by the names on screen", () => {
+    const own = en.generators["finger-fit-test"];
+    expect(text).toContain(`${en.menu.insert} ▸ ${own.name}`);
+    expect(text).toContain(`from the ${own.params.minClearance} to the ${own.params.maxClearance}`);
+  });
+
   test("'the clipped corner marks the tightest' and 'starting at the board's own thickness' hold for the defaults", () => {
     const s = new Sketch({ params: { thickness: 6 } });
     GENERATORS["fit-test"].build(s);
@@ -61,7 +67,8 @@ describe("the help's Joint clearance section", () => {
 describe("the Joint clearance tooltip", () => {
   test("in every language, names the coupon by that language's menu and generator labels", () => {
     for (const [loc, d] of Object.entries({ en, de, es, fr, ja, zh })) {
-      expect(d.projectSettings.jointClearanceTip, loc).toContain(`${d.menu.insert} ▸ ${d.generators["fit-test"].name}`);
+      for (const id of ["fit-test", "finger-fit-test"] as const)
+        expect(d.projectSettings.jointClearanceTip, loc).toContain(`${d.menu.insert} ▸ ${d.generators[id].name}`);
     }
   });
 });

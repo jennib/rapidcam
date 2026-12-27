@@ -455,7 +455,7 @@ export const zh: TranslationDictionary = {
     "sheetHeight": "板材高度",
     "thickness": "厚度",
     "jointClearance": "接合间隙",
-    "jointClearanceTip": "槽比插入它的零件总共宽多少，让零件能顺滑地装配。所有生成的接合都以公式 fit 跟随它。它取决于板材、刀具和机器：绘制 ▸ 配合测试片 可以切出一个测试来找到它。",
+    "jointClearanceTip": "槽比插入它的零件总共宽多少，让零件能顺滑地装配。所有生成的接合都以公式 fit 跟随它。它取决于板材、刀具和机器：绘制 ▸ 配合测试片 可以切出一个测试来找到它，指接榫则用 绘制 ▸ 指接榫配合测试。",
     "materialType": "类型",
     "materialTip": "板材是什么。选择后，作业中每把 1/8\" 和 1/4\" 平底铣刀（以及旁边的 3 mm 和 6 mm 铣刀）的进给、下刀速度、主轴转速和每次下刀深度，都会设为 Sienci Labs 为普通业余 CNC 公布的数值（Regular Speed）。这只是起点：你的机器可能需要别的数值。其他刀具保留自己的数值。",
     "materialNotSet": "未设置",
@@ -3394,6 +3394,16 @@ export const zh: TranslationDictionary = {
         }
       }
     },
+    "finger-fit-test": {
+      "name": "指接榫配合测试",
+      "description": "一组组指接榫板，间隙在一个范围内逐级变化，每组都刻有自己的间隙：第一组能装上的就是你的接合间隙。",
+      "params": {
+        "thickness": "材料厚度",
+        "minClearance": "最小间隙",
+        "maxClearance": "最大间隙",
+        "step": "组与组的增量"
+      }
+    },
     "fit-test": {
       "name": "配合测试片",
       "description": "一块槽宽逐级加大的板和一把用同一块板材切出的键：键能插入的第一个槽就是你的接合间隙。",
@@ -3631,6 +3641,8 @@ export const zh: TranslationDictionary = {
     }
   },
   "partNames": {
+    "fingers": "指",
+    "slots": "槽",
     "frontWall": "前板",
     "backWall": "后板",
     "leftWall": "左板",
@@ -3718,6 +3730,10 @@ export const zh: TranslationDictionary = {
     "clearanceGap": "间隙会在每个配合面上增加约 {gap} 的缝。",
     "fitTestSlots": "从切角那一端起，各槽比板材宽 {list}。",
     "fitTestHowTo": "用你加工接合时用的刀具来切。从切角那一端开始，把键的边缘依次推入每个槽：第一个用手就能推进、不必用力的槽，就是你的接合间隙。在项目设置中填入它。",
+    "fingerFitInch": "每组都刻有以千分之一英寸为单位的间隙：{list}。",
+    "fingerFitMm": "每组都刻有以百分之一毫米为单位的间隙：{list}。",
+    "fingerFitCapped": "该范围的级数更多。只绘制前 {n} 组：请加大增量。",
+    "fingerFitHowTo": "用你加工接合时用的刀具、每层切深和精加工来切。第一组用手就能装上的，就是你的接合间隙。在项目设置中填入它。",
     "oddFingers": "{n} 个指接齿是奇数，此板无法与翻转后的自身副本咬合 — 两端都是齿对齿。要让两块相同的板咬合，请使用偶数。",
     "clampNoStock": "此文档没有可压紧的毛坯 — 请先在项目设置中设定毛坯尺寸。",
     "clampOverhangCapped": "压入长度不能超过伸出长度（{reach}）— 改用 {used}。",

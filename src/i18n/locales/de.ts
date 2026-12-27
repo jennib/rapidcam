@@ -472,7 +472,7 @@ export const de: TranslationDictionary = {
     "sheetHeight": "Plattenhöhe",
     "thickness": "Dicke",
     "jointClearance": "Fugenspiel",
-    "jointClearanceTip": "Wie viel breiter ein Schlitz ist als das Teil, das hineingehört, insgesamt, damit die Teile zusammengleiten. Jede erzeugte Verbindung folgt ihm als Formel fit. Es hängt von Platte, Fräser und Maschine ab: Einfügen ▸ Passungstest-Platte fräst einen Test, der es ermittelt.",
+    "jointClearanceTip": "Wie viel breiter ein Schlitz ist als das Teil, das hineingehört, insgesamt, damit die Teile zusammengleiten. Jede erzeugte Verbindung folgt ihm als Formel fit. Es hängt von Platte, Fräser und Maschine ab: Einfügen ▸ Passungstest-Platte fräst einen Test, der es ermittelt, und Einfügen ▸ Passungstest für Fingerzinkung einen für Fingerzinkungen.",
     "materialType": "Art",
     "materialTip": "Woraus das Werkstück ist. Die Auswahl setzt Vorschub, Eintauchvorschub, Drehzahl und Tiefenzustellung jedes 1/8\"- und 1/4\"-Schaftfräsers im Projekt (und der 3-mm- und 6-mm-Fräser daneben) auf die Werte, die Sienci Labs für eine durchschnittliche Hobby-CNC veröffentlicht (Regular Speed). Ein Ausgangspunkt: Ihre Maschine braucht vielleicht andere. Andere Werkzeuge behalten ihre eigenen Werte.",
     "materialNotSet": "Nicht festgelegt",
@@ -3480,6 +3480,16 @@ export const de: TranslationDictionary = {
         }
       }
     },
+    "finger-fit-test": {
+      "name": "Passungstest für Fingerzinkung",
+      "description": "Brettpaare mit Fingerzinkung über einen Bereich von Fugenspielen, jedes mit seinem eigenen beschriftet: Das erste Paar, das passt, ergibt Ihr Fugenspiel.",
+      "params": {
+        "thickness": "Materialstärke",
+        "minClearance": "Kleinstes Fugenspiel",
+        "maxClearance": "Größtes Fugenspiel",
+        "step": "Schritt zwischen den Paaren"
+      }
+    },
     "fit-test": {
       "name": "Passungstest-Platte",
       "description": "Eine Platte mit Schlitzen, die Schritt für Schritt breiter werden, und ein Schlüssel aus derselben Platte: Der erste Schlitz, in den der Schlüssel passt, ergibt Ihr Fugenspiel.",
@@ -3717,6 +3727,8 @@ export const de: TranslationDictionary = {
     }
   },
   "partNames": {
+    "fingers": "Finger",
+    "slots": "Schlitze",
     "frontWall": "Vorderwand",
     "backWall": "Rückwand",
     "leftWall": "Linke Wand",
@@ -3804,6 +3816,10 @@ export const de: TranslationDictionary = {
     "clearanceGap": "Das Fugenspiel ergibt etwa {gap} Spalt an jeder Passfläche.",
     "fitTestSlots": "Von der abgeschrägten Ecke aus sind die Schlitze um {list} breiter als die Platte.",
     "fitTestHowTo": "Fräsen Sie sie mit dem Fräser, mit dem Sie auch Ihre Verbindungen fräsen. Schieben Sie die Kante des Schlüssels von der abgeschrägten Ecke aus in jeden Schlitz: Der erste, in den er sich von Hand ohne Gewalt schieben lässt, ist Ihr Fugenspiel. Stellen Sie es in den Projekteinstellungen ein.",
+    "fingerFitInch": "Jedes Paar ist mit seinem Fugenspiel in Tausendstel Zoll beschriftet: {list}.",
+    "fingerFitMm": "Jedes Paar ist mit seinem Fugenspiel in Hundertstel Millimetern beschriftet: {list}.",
+    "fingerFitCapped": "Der Bereich hat mehr Schritte als das. Nur die ersten {n} Paare werden gezeichnet: Vergrößern Sie den Schritt.",
+    "fingerFitHowTo": "Fräsen Sie es mit dem Fräser, der Zustelltiefe und dem Schlichtgang, die Sie für Ihre Verbindungen verwenden. Das erste Paar, das sich von Hand zusammenstecken lässt, hat Ihr Fugenspiel. Stellen Sie es in den Projekteinstellungen ein.",
     "oddFingers": "{n} Zinken ist eine ungerade Anzahl, daher lässt sich diese Platte nicht mit einer gedrehten Kopie ihrer selbst verzahnen — an jedem Ende trifft ein Zinken auf einen Zinken. Verwenden Sie für ein sich selbst verzahnendes Paar eine gerade Anzahl.",
     "clampNoStock": "Dieses Dokument hat keinen Rohling, an dem geklemmt werden könnte — legen Sie zuerst eine Rohlingsgröße in den Projekteinstellungen fest.",
     "clampOverhangCapped": "Der Überstand darf die Reichweite ({reach}) nicht überschreiten — es wird {used} verwendet.",

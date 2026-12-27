@@ -466,7 +466,7 @@ export const fr: TranslationDictionary = {
     "sheetHeight": "Hauteur de la feuille",
     "thickness": "Épaisseur",
     "jointClearance": "Jeu des assemblages",
-    "jointClearanceTip": "De combien une fente est plus large que la pièce qui y entre, au total, pour que les pièces glissent l'une dans l'autre. Chaque assemblage généré le suit, sous la formule fit. Il dépend du panneau, de la fraise et de la machine : Insérer ▸ Éprouvette d'ajustement usine un test qui le trouve.",
+    "jointClearanceTip": "De combien une fente est plus large que la pièce qui y entre, au total, pour que les pièces glissent l'une dans l'autre. Chaque assemblage généré le suit, sous la formule fit. Il dépend du panneau, de la fraise et de la machine : Insérer ▸ Éprouvette d'ajustement usine un test qui le trouve, et Insérer ▸ Test d'ajustement à entures un test pour les assemblages à entures.",
     "materialType": "Type",
     "materialTip": "En quoi est la pièce. Le choisir règle l'avance, la plongée, la vitesse de broche et la profondeur de passe de chaque fraise droite de 1/8\" et 1/4\" du projet (et des fraises de 3 mm et 6 mm à côté) sur les valeurs que Sienci Labs publie pour une CNC de loisir moyenne (Regular Speed). Un point de départ : votre machine peut en demander d'autres. Les autres outils gardent leurs propres valeurs.",
     "materialNotSet": "Non défini",
@@ -3473,6 +3473,16 @@ export const fr: TranslationDictionary = {
         }
       }
     },
+    "finger-fit-test": {
+      "name": "Test d'ajustement à entures",
+      "description": "Des paires de panneaux assemblés à entures sur une plage de jeux, chacune marquée du sien : la première paire qui s'emboîte donne votre jeu des assemblages.",
+      "params": {
+        "thickness": "Épaisseur du matériau",
+        "minClearance": "Plus petit jeu",
+        "maxClearance": "Plus grand jeu",
+        "step": "Pas entre les paires"
+      }
+    },
     "fit-test": {
       "name": "Éprouvette d'ajustement",
       "description": "Une plaque de fentes qui s'élargissent pas à pas et une clé tirée du même panneau : la première fente où entre la clé donne votre jeu des assemblages.",
@@ -3710,6 +3720,8 @@ export const fr: TranslationDictionary = {
     }
   },
   "partNames": {
+    "fingers": "Doigts",
+    "slots": "Encoches",
     "frontWall": "Paroi avant",
     "backWall": "Paroi arrière",
     "leftWall": "Paroi gauche",
@@ -3797,6 +3809,10 @@ export const fr: TranslationDictionary = {
     "clearanceGap": "Le jeu ajoute ~{gap} d'écart par face d'assemblage.",
     "fitTestSlots": "Depuis le coin coupé, les fentes sont plus larges que le panneau de {list}.",
     "fitTestHowTo": "Usinez-la avec la fraise qui sert à vos assemblages. Enfoncez le chant de la clé dans chaque fente en partant du coin coupé : la première où elle entre à la main, sans forcer, donne votre jeu des assemblages. Réglez-le dans Paramètres du projet.",
+    "fingerFitInch": "Chaque paire porte son jeu en millièmes de pouce : {list}.",
+    "fingerFitMm": "Chaque paire porte son jeu en centièmes de millimètre : {list}.",
+    "fingerFitCapped": "La plage compte plus de pas que cela. Seules les {n} premières paires sont dessinées : augmentez le pas.",
+    "fingerFitHowTo": "Usinez-le avec la fraise, la profondeur de passe et la passe de finition de vos assemblages. La première paire qui s'emboîte à la main a votre jeu des assemblages. Réglez-le dans Paramètres du projet.",
     "oddFingers": "{n} doigts est un nombre impair : ce panneau ne s'emboîtera pas avec une copie retournée de lui-même — un doigt rencontre un doigt à chaque extrémité. Utilisez un nombre pair pour une paire identique.",
     "clampNoStock": "Ce document n'a pas de brut à brider — définissez d'abord une taille de brut dans les paramètres du projet.",
     "clampOverhangCapped": "Le débord ne peut pas dépasser la portée ({reach}) — {used} utilisé.",
