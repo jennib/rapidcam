@@ -38,6 +38,7 @@
  * gap of max(4t, 6) keeps generated layouts safe.
  */
 
+import { distToSegment } from "../core/geom";
 import type { Vec2 } from "../core/vec2";
 import type { CADDocument } from "../model/document";
 import {
@@ -52,7 +53,7 @@ import { jointProblem, jointProblemEnglish } from "../model/jointProblem";
 import { type CAMOperation, resolveOpTool, seversOutline } from "./types";
 import { collectClosedLoops, pointInPolygon } from "./loops";
 import { resolveRegion } from "./regions";
-import { EXACT_FIT_EPS, exactFit, hasRoom, roundHoleFits } from "./clearing";
+import { EXACT_FIT_EPS, exactFit, hasRoom, roundHoleFits, SLOT_CHECK_EPS } from "./clearing";
 import { intersectPolygonSets, offsetPolygons, signedArea, subtractPolygonSets } from "./offset";
 import type { LintFinding } from "./lint";
 
@@ -593,9 +594,17 @@ function pocketOutcome(nominal: Vec2[][], r: number, dia: number, round?: number
   if (outcome.kind !== "dead") return outcome;
   if (round !== undefined) return roundHoleFits(round, r) ? { kind: "hairline" } : outcome;
   const [outer, ...holes] = nominal;
-  const cut = hasRoom(outer, holes, r) || exactFit(outer, holes, r).length > 0;
-  // Half the tolerance on each wall, as the engine has it.
-  return cut ? exactFitOutcome(nominal, r, dia, EXACT_FIT_EPS / 2) : outcome;
+  const path = exactFit(outer, holes, r);
+  if (path.length === 0 && !hasRoom(outer, holes, r)) return outcome;
+  const left = exactFitOutcome(nominal, r, dia, SLOT_CHECK_EPS);
+  if (path.length === 0 || left.kind !== "pieces") return left;
+  // At the limit, what is left for the bit's centre is a micron wide, and rounding turns its
+  // ends by whole degrees: the square corners of a slot cut end to end came out as missed.
+  // A corner is no farther from the path than this. A part the bit cannot get into is.
+  const corner = Math.SQRT2 * r + 2 * EXACT_FIT_EPS;
+  const missed = (p: Vec2): boolean =>
+    path.every((l) => l.every((a, i) => distToSegment(p, a, l[(i + 1) % l.length]) > corner));
+  return { kind: "pieces", pieces: left.pieces.filter((piece) => piece.some(missed)) };
 }
 
 /**

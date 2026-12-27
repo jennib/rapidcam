@@ -80,7 +80,7 @@ import { textToContours } from "./textOutlines";
 import { ballHeight, coneHeight, taperedBallHeight, toolContactField } from "./toolProfile";
 import { exactFitSlot, hasRoom, roundHoleFits } from "./clearing";
 import { pocketLaps, relieveWall, wantsWallLap } from "./pocketLap";
-import { roughAndFinish } from "./profileOffset";
+import { circleOutline, roughAndFinish } from "./profileOffset";
 import { fitLeads, leadNeighbours, orientForCut } from "./leads";
 import {
   type CAMOperation,
@@ -2043,12 +2043,7 @@ function rasProfileCircle(
   // free every time. rasProfilePolygon already gets this right for every other
   // shape; tessellate and reuse it rather than re-deriving tab bridging here.
   if (op.tabs?.enabled) {
-    const steps = arcSteps(r, 2 * Math.PI);
-    const verts = Array.from({ length: steps }, (_, i) => {
-      const a = (i / steps) * 2 * Math.PI;
-      return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
-    });
-    rasProfilePolygon(verts, op, data, gridW, gridH, stockT, sweep);
+    rasProfilePolygon(circleOutline(cx, cy, r, op.side, toolR), op, data, gridW, gridH, stockT, sweep);
     return;
   }
   sweepCircle(op, data, gridW, gridH, stockT, cx, cy, cutR, sweep);

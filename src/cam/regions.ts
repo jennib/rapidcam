@@ -12,7 +12,7 @@ import type { Vec2 } from "../core/vec2";
 import type { CADDocument } from "../model/document";
 import { COARSE_DECIMALS, clipDifference, clipIntersection } from "./clip";
 import { collectClosedLoops, pointInPolygon, type RegionLoop } from "./loops";
-import { signedArea } from "./offset";
+import { offsetPolygons, signedArea } from "./offset";
 import { regionRefSubId, type RegionRef } from "./types";
 
 export interface PickedRegion {
@@ -38,6 +38,18 @@ const loopKey = (ids: readonly string[]): string => [...ids].sort().join("\u0000
 const loopRefIds = (L: RegionLoop): string[] =>
   L.sub === undefined ? [...L.ids].sort() : [regionRefSubId(L.ids[0], L.sub)];
 
+/** The box round `points`, half a millimetre wider all round. */
+function boxOf(points: Vec2[]): { x0: number; y0: number; x1: number; y1: number } {
+  const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  for (const { x, y } of points) {
+    box.x0 = Math.min(box.x0, x - 0.5);
+    box.y0 = Math.min(box.y0, y - 0.5);
+    box.x1 = Math.max(box.x1, x + 0.5);
+    box.y1 = Math.max(box.y1, y + 0.5);
+  }
+  return box;
+}
+
 /** What is inside every one of `containing` and in none of `others`, or null if nothing is. */
 function commonArea(containing: RegionLoop[], others: RegionLoop[], decimals?: number): Vec2[][] | null {
   let shape: Vec2[][] = [containing[0].verts];
@@ -46,12 +58,19 @@ function commonArea(containing: RegionLoop[], others: RegionLoop[], decimals?: n
     if (shape.length === 0) return null;
   }
   if (others.length > 0) {
+    // On a crowded sheet nearly every other loop is nowhere near this one, and asking
+    // the clipper about each of them is what a picked area costs.
+    const at = boxOf(shape.flat());
+    const near = others.filter((L) => {
+      const b = boxOf(L.verts);
+      return b.x0 <= at.x1 && at.x0 <= b.x1 && b.y0 <= at.y1 && at.y0 <= b.y1;
+    });
     // Subtract only the loops that genuinely cut into the shape. A loop that
     // fully swallows it is an unlisted CONTAINING loop — hand-authored region
     // refs (AI/manual .rcam) often name just the innermost boundary — and
     // subtracting it would erase the region. Seed-picked refs list every
     // containing loop, so nothing qualifies and this changes nothing for them.
-    const cutting = others.filter((L) => clipDifference(shape, [L.verts], decimals).length > 0);
+    const cutting = near.filter((L) => clipDifference(shape, [L.verts], decimals).length > 0);
     if (cutting.length > 0)
       shape = clipDifference(
         shape,
@@ -62,61 +81,36 @@ function commonArea(containing: RegionLoop[], others: RegionLoop[], decimals?: n
   return shape.filter((ring) => ring.length >= 3);
 }
 
-const areaOf = (ring: Vec2[]): number => Math.abs(signedArea(ring));
-const largest = (rings: Vec2[][]): Vec2[] | null =>
-  rings.reduce<Vec2[] | null>((best, r) => (best && areaOf(r) <= areaOf(best) ? best : r), null);
-
-/** How far apart (mm² for each mm of outline) two faces' areas must be for rounding not to matter. */
-const ROUNDED_BY = 0.02;
-
-/**
- * The largest of `rings`, the faces of one saved area. A saved area does not say which
- * face was picked, so this is what decides where the bit goes. When two are the same size
- * but for rounding, the choice is made on the grid it was always made on: a finer one can
- * make the other face the larger by a hair, and the pocket in a finished file would move
- * across the part.
- */
-function largestFace(rings: Vec2[][], containing: RegionLoop[], others: RegionLoop[]): Vec2[] | null {
-  const top = largest(rings);
-  const next = largest(rings.filter((r) => r !== top));
-  if (!top || !next) return top;
-  const around = top.reduce((sum, a, i) => {
-    const b = top[(i + 1) % top.length];
-    return sum + Math.hypot(b.x - a.x, b.y - a.y);
-  }, 0);
-  if (areaOf(top) - areaOf(next) > ROUNDED_BY * around) return top;
-  const coarse = largest(commonArea(containing, others, COARSE_DECIMALS) ?? []);
-  const at = coarse && interiorPoint(coarse);
-  return (at && rings.find((r) => pointInPolygon(at, r))) ?? top;
+/** One enclosed face: the ring round it, and what stands inside. */
+interface Face {
+  outer: Vec2[];
+  holes: Vec2[][];
 }
 
+const areaOf = (ring: Vec2[]): number => Math.abs(signedArea(ring));
+
 /**
- * Build the picked region from the loops that contain it (`containing`) and the
- * rest (`others`): intersect the containing loops, subtract the others, then pull
- * out one face. When `pick` is given, the face is the component containing that
- * point (smallest enclosing ring); otherwise the largest-area component is used.
+ * One face of what is inside all of `containing` and none of `others`: the one round
+ * `pick` (smallest enclosing ring), or with no point the largest.
  */
-function buildRegion(
+function faceOf(
   containing: RegionLoop[],
   others: RegionLoop[],
   pick: Vec2 | null,
-): PickedRegion | null {
-  if (containing.length === 0) return null;
-  // The result is a set of non-crossing rings (outers and holes). Pick the
-  // face's outer ring: the smallest ring enclosing `pick`, or — with no point —
-  // the largest-area ring (the dominant component for this loop signature).
-  const rings = commonArea(containing, others);
+  decimals?: number,
+): Face | null {
+  // The result is a set of non-crossing rings (outers and holes).
+  const rings = commonArea(containing, others, decimals);
   if (!rings) return null;
   let outer: Vec2[] | null = null;
   if (pick) {
     const around = rings.filter((ring) => pointInPolygon(pick, ring));
     for (const ring of around) if (!outer || areaOf(ring) < areaOf(outer)) outer = ring;
   } else {
-    outer = largestFace(rings, containing, others);
+    for (const ring of rings) if (!outer || areaOf(ring) > areaOf(outer)) outer = ring;
   }
   if (!outer) return null;
   const outerRing = outer;
-
   const inside = rings.filter(
     (ring) =>
       ring !== outerRing &&
@@ -126,15 +120,54 @@ function buildRegion(
   const holes = inside.filter(
     (ring) => !inside.some((other) => other !== ring && pointInPolygon(ring[0], other)),
   );
+  return { outer: outerRing, holes };
+}
+
+/** Half as thick (mm) as rounding to {@link COARSE_DECIMALS} can make a sliver between two outlines. */
+const ROUNDED_BY = 0.01;
+
+/** Whether two faces are the same one but for rounding: neither has more than a sliver the other has not. */
+function sameFace(a: Face, b: Face): boolean {
+  const wound = (ring: Vec2[], ccw: boolean): Vec2[] => (signedArea(ring) > 0 === ccw ? ring : [...ring].reverse());
+  const paths = (f: Face): Vec2[][] => [wound(f.outer, true), ...f.holes.map((h) => wound(h, false))];
+  const [p, q] = [paths(a), paths(b)];
+  const more = (x: Vec2[][], y: Vec2[][]): boolean =>
+    offsetPolygons(clipDifference(x, y), -ROUNDED_BY).length > 0;
+  return !more(p, q) && !more(q, p);
+}
+
+/**
+ * Build the picked region from the loops that contain it (`containing`) and the
+ * rest (`others`): intersect the containing loops, subtract the others, then pull
+ * out one face, the one round `pick` or the largest.
+ *
+ * WHICH face is decided on the grid it was always decided on. A saved area does not say
+ * which of several pieces was picked, or how many there were, and finer rounding changes
+ * both: two pieces that were the same size are not, and a bar drawn to a panel's edge but
+ * 0.004 mm short of it no longer cuts the panel in two. The pocket in a finished file then
+ * moved to the other piece, or spread to both. Finer rounding only says where the walls of
+ * that same face are. If it has no such face, the walls stay where they were.
+ */
+function buildRegion(
+  containing: RegionLoop[],
+  others: RegionLoop[],
+  pick: Vec2 | null,
+): PickedRegion | null {
+  if (containing.length === 0) return null;
+  const chosen = faceOf(containing, others, pick, COARSE_DECIMALS);
+  if (!chosen) return null;
+  const at = pick ?? interiorPoint(chosen.outer, chosen.holes);
+  const sharp = at && faceOf(containing, others, at);
+  const { outer, holes } = sharp && sameFace(sharp, chosen) ? sharp : chosen;
 
   const loopIds = new Set<string>();
   for (const L of containing) for (const id of L.ids) loopIds.add(id);
   // Loops that carve holes or notches into the region: any other loop with a
   // vertex inside the outer ring took part in bounding it.
   for (const L of others)
-    if (L.verts.some((v) => pointInPolygon(v, outerRing))) for (const id of L.ids) loopIds.add(id);
+    if (L.verts.some((v) => pointInPolygon(v, outer))) for (const id of L.ids) loopIds.add(id);
 
-  return { outer: outerRing, holes, loopIds: [...loopIds] };
+  return { outer, holes, loopIds: [...loopIds] };
 }
 
 /**

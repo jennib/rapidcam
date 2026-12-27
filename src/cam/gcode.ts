@@ -66,7 +66,7 @@ import { holesOf, threadGcode } from "./threadOp";
 import { generateTuftGCode } from "./tuftgcode";
 import { opLinePaths } from "./linePaths";
 import { clipLaps, pocketLaps, wantsWallLap } from "./pocketLap";
-import { finishLeavesRough, NO_ROOM_FOR_ALLOWANCE, roughAndFinish } from "./profileOffset";
+import { circleOutline, finishLeavesRough, NO_ROOM_FOR_ALLOWANCE, roughAndFinish } from "./profileOffset";
 import { openSideSign, profileOpenLinePaths } from "./openOffset";
 import type { TuftMachine } from "./tufting/tuftMachine";
 import { chainLinesIntoPolygons, chainOpenCurvesIntoLoops, collectClosedLoops } from "./loops";
@@ -1626,21 +1626,17 @@ function profileCircle(
   // already tab-bridges every other shape correctly — tessellate and reuse it
   // rather than re-deriving tab bridging for a native arc.
   if (op.tabs?.enabled) {
-    const nSegs = circleSegments(r);
-    const verts = Array.from({ length: nSegs }, (_, i) => {
-      const a = (i / nSegs) * 2 * Math.PI;
-      return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
-    });
-    return profilePolygon(verts, op, ox, oy, zOff, stockThickness);
+    return profilePolygon(circleOutline(cx, cy, r, op.side, toolR), op, ox, oy, zOff, stockThickness);
   }
 
   // Roughing leaves `allowance` on the wall; the finishing lap cuts at the true
   // radius. (Spring pass when allowance is 0.)
   const allowance = op.side === "on" ? 0 : finishAllowance(op);
-  let cutRrough = op.side === "outside" ? cutR + allowance : cutR - allowance;
-  if (cutRrough <= 0) cutRrough = cutR; // too small to leave a skin
+  // Not where that leaves no circle to rough round.
+  const tight = op.side === "inside" && allowance > 0 && !roundHoleFits(r - allowance, toolR);
+  const cutRrough = tight ? cutR : op.side === "outside" ? cutR + allowance : cutR - allowance;
 
-  const lines: string[] = [];
+  const lines: string[] = tight ? [NO_ROOM_FOR_ALLOWANCE] : [];
   const circleAt = (radius: number, z: number): void => {
     const sx = cx + radius;
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);

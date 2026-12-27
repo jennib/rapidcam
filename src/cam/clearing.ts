@@ -13,6 +13,7 @@
  * already cleared by the previous loop's cut swath; otherwise the tool lifts.
  */
 import type { Vec2 } from "../core/vec2";
+import { SMALLEST_ARC } from "./arcfit";
 import { clipDifference, clipOffset } from "./clip";
 import { signedArea } from "./offset";
 
@@ -156,6 +157,21 @@ export const EXACT_FIT_EPS = 0.01;
 const GRID_NOISE = 0.0003;
 
 /**
+ * How far (mm) a slot's wall may be from where the bit's side runs, for the slot to be an
+ * exact fit: half of {@link EXACT_FIT_EPS}, which is over the whole width. Rounding is let
+ * off on top, or a slot right at the limit would be cut at one angle and refused at
+ * another, so where it really ends is about 0.0005 mm past it.
+ */
+const SLOT_EPS = EXACT_FIT_EPS / 2 + GRID_NOISE;
+
+/**
+ * How much smaller (mm, radius) to take the bit when asking what it leaves in a pocket that
+ * {@link exactFit} cuts. A hair more than that itself allows: at the limit there is a line
+ * left for the bit's centre and no area, and a slot that is cut was called unreachable.
+ */
+export const SLOT_CHECK_EPS = SLOT_EPS + GRID_NOISE;
+
+/**
  * The shortest path (mm) worth ramping or spiralling down along. On less the bit only
  * shivers in one spot: a loop a few microns round has to be gone round thousands of times
  * to come down at the angle asked for, and the program was 100,000 lines of it.
@@ -164,12 +180,11 @@ export const shortestRampFor = (toolR: number): number => Math.min(1, toolR / 2)
 
 /**
  * Whether a bit has room to go round in a hole of radius `r`. The circle its centre makes
- * has to be one a machine can follow: a program is written to a thousandth, and a GRBL
- * controller draws arcs out of lines to within 0.002 mm. A hole closer than that to the
+ * has to be one a machine can follow ({@link SMALLEST_ARC}). A hole closer than that to the
  * bit's own size is a drill's. The program, the preview and the check before export all
  * ask here.
  */
-export const roundHoleFits = (r: number, toolR: number): boolean => r - toolR >= 0.002 - 1e-9;
+export const roundHoleFits = (r: number, toolR: number): boolean => r - toolR >= SMALLEST_ARC - 1e-9;
 
 /** Distance from p to the polyline `run` (open). */
 function distToRun(p: Vec2, run: Vec2[]): number {
@@ -216,9 +231,8 @@ export const hasRoom = (outer: Vec2[], holes: Vec2[][], toolR: number): boolean 
  */
 export function exactFit(outer: Vec2[], holes: Vec2[][], toolR: number): Vec2[][] {
   if (outer.length < 3 || toolR <= EXACT_FIT_EPS) return [];
-  // Half the tolerance on each wall is all of it across the slot.
-  const none = toolR + EXACT_FIT_EPS / 2 + GRID_NOISE;
-  const least = toolR - EXACT_FIT_EPS / 2 - GRID_NOISE;
+  const none = toolR + SLOT_EPS;
+  const least = toolR - SLOT_EPS;
   if (cuttableRegion(outer, holes, none).length > 0) return [];
   // Only the outer boundaries: a ring groove's sliver also has a hole loop, which runs
   // alongside its outer loop no more than the sliver's width away. A loop so thin that

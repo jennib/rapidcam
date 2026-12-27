@@ -84,9 +84,15 @@ export function restRegions(
   const reached = inflate(centres, prevToolR);
   if (reached.length === 0) return regionsFromPaths(area);
 
-  const rest = clipDifference(area, reached);
+  // A hair wider than it was. Along every wall the cutter ran, the two outlines are the
+  // same line but for rounding, and what rounding left there held on to the wood in the
+  // corners: the second pass went all along the wall for it, or not, by chance.
+  const rest = clipDifference(area, inflate(reached, REACHED_HAIR));
   return regionsFromPaths(rest).filter(isWorthCutting);
 }
+
+/** Thicker (mm) than rounding (`clip.ts`), and far thinner than any wood. */
+const REACHED_HAIR = 0.002;
 
 /**
  * Minimum half-thickness of standing stock worth a second pass, mm.

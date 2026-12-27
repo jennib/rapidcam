@@ -5,9 +5,11 @@
  * The emitter (`gcode.ts`) and the 3D preview (`stockRasterizer.ts`) both ask
  * here, so what is shown and what is cut take the same notches.
  */
+import { circleSegments } from "../core/geom";
 import type { Vec2 } from "../core/vec2";
 import { EXACT_FIT_EPS } from "./clearing";
 import { isConcave, offsetPolygon } from "./offset";
+import type { CAMOperation } from "./types";
 
 /**
  * A path that gets this much farther in (mm) went into a notch. In an ordinary square
@@ -289,3 +291,20 @@ export function finishLeavesRough(
 /** Said in the program where the allowance was not left. */
 export const NO_ROOM_FOR_ALLOWANCE =
   "; part of this shape is too narrow to leave the finishing allowance in, so it is roughed to size";
+
+/**
+ * A circle as the many-sided outline that is cut in its place when it has tabs, which
+ * have to be ridden over part of the way round. The program and the preview both cut this one.
+ *
+ * Its flats are a few microns inside the circle. For a hole that is taken off what little
+ * room the bit has, and one a hair wider than the bit had none left. So a hole's outline is
+ * drawn that much wider, and the bit's centre goes through the same circle as without tabs.
+ */
+export function circleOutline(cx: number, cy: number, r: number, side: CAMOperation["side"], toolR: number): Vec2[] {
+  const n = circleSegments(r);
+  const drawn = side === "inside" ? r + toolR * (1 / Math.cos(Math.PI / n) - 1) : r;
+  return Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * 2 * Math.PI;
+    return { x: cx + drawn * Math.cos(a), y: cy + drawn * Math.sin(a) };
+  });
+}

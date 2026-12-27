@@ -10,7 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { exactFitSlot } from "../src/cam/clearing";
 import { generateGCode } from "../src/cam/gcode";
-import { checkOpMachinability } from "../src/cam/machinability";
+import { checkOpMachinability, regionReach } from "../src/cam/machinability";
 import { refsFromSeeds } from "../src/cam/regions";
 import { rasterizeStock } from "../src/cam/stockRasterizer";
 import { type CAMOperation, DEFAULTS } from "../src/cam/types";
@@ -285,6 +285,7 @@ describe("the program, the preview and the warning agree on whether it is cut", 
     ["pocket with a finish and reliefs", { finishPass: true, finishAllowance: 0.3, cornerStyle: "dogbone" }],
     ["pocket picked as an area", {}, true],
     ["inside profile", { type: "profile", side: "inside" }],
+    ["inside profile with tabs", { type: "profile", side: "inside", tabs: { enabled: true, count: 2, width: 8, height: 1 } }],
   ];
   const run = (shape: Vec2[] | Entity, over: Partial<CAMOperation>, area?: boolean) => {
     const doc = new CADDocument({ width: 60, height: 60 }, "mm");
@@ -321,6 +322,90 @@ describe("the program, the preview and the warning agree on whether it is cut", 
       expect([name, cut[-0.02], cut[0.05]]).toEqual([name, false, true]);
       // A hole the bit's own size, round or square, is a drill's. A slot is not.
       if (over.type !== "profile") expect([name, cut[0]]).toEqual([name, name === "a slot"]);
+    }
+  });
+});
+
+describe("a slot at the limit of an exact fit", () => {
+  // 0.01 mm either way over the whole width. At the limit itself the program cut the slot
+  // and the warning said that nothing would be cut.
+  it.each(["offset", "raster", "adaptive"] as const)("%s: what is cut is not called unreachable", (pocketStrategy) => {
+    const extras = [-0.012, -0.011, -0.0105, -0.01, -0.0095, 0, 0.01, 0.0105, 0.012];
+    const cut = Object.fromEntries(extras.map((extra) => [extra, new Set<boolean>()]));
+    for (const extra of extras)
+      for (const angle of [0, 0.37, 0.718, 1.25, 1.57, 2.48]) {
+        const shape = box(25, D + extra, angle, 34.3377, 21.9131);
+        const { doc, op, code } = program(shape, { pocketStrategy });
+        const is = cuts(code).some((c) => c.z === -2);
+        const hm = rasterizeStock([op], doc);
+        expect([extra, angle, {
+          preview: hm.data.some((z) => z < hm.stockT - 1e-6),
+          warning: checkOpMachinability(doc, op).length === 0,
+          picker: regionReach(shape, [], D) !== "dead",
+        }]).toEqual([extra, angle, { preview: is, warning: is, picker: is }]);
+        cut[extra].add(is);
+      }
+    // And at any angle alike.
+    for (const extra of [-0.012, -0.011]) expect([extra, ...cut[extra]]).toEqual([extra, false]);
+    for (const extra of [-0.01, -0.0095, 0, 0.01, 0.0105, 0.012]) expect([extra, ...cut[extra]]).toEqual([extra, true]);
+    // At -0.0105, half a thousandth past the limit, rounding decides. Whichever it is, they agree.
+  });
+});
+
+describe("a hole with next to no room for its finishing allowance or its tabs", () => {
+  /** Arcs whose centre is written at their own start, or a thousandth from it. */
+  const noSize = (code: string): string[] =>
+    code.split("\n").filter((l) => {
+      const word = (c: string): number => Number(new RegExp(`${c}(-?[\\d.]+)`).exec(l)?.[1] ?? 0);
+      return /^G[23]\b/.test(l) && Math.hypot(word("I"), word("J")) < 0.0014;
+    });
+  const hole = (d: number, over: Partial<CAMOperation>) =>
+    program(new CircleEntity({ x: 30, y: 40 }, d / 2), { type: "profile", side: "inside", ...over });
+  const tabs = { enabled: true, count: 2, width: 8, height: 1 };
+
+  it("is roughed to its wall when the allowance is all the room there is", () => {
+    // 6.55 less 6.35 is twice 0.1, and what was left of it was a circle of no size.
+    for (const [d, finishAllowance] of [[6.55, 0.1], [6.75, 0.2], [6.7504, 0.2], [6.7539, 0.2], [6.5, 0.2]]) {
+      const { code } = hole(d, { finishPass: true, finishAllowance, depth: -6 });
+      expect([d, noSize(code)]).toEqual([d, []]);
+      expect(code).toContain("too narrow to leave the finishing allowance");
+      const at = cuts(code);
+      for (const depth of [-2, -4, -6]) {
+        const lap = at.filter((c) => c.z === depth && c.z0 === depth);
+        expect([d, depth, lap.length > 0]).toEqual([d, depth, true]);
+        for (const { b } of lap) expect(Math.hypot(b.x - 30, b.y - 40)).toBeCloseTo((d - D) / 2, 2);
+      }
+    }
+  });
+
+  it("keeps its allowance as soon as there is a circle to rough round", () => {
+    const { code } = hole(6.7545, { finishPass: true, finishAllowance: 0.2 });
+    expect(noSize(code)).toEqual([]);
+    expect(code).not.toContain("too narrow to leave the finishing allowance");
+    const radii = cuts(code).filter((c) => c.z === -2).map((c) => Math.hypot(c.b.x - 30, c.b.y - 40));
+    expect(Math.min(...radii)).toBeCloseTo(0.002, 3);
+    expect(Math.max(...radii)).toBeCloseTo(0.202, 3);
+  });
+
+  it("never has an arc round its own start, whatever its shape", () => {
+    for (const extra of [0, 0.002, 0.004, 0.006, 0.01, 0.02, 0.05])
+      for (const over of [{}, { tabs, depth: -12 }, { type: "pocket", side: undefined }] as Partial<CAMOperation>[]) {
+        const how = { type: "profile", side: "inside", ...over } as Partial<CAMOperation>;
+        expect([extra, noSize(program(ring(D + extra), how).code)]).toEqual([extra, []]);
+        expect([extra, noSize(hole(D + extra, over).code)]).toEqual([extra, []]);
+      }
+  });
+
+  it("is cut as deep in the preview as in the program when it has tabs", () => {
+    for (const d of [6.352, 6.354, 6.36, 6.4, 6.45, 7, 20]) {
+      const { doc, op, code } = hole(d, { tabs, depth: -12 });
+      const deepest = Math.min(0, ...cuts(code).map((c) => c.z));
+      const hm = rasterizeStock([op], doc);
+      expect([d, hm.data.reduce((m, z) => Math.min(m, z), 12)]).toEqual([d, 12 + deepest]);
+      expect([d, deepest]).toEqual([d, d < 6.353 ? 0 : -12]);
+      // The bit's centre goes where it goes without tabs.
+      const reach = cuts(code).map((c) => Math.hypot(c.b.x - 30, c.b.y - 40));
+      if (deepest < 0) expect(Math.max(...reach)).toBeCloseTo((d - D) / 2, 2);
     }
   });
 });

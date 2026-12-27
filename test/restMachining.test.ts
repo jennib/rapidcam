@@ -56,6 +56,24 @@ describe("what a bigger tool left behind", () => {
     }
   });
 
+  test("a pocket at any angle keeps only its corners, and nothing along its walls", () => {
+    // Along a wall the bigger tool ran, there is next to nothing between the wall and
+    // what it reached. Rounding left hairs of it that tied the corners together, and the
+    // second pass went all along finished walls.
+    for (let i = 0; i < 60; i++) {
+      const [a, x, y] = [i * 0.0523, 40 + i * 0.1377, 40 + i * 0.0773];
+      const turned = SQUARE.map((p) => ({
+        x: x + p.x * Math.cos(a) - p.y * Math.sin(a),
+        y: y + p.x * Math.sin(a) + p.y * Math.cos(a),
+      }));
+      const regions = restRegions(turned, [], 3);
+      expect([i, regions.length]).toEqual([i, 4]);
+      for (const { outer } of regions)
+        for (const p of outer) expect(Math.hypot(p.x - outer[0].x, p.y - outer[0].y)).toBeLessThan(4.3);
+      expect(restArea(regions)).toBeCloseTo(4 * cornerSliver(3), 0);
+    }
+  });
+
   test("the sliver grows with the square of the roughing tool", () => {
     // Doubling the previous tool quadruples what it leaves behind.
     const small = restArea(restRegions(SQUARE, [], 2));
