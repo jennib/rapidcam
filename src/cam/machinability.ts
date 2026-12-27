@@ -53,7 +53,7 @@ import { jointProblem, jointProblemEnglish } from "../model/jointProblem";
 import { type CAMOperation, resolveOpTool, seversOutline } from "./types";
 import { collectClosedLoops, pointInPolygon } from "./loops";
 import { resolveRegion } from "./regions";
-import { EXACT_FIT_EPS, exactFit, hasRoom, roundHoleFits, SLOT_CHECK_EPS } from "./clearing";
+import { EXACT_FIT_EPS, pocketParts, roundHoleFits, SLOT_CHECK_EPS, WALL_CHECK_EPS } from "./clearing";
 import { intersectPolygonSets, offsetPolygons, signedArea, subtractPolygonSets } from "./offset";
 import type { LintFinding } from "./lint";
 
@@ -584,26 +584,29 @@ function inwardOutcome(nominal: Vec2[][], rm: number, dia: number): BoundaryOutc
 }
 
 /**
- * A pocket's verdict: the inward one, except that a pocket the bit's own width is not
- * dead. With no room left at r + ε the engine may still cut it: down its centre line
- * (`clearing.ts`, `exactFit`), round a loop that is hardly there, or as a circle (`round`).
- * So this asks what the engine asks, and only a pocket it leaves alone is called dead.
+ * A pocket's verdict: the inward one, except that the parts the bit's own width are not
+ * left. With no room at r + ε the engine may still cut them: down their centre line
+ * (`clearing.ts`, `pocketParts`), round a loop that is hardly there, or as a circle
+ * (`round`). So this asks what the engine asks, and only a pocket it leaves alone is
+ * called dead.
  */
 function pocketOutcome(nominal: Vec2[][], r: number, dia: number, round?: number): BoundaryOutcome {
   const outcome = inwardOutcome(nominal, r + MORPH_EPS, dia);
-  if (outcome.kind !== "dead") return outcome;
-  if (round !== undefined) return roundHoleFits(round, r) ? { kind: "hairline" } : outcome;
+  if (outcome.kind !== "dead" && !(outcome.kind === "pieces" && outcome.pieces.length > 0))
+    return outcome;
+  if (round !== undefined && outcome.kind === "dead")
+    return roundHoleFits(round, r) ? { kind: "hairline" } : outcome;
   const [outer, ...holes] = nominal;
-  const path = exactFit(outer, holes, r);
-  if (path.length === 0 && !hasRoom(outer, holes, r)) return outcome;
-  const left = exactFitOutcome(nominal, r, dia, SLOT_CHECK_EPS);
-  if (path.length === 0 || left.kind !== "pieces") return left;
+  const { body, slots } = pocketParts(outer, holes, r);
+  if (slots.length === 0 && !body) return outcome;
+  const left = exactFitOutcome(nominal, r, dia, slots.length > 0 ? SLOT_CHECK_EPS : WALL_CHECK_EPS);
+  if (slots.length === 0 || left.kind !== "pieces") return left;
   // At the limit, what is left for the bit's centre is a micron wide, and rounding turns its
   // ends by whole degrees: the square corners of a slot cut end to end came out as missed.
   // A corner is no farther from the path than this. A part the bit cannot get into is.
   const corner = Math.SQRT2 * r + 2 * EXACT_FIT_EPS;
   const missed = (p: Vec2): boolean =>
-    path.every((l) => l.every((a, i) => distToSegment(p, a, l[(i + 1) % l.length]) > corner));
+    slots.every((l) => l.every((a, i) => distToSegment(p, a, l[(i + 1) % l.length]) > corner));
   return { kind: "pieces", pieces: left.pieces.filter((piece) => piece.some(missed)) };
 }
 

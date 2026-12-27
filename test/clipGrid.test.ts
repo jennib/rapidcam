@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { registerBundledFonts } from "../cli/core";
 import { adaptiveClear } from "../src/cam/adaptive";
-import { contourParallelClear, exactFitSlot } from "../src/cam/clearing";
+import { contourParallelClear, pocketParts, slotMoves } from "../src/cam/clearing";
 import { generateGCode } from "../src/cam/gcode";
 import { collectClosedLoops } from "../src/cam/loops";
 import { regionReach } from "../src/cam/machinability";
@@ -28,6 +28,9 @@ import type { Vec2 } from "../src/core/vec2";
 import { GENERATORS, runGenerator } from "../src/generators/index";
 import { CADDocument } from "../src/model/document";
 import { type PolylineEntity, RectEntity, TextEntity } from "../src/model/entities";
+
+/** What the bit cuts along in the parts of a pocket that are its own width. */
+const slotsOf = (outer: Vec2[], holes: Vec2[][], toolR: number) => slotMoves(pocketParts(outer, holes, toolR).slots);
 
 /** G-code is written to a thousandth, so a posted number may be half of one out. */
 const POSTED = 0.0006;
@@ -203,7 +206,7 @@ describe("a slot as wide as the bit", () => {
     for (let i = 0; i < 40; i++) {
       const a = i * 0.0777;
       const outline = rect(L, D + extra, a, 10 + i * 1.2347, 30 + i * 0.7773);
-      const moves = exactFitSlot(outline, [], D / 2);
+      const moves = slotsOf(outline, [], D / 2);
       expect(moves).toHaveLength(1);
       expect(moves[0].closed).toBe(false);
       const u = moves[0].loop.map(
@@ -230,7 +233,7 @@ describe("a slot as wide as the bit", () => {
         const a = (i * Math.PI) / 48;
         return { x: 25.0013 + (d / 2) * Math.cos(a), y: 24.0007 + (d / 2) * Math.sin(a) };
       });
-    expect(exactFitSlot(hole(6), [], 3)).toEqual([]);
+    expect(slotsOf(hole(6), [], 3)).toEqual([]);
     expect(contourParallelClear(hole(6), [], 3, 2)).toEqual([]);
     expect(regionReach(hole(6), [], 6)).toBe("dead");
     // Control: one with room is cut, and says so.

@@ -166,10 +166,13 @@ const SLOT_EPS = EXACT_FIT_EPS / 2 + GRID_NOISE;
 
 /**
  * How much smaller (mm, radius) to take the bit when asking what it leaves in a pocket that
- * {@link exactFit} cuts. A hair more than that itself allows: at the limit there is a line
+ * {@link pocketParts} cuts as a slot. A hair more than that itself allows: at the limit there is a line
  * left for the bit's centre and no area, and a slot that is cut was called unreachable.
  */
 export const SLOT_CHECK_EPS = SLOT_EPS + GRID_NOISE;
+
+/** The same where there is no such slot: a strategy gets into a part the bit's width by rounding alone. */
+export const WALL_CHECK_EPS = 2 * GRID_NOISE;
 
 /**
  * The shortest path (mm) worth ramping or spiralling down along. On less the bit only
@@ -204,57 +207,136 @@ function distToRun(p: Vec2, run: Vec2[]): number {
 
 /**
  * Whether a bit has room to move in a pocket, other than along a slot its own width
- * ({@link exactFit}). An area no thicker than the rounding is not room: at an exact fit it
+ * ({@link pocketParts}). An area no thicker than the rounding is not room: at an exact fit it
  * is there or not by chance, so a square hole the bit's own size was cut at one angle and
  * refused at another. The program, the preview and the check before export all ask here.
  */
-export const hasRoom = (outer: Vec2[], holes: Vec2[][], toolR: number): boolean =>
+const hasRoom = (outer: Vec2[], holes: Vec2[][], toolR: number): boolean =>
   cuttableRegion(outer, holes, toolR + GRID_NOISE).length > 0;
 
 /**
- * Where the bit's centre goes in a pocket exactly as wide as the bit, a ¼" dado and a ¼"
- * end mill: loops with next to nothing inside, there and back along the centre line. None
- * if the pocket isn't one.
+ * How the bit cuts a pocket. With room to move, the clearing strategy goes over it
+ * (`body`). The parts exactly as wide as the bit, a ¼" dado and a ¼" end mill, it goes
+ * along (`slots`): loops with next to nothing inside, there and back down the middle.
  *
  * {@link cuttableRegion} insets the walls by a full radius, and at an exact fit
- * the opposite walls meet: no area, so every strategy reports "too small". But
- * the bit fits — centred, it touches both walls. Insetting by a little less than a
- * radius leaves a sliver around the slot's centre line, and the thinnest sliver that is
- * still all there ({@link thinnest}) is the path.
+ * the opposite walls meet: no area, so to every strategy that part is too small, or there
+ * by chance. But the bit fits — centred, it touches both walls. Insetting by a little less
+ * than a radius leaves a sliver around the slot's centre line, and the thinnest sliver that
+ * is still all there ({@link thinnest}) is the path.
  *
  * "Exactly" is {@link EXACT_FIT_EPS} either way, over the whole width. A bit wider than
  * the slot by more is refused. In a slot wider than the bit by more, the clearers go up
- * one side and down the other; with less than that to gain, it is the same cut twice.
+ * one side and down the other; with less than that to gain, it is the same cut twice, so
+ * a pocket that is nothing but such slots has no body.
  *
  * A hole that is the bit's size every way round is not a slot. It has no length to
  * go along, and it is a drill's.
+ *
+ * `bodyR` is the radius to give the strategy. Beside slots it is a hair more than the
+ * bit's: at the bit's own, rounding let the strategy into some of them, at some angles.
+ *
+ * Everything that has to know what a bit does in a pocket asks here: the program, the
+ * preview, the check before export, and a rest pass, of the bit before it and of its own.
  */
-export function exactFit(outer: Vec2[], holes: Vec2[][], toolR: number): Vec2[][] {
-  if (outer.length < 3 || toolR <= EXACT_FIT_EPS) return [];
-  const none = toolR + SLOT_EPS;
-  const least = toolR - SLOT_EPS;
-  if (cuttableRegion(outer, holes, none).length > 0) return [];
-  // Only the outer boundaries: a ring groove's sliver also has a hole loop, which runs
-  // alongside its outer loop no more than the sliver's width away. A loop so thin that
-  // rounding has turned it inside out goes too.
-  const slivers = (r: number): Vec2[][] =>
-    cuttableRegion(outer, holes, r).filter((l) => l.length >= 3 && signedArea(l) > 0 && !isPoint(l));
-  return thinnest(slivers, least, none, toolR);
+export function pocketParts(
+  outer: Vec2[],
+  holes: Vec2[][],
+  toolR: number,
+): { body: boolean; bodyR: number; slots: Vec2[][] } {
+  if (outer.length < 3 || toolR <= 0) return { body: false, bodyR: toolR, slots: [] };
+  if (toolR <= EXACT_FIT_EPS) return { body: hasRoom(outer, holes, toolR), bodyR: toolR, slots: [] };
+  const [least, none] = [toolR - SLOT_EPS, toolR + SLOT_EPS];
+  const only = cuttableRegion(outer, holes, none).length === 0;
+  // Where the strategy goes is no slot, up to a hair past the sliver's wider sides.
+  const clear = toolR + 2 * GRID_NOISE;
+  const been = only ? [] : clipOffset(cuttableRegion(outer, holes, clear), clear - least + 2 * GRID_NOISE);
+  const shortest = only ? 3 * EXACT_FIT_EPS : SHORTEST_ARM;
+  const slivers = (r: number): Vec2[][] => {
+    const region = cuttableRegion(outer, holes, r);
+    // A loop so thin that rounding has turned it inside out goes too: only what goes
+    // round something, the middle of a ring groove, is meant to be wound that way.
+    return (been.length > 0 ? clipDifference(region, been) : region).filter(
+      (l) => l.length >= 3 && !within(l, shortest) && (signedArea(l) > 0 || goesRound(l)),
+    );
+  };
+  const slots = eachOnce(thinnest(slivers, least, none, toolR), toolR);
+  return {
+    body: only ? slots.length === 0 && hasRoom(outer, holes, toolR) : true,
+    bodyR: slots.length > 0 ? clear : toolR,
+    slots,
+  };
 }
 
 /**
- * The cut for a pocket exactly as wide as the bit (see {@link exactFit}), or [].
- *
- * A sliver with no branches is cut as ONE open run, end to end, rather than
- * traced round — tracing the thin loop would cut every depth twice. A branched
- * sliver (a T, a ring groove) has no single end-to-end run, so it is traced as
- * its closed loop: correct, only slower.
+ * The shortest part of a pocket (mm) to go into as a slot. The walls at a sharp corner
+ * come together through the bit's width too, over a tenth of a millimetre or so.
  */
-export function exactFitSlot(outer: Vec2[], holes: Vec2[][], toolR: number): ClearingMove[] {
-  return exactFit(outer, holes, toolR).map((loop) => {
+const SHORTEST_ARM = 0.25;
+
+/**
+ * `slots` ({@link pocketParts}) as cuts. One with no branches is ONE open run, end to
+ * end, rather than traced round — tracing the thin loop would cut every depth twice. A
+ * branched one (a T, a ring groove) has no single end-to-end run, so it is traced as its
+ * closed loop: correct, only slower.
+ */
+export function slotMoves(slots: Vec2[][]): ClearingMove[] {
+  return slots.map((loop) => {
     const run = openRunOf(loop);
     return run ? { loop: withoutEndCrumbs(run), closed: false, link: false } : { loop, link: false };
   });
+}
+
+/** Whether a loop has an inside to speak of, and is not a sliver's two sides. */
+const goesRound = (loop: Vec2[]): boolean => {
+  const round = loop.reduce((sum, p, i) => sum + Math.sqrt(dist2(p, loop[(i + 1) % loop.length])), 0);
+  return 2 * Math.abs(signedArea(loop)) > 4 * EXACT_FIT_EPS * round;
+};
+
+/**
+ * The loops of a sliver region without what only goes alongside another: a ring groove's
+ * inner side is its outer side over again. The sides of a spoke across the ring are not,
+ * and of each such stretch one side stays, as a run there and back.
+ */
+function eachOnce(loops: Vec2[][], step: number): Vec2[][] {
+  const kept = loops.filter((l) => signedArea(l) > 0);
+  const near = (p: Vec2): boolean =>
+    kept.some((l) => distToRun(p, [...l, l[0]]) <= 4 * EXACT_FIT_EPS);
+  for (const loop of loops) {
+    if (signedArea(loop) > 0) continue;
+    const n = loop.length;
+    const alongside = loop.map((a, i) => {
+      const b = loop[(i + 1) % n];
+      return pointsAlong(a, b, step / 4).every(near) && near(b);
+    });
+    const start = alongside.indexOf(true);
+    if (start < 0) {
+      kept.push(loop);
+      continue;
+    }
+    // From a side that is alongside, so that no stretch begins half way.
+    let run: Vec2[] = [];
+    for (let k = 1; k <= n; k++) {
+      const i = (start + k) % n;
+      if (!alongside[i]) {
+        if (run.length === 0) run.push(loop[i]);
+        run.push(loop[(i + 1) % n]);
+      } else {
+        if (run.length > 1) kept.push([...run, ...run.slice(1, -1).reverse()]);
+        run = [];
+      }
+    }
+  }
+  return kept;
+}
+
+/** Points from `a` on towards `b`, no farther apart than `step`; `b` itself is not one. */
+function pointsAlong(a: Vec2, b: Vec2, step: number): Vec2[] {
+  const n = Math.max(1, Math.ceil(Math.sqrt(dist2(a, b)) / step));
+  return Array.from({ length: n }, (_, k) => ({
+    x: a.x + ((b.x - a.x) * k) / n,
+    y: a.y + ((b.y - a.y) * k) / n,
+  }));
 }
 
 /**
@@ -271,14 +353,7 @@ function thinnest(
 ): Vec2[][] {
   let best = regionAt(least);
   const all = best.flatMap((l) =>
-    l.flatMap((a, i) => {
-      const b = l[(i + 1) % l.length];
-      const n = Math.ceil(Math.sqrt(dist2(a, b)) / step);
-      return Array.from({ length: n }, (_, k) => ({
-        x: a.x + ((b.x - a.x) * k) / n,
-        y: a.y + ((b.y - a.y) * k) / n,
-      }));
-    }),
+    l.flatMap((a, i) => pointsAlong(a, l[(i + 1) % l.length], step)),
   );
   let [lo, hi] = [least, none];
   while (all.length > 0 && hi - lo > GRID_NOISE / 2) {
@@ -293,9 +368,9 @@ function thinnest(
   return best;
 }
 
-/** Whether nothing in `loop` is farther apart than the tolerance reaches: no length to cut along. */
-const isPoint = (loop: Vec2[]): boolean =>
-  loop.every((a) => loop.every((b) => dist2(a, b) <= (3 * EXACT_FIT_EPS) ** 2));
+/** Whether nothing in `loop` is farther apart than `size`: no length to cut along. */
+const within = (loop: Vec2[], size: number): boolean =>
+  loop.every((a) => loop.every((b) => dist2(a, b) <= size ** 2));
 
 /** A run without the step across the sliver at either end, which is microns long. */
 function withoutEndCrumbs(run: Vec2[]): Vec2[] {

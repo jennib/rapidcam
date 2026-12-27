@@ -63,7 +63,7 @@ import { levelDepthEps, makeRasterXf, rasterField, xfPoint } from "./rasterEngra
 import { resolveRegion } from "./regions";
 import { reliefEncodingFor, reliefToolSupported } from "./reliefEncoding";
 import { clipReliefField } from "./reliefBoundary";
-import { reliefRest, restCentreRegions } from "./rest";
+import { reliefRest, restCentreRegions, restSlots } from "./rest";
 import { steepSplit } from "./steep";
 import { jointKeepOut, outlineKeepOut } from "./jointTabs";
 import {
@@ -78,8 +78,8 @@ import {
 } from "./tabs";
 import { textToContours } from "./textOutlines";
 import { ballHeight, coneHeight, taperedBallHeight, toolContactField } from "./toolProfile";
-import { exactFitSlot, hasRoom, roundHoleFits } from "./clearing";
-import { pocketLaps, relieveWall, wantsWallLap } from "./pocketLap";
+import { pocketParts, roundHoleFits, slotMoves } from "./clearing";
+import { slotLaps, relieveWall, wantsWallLap } from "./pocketLap";
 import { circleOutline, roughAndFinish } from "./profileOffset";
 import { fitLeads, leadNeighbours, orientForCut } from "./leads";
 import {
@@ -2079,25 +2079,26 @@ function rasPocketPolygon(
       ? restCentreRegions(verts, islands, restD / 2, toolR, finishAllowance(op))
       : null;
 
-  // The program cuts a pocket exactly as wide as the bit down its centre line, and asks
-  // that before anything else (gcode.ts, `exactFitSlot`), so the preview does too.
-  const slot = restD > 0 ? [] : exactFitSlot(verts, islands, toolR);
-  if (slot.length > 0) {
-    for (const z of depthPasses(op)) {
-      const depth = stockT + z;
-      for (const { loop, closed } of slot) {
-        const n = loop.length;
-        const segs = closed === false ? n - 1 : n;
-        for (let i = 0; i < segs; i++) sweep(loop[i], loop[(i + 1) % n], depth);
-      }
+  // The program cuts the parts exactly as wide as the bit down their centre line
+  // (gcode.ts, `pocketPolygon`), and so does the preview.
+  if (restD > 0 && !restRegions) return;
+  const { body, slots } = pocketParts(verts, islands, toolR);
+  const along = slotMoves(
+    restRegions ? restSlots(verts, islands, restD / 2, toolR, finishAllowance(op)) : slots,
+  );
+  for (const z of depthPasses(op)) {
+    const depth = stockT + z;
+    for (const { loop, closed } of along) {
+      const n = loop.length;
+      const segs = closed === false ? n - 1 : n;
+      for (let i = 0; i < segs; i++) sweep(loop[i], loop[(i + 1) % n], depth);
     }
-    if (wantsWallLap(op))
-      for (const lap of pocketLaps(verts, islands, op))
-        for (let i = 0; i < lap.length; i++)
-          sweep(lap[i], lap[(i + 1) % lap.length], stockT + op.depth);
-    return;
   }
-  if (!restRegions && !hasRoom(verts, islands, toolR)) return;
+  if (along.length > 0 && wantsWallLap(op))
+    for (const lap of slotLaps(verts, islands, op))
+      for (let i = 0; i < lap.length; i++)
+        sweep(lap[i], lap[(i + 1) % lap.length], stockT + op.depth);
+  if (!body) return;
 
   const insets = restRegions ? restRegions.map((r) => r.outer) : offsetPolygon(verts, -toolR);
   const islandKeepouts = restRegions
@@ -2160,7 +2161,7 @@ function rasPocketCircle(
   // all of it, so a rest pass over one removes nothing and must preview as
   // removing nothing. (Islands put corners back, so those fall through.)
   const restD = op.restToolDiameter ?? 0;
-  if (restD > op.diameter && islands.length === 0 && restD / 2 <= r) return;
+  if (restD > op.diameter && islands.length === 0 && roundHoleFits(r, restD / 2)) return;
   if (islands.length > 0) {
     const nSegs = circleSegments(r);
     const verts: Vec2[] = Array.from({ length: nSegs }, (_, i) => {

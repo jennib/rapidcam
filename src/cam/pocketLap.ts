@@ -1,9 +1,11 @@
 /** The laps a pocket's finishing pass takes: round its walls, and round its islands. */
 import type { Vec2 } from "../core/vec2";
-import { EXACT_FIT_EPS, exactFit } from "./clearing";
+import { EXACT_FIT_EPS, pocketParts } from "./clearing";
 import { addCornerReliefs, dogbonePoint } from "./dogbone";
+import { finishAllowance } from "./finishAllowance";
 import { offsetPolygon, signedArea, subtractPolygonSets } from "./offset";
 import { perimeter } from "./profileOffset";
+import { restSlots } from "./rest";
 import type { CAMOperation } from "./types";
 
 const ccwOf = (p: Vec2[]): Vec2[] => (signedArea(p) >= 0 ? p : [...p].reverse());
@@ -50,15 +52,21 @@ export const wantsWallLap = (op: CAMOperation): boolean =>
 const dist = (a: Vec2, b: Vec2): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 /**
- * The laps of a pocket the bit's own width (`clearing.ts`, `exactFit`), none if it is wider:
- * there and back along the centre line, and out into each corner on the way.
+ * The laps of the parts of a pocket that are the bit's own width (`clearing.ts`,
+ * `pocketParts`): there and back along the centre line, and out into each corner on the
+ * way. On a rest pass, of the ones the bigger tool left.
  *
  * The way out is taken from the drawn walls. The path itself is next to nothing across, so
  * at its ends it has no corners to speak of, and which way they point is mostly rounding.
  */
-function slotLaps(verts: Vec2[], islands: Vec2[][], op: CAMOperation): Vec2[][] {
+export function slotLaps(verts: Vec2[], islands: Vec2[][], op: CAMOperation): Vec2[][] {
   const toolR = op.diameter / 2;
-  const laps = exactFit(verts, islands, toolR).map((l) => l.map((at) => ({ at, out: [] as Vec2[] })));
+  const restD = op.restToolDiameter ?? 0;
+  const slots =
+    restD > 0
+      ? restSlots(verts, islands, restD / 2, toolR, finishAllowance(op))
+      : pocketParts(verts, islands, toolR).slots;
+  const laps = slots.map((l) => l.map((at) => ({ at, out: [] as Vec2[] })));
   const style = op.cornerStyle;
   const stops = laps.flat();
   if (stops.length > 0 && (style === "dogbone" || style === "tbone")) {
@@ -89,12 +97,11 @@ function slotLaps(verts: Vec2[], islands: Vec2[][], op: CAMOperation): Vec2[][] 
 /** The laps of a pocket's finishing pass, with the corner reliefs it asks for. */
 export function pocketLaps(verts: Vec2[], islands: Vec2[][], op: CAMOperation): Vec2[][] {
   const toolR = op.diameter / 2;
-  // Not for a rest pass, which leaves a slot like this to the pass before it.
-  const slot = (op.restToolDiameter ?? 0) > 0 ? [] : slotLaps(verts, islands, op);
-  if (slot.length > 0) return slot;
+  const slots = slotLaps(verts, islands, op);
+  if (!pocketParts(verts, islands, toolR).body) return slots;
   const walls = offsetPolygon(ccwOf(verts), -toolR);
-  if (walls.length === 0) return [];
+  if (walls.length === 0) return slots;
   const round = islands.flatMap((isl) => offsetPolygon(ccwOf(isl), toolR));
   const laps = clipLaps(walls, round);
-  return [...laps.walls.map((w) => relieveWall(w, walls, verts, op)), ...laps.round];
+  return [...laps.walls.map((w) => relieveWall(w, walls, verts, op)), ...laps.round, ...slots];
 }

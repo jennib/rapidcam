@@ -53,8 +53,8 @@ import {
   clearCentreRegion,
   contourParallelClear,
   cuttableRegion,
-  exactFitSlot,
-  hasRoom,
+  pocketParts,
+  slotMoves,
   roundHoleFits,
   shortestRampFor,
 } from "./clearing";
@@ -96,6 +96,7 @@ import {
   restArea,
   restCentreRegions,
   restRegions,
+  restSlots,
 } from "./rest";
 import { finishAllowance } from "./finishAllowance";
 import { jointKeepOut, outlineKeepOut } from "./jointTabs";
@@ -848,36 +849,50 @@ function pocketPolygon(
   oy: number,
   zOff: number,
 ): string[] {
+  const { body, bodyR, slots } = pocketParts(verts, islands, op.diameter / 2);
+  const bodyOp = slots.length > 0 ? { ...op, diameter: 2 * bodyR } : op;
   const clear = (v: Vec2[], isl: Vec2[][]): string[] => {
     switch (op.pocketStrategy ?? "offset") {
       case "raster":
-        return pocketPolygonRaster(v, isl, op, ox, oy, zOff);
+        return pocketPolygonRaster(v, isl, bodyOp, ox, oy, zOff);
       case "adaptive":
-        return pocketPolygonAdaptive(v, isl, op, ox, oy, zOff);
+        return pocketPolygonAdaptive(v, isl, bodyOp, ox, oy, zOff);
       default:
-        return pocketPolygonOffset(v, isl, op, ox, oy, zOff);
+        return pocketPolygonOffset(v, isl, bodyOp, ox, oy, zOff);
     }
   };
+
+  const allowance = finishAllowance(op);
+  const restD = op.restToolDiameter ?? 0;
+  if (restD > 0 && restD <= op.diameter) {
+    return [
+      `; NOTE: rest machining needs a previous tool LARGER than this one ` +
+        `(previous dia ${n(restD)}mm, this dia ${n(op.diameter)}mm) — skipped`,
+    ];
+  }
 
   // A pocket exactly as wide as the bit, a ¼" dado and a ¼" end mill, has no area once
   // the walls are inset by a radius, so every strategy below would report it too small.
   // The bit does fit: cut it down the centre line. Asked of the DRAWN walls whatever the
   // allowance, because an exact-fit slot has no room to leave a skin, and its single pass
-  // is the wall; a finishing pass goes over it once more at full depth. A rest pass is left
-  // out: there "nothing to cut" means the bigger tool already took it.
-  const slot = (op.restToolDiameter ?? 0) > 0 ? [] : exactFitSlot(verts, islands, op.diameter / 2);
-  if (slot.length > 0) {
-    const out = [
-      `; exact-fit slot: the dia ${n(op.diameter)}mm tool is the slot's width — one pass down its centre`,
-      ...emitClearingMoves(slot, "exact-fit slot", op, ox, oy, zOff),
-    ];
-    if (wantsWallLap(op)) addAll(out, pocketWallFinish(verts, islands, op, ox, oy, zOff));
-    return out;
+  // is the wall; a finishing pass goes over it once more at full depth. A rest pass cuts
+  // the ones the bigger tool could not get into.
+  const along = slotMoves(
+    restD > 0 ? restSlots(verts, islands, restD / 2, op.diameter / 2, allowance) : slots,
+  );
+  if (!body) {
+    if (along.length > 0) {
+      const out = [
+        `; exact-fit slot: the dia ${n(op.diameter)}mm tool is the slot's width — one pass down its centre`,
+        ...emitClearingMoves(along, "exact-fit slot", op, ox, oy, zOff),
+      ];
+      if (wantsWallLap(op)) addAll(out, pocketWallFinish(verts, islands, op, ox, oy, zOff));
+      return out;
+    }
+    if (slots.length === 0)
+      return [`; NOTE: pocket too small for ⌀${op.diameter}mm tool — skipped`];
   }
-  if (!((op.restToolDiameter ?? 0) > 0) && !hasRoom(verts, islands, op.diameter / 2))
-    return [`; NOTE: pocket too small for ⌀${op.diameter}mm tool — skipped`];
 
-  const allowance = finishAllowance(op);
   const lines: string[] = [];
   // Whether some arm of the pocket has room for the bit and not for the allowance
   // too: clearing would pass it by, and the finishing lap would take it at full
@@ -894,14 +909,7 @@ function pocketPolygon(
 
   // Rest machining: replace the pocket with just the parts the earlier, bigger
   // tool could not reach, and clear each of those with the chosen strategy.
-  const restD = op.restToolDiameter ?? 0;
   if (restD > 0) {
-    if (restD <= op.diameter) {
-      return [
-        `; NOTE: rest machining needs a previous tool LARGER than this one ` +
-          `(previous dia ${n(restD)}mm, this dia ${n(op.diameter)}mm) — skipped`,
-      ];
-    }
     const leftover = restRegions(verts, islands, restD / 2, allowance);
     const centres = restCentreRegions(verts, islands, restD / 2, op.diameter / 2, allowance);
     const header =
@@ -933,7 +941,7 @@ function pocketPolygon(
     // Judged on what came out, not on an area threshold: whether a cutter can
     // take a sliver depends on its shape, and a rule of thumb about square
     // millimetres gets both answers wrong at the edges.
-    if (!cut.some((l) => /^G[123]\b/.test(l))) {
+    if (along.length === 0 && !cut.some((l) => /^G[123]\b/.test(l))) {
       return [
         `; NOTE: nothing to rest machine — a dia ${n(restD)}mm tool already reached everything ` +
           `this dia ${n(op.diameter)}mm one could take`,
@@ -961,6 +969,13 @@ function pocketPolygon(
   } else {
     if (noRoom) lines.push(NO_ROOM_FOR_ALLOWANCE);
     addAll(lines, clear(verts, islands));
+  }
+
+  if (along.length > 0) {
+    lines.push(
+      `; exact-fit slot: part of the pocket is as wide as the dia ${n(op.diameter)}mm tool — one pass down its centre`,
+    );
+    addAll(lines, emitClearingMoves(along, "exact-fit slot", op, ox, oy, zOff));
   }
 
   // Add a finishing wall lap if clearing actually cut something — a pocket too
@@ -1541,7 +1556,7 @@ function pocketCircle(
           `(previous dia ${n(restD)}mm, this dia ${n(op.diameter)}mm) — skipped`,
       ];
     }
-    if (restD / 2 <= r) {
+    if (roundHoleFits(r, restD / 2)) {
       return [
         `; NOTE: nothing to rest machine — a dia ${n(restD)}mm tool sweeps a round pocket entirely`,
       ];

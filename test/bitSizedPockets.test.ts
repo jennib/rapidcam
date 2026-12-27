@@ -8,7 +8,7 @@
  * and the warning each had an idea of their own about what would be cut.
  */
 import { describe, expect, it } from "vitest";
-import { exactFitSlot } from "../src/cam/clearing";
+import { pocketParts, slotMoves } from "../src/cam/clearing";
 import { generateGCode } from "../src/cam/gcode";
 import { checkOpMachinability, regionReach } from "../src/cam/machinability";
 import { refsFromSeeds } from "../src/cam/regions";
@@ -18,6 +18,9 @@ import { distToSegment } from "../src/core/geom";
 import type { Vec2 } from "../src/core/vec2";
 import { CADDocument } from "../src/model/document";
 import { CircleEntity, type Entity, PolylineEntity } from "../src/model/entities";
+
+/** What the bit cuts along in the parts of a pocket that are its own width. */
+const slotsOf = (outer: Vec2[], holes: Vec2[][], toolR: number) => slotMoves(pocketParts(outer, holes, toolR).slots);
 
 const D = 6.35;
 
@@ -146,7 +149,7 @@ describe("a slot the bit's own width", () => {
         for (let i = 0; i < 25; i++) {
           const [a, w] = [i * 0.1277, bit + extra];
           const outline = box(L, w, a, 60 + i * 1.2347, 30 + i * 0.7773);
-          const moves = exactFitSlot(outline, [], bit / 2);
+          const moves = slotsOf(outline, [], bit / 2);
           expect(moves).toHaveLength(1);
           const at = moves[0].loop.map((p) => inSlot(p, outline, a, w));
           for (const { v } of at) expect(Math.abs(v)).toBeLessThan(0.0005);
@@ -159,7 +162,7 @@ describe("a slot the bit's own width", () => {
   it("is within a hundredth of it either way, whatever the angle", () => {
     for (let i = 0; i < 60; i++) {
       const one = (extra: number) =>
-        exactFitSlot(box(L, D + extra, i * 0.0777, 60 + i, 30 + i * 0.7773), [], D / 2).length;
+        slotsOf(box(L, D + extra, i * 0.0777, 60 + i, 30 + i * 0.7773), [], D / 2).length;
       expect([one(-0.012), one(-0.01), one(0.01), one(0.012)]).toEqual([0, 1, 1, 0]);
     }
   });
