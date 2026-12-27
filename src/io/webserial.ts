@@ -353,11 +353,7 @@ export interface WebSerialEngineOptions {
    * reply that is merely late from a machine that says it is cutting is not a lost one.
    */
   commandTimeoutMs?: number;
-  /**
-   * After the last line is answered, how long the engine waits for a status report before
-   * it takes the controller for one that never answers `?`, or, if it has answered before,
-   * for one that has gone quiet. Default 1500. See `finishQueuedMoves`.
-   */
+  /** Silence before warning the operator while waiting for Idle. Default 1500 ms. */
   drainQuietMs?: number;
   /**
    * After a soft reset, how long line commands wait for the controller's banner before they
@@ -435,8 +431,8 @@ export class WebSerialEngine {
   private endResync: (() => void) | null = null;
   /** Counts soft resets, so a command that was waiting for one banner knows another reset overtook it. */
   private resetCount = 0;
-  /** When the last status report arrived (synthetic Connected/Disconnected ones included). */
-  private lastStatusAt = 0;
+  /** Status updates can arrive in the same millisecond as an acknowledgement. */
+  private statusSequence = 0;
   /** `navigator.serial`, and the listener that notices the cable being pulled. */
   private serialApi: any = null;
   private serialDisconnectHandler: ((ev: Event) => void) | null = null;
@@ -487,7 +483,7 @@ export class WebSerialEngine {
 
   private emitStatus(s: MachineStatus): void {
     this.lastStatus = s;
-    this.lastStatusAt = Date.now();
+    this.statusSequence++;
     for (const cb of this.statusListeners) {
       try {
         cb(s);
@@ -875,9 +871,9 @@ export class WebSerialEngine {
       };
 
       const arm = () => {
-        const armedAt = Date.now();
+        const seen = this.statusSequence;
         timer = setTimeout(() => {
-          if (this.reportsBusySince(armedAt)) {
+          if (this.statusSequence !== seen && BUSY_STATES.has(this.lastStatus.state)) {
             arm();
             return;
           }
@@ -895,11 +891,6 @@ export class WebSerialEngine {
         waiting.reject(err);
       });
     });
-  }
-
-  /** True when a status report since `since` says the controller is working or waiting on the operator. */
-  private reportsBusySince(since: number): boolean {
-    return this.lastStatusAt >= since && BUSY_STATES.has(this.lastStatus.state);
   }
 
   private removePending(waiting: PendingCommand): void {
@@ -1141,7 +1132,7 @@ export class WebSerialEngine {
       return this.finishQueuedMoves(session, (quiet) =>
         say(
           quiet
-            ? "The machine has stopped answering and may still be moving. Waiting for it. Press STOP to end the job."
+            ? "No status received. The machine may still be moving. Waiting for Idle. Press STOP to end the job."
             : waiting,
         ),
       );
@@ -1297,44 +1288,33 @@ export class WebSerialEngine {
   }
 
   /**
-   * Wait until a status report sent after the last line was answered says the machine has
-   * stopped. Hold, Door and the other busy states keep it waiting (the operator paused, or
-   * opened the door); Alarm ends it (a limit or a fault stopped the job, which is not a
-   * completion). A controller that has never answered `?` (its state is still Unknown) is
-   * given `drainQuietMs` of silence and then believed: there is nothing else to go on. From
-   * one that has, silence says nothing about whether it moves, so the wait goes on until it
-   * reports, STOP is pressed or the port closes. `onQuiet` hears when it goes quiet, and
-   * when it is back.
+   * Require a fresh Idle after the last acknowledgement. The reader can deliver an old
+   * Idle and the move's ok in a single read, so take the baseline here before polling.
+   * Silence only triggers a warning, even if the controller has never answered a poll.
    */
   private async finishQueuedMoves(
     session: number,
     onQuiet: (quiet: boolean) => void,
   ): Promise<"stopped" | "alarm" | "aborted" | "lost"> {
     let quiet = false;
-    const since = Date.now();
-    let heardAt = since;
-    let seen = this.lastStatusAt;
+    let heardAt = Date.now();
+    let seen = this.statusSequence;
     this.writeRaw("?").catch(() => {});
     for (;;) {
       if (session !== this.streamSession || !this.isConnected()) return "lost";
       if (this.streamAbortRequested) return "aborted";
-      if (this.lastStatusAt >= since) {
+      if (this.statusSequence !== seen) {
+        seen = this.statusSequence;
         if (this.lastStatus.state === "Alarm") return "alarm";
-        if (!BUSY_STATES.has(this.lastStatus.state)) return "stopped";
-      }
-      if (this.lastStatusAt !== seen) {
-        seen = this.lastStatusAt;
+        if (this.lastStatus.state === "Idle") return "stopped";
         heardAt = Date.now();
         if (quiet) {
           quiet = false;
           onQuiet(false);
         }
-      } else if (Date.now() - heardAt > this.drainQuietMs) {
-        if (this.lastStatus.state === "Unknown") return "stopped";
-        if (!quiet) {
-          quiet = true;
-          onQuiet(true);
-        }
+      } else if (!quiet && Date.now() - heardAt > this.drainQuietMs) {
+        quiet = true;
+        onQuiet(true);
       }
       await new Promise((resolve) => setTimeout(resolve, 50));
     }

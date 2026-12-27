@@ -174,7 +174,7 @@ const report = (port: FakePort, state: string): void =>
 async function connectedOnFakeClock(
   opts: WebSerialEngineOptions = {},
 ): Promise<{ engine: WebSerialEngine; port: FakePort }> {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   const port = new FakePort();
   const engine = new WebSerialEngine({ bootWaitMs: 0, ...opts });
   engines.push(engine);
@@ -214,6 +214,16 @@ function ackingExcept(port: FakePort, silent: RegExp): void {
       setTimeout(() => port.push("ok\r\n"), 15);
     }
   };
+}
+
+/** Acks every line and answers each status poll with the state the test sets. */
+function controller(port: FakePort): { set(state: string): void } {
+  let state = "Run";
+  port.onWrite = (chunk) => {
+    if (chunk.includes("?")) setTimeout(() => report(port, state), 5);
+    if (withoutRealtime(chunk).trim()) setTimeout(() => port.push("ok\r\n"), 5);
+  };
+  return { set: (s) => (state = s) };
 }
 
 beforeEach(() => {
@@ -268,9 +278,9 @@ describe("replies are matched to commands", () => {
     expect(port.wire).not.toContain("G90"); // it stopped on the first line
   });
 
-  it("streams a whole program when every line is acked (the control)", async () => {
+  it("streams a whole program when every line is acked and the machine stops", async () => {
     const { engine, port } = await connected();
-    ackingExcept(port, /^$/);
+    controller(port).set("Idle");
 
     const out = await settle(
       engine.streamProgram("G21 ; metric\nG90\nG0 X10 (feed) Y20\n"),
@@ -705,17 +715,7 @@ describe("after a timeout, replies no longer line up", () => {
 describe("a job is complete when the machine stops, not when the last line is queued", () => {
   // An `ok` means the controller QUEUED the line. With the planner full, the last `ok` arrives
   // while up to a planner's worth of moves are still to run; on a grblHAL simulator the job read
-  // "completed" with the machine moving for another 4.5 s. The controller below acks every line
-  // and answers each `?` with whatever state the test has set.
-  function controller(port: FakePort): { set(state: string): void } {
-    let state = "Run";
-    port.onWrite = (chunk) => {
-      if (chunk.includes("?")) setTimeout(() => report(port, state), 5);
-      const line = withoutRealtime(chunk).trim();
-      if (line) setTimeout(() => port.push("ok\r\n"), 5);
-    };
-    return { set: (s) => (state = s) };
-  }
+  // "completed" with the machine moving for another 4.5 s.
 
   it("waits while the machine reports Run, and completes once it reports Idle", async () => {
     const { engine, port } = await connected({ drainQuietMs: 200 });
@@ -797,14 +797,75 @@ describe("a job is complete when the machine stops, not when the last line is qu
     report(port, "Idle");
     expect(((await settle(job)) as { value: StreamProgress }).value.status).toBe("completed");
   });
+});
 
-  it("a controller that never reports status completes after the quiet period (the control)", async () => {
-    const { engine, port } = await connected({ drainQuietMs: 200 });
-    ackingExcept(port, /^$/); // acks lines, never answers `?`
+describe("a stop needs an Idle report after the last acknowledgement", () => {
+  // One read can contain both a previous poll's answer and the move's ok. A fake
+  // clock puts them in the same millisecond on every run.
+  for (const [name, reply] of [
+    ["no status", "ok\r\n"],
+    ["Idle before ok in the same read", "<Idle|MPos:0,0,0|FS:0,0>\r\nok\r\n"],
+  ] as const) {
+    it.each(["completion", "tool change"])(`waits before %s with ${name}`, async (phase) => {
+      const { engine, port } = await connectedOnFakeClock();
+      port.onWrite = (chunk) => {
+        if (withoutRealtime(chunk).trim()) port.push(reply);
+      };
+      const asked = vi.fn();
+      const notices: string[] = [];
+      const change = phase === "tool change";
+      const job = engine.streamProgram(change ? "G1 X10 F100\nT2M6\nG1 X20" : "G1 X10 F100", {
+        onToolChange: asked,
+        onProgress: (p) => {
+          if (p.notice) notices.push(p.notice);
+        },
+      });
 
-    const out = await settle(engine.streamProgram("G1 X1\n"), 1500);
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(port.wire).toContain("G1 X10 F100\n?");
+      expect(engine.isStreamActive()).toBe(true);
+      expect(asked).not.toHaveBeenCalled();
+      expect(notices.at(-1)).toMatch(/STOP/);
 
-    expect((out as { value: StreamProgress }).value.status).toBe("completed");
+      report(port, "Idle");
+      await vi.advanceTimersByTimeAsync(100);
+      if (change) {
+        expect(asked).toHaveBeenCalledTimes(1);
+        expect(port.wire).not.toContain("G1 X20");
+        engine.resumeToolChange();
+        await vi.advanceTimersByTimeAsync(100);
+        expect(port.wire).toContain("G1 X20");
+        expect(engine.isStreamActive()).toBe(true);
+        report(port, "Idle");
+        await vi.advanceTimersByTimeAsync(100);
+      }
+      await expect(job).resolves.toMatchObject({ status: "completed" });
+    });
+  }
+
+  it("accepts a new Idle in the same millisecond when it answers the post-move poll", async () => {
+    const { engine, port } = await connectedOnFakeClock();
+    port.onWrite = (chunk) => {
+      if (withoutRealtime(chunk).trim()) port.push("ok\r\n");
+      if (chunk === "?") report(port, "Idle");
+    };
+    const job = engine.streamProgram("G1 X10 F100");
+    await vi.advanceTimersByTimeAsync(100);
+    expect(engine.isStreamActive()).toBe(false);
+    await expect(job).resolves.toMatchObject({ status: "completed" });
+  });
+
+  it.each(["Check", "Sleep"])("keeps waiting on a fresh %s until STOP", async (state) => {
+    const { engine, port } = await connectedOnFakeClock();
+    controller(port).set(state);
+    const job = engine.streamProgram("G1 X10 F100");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(engine.getStatus().state).toBe(state);
+    expect(engine.isStreamActive()).toBe(true);
+    const stop = engine.abortStream();
+    await vi.advanceTimersByTimeAsync(2000);
+    await stop;
+    await expect(job).resolves.toMatchObject({ status: "aborted" });
   });
 });
 
@@ -977,16 +1038,6 @@ describe("a [MSG:ERR line is an explanation, not a reply", () => {
 describe("a manual tool change", () => {
   const PROGRAM = "G1 X1\n; *** Manual tool change to T2 (dia 6.35mm) ***\nM0\nG1 X2\n";
 
-  /** Acks every line, and answers `?` with the state the test sets. */
-  function controller(port: FakePort): { set(state: string): void } {
-    let state = "Run";
-    port.onWrite = (chunk) => {
-      if (chunk.includes("?")) setTimeout(() => report(port, state), 5);
-      if (withoutRealtime(chunk).trim()) setTimeout(() => port.push("ok\r\n"), 5);
-    };
-    return { set: (s) => (state = s) };
-  }
-
   it("is asked for once the machine has stopped, with the size of the bit", async () => {
     const { engine, port } = await connected({ drainQuietMs: 5000 });
     const machine = controller(port);
@@ -1024,7 +1075,7 @@ describe("a manual tool change", () => {
       onToolChange: asked,
       onProgress: (p) => notices.push(p.notice),
     });
-    await vi.waitFor(() => expect(notices.at(-1)).toMatch(/stopped answering/), 3000);
+    await vi.waitFor(() => expect(notices.at(-1)).toMatch(/may still be moving/), 3000);
     await sleep(600); // three quiet periods more
     expect(asked).not.toHaveBeenCalled();
 
@@ -1049,16 +1100,6 @@ describe("a manual tool change", () => {
     await engine.abortStream();
     expect(((await settle(job, 3000)) as { value: StreamProgress }).value.status).toBe("aborted");
     expect(asked).not.toHaveBeenCalled();
-  });
-
-  it("control: a controller that has never reported is still asked, after the quiet period", async () => {
-    const { engine, port } = await connected({ drainQuietMs: 200 });
-    ackingExcept(port, /^$/);
-    const asked = vi.fn();
-    const job = engine.streamProgram(PROGRAM, { onToolChange: asked });
-    await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(1), 3000);
-    engine.resumeToolChange();
-    await settle(job, 3000);
   });
 
   it("an alarm on the way to it ends the job, and asks for nothing", async () => {
