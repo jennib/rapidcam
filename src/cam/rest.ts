@@ -23,6 +23,7 @@
  */
 
 import type { Vec2 } from "../core/vec2";
+import { cuttableRegion } from "./clearing";
 import { clipDifference, clipIntersection, clipOffset } from "./clip";
 import { signedArea } from "./offset";
 import type { RasterImageEntity } from "../model/entities";
@@ -73,9 +74,12 @@ export function restRegions(
   const area = islands.length ? clipDifference([ccwize(outer)], islands) : [ccwize(outer)];
   if (area.length === 0) return [];
 
-  // Where the previous cutter's centre could go, then what its edge swept.
+  // Where the previous cutter's centre went, then what its edge swept. It has to be the same
+  // sum its own program is made from. Worked out in another way, the two differed by a
+  // thousandth where the cutter only just fits, and by millimetres past an island's corner,
+  // which that program goes round in a square: each pass left the wood to the other.
   const effectiveR = prevToolR + extraAllowance;
-  const centres = inflate(area, -effectiveR);
+  const centres = cuttableRegion(outer, holes, effectiveR);
   if (centres.length === 0) {
     // The earlier tool never fit at all, so nothing was cleared and the whole
     // pocket is still standing.

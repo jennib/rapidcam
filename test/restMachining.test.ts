@@ -16,8 +16,8 @@ import { generateGCode } from "../src/cam/gcode";
 import { rasterizeStock } from "../src/cam/stockRasterizer";
 import { lintGCode, buildLintContext } from "../src/cam/lint";
 import { CADDocument } from "../src/model/document";
-import { RectEntity, CircleEntity } from "../src/model/entities";
-import type { CAMOperation } from "../src/cam/types";
+import { RectEntity, CircleEntity, PolylineEntity } from "../src/model/entities";
+import { DEFAULTS, type CAMOperation } from "../src/cam/types";
 import type { Vec2 } from "../src/core/vec2";
 
 const SQUARE: Vec2[] = [
@@ -235,6 +235,89 @@ test("a round hole the bigger tool went right round has nothing left, wherever i
     });
     expect(restRegions(ring, [], 6), `hole ${k}`).toEqual([]);
   }
+});
+
+describe("where the bigger bit only just fits", () => {
+  // Two bits, one after the other, in the same pocket. Whether the big one fits is worked
+  // out for its own program and again for what it left, and a thousandth either way
+  // decides. Whatever the first program does, the two together have to clear the place.
+  const [BIG, SMALL] = [12.7, 3.175];
+  const turn = (deg: number) => (x: number, y: number): Vec2 => {
+    const a = (deg * Math.PI) / 180;
+    return { x: 90 + x * Math.cos(a) - y * Math.sin(a), y: 90 + x * Math.sin(a) + y * Math.cos(a) };
+  };
+  /** How near `spot` the bit's centre comes at the pocket's floor. */
+  const nearest = (code: string, spot: Vec2): number => {
+    let [x, y, z, best] = [0, 0, 9, Infinity];
+    for (const line of code.split("\n")) {
+      if (!/^G[0-3] /.test(line)) continue;
+      const word = (c: string, was: number): number => Number(new RegExp(`${c}(-?[\\d.]+)`).exec(line)?.[1] ?? was);
+      const [nx, ny, nz] = [word("X", x), word("Y", y), word("Z", z)];
+      if (nz <= -1.999 && !line.startsWith("G0")) {
+        const [dx, dy] = z <= -1.999 ? [nx - x, ny - y] : [0, 0];
+        const along = dx || dy ? Math.max(0, Math.min(1, ((spot.x - x) * dx + (spot.y - y) * dy) / (dx * dx + dy * dy))) : 1;
+        best = Math.min(best, z <= -1.999 ? Math.hypot(x + along * dx - spot.x, y + along * dy - spot.y) : Math.hypot(nx - spot.x, ny - spot.y));
+      }
+      [x, y, z] = [nx, ny, nz];
+    }
+    return best;
+  };
+  const bothBits = (doc: CADDocument, over: Partial<CAMOperation>, spot: Vec2, spare = 1): boolean => {
+    const op = { ...DEFAULTS, type: "pocket", toolType: "end-mill", depth: -2, stepdown: 2, stepover: 0.4, ...over };
+    const post = (more: Partial<CAMOperation>): string => {
+      doc.operations = [{ ...op, ...more } as CAMOperation];
+      return generateGCode(doc.operations, doc) as string;
+    };
+    return (
+      nearest(post({ id: "big", name: "Big", diameter: BIG }), spot) < BIG / 2 - spare ||
+      nearest(post({ id: "small", name: "Small", diameter: SMALL, restToolDiameter: BIG }), spot) < SMALL / 2
+    );
+  };
+
+  test("a corner beside a round island is cleared by one of the two", () => {
+    const [R, ri, H] = [BIG / 2, 10.4, 30];
+    for (const pocketStrategy of ["offset", "raster"] as const)
+      for (const room of [-0.0012, -0.0008, 0, 0.0008, 0.0012, 0.05])
+        for (const deg of [0, 35, 71, 107, 124]) {
+          const at = turn(deg);
+          const cx = R + Math.sqrt((ri + R + room) ** 2 - (H / 2 - R) ** 2);
+          const doc = new CADDocument({ width: 260, height: 260 }, "mm");
+          const wall = doc.add(new PolylineEntity([at(0, 0), at(47, 0), at(47, H), at(0, H)], true));
+          const island = doc.add(new CircleEntity(at(cx, H / 2), ri));
+          for (const y of [R, H - R])
+            expect([pocketStrategy, room, deg, y, bothBits(doc, { pocketStrategy, entityIds: [wall.id], islandIds: [island.id] }, at(R, y))])
+              .toEqual([pocketStrategy, room, deg, y, true]);
+        }
+  });
+
+  test("the way past an island's corner, too narrow for the bigger bit further on, is cleared by one of the two", () => {
+    // The bigger bit goes round a corner in a square, not close by it, so it stops short of
+    // where it could have got to.
+    for (const pocketStrategy of ["offset", "raster"] as const)
+      for (const deg of [0, 35, 124]) {
+        const at = turn(deg);
+        const box = (x: number, y: number, w: number, h: number): Vec2[] => [at(x, y), at(x + w, y), at(x + w, y + h), at(x, y + h)];
+        const doc = new CADDocument({ width: 260, height: 260 }, "mm");
+        const wall = doc.add(new PolylineEntity(box(0, 0, 59.1, 42.61), true));
+        const island = doc.add(new PolylineEntity(box(27.62, 9, 12, 21.3), true));
+        const over = { pocketStrategy, entityIds: [wall.id], islandIds: [island.id] };
+        for (const [x, y] of [[27.8, 36.3], [39.4, 36.3], [23.8, 42.4], [43.5, 42.4]])
+          expect([pocketStrategy, deg, x, bothBits(doc, over, at(x, y), 0)]).toEqual([pocketStrategy, deg, x, true]);
+      }
+  });
+
+  test("an arm as wide as the bigger bit is cleared by one of the two", () => {
+    for (const pocketStrategy of ["offset", "raster"] as const)
+      for (const extra of [-0.002, -0.0004, 0, 0.0004, 0.002])
+        for (const deg of [0, 35, 71, 107, 124]) {
+          const at = turn(deg);
+          const w = BIG + extra;
+          const doc = new CADDocument({ width: 260, height: 260 }, "mm");
+          const wall = doc.add(new PolylineEntity([at(0, 0), at(30, 0), at(30, 12), at(60, 12), at(60, 12 + w), at(30, 12 + w), at(30, 40), at(0, 40)], true));
+          expect([pocketStrategy, extra, deg, bothBits(doc, { pocketStrategy, entityIds: [wall.id] }, at(48, 12 + w / 2))])
+            .toEqual([pocketStrategy, extra, deg, true]);
+        }
+  });
 });
 
 describe("as a pocket operation", () => {
