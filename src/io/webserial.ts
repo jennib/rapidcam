@@ -1180,7 +1180,8 @@ export class WebSerialEngine {
         // An `ok` means "queued", not "done": the machine may still be on its way to the
         // tool change position. Asking for the bit now would ask for a hand near it.
         reportProgress(lineIndex, "streaming", "Waiting for the machine to stop before the tool change…");
-        const end = await this.finishQueuedMoves(session);
+        // (With no port open there is no machine to wait for, as at the end of a job.)
+        const end = this.isConnected() ? await this.finishQueuedMoves(session) : "stopped";
         if (end === "lost") return connectionLost(lineIndex);
         if (end !== "stopped") {
           this.isStreaming = false;
