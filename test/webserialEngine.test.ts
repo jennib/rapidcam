@@ -961,3 +961,99 @@ describe("a [MSG:ERR line is an explanation, not a reply", () => {
     expect(logged).toContain("[MSG:ERR: Bad GCode number format]"); // still shown to the operator
   });
 });
+
+describe("a manual tool change", () => {
+  const PROGRAM = "G1 X1\n; *** Manual tool change to T2 (dia 6.35mm) ***\nM0\nG1 X2\n";
+
+  /** Acks every line, and answers `?` with the state the test sets. */
+  function controller(port: FakePort): { set(state: string): void } {
+    let state = "Run";
+    port.onWrite = (chunk) => {
+      if (chunk.includes("?")) setTimeout(() => report(port, state), 5);
+      if (withoutRealtime(chunk).trim()) setTimeout(() => port.push("ok\r\n"), 5);
+    };
+    return { set: (s) => (state = s) };
+  }
+
+  it("is asked for once the machine has stopped, with the size of the bit", async () => {
+    const { engine, port } = await connected({ drainQuietMs: 5000 });
+    const machine = controller(port);
+    const asked = vi.fn();
+    const job = engine.streamProgram(PROGRAM, { onToolChange: asked });
+    const polling = setInterval(() => report(port, "Run"), 25);
+    await vi.waitFor(() => expect(port.wire).toContain("G1 X1"));
+    await sleep(300);
+    clearInterval(polling);
+    expect(asked, "its move is acknowledged, but it is still moving").not.toHaveBeenCalled();
+
+    machine.set("Idle");
+    report(port, "Idle");
+    await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(1));
+    expect(asked.mock.calls[0][0]).toMatchObject({ toolNumber: 2, diameter: 6.35 });
+    engine.resumeToolChange();
+    expect(((await settle(job, 3000)) as { value: StreamProgress }).value.status).toBe("completed");
+    expect(port.wire).toContain("G1 X2");
+  });
+
+  it("an alarm on the way to it ends the job, and asks for nothing", async () => {
+    const { engine, port } = await connected({ drainQuietMs: 5000 });
+    controller(port).set("Alarm");
+    const asked = vi.fn();
+    const out = await settle(engine.streamProgram(PROGRAM, { onToolChange: asked }), 3000);
+    expect((out as { value: StreamProgress }).value.status).toBe("error");
+    expect(asked).not.toHaveBeenCalled();
+    expect(engine.isStreamActive()).toBe(false);
+  });
+
+  it("the size is read from the program's own sign too, and T2M6 is a change to T2", async () => {
+    const { engine, port } = await connected({ drainQuietMs: 200 });
+    controller(port).set("Idle");
+    const asked = vi.fn();
+    const job = engine.streamProgram("T2M6 (\u23006mm)\nG1 X2\n", { onToolChange: asked });
+    await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(1), 3000);
+    expect(asked.mock.calls[0][0]).toMatchObject({ toolNumber: 2, diameter: 6 });
+    expect(port.wire).not.toContain("T2M6");
+    engine.resumeToolChange();
+    await settle(job, 3000);
+  });
+
+  it("a job waiting at one ends when the port closes, and sends nothing to the next connection", async () => {
+    const { engine, port } = await connected({ drainQuietMs: 200 });
+    controller(port).set("Idle");
+    const asked = vi.fn();
+    const job = engine.streamProgram(PROGRAM, { onToolChange: asked });
+    await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(1), 3000);
+
+    await engine.disconnect();
+    const next = new FakePort();
+    await engine.connect(115200, next);
+    controller(next).set("Idle");
+    engine.resumeToolChange(); // the button is still on the screen
+
+    const out = await settle(job, 3000);
+    expect((out as { value: StreamProgress }).value).toMatchObject({ status: "error" });
+    await sleep(100);
+    expect(next.wire).not.toContain("G1 X2");
+    expect(engine.isStreamActive()).toBe(false);
+  });
+
+  it("nor does a paused job", async () => {
+    const { engine, port } = await connected({ drainQuietMs: 200 });
+    controller(port).set("Idle");
+    const seen: string[] = [];
+    const lines = Array.from({ length: 60 }, (_, i) => `G1 X${i + 1}`).join("\n");
+    const job = engine.streamProgram(lines, { onProgress: (p) => seen.push(p.status) });
+    await vi.waitFor(() => expect(port.wire).toContain("G1 X2"));
+    await engine.feedHold();
+    await vi.waitFor(() => expect(seen).toContain("paused"));
+
+    await engine.disconnect();
+    const next = new FakePort();
+    await engine.connect(115200, next);
+    controller(next).set("Idle");
+    const out = await settle(job, 3000);
+    expect((out as { value: StreamProgress }).value.status).toBe("error");
+    await sleep(300);
+    expect(next.wire).not.toContain("G1 X");
+  });
+});

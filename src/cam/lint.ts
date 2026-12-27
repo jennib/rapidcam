@@ -179,9 +179,15 @@ export interface LintContext {
   edgeAllowance?: ReadonlyMap<string, number>;
   /**
    * How far (mm) below its own depth each toolpath sends a drill's point because it was
-   * asked to, keyed like `edgeAllowance`. That much is not "too deep".
+   * asked to, keyed like `edgeAllowance`. That much is not "too deep". The pin holes of a
+   * two-sided job are in here too (cam/flipLint.ts).
    */
   pointAllowance?: ReadonlyMap<string, number>;
+  /**
+   * The whole job, when `doc` holds only one side of it: a tool number that means one
+   * cutter on this side and another on the other is still a mistake.
+   */
+  job?: CADDocument;
   /**
    * The program's tool-change setting is the app's default, not something the owner
    * chose (they have never saved Machine Settings). Read only by
@@ -3045,7 +3051,7 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
   // Empty-toolpath is doc-level and machine-agnostic (an empty cut/engrave on a
   // laser cuts nothing too); the move stream can't see it since it emits none.
   findings.push(checkEmptyOps(doc));
-  findings.push(checkToolNumberCollision(doc));
+  findings.push(checkToolNumberCollision(ctx.job ?? doc));
   findings.push(checkRestToolMismatch(doc));
   findings.push(checkAreaClearingTool(doc));
   findings.push(...checkTabWidth(doc));
@@ -3172,13 +3178,6 @@ export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
 export function buildLintContext(
   doc: CADDocument,
   opts: {
-    /**
-     * Extra depth (mm) a program is *allowed* to cut below the stock bottom
-     * before the over-deep check fires — for a program that intentionally bores
-     * past the stock (e.g. double-sided registration pin holes into the
-     * spoilboard). Lowers the effective `zBottom` by this much.
-     */
-    extraDepthBelowBottom?: number;
     /** Machine travel envelope; omit/null to skip the fit check. */
     bed?: { width: number; height: number } | null;
     /** Highest retract the owner allows over a clamp; omit/null when unset. */
@@ -3235,7 +3234,7 @@ export function buildLintContext(
             yMax: sy + height - oy,
           },
     zTop: zOffset,
-    zBottom: zOffset - doc.stockThickness - (opts.extraDepthBelowBottom ?? 0),
+    zBottom: zOffset - doc.stockThickness,
     fixtures,
     // A ROTARY job's wrapped axis is not bed travel, so the fit check must not
     // see it. On a laser rotary the wrap is emitted on an ordinary LINEAR word in

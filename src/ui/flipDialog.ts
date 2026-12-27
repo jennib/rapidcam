@@ -9,7 +9,8 @@
  */
 
 import type { CADDocument, FlipSettings } from "../model/document";
-import { defaultPins, defaultFlipSettings, stockBox } from "../cam/flip";
+import { type Box, defaultPins, defaultFlipSettings, pinsSymmetric, stockBox } from "../cam/flip";
+import { formatLengthFine, parseLength, type Unit } from "../core/units";
 import type { FlipPreview } from "../view/overlay";
 import type { Vec2 } from "../core/vec2";
 import { registerModal } from "./modal";
@@ -35,14 +36,25 @@ function row(label: string, control: HTMLElement): { el: HTMLElement; labelEl: H
   return { el: r, labelEl: l };
 }
 
-function numberInput(value: number): HTMLInputElement {
+/** A length in the project's unit. Text, not a number box: it takes 1/4 and 6mm too. */
+function lengthInput(mm: number, unit: Unit): HTMLInputElement {
   const i = document.createElement("input");
-  i.type = "number";
-  i.min = "0";
-  i.step = "0.5";
-  i.value = String(value);
+  i.type = "text";
+  i.inputMode = "decimal";
+  i.value = String(Number(formatLengthFine(mm, unit)));
   i.style.cssText = "width:90px;padding:4px 6px;";
   return i;
+}
+
+/** How far in from the stock's edge the pin nearest to one is, along the flip axis. */
+function pinInset(pins: readonly Vec2[], axis: "h" | "v", stock: Box): number {
+  return Math.min(
+    ...pins.map((p) =>
+      axis === "h"
+        ? Math.min(p.y - stock.y, stock.y + stock.height - p.y)
+        : Math.min(p.x - stock.x, stock.x + stock.width - p.x),
+    ),
+  );
 }
 
 function select<T extends string>(options: [T, string][], value: T): HTMLSelectElement {
@@ -66,13 +78,14 @@ export function openFlipDialog(params: FlipDialogParams): void {
     ? { ...doc.flip, pins: doc.flip.pins.map((p) => ({ ...p })) }
     : defaultFlipSettings(doc);
   let enabled = doc.flip != null;
-  // Inset of the two default centreline pins from the stock edge (mm).
-  let inset =
-    base.axis === "h"
-      ? Math.min(...base.pins.map((p) => Math.min(p.y, doc.canvas.height - p.y)), 15)
-      : Math.min(...base.pins.map((p) => Math.min(p.x, doc.canvas.width - p.x)), 15);
-  if (!Number.isFinite(inset) || inset <= 0)
-    inset = Math.min(15, Math.min(doc.canvas.width, doc.canvas.height) * 0.2);
+  const unit = doc.displayUnit;
+  const stock = stockBox(doc);
+  const placed = pinInset(base.pins, base.axis, stock);
+  // Pins that still line up on this stock are left where they are, wherever that is, until
+  // the inset or the direction is changed: opening this and pressing Save moves nothing.
+  const pinsHold =
+    base.pins.length > 0 && placed > 0 && pinsSymmetric(base.pins, base.axis, stock);
+  const inset = pinsHold ? placed : pinInset(defaultPins(stock, base.axis), base.axis, stock);
 
   const backdrop = document.createElement("div");
   backdrop.className = "tp-backdrop";
@@ -112,9 +125,13 @@ export function openFlipDialog(params: FlipDialogParams): void {
     ],
     base.registration,
   );
-  const diaIn = numberInput(base.pinDiameter);
-  const depthIn = numberInput(base.pinDepth);
-  const insetIn = numberInput(inset);
+  const diaIn = lengthInput(base.pinDiameter, unit);
+  const depthIn = lengthInput(base.pinDepth, unit);
+  const insetIn = lengthInput(inset, unit);
+  /** What a field says, in mm; what it was opened with when untouched or not a length. */
+  const read = (input: HTMLInputElement, was: number): number =>
+    input.value === input.defaultValue ? was : (parseLength(input.value, unit) ?? was);
+  for (const i of [diaIn, depthIn, insetIn]) i.defaultValue = i.value;
 
   const pinRows = document.createElement("div");
   const diaRow = row(t("flip.pinDiameter", { unit: doc.displayUnit }), diaIn);
@@ -156,28 +173,28 @@ export function openFlipDialog(params: FlipDialogParams): void {
 
   const working = (): FlipSettings => {
     const axis = axisSel.value as "h" | "v";
+    const untouched = axis === base.axis && insetIn.value === insetIn.defaultValue;
+    const pins =
+      pinsHold && untouched
+        ? base.pins.map((p) => ({ ...p }))
+        : defaultPins(stock, axis, Math.max(0, read(insetIn, inset)));
     return {
       axis,
       registration: regSel.value as "pins" | "none",
-      pinDiameter: Math.max(0.1, Number(diaIn.value) || base.pinDiameter),
-      pinDepth: Math.max(0, Number(depthIn.value) || 0),
-      pins:
-        regSel.value === "pins"
-          ? defaultPins(stockBox(doc), axis, Math.max(0, Number(insetIn.value) || 0))
-          : [],
+      pinDiameter: Math.max(0.1, read(diaIn, base.pinDiameter)),
+      pinDepth: Math.max(0, read(depthIn, base.pinDepth)),
+      pins: regSel.value === "pins" ? pins : [],
     };
   };
 
-  const axisLine = (axis: "h" | "v"): { a: Vec2; b: Vec2 } =>
-    axis === "h"
-      ? {
-          a: { x: doc.canvas.width / 2, y: 0 },
-          b: { x: doc.canvas.width / 2, y: doc.canvas.height },
-        }
-      : {
-          a: { x: 0, y: doc.canvas.height / 2 },
-          b: { x: doc.canvas.width, y: doc.canvas.height / 2 },
-        };
+  // The stock's centreline, which is what the part is turned over about.
+  const axisLine = (axis: "h" | "v"): { a: Vec2; b: Vec2 } => {
+    const cx = stock.x + stock.width / 2;
+    const cy = stock.y + stock.height / 2;
+    return axis === "h"
+      ? { a: { x: cx, y: stock.y }, b: { x: cx, y: stock.y + stock.height } }
+      : { a: { x: stock.x, y: cy }, b: { x: stock.x + stock.width, y: cy } };
+  };
 
   const update = (): void => {
     enabled = enableChk.checked;

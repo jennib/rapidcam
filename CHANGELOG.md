@@ -15,6 +15,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **The check before export follows round cuts all the way round.** It looked only at where an arc starts and ends, and a full circle ends where it starts. So a clamp under the far side of a circular cut, a circle that ran off the material, or one too big for the machine's travel could go by without a word. All three are reported now. If you cut circles close to clamps, open the job and check it again.
 - **A tiled job goes down at the plunge rate everywhere.** After each holding tab, the bit went straight down at the cutting feed, often three times too fast. A tile that starts in the middle of a cut that ramps in could go in too fast as well. Each part of a cut now has the same speed as in the untiled job. Export tiled jobs again.
+- **A file that cannot be opened leaves your project alone.** Part of the broken file could end up in the project that was open, with nothing to undo, and the next save wrote the mixture over your file. Now the project, its undo steps and its file stay as they were.
+- **A save writes the project it was started for.** If you opened another project while an autosave was still waiting, the new one could be written over the old one's file. And what you drew while a save was still writing was marked as saved. It stays marked as unsaved now.
+- **DXF ellipses come in at the right size and place.** They ignored the file's unit and the block they were in, so an ellipse from an inch drawing was 25.4 times too small.
+- **SVG shapes sized in inches, millimetres, points or percent come in at that size.** Only the number was read, so a rectangle 1 inch wide could come in 1 mm wide.
+- **A tool change waits until the machine has stopped.** When RapidCAM sends the job itself, it asked for the next bit while the machine could still be moving to the tool change position. It also shows the size of the bit now.
+- **A job ends when the connection does.** A job waiting at a tool change, or paused, could go on after you disconnected and connected again, and send its remaining lines. It ends with an error now, and has to be started again.
+- **Rotary jobs leave `G53G0X0Y0` alone.** A machine position in your own start or end code was turned into a rotation when it was written without spaces.
+- **Air assist works on a Score** on a laser. The form offered it, but the program never turned the air on.
+- **Two-sided jobs with finger joints cut side B correctly.** The fingers of the turned-over panel were cut into the wrong edge. If you have such a job, export it again.
+- **Finger joints stay when their two panels are on different sheets.** The edge was cut plain. The same happened to one part cut again. Export those jobs again.
+- **Registration pin holes use a bit that can make them.** After a drill narrower than the pins, that drill was moved round in circles like an end mill. Now an end mill from another toolpath on the top side bores them, and if there is none, you get a warning.
+- **The check before export looks at each side of a two-sided job by itself.** A pocket in one face counted as material already gone from the other, and the extra depth of the pin holes was allowed to every toolpath on that side, so one that cut too deep was not reported.
+- **Two-Sided Setup works in inches in an inch project,** where 0.25 meant 0.25 mm. Opening it and pressing Save no longer moves pins that you have placed.
 
 ## [3.3.0] — 2026-12-27
 

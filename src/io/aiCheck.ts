@@ -14,6 +14,8 @@
  * disk, and tests can pass a stub.
  */
 
+import { isTwoSided } from "../cam/flip";
+import { flipLintContext } from "../cam/flipLint";
 import { buildLintContext, type LintFix, lintDocumentFast } from "../cam/lint";
 import { postPrograms } from "../cam/postPrograms";
 import { reliefRasterLengthMM } from "../cam/reliefEstimate";
@@ -393,7 +395,11 @@ function boundsIssues(doc: CADDocument): AiIssue[] {
  */
 function docOnlyIssues(doc: CADDocument): AiIssue[] {
   try {
-    return lintDocumentFast(buildLintContext(doc)).map((f) => ({
+    const sides = isTwoSided(doc)
+      ? [flipLintContext(doc, "a"), flipLintContext(doc, "b")]
+      : [buildLintContext(doc)];
+    const found = new Map(sides.flatMap(lintDocumentFast).map((f) => [f.message, f]));
+    return [...found.values()].map((f) => ({
       severity: "warning" as const,
       check: "lint" as const,
       message: `${f.severity}: ${f.message}`,
