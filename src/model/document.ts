@@ -388,7 +388,7 @@ export function builtinContext(doc: CADDocument): StockContext {
 
 import type { ToolpathSegment } from "../cam/gcodePath";
 import type { MaterialId } from "../cam/materials";
-import type { CAMOperation, LaserRecipe, ToolDef } from "../cam/types";
+import { type CAMOperation, cloneOperation, type LaserRecipe, type ToolDef } from "../cam/types";
 import { DEFAULT_LINE_SPACING, type TextAlign } from "../core/fontManager";
 import {
   ArcEntity,
@@ -3043,11 +3043,7 @@ export class CADDocument {
       ...(this.fingerJoints.length ? { fingerJoints: this.fingerJoints.map(cloneFingerJoint) } : {}),
       layers: this.layers.map(cloneLayer),
       activeLayerId: this.activeLayerId,
-      operations: this.operations.map((op) => ({
-        ...op,
-        entityIds: [...op.entityIds],
-        ...(op.paramExprs ? { paramExprs: { ...op.paramExprs } } : {}),
-      })),
+      operations: this.operations.map(cloneOperation),
       tools: this.tools.map((t) => ({ ...t })),
     };
   }
@@ -3194,11 +3190,9 @@ export class CADDocument {
     this.fingerJoints = s.fingerJoints ? s.fingerJoints.map(cloneFingerJoint) : [];
     this.operations = s.operations
       ? s.operations.map((op) => ({
-          ...op,
+          ...cloneOperation(op),
           toolType: op.toolType ?? "end-mill",
           stepover: op.stepover ?? 0.4,
-          entityIds: [...op.entityIds],
-          ...(op.paramExprs ? { paramExprs: { ...op.paramExprs } } : {}),
         }))
       : [];
     this.tools = s.tools ? s.tools.map((t) => ({ ...t })) : [];

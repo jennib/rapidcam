@@ -35,13 +35,25 @@ const SHORTEST = 0.5;
  * Unset leaves the loop as-is (byte-identical to pre-toggle output).
  */
 export function orientForCut(loop: Vec2[], op: CAMOperation): Vec2[] {
-  if (op.cutDirection !== "climb" && op.cutDirection !== "conventional") return loop;
-  // On the line the cutter is buried full width — both flanks cut at once, one
-  // climbing and one conventional — so there is no direction to choose.
-  if (op.side === "on") return loop;
-  const wantCCW = op.cutDirection === "climb" ? op.side === "inside" : op.side === "outside";
+  const wantCCW = cutsCCW(op);
+  if (wantCCW === null) return loop;
   const isCCW = signedArea(loop) >= 0;
   return isCCW === wantCCW ? loop : [...loop].reverse();
+}
+
+/** Which way round the op's cut direction has a closed profile run, or null when it has none. */
+export function cutsCCW(op: Pick<CAMOperation, "cutDirection" | "side">): boolean | null {
+  if (op.cutDirection !== "climb" && op.cutDirection !== "conventional") return null;
+  // On the line the cutter is buried full width — both flanks cut at once, one
+  // climbing and one conventional — so there is no direction to choose.
+  if (op.side === "on") return null;
+  return op.cutDirection === "climb" ? op.side === "inside" : op.side === "outside";
+}
+
+/** True when a profile is cut with a lead in or out. On the line there is no side to come from. */
+export function hasLead(op: Pick<CAMOperation, "leadIn" | "leadOut" | "side">): boolean {
+  if (op.side === "on") return false;
+  return (op.leadIn?.type ?? "none") !== "none" || (op.leadOut?.type ?? "none") !== "none";
 }
 
 /** The outlines an operation cuts round, which its leads have to keep clear of. */

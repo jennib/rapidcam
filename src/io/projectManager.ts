@@ -1078,13 +1078,15 @@ export class ProjectManager {
    */
   private applyOrPutBack(file: RcamFile, name: string): boolean {
     const before = this.doc.snapshot();
-    const unit = this.doc.displayUnit;
+    // Not in a snapshot: applyFile sets these two by itself.
+    const { displayUnit, cutsView } = this.doc;
     try {
       applyFile(this.doc, file);
       return true;
     } catch (e) {
       console.error(`Could not open "${name}":`, e);
-      this.doc.displayUnit = unit; // not in a snapshot: applyFile sets it by itself
+      this.doc.displayUnit = displayUnit;
+      this.doc.cutsView = cutsView;
       this.doc.restore(before);
       this.cb.onSolve();
       this.isDocumentLoading = false;

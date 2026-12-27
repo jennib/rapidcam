@@ -91,7 +91,12 @@ afterEach(() => {
 
 describe("a file that cannot be read", () => {
   /** Throws inside the load, after some of the document has been replaced. */
-  const broken = file("broken", { displayUnit: "in", entities: [circle("bad", 1)], groups: 7 });
+  const broken = file("broken", {
+    displayUnit: "in",
+    entities: [circle("bad", 1)],
+    groups: 7,
+    cutsView: { show: 1 },
+  });
 
   test("leaves the open project as it was: shapes, unit, undo, file and hub link", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -102,12 +107,14 @@ describe("a file that cannot be read", () => {
     pm.pushHistory();
     doc.add(new CircleEntity({ x: 80, y: 80 }, 5, "drawn"));
     doc.emitChange();
+    doc.cutsView = { show: 0.35 };
     const before = JSON.stringify(doc.snapshot());
 
     pm.loadDocument(broken, "broken");
 
     expect(JSON.stringify(doc.snapshot())).toBe(before);
     expect(doc.displayUnit).toBe("mm");
+    expect(doc.cutsView).toEqual({ show: 0.35 });
     expect(pm.currentFileName).toBe("mine");
     expect(pm.currentFileHandle).toBe(handle);
     expect(hubOriginRef()).toBe("someone/a-design");

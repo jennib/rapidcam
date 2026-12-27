@@ -299,7 +299,9 @@ function flat(key: keyof CAMOperation, clamp: (v: number) => number): OpParamSpe
 /**
  * Spec for a field inside `tabs`/`leadIn`/`leadOut`/`perforate`. An expression
  * targeting one is inert while its parent is absent, and starts applying once
- * the parent exists — it never brings the parent into being.
+ * the parent exists — it never brings the parent into being. It writes a new parent
+ * rather than into the old one, which a copy of the operation may still hold: a board's
+ * tab height was written into the drawing's own toolpath, and into its undo steps.
  */
 function inside(
   parent: "tabs" | "leadIn" | "leadOut" | "perforate",
@@ -313,7 +315,7 @@ function inside(
     read: (op) => obj(op)?.[key],
     write: (op, v) => {
       const o = obj(op);
-      if (o) o[key] = v;
+      if (o) (op as unknown as Record<string, unknown>)[parent] = { ...o, [key]: v };
     },
   };
 }
