@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [3.3.0] — 2026-12-27
+
+See the cuts in the drawing, and finger joints that are cut clean into their corners. If you cut finger joints, please update and export their G-code again.
+
 ### Added
 
 - **See the cuts in the drawing.** A slider under the drawing, **Show cuts**, brings in the material under your lines, with the cuts your toolpaths make in it. All sheets of a nested job show at once. Press **Y** to go between 0% and your last setting. It is off until you use it, and where you leave it is saved with the design. The toolpath you pick in the list stays in view over the material, also at 100%. When you pick a drawing tool, paste or insert something, the slider comes down to 25% so that you can see your lines.
