@@ -63,6 +63,17 @@ describe("an SVG length that names its unit", () => {
     expect(h).toBeCloseTo(10, 4);
   });
 
+  it("a plain number is a CSS pixel when the file has a size and no viewBox, as a browser draws it", () => {
+    for (const attrs of ['width="960" height="960"', 'width="100mm" height="100mm"', 'width="10in"']) {
+      const { w, h } = size(attrs, 'width="96" height="48"');
+      expect(w, attrs).toBeCloseTo(25.4, 4);
+      expect(h, attrs).toBeCloseTo(12.7, 4);
+    }
+    // The same drawing, saying the same thing with a viewBox.
+    const same = size('width="960" height="960" viewBox="0 0 960 960"', 'width="96" height="48"');
+    expect(same.w).toBeCloseTo(25.4, 4);
+  });
+
   it("is that size when the viewBox is in CSS pixels", () => {
     const px = 'width="960px" height="960px" viewBox="0 0 960 960"';
     const { w, h } = size(px, 'width="1in" height="2.54cm"');

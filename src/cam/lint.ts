@@ -613,9 +613,9 @@ function checkFeedAboveMachine(moves: Move[], ctx: LintContext): LintFinding[] {
  *  - **Then identity, where both sides have one.** Two ⌀6 end mills from the
  *    library are not one tool: different stickout, so different length offsets
  *    under the same T-word, and no geometry hash can see that. An op that never
- *    referenced the library has no id to compare, so a bucket holding any inline
- *    op stays one cutter rather than inventing a collision between a saved tool
- *    and the identical numbers someone typed by hand.
+ *    referenced the library has no id to compare, so it adds no cutter of its own:
+ *    a saved tool and the identical numbers someone typed by hand are no collision.
+ *    It does not make one out of two saved tools either.
  */
 function distinctCutters(ops: CAMOperation[], doc: CADDocument): CAMOperation[] {
   // Shared with generators/suggestOps, which hands out the numbers this check
@@ -635,17 +635,13 @@ function distinctCutters(ops: CAMOperation[], doc: CADDocument): CAMOperation[] 
 
   const out: CAMOperation[] = [];
   for (const bucket of byShape.values()) {
-    // Only split one shape by library id when every op in it carries one.
-    if (bucket.every((o) => resolvedId(o) !== null)) {
-      const byId = new Map<string, CAMOperation>();
-      for (const o of bucket) {
-        const id = resolvedId(o) as string;
-        if (!byId.has(id)) byId.set(id, o);
-      }
-      out.push(...byId.values());
-    } else {
-      out.push(bucket[0]);
+    const byId = new Map<string, CAMOperation>();
+    for (const o of bucket) {
+      const id = resolvedId(o);
+      if (id !== null && !byId.has(id)) byId.set(id, o);
     }
+    if (byId.size > 1) out.push(...byId.values());
+    else out.push(bucket[0]);
   }
   return out;
 }

@@ -28,6 +28,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Registration pin holes use a bit that can make them.** After a drill narrower than the pins, that drill was moved round in circles like an end mill. Now an end mill from another toolpath on the top side bores them, and if there is none, you get a warning.
 - **The check before export looks at each side of a two-sided job by itself.** A pocket in one face counted as material already gone from the other, and the extra depth of the pin holes was allowed to every toolpath on that side, so one that cut too deep was not reported.
 - **Two-Sided Setup works in inches in an inch project,** where 0.25 meant 0.25 mm. Opening it and pressing Save no longer moves pins that you have placed.
+- **A hidden area is not cut.** If you hid a shape or its layer after picking the area for a Pocket, V-Carve, Inlay or Facing, the check said it was not cut and the 3D view left it out, but the program cut it. Now it is left out of the program too. An island that you hide is kept: in some older files it was cut away. If a job has hidden shapes, export it again.
+- **Round profiles follow the cut direction.** Climb and Conventional gave the same path round a circle, always clockwise. Inside a circle Climb now runs the other way, and so does Conventional outside one.
+- **Round profiles have their leads.** Lead-in and Lead-out were left out on a circle without tabs. A straight lead inside a circle would cut into the part, so that one is still left out, and the program says so.
+- **A rest pass cuts a round pocket that the bigger tool could not enter.** If the pocket was exactly as wide as the bigger tool, both toolpaths skipped it.
+- **Each board keeps its own tab and lead sizes.** When they follow the thickness of the stock, making the program for a thinner board changed them in your drawing too, and in its undo steps.
+- **Two different tools with the same number are always reported.** Drills with different points were not. Two tools from your library were missed when another toolpath with that number had its tool typed in by hand.
+- **An SVG file with a size and no viewBox comes in at the size a browser shows.** Its plain numbers were read as millimetres, so 96 pixels came in 96 mm wide instead of 25.4 mm. If you scaled such a file down yourself after importing it, you no longer have to.
 
 ## [3.3.0] — 2026-12-27
 

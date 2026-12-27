@@ -15,10 +15,10 @@ import {
   RectEntity,
   TextEntity,
 } from "../model/entities";
-import { fitLeads, LEAD_SHORTENED, leadNeighbours, orientForCut } from "./leads";
+import { cutsCCW, fitLeads, hasLead, LEAD_SHORTENED, leadNeighbours, orientForCut } from "./leads";
 import { addCornerReliefs } from "./dogbone";
 import { grooveOverlapRatio, grooveWidth, OVERLAP_WARN_RATIO, reliefSpacing } from "./halftone";
-import { machinableEntityMap } from "./machinable";
+import { areaIsHidden, islandEntityMap, machinableEntityMap } from "./machinable";
 import { type ClampLift, inflateFixtures, planClampLift } from "./fixtureLift";
 import { emittedFixtures } from "./fixtures";
 import { parseMoves } from "./moveStream";
@@ -1178,6 +1178,10 @@ function faceRegions(
       (op.faceStayInside ? "cutter edge kept inside the line" : "cutter runs a radius past the line"),
   ];
   for (const ref of refs) {
+    if (areaIsHidden(doc, ref)) {
+      lines.push(`; NOTE: facing region ${describeRegionRef(ref)} is hidden, so it is not cut`);
+      continue;
+    }
     const region = resolveRegion(ref, loops);
     if (!region) {
       lines.push(
@@ -1462,6 +1466,7 @@ function helicalBore(
  * with a Z word), only as far round as the angle needs, then one level lap that
  * starts and ends where the ramp did. The round twin of `rampAlongLoop`; the
  * whole turns of `helicalBore` are for a pocket, where they clear the middle.
+ * It runs clockwise unless the op's cut direction asks for the other way.
  */
 function rampedCircle(
   cx: number,
@@ -1475,7 +1480,8 @@ function rampedCircle(
   zOff: number,
 ): string[] {
   const sx = cx + rad;
-  const end = `G2 X${X(sx, ox)} Y${Y(cy, oy)}`;
+  const ccw = cutsCCW(op) === true;
+  const end = `${ccw ? "G3" : "G2"} X${X(sx, ox)} Y${Y(cy, oy)}`;
   const depth = zStart - zTarget;
   const turns = Math.max(0, rampLength(depth, op) / (2 * Math.PI * rad));
   // Whole turns come last, so only the first arc is a part turn. One too short to
@@ -1484,8 +1490,9 @@ function rampedCircle(
   let part = turns - whole;
   if (part * 2 * Math.PI * rad < 0.01) part = 0;
   if (whole === 0 && part === 0) whole = 1;
-  // Clockwise cutting runs the angle down to zero, so the ramp starts above it.
-  const a = part * 2 * Math.PI;
+  // Clockwise cutting runs the angle down to zero, so the ramp starts above it;
+  // counter-clockwise it runs up, and the ramp starts below.
+  const a = (ccw ? -part : part) * 2 * Math.PI;
   const px = cx + rad * Math.cos(a);
   const py = cy + rad * Math.sin(a);
   const out = [
@@ -1525,7 +1532,8 @@ function pocketCircle(
           `(previous dia ${n(restD)}mm, this dia ${n(op.diameter)}mm) — skipped`,
       ];
     }
-    if (restD / 2 <= r) {
+    // Exactly its size and the bigger tool was skipped too (`cutR <= 0` below).
+    if (restD / 2 < r) {
       return [
         `; NOTE: nothing to rest machine — a dia ${n(restD)}mm tool sweeps a round pocket entirely`,
       ];
@@ -1607,8 +1615,9 @@ function profileCircle(
   // way to lift mid-turn, so a tabbed circle posted (and cut) fully free on
   // every pass with tabs "on" in the op summary the whole time. profilePolygon
   // already tab-bridges every other shape correctly — tessellate and reuse it
-  // rather than re-deriving tab bridging for a native arc.
-  if (op.tabs?.enabled) {
+  // rather than re-deriving tab bridging for a native arc. The same goes for a
+  // lead: a round profile posted without the one it was set to have.
+  if (op.tabs?.enabled || hasLead(op)) {
     const nSegs = circleSegments(r);
     const verts = Array.from({ length: nSegs }, (_, i) => {
       const a = (i / nSegs) * 2 * Math.PI;
@@ -1624,13 +1633,14 @@ function profileCircle(
   if (cutRrough <= 0) cutRrough = cutR; // too small to leave a skin
 
   const lines: string[] = [];
+  const lap = cutsCCW(op) ? "G3" : "G2";
   const circleAt = (radius: number, z: number): void => {
     const sx = cx + radius;
     lines.push(`G0 Z${Z(op.safeZ, zOff)}`);
     lines.push(`G0 X${X(sx, ox)} Y${Y(cy, oy)}`);
     addAll(lines, approachStart(op, zOff));
     lines.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
-    lines.push(`G2 X${X(sx, ox)} Y${Y(cy, oy)} I${n(-radius)} J0 F${n(op.feedrate)}`);
+    lines.push(`${lap} X${X(sx, ox)} Y${Y(cy, oy)} I${n(-radius)} J0 F${n(op.feedrate)}`);
   };
   // Ramp down the wall rather than plunging at each step. A circle can do this as
   // true helical interpolation — G2 with a Z word — so the entry stays one arc
@@ -2610,6 +2620,7 @@ function inlayRegionGcode(
 ): string[] {
   const entityMap = machinableEntityMap(doc);
   const contours: Vec2[][] = [];
+  const lines: string[] = [];
   // A drawn boundary can only come from a closed, explicit (non-text) entity.
   // Regions, text glyphs and chained open curves cannot be one, so for those
   // sources force a generated boundary — otherwise a counter (hole) inside the
@@ -2620,6 +2631,10 @@ function inlayRegionGcode(
   if (op.regions && op.regions.length > 0) {
     const loops = collectClosedLoops(doc.entities);
     for (const ref of op.regions) {
+      if (areaIsHidden(doc, ref)) {
+        lines.push(`; NOTE: inlay region ${describeRegionRef(ref)} is hidden, so it is not cut`);
+        continue;
+      }
       const region = resolveRegion(ref, loops);
       if (region) {
         contours.push(region.outer);
@@ -2668,10 +2683,10 @@ function inlayRegionGcode(
 
   if (contours.length === 0)
     return [
+      ...lines,
       "; NOTE: v-carve inlay needs closed shapes (text, rect, circle, closed polyline, or a picked region) — nothing to carve",
     ];
 
-  const lines: string[] = [];
   for (const region of inlayRegions(contours, side, inlayMarginForOp(op), {
     forceBoundary: !canCarryBoundary,
   })) {
@@ -2765,6 +2780,10 @@ function toolpathBody(
   if (op.type === "vcarve" && op.regions && op.regions.length > 0) {
     const loops = collectClosedLoops(doc.entities);
     for (const ref of op.regions) {
+      if (areaIsHidden(doc, ref)) {
+        lines.push(`; NOTE: v-carve region ${describeRegionRef(ref)} is hidden, so it is not cut`);
+        continue;
+      }
       const region = resolveRegion(ref, loops);
       if (!region) {
         lines.push(
@@ -2798,6 +2817,10 @@ function toolpathBody(
   if (op.type === "pocket" && op.regions && op.regions.length > 0) {
     const loops = collectClosedLoops(doc.entities);
     for (const ref of op.regions) {
+      if (areaIsHidden(doc, ref)) {
+        lines.push(`; NOTE: pocket region ${describeRegionRef(ref)} is hidden, so it is not cut`);
+        continue;
+      }
       const region = resolveRegion(ref, loops);
       if (!region) {
         lines.push(
@@ -2814,8 +2837,9 @@ function toolpathBody(
   const islandSet = new Set(op.islandIds ?? []);
   const islands: Vec2[][] = [];
   if (op.type === "pocket" && islandSet.size > 0) {
+    const standing = islandEntityMap(doc);
     for (const id of islandSet) {
-      const e = entityMap.get(id);
+      const e = standing.get(id);
       if (!e || e.isConstruction) continue;
       if (e instanceof CircleEntity) {
         const nSegs = circleSegments(e.radius);
@@ -2836,7 +2860,7 @@ function toolpathBody(
     }
     // Also chain any line segments in the island set into closed polygons.
     const islandLineEnts = [...islandSet]
-      .map((id) => entityMap.get(id))
+      .map((id) => standing.get(id))
       .filter((e): e is LineEntity => e instanceof LineEntity && !e.isConstruction);
     for (const { verts } of chainLinesIntoPolygons(islandLineEnts).polygons) islands.push(verts);
     lines.push(`; islands: ${islands.length} polygon(s) from ${islandSet.size} entity id(s)`);

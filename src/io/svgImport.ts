@@ -242,8 +242,8 @@ interface SvgScale {
   assumed: boolean;
   /**
    * How many user units a CSS pixel (1/96 inch) is, for a length that names its own unit
-   * (`width="1in"`). One, as SVG says, when the file has a viewBox. Without one a bare
-   * number is read as millimetres here, and an inch must still come out as an inch.
+   * (`width="1in"`). One, as SVG says, unless the file gives no size at all and the scale is
+   * a guess: an inch must still come out as an inch.
    */
   unitsPerPx: number;
   /** The drawing's size in user units, which is what a percentage is of. Null if unknown. */
@@ -268,14 +268,15 @@ function computeScale(svgEl: Element, mmPerUnitOverride?: number): SvgScale {
   const hMm = hDim ? unitToMm(hDim.value, hDim.unit) : null;
 
   // Derive scale from (physical_mm / viewBox_dimension).
-  // If either is missing, fall back to 1 unit = 1 mm and warn.
+  // With a size and no viewBox a user unit is a CSS pixel, as SVG says and a browser draws
+  // it, whatever unit the size is in. With no size, 1 unit = 1 mm, and ask.
   let scaleX = 1,
     scaleY = 1;
   let assumed = false;
   if (wMm !== null && vbW) {
     scaleX = wMm / vbW;
   } else if (wMm !== null) {
-    scaleX = 1; // no viewBox — treat vbW = wMm
+    scaleX = 25.4 / 96;
   } else {
     // Nothing physical to go on. A viewBox alone is the responsive-SVG idiom
     // every modern exporter emits, so this is the common case, not a corner.

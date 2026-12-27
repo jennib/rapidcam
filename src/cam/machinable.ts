@@ -14,6 +14,11 @@
  * Applied at the single point where each generator builds its id → entity map,
  * rather than at the ten-odd places downstream that resolve an id. Those all
  * already handle a missing entity, so an excluded one simply never arrives.
+ *
+ * A picked area does not come through that map: it is found again among all the
+ * closed loops of the drawing, and asks {@link areaIsHidden}. An island is the
+ * other way round, material the pocket leaves standing, and hiding it must not
+ * have it cut away: {@link islandEntityMap}.
  */
 
 import type { CADDocument } from "../model/document";
@@ -24,6 +29,7 @@ import {
   PolyBezierEntity,
   PolylineEntity,
 } from "../model/entities";
+import { type RegionRef, regionRefBaseId } from "./types";
 
 /** True when `e` should reach the toolpath: not construction, and not hidden. */
 export function isMachinable(doc: CADDocument, e: Entity): boolean {
@@ -57,6 +63,23 @@ function asCut(e: Entity): Entity {
  */
 export function machinableEntityMap(doc: CADDocument): Map<EntityId, Entity> {
   return new Map(doc.entities.filter((e) => isMachinable(doc, e)).map((e) => [e.id, asCut(e)]));
+}
+
+/**
+ * What a pocket's `islandIds` name, hidden or not. Hiding a shape may leave material
+ * standing; it must never take away more, and a boss that is off the screen still stands.
+ */
+export function islandEntityMap(doc: CADDocument): Map<EntityId, Entity> {
+  return new Map(doc.entities.filter((e) => !e.isConstruction).map((e) => [e.id, asCut(e)]));
+}
+
+/**
+ * True when a picked area is bounded by something hidden, and so is not cut. The program and
+ * the preview both ask this before they resolve one, and `hidden-geometry` in lint.ts names
+ * the same shapes.
+ */
+export function areaIsHidden(doc: CADDocument, ref: RegionRef): boolean {
+  return hiddenOpEntityIds(doc, ref.containingLoops.flat().map(regionRefBaseId)).length > 0;
 }
 
 /**
