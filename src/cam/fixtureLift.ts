@@ -28,8 +28,9 @@
  * Holder, collet and spindle are not modelled.
  */
 
+import type { Vec2 } from "../core/vec2";
 import { type Fixture, segHitsPoly } from "./fixtures";
-import { EPS, type Move } from "./moveStream";
+import { arcPath, EPS, type Move } from "./moveStream";
 import { offsetPolygons } from "./offset";
 
 /**
@@ -57,6 +58,16 @@ export interface FixtureHit {
   lowZ: number;
 }
 
+/** Whether the path a move takes, arcs followed round, touches a footprint. */
+function pathHitsPoly(m: Move, path: Vec2[], poly: Vec2[]): boolean {
+  let from: Vec2 = { x: m.px, y: m.py };
+  for (const to of path) {
+    if (segHitsPoly(from.x, from.y, to.x, to.y, poly)) return true;
+    from = to;
+  }
+  return false;
+}
+
 /**
  * Every move whose path enters a fixture footprint below that footprint's top.
  * `fixtures` are in emitted coordinates; `zTop` is the emitted Z of the stock top,
@@ -71,9 +82,11 @@ export function fixtureHits(moves: Move[], fixtures: Fixture[], zTop: number): F
     let height = Number.NEGATIVE_INFINITY;
     let unknown = false;
     let struck = false;
+    let path: Vec2[] | undefined; // worked out once, and only for a move low enough to matter
     for (const f of fixtures) {
       if (lowZ >= zTop + f.height - EPS) continue; // clears this clamp's top
-      if (!segHitsPoly(m.px, m.py, m.x, m.y, f.poly)) continue;
+      path ??= arcPath(m);
+      if (!pathHitsPoly(m, path, f.poly)) continue;
       struck = true;
       if (Number.isFinite(f.height)) height = Math.max(height, f.height);
       else unknown = true;

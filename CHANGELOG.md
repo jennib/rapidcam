@@ -11,6 +11,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The check before export follows round cuts all the way round.** It looked only at where an arc starts and ends, and a full circle ends where it starts. So a clamp under the far side of a circular cut, a circle that ran off the material, or one too big for the machine's travel could go by without a word. All three are reported now. If you cut circles close to clamps, open the job and check it again.
+- **A tiled job goes down at the plunge rate everywhere.** After each holding tab, the bit went straight down at the cutting feed, often three times too fast. A tile that starts in the middle of a cut that ramps in could go in too fast as well. Each part of a cut now has the same speed as in the untiled job. Export tiled jobs again.
+
 ## [3.3.0] — 2026-12-27
 
 See the cuts in the drawing, and finger joints that are cut clean into their corners. If you cut finger joints, please update and export their G-code again.

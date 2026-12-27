@@ -15,7 +15,7 @@
 
 import { lexWords, stripComments } from "./gcodeWords";
 import type { LintContext } from "./lint";
-import { EPS, type Move, parseMoves } from "./moveStream";
+import { EPS, farPoints, type Move, parseMoves } from "./moveStream";
 import type { ToolType } from "./types";
 
 /**
@@ -227,24 +227,9 @@ function addRates(seen: Seen): void {
 
 /** The furthest X and Y a move gets to on the way, arcs followed out to their sides. */
 function span(m: Move): { x0: number; x1: number; y0: number; y1: number } {
-  const xs = [m.px, m.x];
-  const ys = [m.py, m.y];
-  if ((m.motion === 2 || m.motion === 3) && (m.i || m.j)) {
-    const cx = m.px + (m.i ?? 0);
-    const cy = m.py + (m.j ?? 0);
-    const radius = Math.hypot(m.i ?? 0, m.j ?? 0);
-    const full = Math.hypot(m.x - m.px, m.y - m.py) < 1e-6;
-    const from = Math.atan2(m.py - cy, m.px - cx);
-    const to = Math.atan2(m.y - cy, m.x - cx);
-    const turn = (a: number) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-    const swept = full ? 2 * Math.PI : turn(m.motion === 3 ? to - from : from - to);
-    for (const side of [0, 1, 2, 3]) {
-      const a = (side * Math.PI) / 2;
-      if (turn(m.motion === 3 ? a - from : from - a) > swept) continue;
-      xs.push(cx + radius * Math.cos(a));
-      ys.push(cy + radius * Math.sin(a));
-    }
-  }
+  const at = farPoints(m);
+  const xs = [m.px, ...at.map((p) => p.x)];
+  const ys = [m.py, ...at.map((p) => p.y)];
   return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
 }
 

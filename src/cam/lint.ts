@@ -47,7 +47,7 @@ import { finishAllowance } from "./finishAllowance";
 import { deepestPublishedCut, MATERIAL_NAME_EN, publishedCutFor } from "./materials";
 import { circumference, defaultRotarySettings, wrapAngleDeg } from "./klein";
 import { emittedFixtures, type Fixture } from "./fixtures";
-import { EPS, type Move, parseMoves } from "./moveStream";
+import { EPS, farPoints, type Move, parseMoves } from "./moveStream";
 import { isHalftone } from "./halftone";
 import { inlayFitForOp } from "./inlay";
 import { FINISH_STEPOVER_FRACTION, cuspReadout } from "./scallop";
@@ -356,6 +356,7 @@ function checkOutOfBounds(moves: Move[], ctx: LintContext): LintFinding | null {
   const { xMin, xMax, yMin, yMax } = ctx.bounds;
   const engaged = (m: Move) => isLaser(ctx.machineKind) || Math.min(m.pz, m.z) < ctx.zTop - EPS;
   let first: Move | null = null,
+    where: Vec2 | null = null,
     count = 0;
   for (const m of moves) {
     // No hasX/hasY guard: a pure-Z plunge still leaves the tool at (x,y), and
@@ -364,13 +365,18 @@ function checkOutOfBounds(moves: Move[], ctx: LintContext): LintFinding | null {
     if (m.machineFrame) continue; // machine coordinates, not comparable to the stock
     if (!engaged(m)) continue;
     const tol = EPS + ((m.op !== undefined && ctx.edgeAllowance?.get(m.op)) || 0);
-    const out = m.x < xMin - tol || m.x > xMax + tol || m.y < yMin - tol || m.y > yMax + tol;
+    const out = farPoints(m).find(
+      (p) => p.x < xMin - tol || p.x > xMax + tol || p.y < yMin - tol || p.y > yMax + tol,
+    );
     if (out) {
       count++;
-      if (!first) first = m;
+      if (!first) {
+        first = m;
+        where = out;
+      }
     }
   }
-  if (!first) return null;
+  if (!first || !where) return null;
   return {
     code: "out-of-bounds",
     severity: "error",
@@ -378,7 +384,7 @@ function checkOutOfBounds(moves: Move[], ctx: LintContext): LintFinding | null {
     message:
       `${count} move${count > 1 ? "s" : ""} travel outside the stock ` +
       `(${r(xMin)}…${r(xMax)} × ${r(yMin)}…${r(yMax)} mm; first at line ${first.line}` +
-      `${inToolpath(first.op)}, X${r(first.x)} Y${r(first.y)}). ` +
+      `${inToolpath(first.op)}, X${r(where.x)} Y${r(where.y)}). ` +
       `Move the toolpath inside the stock, or make the stock larger in Settings.`,
     params: {
       count,
@@ -387,8 +393,8 @@ function checkOutOfBounds(moves: Move[], ctx: LintContext): LintFinding | null {
       yMin: r(yMin),
       yMax: r(yMax),
       line: first.line,
-      x: r(first.x),
-      y: r(first.y),
+      x: r(where.x),
+      y: r(where.y),
       ...(first.op ? { opName: first.op } : {}),
     },
   };
@@ -875,11 +881,13 @@ function checkBedTravel(moves: Move[], ctx: LintContext): LintFinding | null {
   for (const m of moves) {
     // Mixing machine-frame coordinates into a work-frame span measures neither.
     if (m.machineFrame) continue;
-    // Both ends of every move: a span is defined by where the tool actually goes.
-    xMin = Math.min(xMin, m.px, m.x);
-    xMax = Math.max(xMax, m.px, m.x);
-    yMin = Math.min(yMin, m.py, m.y);
-    yMax = Math.max(yMax, m.py, m.y);
+    // Start, end and an arc's sides: a span is defined by where the tool actually goes.
+    for (const p of [{ x: m.px, y: m.py }, ...farPoints(m)]) {
+      xMin = Math.min(xMin, p.x);
+      xMax = Math.max(xMax, p.x);
+      yMin = Math.min(yMin, p.y);
+      yMax = Math.max(yMax, p.y);
+    }
   }
   const spanX = xMax - xMin;
   const spanY = yMax - yMin;

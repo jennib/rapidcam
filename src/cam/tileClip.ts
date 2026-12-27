@@ -21,6 +21,7 @@
 import type { Vec2 } from "../core/vec2";
 import type { Bounds } from "../model/entities";
 import { type GProgram, type GMoveEvent, type GEvent, parseProgram } from "./gcodeMotion";
+import { wordMap } from "./gcodeWords";
 import { addAll } from "./postprocessors/base";
 
 interface P3 {
@@ -29,10 +30,17 @@ interface P3 {
   z: number;
 }
 
+/** A point of a cut, with the feed of the stretch that ARRIVES at it. */
+interface CutPoint extends P3 {
+  f: number;
+}
+
 /** Max chord error (mm) when linearizing an arc for clipping. */
 const ARC_CHORD_TOL = 0.02;
 /** A run whose Z spans more than this (mm) is a 3D path, not flat 2.5D. */
 const FLAT_Z_TOL = 0.01;
+/** The rate (mm/min) for a cut whose program never gave one. */
+const DEFAULT_FEED = 600;
 
 // ---------------------------------------------------------------------------
 // Arc linearization
@@ -79,8 +87,8 @@ function linearizeArc(start: P3, m: GMoveEvent): P3[] {
 // ---------------------------------------------------------------------------
 
 interface CutRun {
-  pts: P3[];
-  feed: number;
+  pts: CutPoint[];
+  /** The rate to go straight down at, where a tile enters this path at a seam. */
   plunge: number;
 }
 type Item = { kind: "raw"; text: string } | { kind: "run"; run: CutRun };
@@ -97,9 +105,21 @@ function extractRuns(program: GProgram): Extracted {
   let safeZ = -Infinity;
   let hasVaryingZ = false;
 
+  // The feed in force. F is modal: a move without one runs at the last one given,
+  // whichever line that was on.
+  let f = 0;
+  // The slowest rates it went down at since the last rapid. A path that ramps in is
+  // first fed straight down to the surface at the plunge rate, and the ramp may run
+  // faster than that along its slope, so a straight descent is the better evidence.
+  let straightDown = Infinity;
+  let slopingDown = Infinity;
+
   let run: CutRun | null = null;
   const closeRun = () => {
     if (run && run.pts.length >= 1) {
+      if (Number.isFinite(straightDown)) run.plunge = straightDown;
+      else if (Number.isFinite(slopingDown)) run.plunge = slopingDown;
+      else run.plunge = run.pts.reduce((low, p) => Math.min(low, p.f), Infinity);
       let zmin = Infinity,
         zmax = -Infinity;
       for (const p of run.pts) {
@@ -115,17 +135,28 @@ function extractRuns(program: GProgram): Extracted {
   for (const ev of program.events) {
     if (ev.kind === "raw") {
       items.push({ kind: "raw", text: ev.text });
+      f = wordMap(ev.text).get("F") ?? f;
       continue;
     }
     const m = ev;
+    if (m.f !== undefined) f = m.f;
+    const rate = f > 0 ? f : DEFAULT_FEED;
     const end: P3 = { x: m.x, y: m.y, z: m.z };
     const seg = m.motion === 2 || m.motion === 3 ? linearizeArc(prev, m) : [end];
 
+    if (m.motion !== 0 && m.z < prev.z - 1e-9) {
+      const straight = m.motion === 1 && Math.hypot(m.x - prev.x, m.y - prev.y) < 1e-9;
+      if (straight) straightDown = Math.min(straightDown, rate);
+      else slopingDown = Math.min(slopingDown, rate);
+    }
+
     if (m.motion === 0) {
       closeRun();
+      straightDown = Infinity;
+      slopingDown = Infinity;
       if (m.hasZ) safeZ = Math.max(safeZ, m.z);
     } else if (end.z < 0) {
-      if (!run) run = { pts: [], feed: 0, plunge: 0 };
+      if (!run) run = { pts: [], plunge: 0 };
       // A move that only changes Z gets its own point, so it stays vertical.
       // It once REPLACED the previous point instead ("keep the deeper point",
       // which it never did — it kept the newer one). On a tab lift the newer
@@ -140,11 +171,7 @@ function extractRuns(program: GProgram): Extracted {
           Math.hypot(last.x - p.x, last.y - p.y) > 1e-9 ||
           Math.abs(last.z - p.z) > 1e-9
         )
-          run.pts.push(p);
-      }
-      if (m.f !== undefined) {
-        if (m.hasX || m.hasY) run.feed = m.f;
-        else run.plunge = m.f;
+          run.pts.push({ ...p, f: rate });
       }
     } else {
       closeRun();
@@ -155,13 +182,6 @@ function extractRuns(program: GProgram): Extracted {
   closeRun();
 
   if (!Number.isFinite(safeZ)) safeZ = 5;
-  // A feed with no plunge rate captured (or vice-versa) borrows the other.
-  for (const it of items) {
-    if (it.kind === "run") {
-      if (it.run.feed === 0) it.run.feed = it.run.plunge || 600;
-      if (it.run.plunge === 0) it.run.plunge = it.run.feed;
-    }
-  }
   return { items, safeZ, hasVaryingZ };
 }
 
@@ -194,16 +214,18 @@ function clipParams(a: Vec2, b: Vec2, r: Bounds): [number, number] | null {
   return [t0, t1];
 }
 
-const lerp = (a: P3, b: P3, t: number): P3 => ({
+/** The point `t` of the way along the stretch a→b, which is cut at `b`'s feed. */
+const lerp = (a: CutPoint, b: CutPoint, t: number): CutPoint => ({
   x: a.x + (b.x - a.x) * t,
   y: a.y + (b.y - a.y) * t,
   z: a.z + (b.z - a.z) * t,
+  f: b.f,
 });
 
 /** Split a cut polyline into the connected sub-paths that lie inside the rect. */
-function clipPolyline(pts: P3[], r: Bounds): P3[][] {
-  const out: P3[][] = [];
-  let cur: P3[] = [];
+function clipPolyline(pts: CutPoint[], r: Bounds): CutPoint[][] {
+  const out: CutPoint[][] = [];
+  let cur: CutPoint[] = [];
   const flush = () => {
     if (cur.length >= 2) out.push(cur);
     cur = [];
@@ -259,14 +281,24 @@ const feed = (over: Partial<GMoveEvent>): GMoveEvent => ({
   ...over,
 });
 
-/** Retract, rapid to the sub-path start, straight-plunge, then cut through it. */
-function emitSubPath(sub: P3[], safeZ: number, run: CutRun, prevZ: { v: number }): GMoveEvent[] {
+/**
+ * Retract, rapid to the sub-path start, straight-plunge, then cut through it, each
+ * stretch at the feed it had in the source. A path has more than one: the drop off
+ * the far side of a tab goes down at the plunge rate, between two cuts at the feed.
+ */
+function emitSubPath(
+  sub: CutPoint[],
+  safeZ: number,
+  run: CutRun,
+  prevZ: { v: number },
+): GMoveEvent[] {
   const out: GMoveEvent[] = [];
   const s = sub[0];
   out.push(rapid({ z: safeZ, hasZ: true }));
   out.push(rapid({ x: s.x, y: s.y, hasX: true, hasY: true }));
   out.push(feed({ z: s.z, hasZ: true, f: run.plunge })); // plunge to depth at the seam
   prevZ.v = s.z;
+  let f = run.plunge;
   for (let i = 1; i < sub.length; i++) {
     const p = sub[i];
     const zChanged = Math.abs(p.z - prevZ.v) > 1e-9;
@@ -278,9 +310,10 @@ function emitSubPath(sub: P3[], safeZ: number, run: CutRun, prevZ: { v: number }
         hasX: true,
         hasY: true,
         hasZ: zChanged,
-        f: i === 1 ? run.feed : undefined,
+        f: p.f !== f ? p.f : undefined,
       }),
     );
+    f = p.f;
     prevZ.v = p.z;
   }
   return out;
