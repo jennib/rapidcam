@@ -56,6 +56,8 @@ export function jointProblemEnglish({ reason, depth, needs }: JointProblemInfo):
     "same-shape": "both sides are on the same shape.",
     "not-closed": "the polyline is not closed.",
     "edge-taken": "one of its edges already has another joint.",
+    "cuts-through":
+      "it cuts out through the far side of a part, or into another joint on it. Make the part wider, or the joint shallower.",
   };
   return text[reason];
 }

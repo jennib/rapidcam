@@ -39,12 +39,13 @@ export function jointParts(doc: CADDocument, jointIds: readonly string[]): Joint
     panels.add(j.b.entityId);
   }
   if (panels.size === 0) return null;
-  // A shallow profile is a groove or a scored line, and leaves the panel in the sheet.
+  // A shallow profile is a groove or a scored line, and leaves the panel in the sheet. One
+  // inside the line or on it frees something, but not a panel whose joints fit.
   const stock = { thickness: doc.stockThickness, isLaser: false };
   const cut = new Set<string>();
   const cutBy: CAMOperation[] = [];
   for (const op of doc.operations) {
-    if (!seversOutline(op, stock)) continue;
+    if (op.side === "inside" || op.side === "on" || !seversOutline(op, stock)) continue;
     const mine = [...cutIds(op)].filter((id) => panels.has(id));
     if (mine.length === 0) continue;
     cutBy.push(op);

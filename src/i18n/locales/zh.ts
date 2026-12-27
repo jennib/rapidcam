@@ -3053,7 +3053,8 @@ export const zh: TranslationDictionary = {
       "bad-settings": "某个宽度或深度不是正数。",
       "same-shape": "两侧在同一个图形上。",
       "not-closed": "多段线没有闭合。",
-      "edge-taken": "它的一条边已有另一个榫接。"
+      "edge-taken": "它的一条边已有另一个榫接。",
+      "cuts-through": "它会切穿零件的另一侧，或切入同一零件上的另一个榫接。请加宽零件，或减小榫接深度。"
     },
     "refuseSameEdge": "这是已选的边——请点击与之相接的边。",
     "refuseSameShape": "请选另一个零件上的边：榫接的两侧不能在同一个图形上。",
@@ -4379,6 +4380,7 @@ export const zh: TranslationDictionary = {
     "finger-joint-no-relief": "“{name}”：一个指接榫没有清角，⌀{diameter} mm 刀具会在每个指的内角留下圆角，榫接无法合拢。请在指接榫工具中选择狗骨或 T 骨清角。",
     "finger-joint-relief-tighter-than-tool": "“{name}”：一个指接榫的清角为 R{radius} mm，小于 ⌀{diameter} mm 刀具能切出的尺寸，内角清不干净，榫接无法合拢。请在指接榫工具中把“清角半径”设为至少 {minR} mm。",
     "finger-joint-notch-narrower-than-tool": "“{name}”：一个指接榫的槽口宽 {width} mm，比 ⌀{diameter} mm 刀具还窄，无法切出。请换用更小的刀具，或加宽指和间隙。",
+    "finger-joint-cut-on-wrong-side": "“{name}”：此刀路沿线或在线内侧切下带指接榫的零件，指会过窄，槽会过宽。请使用轮廓 (外侧 / 左)。",
     "finger-joint-corner-crowded": "两个指接榫在一个角相遇，边距加间隙（{have} mm）小于材料厚度（{need} mm），两个榫接的指会在那里相撞。请把边距宽度设为至少 {border} mm。",
     "unreachable-features-dead": "“{name}”：其几何图形没有任何部分能被 ⌀{diameter} mm 的刀具触及 — 该刀路将为空。",
     "unreachable-features-some": {

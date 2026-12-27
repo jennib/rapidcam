@@ -857,6 +857,32 @@ function arcSteps(radius: number, absSpan: number, toleranceMM: number): number 
 }
 
 /**
+ * An outline arc in straight lines, without its end: the next part starts there.
+ *
+ * The points are on the arc, so the lines cut a little inside it. Not for a `roomy` one,
+ * a finger joint's corner relief: that is usually the bit's own radius, and the few
+ * hundredths the lines took off it kept the bit out of the corner it is there to clear.
+ * Its lines touch the arc from outside, so there is room for all of it. There is an even
+ * number of them, so one touches it in the middle: a dog-bone's deepest point is the
+ * corner itself, and has to stay there for a corner overcut to find it (cam/dogbone.ts).
+ */
+function arcPoints(p: Extract<OutlinePart, { kind: "arc" }>, toleranceMM: number): Vec2[] {
+  const span = arcSweep(p);
+  const fewest = arcSteps(p.radius, Math.abs(span), toleranceMM);
+  const steps = p.roomy ? 2 * Math.ceil(fewest / 2) : fewest;
+  const at = (k: number, r: number): Vec2 => {
+    const a = p.startAngle + (span * k) / steps;
+    return { x: p.center.x + r * Math.cos(a), y: p.center.y + r * Math.sin(a) };
+  };
+  const pts = [at(0, p.radius)];
+  if (p.roomy) {
+    const corner = p.radius / Math.cos(span / steps / 2);
+    for (let k = 0; k < steps; k++) pts.push(at(k + 0.5, corner));
+  } else for (let k = 1; k < steps; k++) pts.push(at(k, p.radius));
+  return pts;
+}
+
+/**
  * How a rectangle's shaped corners are cut. One type per rectangle, which is
  * how Vectric presents it (`Corner Type: Round | Inverted | Chamfer`) — the
  * radius is per corner, the *shape* is a property of the whole rectangle.
@@ -904,6 +930,8 @@ export type OutlinePart =
       startAngle: number;
       endAngle: number;
       ccw: boolean;
+      /** Drawn in straight lines, they lie outside the arc ({@link arcPoints}). */
+      roomy?: boolean;
     };
 
 /** Below this a corner radius is treated as absent (square). */
@@ -1404,15 +1432,7 @@ export class RectEntity extends Entity {
         pts.push({ ...p.a });
         continue;
       }
-      const span = arcSweep(p);
-      const steps = arcSteps(p.radius, Math.abs(span), toleranceMM);
-      for (let k = 0; k < steps; k++) {
-        const a = p.startAngle + (span * k) / steps;
-        pts.push({
-          x: p.center.x + p.radius * Math.cos(a),
-          y: p.center.y + p.radius * Math.sin(a),
-        });
-      }
+      pts.push(...arcPoints(p, toleranceMM));
     }
     return pts;
   }
@@ -1763,15 +1783,7 @@ export class PolylineEntity extends Entity {
         pts.push({ ...p.a });
         continue;
       }
-      const span = arcSweep(p);
-      const steps = arcSteps(p.radius, Math.abs(span), toleranceMM);
-      for (let k = 0; k < steps; k++) {
-        const a = p.startAngle + (span * k) / steps;
-        pts.push({
-          x: p.center.x + p.radius * Math.cos(a),
-          y: p.center.y + p.radius * Math.sin(a),
-        });
-      }
+      pts.push(...arcPoints(p, toleranceMM));
     }
     // An OPEN polyline's boundary is a chain, so its far end is a real endpoint
     // rather than the start of a closing run — nothing else will contribute it.

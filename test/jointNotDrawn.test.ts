@@ -146,21 +146,23 @@ describe("where it is said", () => {
 });
 
 describe("in the reader's language", () => {
-  const REASONS: (JointSyncProblem | "material-too-thin")[] = [
-    "missing-edge",
-    "length-mismatch",
-    "too-short",
-    "finger-too-narrow",
-    "gap-too-narrow",
-    "fillet-too-big",
-    "too-shallow",
-    "material-too-thin",
-    "shaped-corner",
-    "bad-settings",
-    "same-shape",
-    "not-closed",
-    "edge-taken",
-  ];
+  // Keyed by the reason, so one that is added and not listed here does not compile.
+  const REASONS = Object.keys({
+    "missing-edge": true,
+    "length-mismatch": true,
+    "too-short": true,
+    "finger-too-narrow": true,
+    "gap-too-narrow": true,
+    "fillet-too-big": true,
+    "too-shallow": true,
+    "material-too-thin": true,
+    "shaped-corner": true,
+    "bad-settings": true,
+    "same-shape": true,
+    "not-closed": true,
+    "edge-taken": true,
+    "cuts-through": true,
+  } satisfies Record<JointSyncProblem | "material-too-thin", true>);
 
   it("every reason has words, in every language, and never shows its code", () => {
     const { doc, a, joint } = panels(0.025 * IN);

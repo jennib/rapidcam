@@ -9,8 +9,14 @@ import type { Vec2 } from "../core/vec2";
 import { EXACT_FIT_EPS } from "./clearing";
 import { isConcave, offsetPolygon } from "./offset";
 
-/** A notch this shallow (mm) is a corner, not somewhere the cutter was meant to go. */
-const NOTCH_MIN = 0.1;
+/**
+ * A path that gets this much farther in (mm) went into a notch. In an ordinary square
+ * corner, being {@link EXACT_FIT_EPS} nearer both walls takes it 0.014 mm farther.
+ */
+const NOTCH_MIN = 0.02;
+
+/** Offsets to 0.1 µm: rounded to 0.01 mm, a way in no wider than that closes or bends. */
+const FINE = 4;
 
 export function perimeter(paths: readonly Vec2[][]): number {
   let sum = 0;
@@ -99,17 +105,50 @@ function goesBeyond(paths: readonly Vec2[][], from: readonly Vec2[][], beyond: n
  * nearer the wall instead, the tolerance Pocket gives an exact fit, and goes in.
  * Every other outline gets the plain offset.
  *
+ * A corner relief the bit's own size is such a notch. Anything that narrows it stops the
+ * bit short of the corner, and a 1/8" bit left 0.13 mm of wood in every corner of a joint
+ * with 1/16" dog-bones. So its arc is drawn with lines outside it (`arcPoints` in
+ * model/entities.ts), and the offsets here are finer than usual.
+ *
  * An outline the cutter cannot get into at all is still empty: a hole exactly the
  * bit's width is Pocket's or a drill's.
  */
 export function profileOffset(ccw: Vec2[], side: "outside" | "inside", toolR: number): Vec2[][] {
   const sign = side === "outside" ? 1 : -1;
-  const plain = offsetPolygon(ccw, sign * toolR);
-  if (plain.length === 0 || toolR <= EXACT_FIT_EPS || !isConcave(ccw)) return plain;
-  const nearer = offsetPolygon(ccw, sign * (toolR - EXACT_FIT_EPS));
-  // In and out of a notch is twice its depth, so a path no longer than this found none.
-  if (perimeter(nearer) - perimeter(plain) < NOTCH_MIN) return plain;
-  return goesBeyond(nearer, plain, NOTCH_MIN) ? nearer : plain;
+  if (!isConcave(ccw)) return offsetPolygon(ccw, sign * toolR);
+  const plain = offsetPolygon(ccw, sign * toolR, undefined, FINE);
+  if (plain.length === 0 || toolR <= EXACT_FIT_EPS) return plain;
+  const nearer = offsetPolygon(ccw, sign * (toolR - EXACT_FIT_EPS), undefined, FINE);
+  // Going round once that much nearer is shorter by a circle of it, or by more. In and
+  // out of a notch is twice its depth on top, so a path no longer than this found none.
+  const nearerRound = 2 * Math.PI * EXACT_FIT_EPS;
+  if (perimeter(nearer) - perimeter(plain) < 2 * NOTCH_MIN - nearerRound) return plain;
+  return goesBeyond(nearer, plain, NOTCH_MIN) ? nearer.map(withoutCrumbs) : plain;
+}
+
+/**
+ * At the end of a relief the bit fits, the path goes round a loop as wide as the
+ * tolerance it was let in by: moves of microns, for nothing. The middle of it, which is
+ * the middle of the relief, stands for them all.
+ *
+ * Two points that close are not that. They are the two corners at the end of a square
+ * slot, and each of them may want a corner overcut of its own.
+ */
+function withoutCrumbs(path: Vec2[]): Vec2[] {
+  const runs: Vec2[][] = [];
+  const near = (p: Vec2, q: Vec2): boolean => Math.hypot(p.x - q.x, p.y - q.y) <= 2 * EXACT_FIT_EPS + 1e-3;
+  for (const p of path) {
+    const run = runs[runs.length - 1];
+    if (run && near(p, run[0])) run.push(p);
+    else runs.push([p]);
+  }
+  const last = runs[runs.length - 1];
+  if (runs.length > 3 && near(runs[0][0], last[0])) runs[0].unshift(...(runs.pop() ?? []));
+  if (runs.length < 3) return path;
+  return runs.flatMap((run) => {
+    const mid = (of: (p: Vec2) => number): number => (Math.min(...run.map(of)) + Math.max(...run.map(of))) / 2;
+    return run.length < 3 ? run : [{ x: mid((p) => p.x), y: mid((p) => p.y) }];
+  });
 }
 
 /**

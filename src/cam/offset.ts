@@ -75,10 +75,14 @@ export function signedArea(pts: Vec2[]): number {
  * Positive d expands (outward), negative d shrinks (inward).
  * Returns one or more result polygons — a large inward offset on a concave
  * shape can split into multiple pieces, each of which needs to be cut.
+ *
+ * `decimals` is what Clipper rounds to, going in and coming out: 0.01 mm unless asked
+ * for more. That is as wide as the room a bit has in a notch or relief of its own size,
+ * so where the way in matters ({@link profileOffset}) it needs to be finer.
  */
-export function offsetPolygon(pts: Vec2[], d: number, miterLimit = 4): Vec2[][] {
+export function offsetPolygon(pts: Vec2[], d: number, miterLimit = 4, decimals = 2): Vec2[][] {
   if (pts.length < 3) return [];
-  const result = inflatePathsD([pts], d, JoinType.Miter, EndType.Polygon, miterLimit);
+  const result = inflatePathsD([pts], d, JoinType.Miter, EndType.Polygon, miterLimit, decimals);
   return result.map((path) => path.map((pt) => ({ x: pt.x, y: pt.y })));
 }
 

@@ -3136,7 +3136,8 @@ export const de: TranslationDictionary = {
       "bad-settings": "eine Breite oder Tiefe ist keine positive Zahl.",
       "same-shape": "beide Seiten liegen auf derselben Form.",
       "not-closed": "die Polylinie ist nicht geschlossen.",
-      "edge-taken": "eine ihrer Kanten hat schon eine andere Zinkung."
+      "edge-taken": "eine ihrer Kanten hat schon eine andere Zinkung.",
+      "cuts-through": "sie schneidet durch die gegenüberliegende Seite eines Teils oder in eine andere Zinkung daran. Machen Sie das Teil breiter oder die Zinkung flacher."
     },
     "refuseSameEdge": "Das ist die schon gewählte Kante – die Gegenkante anklicken.",
     "refuseSameShape": "Die Kante am anderen Teil wählen: beide Seiten einer Zinkung können nicht auf einer Form liegen.",
@@ -4496,6 +4497,7 @@ export const de: TranslationDictionary = {
     "finger-joint-no-relief": "„{name}“: Eine Fingerzinkung hat keine Eckenfreistellung, daher hinterlässt das ⌀{diameter}-mm-Werkzeug an jedem Finger eine runde Innenecke und die Verbindung schließt nicht. Wählen Sie Dog-Bone oder T-Bone im Werkzeug Fingerzinkung.",
     "finger-joint-relief-tighter-than-tool": "„{name}“: Die Eckenfreistellung einer Fingerzinkung ist R{radius} mm, kleiner als das ⌀{diameter}-mm-Werkzeug schneiden kann, daher werden die Innenecken nicht frei und die Verbindung schließt nicht. Stellen Sie den Freischnittradius im Werkzeug Fingerzinkung auf mindestens {minR} mm.",
     "finger-joint-notch-narrower-than-tool": "„{name}“: Eine Fingerzinkung hat {width} mm breite Aussparungen, schmaler als das ⌀{diameter}-mm-Werkzeug, das sie nicht schneiden kann. Verwenden Sie ein kleineres Werkzeug oder verbreitern Sie Finger und Lücken.",
+    "finger-joint-cut-on-wrong-side": "„{name}“: Dieser Werkzeugweg schneidet ein Teil mit Fingerzinkung auf seiner Linie oder innerhalb davon aus. Dadurch werden die Finger zu schmal und die Schlitze zu breit. Verwenden Sie Kontur (außen / links).",
     "finger-joint-corner-crowded": "Zwei Fingerzinkungen treffen sich an einer Ecke, und Rand plus Lücke ({have} mm) ist kleiner als die Materialstärke ({need} mm), daher stoßen die Finger beider Zinkungen dort zusammen. Stellen Sie die Randbreite auf mindestens {border} mm.",
     "unreachable-features-dead": "„{name}“: Kein Teil seiner Geometrie ist mit dem ⌀{diameter} mm Werkzeug erreichbar — der Werkzeugweg bleibt leer.",
     "unreachable-features-some": {

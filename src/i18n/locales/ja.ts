@@ -3055,7 +3055,8 @@ export const ja: TranslationDictionary = {
       "bad-settings": "幅または深さが正の数ではありません。",
       "same-shape": "両側が同じ図形上にあります。",
       "not-closed": "ポリラインが閉じていません。",
-      "edge-taken": "辺の一方に既に別のジョイントがあります。"
+      "edge-taken": "辺の一方に既に別のジョイントがあります。",
+      "cuts-through": "部品の反対側を突き抜けるか、同じ部品の別のジョイントに食い込みます。部品の幅を広げるか、ジョイントを浅くしてください。"
     },
     "refuseSameEdge": "それは選択済みの辺です。接合する辺をクリックしてください。",
     "refuseSameShape": "もう一方の部品の辺を選んでください。ジョイントの両側を同じ図形に置くことはできません。",
@@ -4381,6 +4382,7 @@ export const ja: TranslationDictionary = {
     "finger-joint-no-relief": "「{name}」：フィンガージョイントにコーナー逃げがないため、⌀{diameter} mm の工具は各指の内角を丸く残し、ジョイントが閉じません。フィンガージョイントツールでドッグボーンまたは T ボーンを選んでください。",
     "finger-joint-relief-tighter-than-tool": "「{name}」：フィンガージョイントのコーナー逃げが R{radius} mm で、⌀{diameter} mm の工具で削れる大きさより小さいため、内角が抜けずジョイントが閉じません。フィンガージョイントツールで「逃げの半径」を {minR} mm 以上にしてください。",
     "finger-joint-notch-narrower-than-tool": "「{name}」：フィンガージョイントの切り欠きが幅 {width} mm で、⌀{diameter} mm の工具より狭いため削れません。小さい工具を使うか、指と隙間を広げてください。",
+    "finger-joint-cut-on-wrong-side": "「{name}」：このツールパスはフィンガージョイントのある部品を線上または内側で切り抜くため、指が細くなりすぎ、溝が広くなりすぎます。輪郭（外側 / 左）を使ってください。",
     "finger-joint-corner-crowded": "2 つのフィンガージョイントが角で接しており、余白＋隙間（{have} mm）が材料の厚さ（{need} mm）より小さいため、両方のジョイントの指がそこでぶつかります。余白幅を {border} mm 以上にしてください。",
     "unreachable-features-dead": "「{name}」: その形状のどの部分にも、⌀{diameter} mm の工具は届きません — ツールパスは空になります。",
     "unreachable-features-some": {
