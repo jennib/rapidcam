@@ -786,6 +786,18 @@ describe("a job is complete when the machine stops, not when the last line is qu
     }
   });
 
+  it("a controller that goes quiet while it is moving is not taken for finished", async () => {
+    const { engine, port } = await connected({ drainQuietMs: 200 });
+    report(port, "Run");
+    await vi.waitFor(() => expect(engine.getStatus().state).toBe("Run"));
+    ackingExcept(port, /^$/); // acks lines, answers `?` no more
+
+    const job = engine.streamProgram("G1 X1\n");
+    expect(await settle(job, 1000)).toEqual({ state: "pending" });
+    report(port, "Idle");
+    expect(((await settle(job)) as { value: StreamProgress }).value.status).toBe("completed");
+  });
+
   it("a controller that never reports status completes after the quiet period (the control)", async () => {
     const { engine, port } = await connected({ drainQuietMs: 200 });
     ackingExcept(port, /^$/); // acks lines, never answers `?`
@@ -993,6 +1005,60 @@ describe("a manual tool change", () => {
     engine.resumeToolChange();
     expect(((await settle(job, 3000)) as { value: StreamProgress }).value.status).toBe("completed");
     expect(port.wire).toContain("G1 X2");
+  });
+
+  /** Connected to a controller that has said it is moving, and then answers `?` no more. */
+  async function goneQuiet(): Promise<{ engine: WebSerialEngine; port: FakePort }> {
+    const { engine, port } = await connected({ drainQuietMs: 200 });
+    report(port, "Run");
+    await vi.waitFor(() => expect(engine.getStatus().state).toBe("Run"));
+    ackingExcept(port, /^$/);
+    return { engine, port };
+  }
+
+  it("is not asked for when the controller goes quiet while it is moving", async () => {
+    const { engine, port } = await goneQuiet();
+    const asked = vi.fn();
+    const notices: (string | undefined)[] = [];
+    const job = engine.streamProgram(PROGRAM, {
+      onToolChange: asked,
+      onProgress: (p) => notices.push(p.notice),
+    });
+    await vi.waitFor(() => expect(notices.at(-1)).toMatch(/stopped answering/), 3000);
+    await sleep(600); // three quiet periods more
+    expect(asked).not.toHaveBeenCalled();
+
+    // It is heard again, still moving, and then stopped: now the bit can be changed.
+    report(port, "Run");
+    await vi.waitFor(() => expect(notices.at(-1)).toMatch(/before the tool change/));
+    expect(asked).not.toHaveBeenCalled();
+    report(port, "Idle");
+    await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(1), 3000);
+    engine.resumeToolChange();
+    await vi.waitFor(() => expect(port.wire).toContain("G1 X2"));
+    await sleep(100);
+    report(port, "Idle"); // the end of the job waits for a report too
+    expect(((await settle(job, 3000)) as { value: StreamProgress }).value.status).toBe("completed");
+  });
+
+  it("STOP ends the wait for a controller that has gone quiet", async () => {
+    const { engine } = await goneQuiet();
+    const asked = vi.fn();
+    const job = engine.streamProgram(PROGRAM, { onToolChange: asked });
+    expect(await settle(job, 700)).toEqual({ state: "pending" });
+    await engine.abortStream();
+    expect(((await settle(job, 3000)) as { value: StreamProgress }).value.status).toBe("aborted");
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it("control: a controller that has never reported is still asked, after the quiet period", async () => {
+    const { engine, port } = await connected({ drainQuietMs: 200 });
+    ackingExcept(port, /^$/);
+    const asked = vi.fn();
+    const job = engine.streamProgram(PROGRAM, { onToolChange: asked });
+    await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(1), 3000);
+    engine.resumeToolChange();
+    await settle(job, 3000);
   });
 
   it("an alarm on the way to it ends the job, and asks for nothing", async () => {

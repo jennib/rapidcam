@@ -62,6 +62,8 @@ export interface StreamProgress {
    * could not (the link is gone), so a message never claims a hold that did not happen.
    */
   held?: boolean;
+  /** What the job is waiting for, when that is not the line it is on. */
+  notice?: string;
 }
 
 export interface ToolChangeInfo {
@@ -353,8 +355,8 @@ export interface WebSerialEngineOptions {
   commandTimeoutMs?: number;
   /**
    * After the last line is answered, how long the engine waits for a status report before
-   * it gives up asking whether the machine has stopped. Default 1500. Only a controller
-   * that never answers `?` ever waits this out; see `finishQueuedMoves`.
+   * it takes the controller for one that never answers `?`, or, if it has answered before,
+   * for one that has gone quiet. Default 1500. See `finishQueuedMoves`.
    */
   drainQuietMs?: number;
   /**
@@ -1109,6 +1111,7 @@ export class WebSerialEngine {
       currentGcodeLine: string,
       error?: string,
       held?: boolean,
+      notice?: string,
     ): StreamProgress => {
       const elapsed = (Date.now() - startTime) / 1000;
       const pct =
@@ -1125,9 +1128,23 @@ export class WebSerialEngine {
         activeTool,
         error,
         ...(held === undefined ? {} : { held }),
+        ...(notice === undefined ? {} : { notice }),
       };
       opts.onProgress?.(progress);
       return progress;
+    };
+
+    /** Wait for the machine to stop, saying so, and saying it when the controller goes quiet. */
+    const waitForStop = (at: number, waiting: string) => {
+      const say = (text: string) => reportProgress(at, "streaming", text, undefined, undefined, text);
+      say(waiting);
+      return this.finishQueuedMoves(session, (quiet) =>
+        say(
+          quiet
+            ? "The machine has stopped answering and may still be moving. Waiting for it. Press STOP to end the job."
+            : waiting,
+        ),
+      );
     };
 
     // `isStreaming` is left alone: disconnect() cleared it, and a new job may have set it since.
@@ -1179,9 +1196,10 @@ export class WebSerialEngine {
       if (!opts.hasToolChanger && (isManualToolComment || isM6)) {
         // An `ok` means "queued", not "done": the machine may still be on its way to the
         // tool change position. Asking for the bit now would ask for a hand near it.
-        reportProgress(lineIndex, "streaming", "Waiting for the machine to stop before the tool change…");
         // (With no port open there is no machine to wait for, as at the end of a job.)
-        const end = this.isConnected() ? await this.finishQueuedMoves(session) : "stopped";
+        const end = this.isConnected()
+          ? await waitForStop(lineIndex, "Waiting for the machine to stop before the tool change…")
+          : "stopped";
         if (end === "lost") return connectionLost(lineIndex);
         if (end !== "stopped") {
           this.isStreaming = false;
@@ -1262,8 +1280,7 @@ export class WebSerialEngine {
     if (lost()) return connectionLost(totalLines - 1);
     if (this.isConnected()) {
       const lastLine = validLines[totalLines - 1]?.rawLine ?? "";
-      reportProgress(totalLines, "streaming", "Waiting for the machine to finish its last moves…");
-      const end = await this.finishQueuedMoves(session);
+      const end = await waitForStop(totalLines, "Waiting for the machine to finish its last moves…");
       if (end !== "stopped") {
         if (end !== "lost") this.isStreaming = false;
         if (end === "aborted") return reportProgress(totalLines, "aborted", "Job stopped by operator.");
@@ -1283,10 +1300,17 @@ export class WebSerialEngine {
    * Wait until a status report sent after the last line was answered says the machine has
    * stopped. Hold, Door and the other busy states keep it waiting (the operator paused, or
    * opened the door); Alarm ends it (a limit or a fault stopped the job, which is not a
-   * completion). A controller that never answers `?` is given `drainQuietMs` of silence and
-   * then believed: there is nothing else to go on, and that is what happened before.
+   * completion). A controller that has never answered `?` (its state is still Unknown) is
+   * given `drainQuietMs` of silence and then believed: there is nothing else to go on. From
+   * one that has, silence says nothing about whether it moves, so the wait goes on until it
+   * reports, STOP is pressed or the port closes. `onQuiet` hears when it goes quiet, and
+   * when it is back.
    */
-  private async finishQueuedMoves(session: number): Promise<"stopped" | "alarm" | "aborted" | "lost"> {
+  private async finishQueuedMoves(
+    session: number,
+    onQuiet: (quiet: boolean) => void,
+  ): Promise<"stopped" | "alarm" | "aborted" | "lost"> {
+    let quiet = false;
     const since = Date.now();
     let heardAt = since;
     let seen = this.lastStatusAt;
@@ -1301,8 +1325,16 @@ export class WebSerialEngine {
       if (this.lastStatusAt !== seen) {
         seen = this.lastStatusAt;
         heardAt = Date.now();
+        if (quiet) {
+          quiet = false;
+          onQuiet(false);
+        }
       } else if (Date.now() - heardAt > this.drainQuietMs) {
-        return "stopped";
+        if (this.lastStatus.state === "Unknown") return "stopped";
+        if (!quiet) {
+          quiet = true;
+          onQuiet(true);
+        }
       }
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
