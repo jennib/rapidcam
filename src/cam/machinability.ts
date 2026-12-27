@@ -40,13 +40,19 @@
 
 import type { Vec2 } from "../core/vec2";
 import type { CADDocument } from "../model/document";
-import { type CornerType, PolylineEntity, RECT_EDGE_KEYS, RectEntity } from "../model/entities";
+import {
+  CircleEntity,
+  type CornerType,
+  PolylineEntity,
+  RECT_EDGE_KEYS,
+  RectEntity,
+} from "../model/entities";
 import type { FingerJointDef } from "../model/fingerJoint";
 import { jointProblem, jointProblemEnglish } from "../model/jointProblem";
 import { type CAMOperation, resolveOpTool, seversOutline } from "./types";
 import { collectClosedLoops, pointInPolygon } from "./loops";
 import { resolveRegion } from "./regions";
-import { EXACT_FIT_EPS, exactFitSlot } from "./clearing";
+import { EXACT_FIT_EPS, exactFit, hasRoom, roundHoleFits } from "./clearing";
 import { intersectPolygonSets, offsetPolygons, signedArea, subtractPolygonSets } from "./offset";
 import type { LintFinding } from "./lint";
 
@@ -127,6 +133,8 @@ function significantPieces(pieces: Vec2[][], r: number): { count: number; area: 
 export interface NominalSet {
   paths: Vec2[][];
   ids: string[];
+  /** Its radius, for a circle that is cut as true arcs and not as a polygon. */
+  round?: number;
 }
 
 /**
@@ -154,6 +162,10 @@ export function nominalSets(doc: Pick<CADDocument, "entities">, op: CAMOperation
 
   const ids = new Set(op.entityIds);
   const boundaries = allLoops.filter((L) => L.ids.every((id) => ids.has(id)));
+  const round = (id: string): { round?: number } => {
+    const e = doc.entities.find((x) => x.id === id);
+    return e instanceof CircleEntity ? { round: e.radius } : {};
+  };
   if (op.type === "pocket") {
     const islIds = new Set(op.islandIds ?? []);
     const islands = allLoops.filter((L) => L.ids.every((id) => islIds.has(id)));
@@ -162,11 +174,12 @@ export function nominalSets(doc: Pick<CADDocument, "entities">, op: CAMOperation
       return {
         paths: [ccw(b.verts), ...holes.map((i) => cw(i.verts))],
         ids: [...b.ids, ...holes.flatMap((i) => i.ids)],
+        ...(holes.length === 0 ? round(b.ids[0]) : {}),
       };
     });
   }
   // Profile: each closed loop is cut independently (matches profilePolygon).
-  return boundaries.map((b) => ({ paths: [ccw(b.verts)], ids: [...b.ids] }));
+  return boundaries.map((b) => ({ paths: [ccw(b.verts)], ids: [...b.ids], ...round(b.ids[0]) }));
 }
 
 /**
@@ -570,35 +583,44 @@ function inwardOutcome(nominal: Vec2[][], rm: number, dia: number): BoundaryOutc
 }
 
 /**
- * A pocket's verdict: the inward one, except that a pocket exactly as wide as
- * the bit is not dead. The engine cuts it down its centre line
- * (`clearing.ts`, `exactFitSlot`), so when the erosion at r + ε is empty this
- * asks again at the radius the engine's slot uses, r − ε. A bit wider than the
- * pocket by more than ε is still dead at both.
+ * A pocket's verdict: the inward one, except that a pocket the bit's own width is not
+ * dead. With no room left at r + ε the engine may still cut it: down its centre line
+ * (`clearing.ts`, `exactFit`), round a loop that is hardly there, or as a circle (`round`).
+ * So this asks what the engine asks, and only a pocket it leaves alone is called dead.
  */
-function pocketOutcome(nominal: Vec2[][], r: number, dia: number): BoundaryOutcome {
+function pocketOutcome(nominal: Vec2[][], r: number, dia: number, round?: number): BoundaryOutcome {
   const outcome = inwardOutcome(nominal, r + MORPH_EPS, dia);
   if (outcome.kind !== "dead") return outcome;
-  const exact = exactFitOutcome(nominal, r, dia);
-  // A round hole the bit's own size has no line to go down, so the engine leaves it.
-  // "Technically fits" would say it is cut.
-  if (exact.kind !== "hairline" || offsetPolygons(nominal, -r, MITER).length > 0) return exact;
-  return exactFitSlot(nominal[0], nominal.slice(1), r).length > 0 ? exact : outcome;
+  if (round !== undefined) return roundHoleFits(round, r) ? { kind: "hairline" } : outcome;
+  const [outer, ...holes] = nominal;
+  const cut = hasRoom(outer, holes, r) || exactFit(outer, holes, r).length > 0;
+  // Half the tolerance on each wall, as the engine has it.
+  return cut ? exactFitOutcome(nominal, r, dia, EXACT_FIT_EPS / 2) : outcome;
 }
 
 /**
  * An inside profile's verdict: the inward one, except that an arm exactly as wide as
  * the bit is not left. The engine goes into it (`profileOffset.ts`). A hole that is
- * all of that width is still dead: only a pocket cuts one of those.
+ * all of that width is still dead: only a pocket cuts one of those. One a hair wider is
+ * cut, and is not.
  */
-function insideProfileOutcome(nominal: Vec2[][], r: number, dia: number): BoundaryOutcome {
+function insideProfileOutcome(nominal: Vec2[][], r: number, dia: number, round?: number): BoundaryOutcome {
   const outcome = inwardOutcome(nominal, r + MORPH_EPS, dia);
+  if (outcome.kind === "dead") {
+    if (round !== undefined) return roundHoleFits(round, r) ? { kind: "hairline" } : outcome;
+    return offsetPolygons(nominal, -r, MITER).length > 0 ? exactFitOutcome(nominal, r, dia) : outcome;
+  }
   return outcome.kind === "pieces" && outcome.pieces.length > 0 ? exactFitOutcome(nominal, r, dia) : outcome;
 }
 
-/** The inward verdict at the radius the engine uses for an exact fit. */
-function exactFitOutcome(nominal: Vec2[][], r: number, dia: number): BoundaryOutcome {
-  const slot = inwardOutcome(nominal, r - EXACT_FIT_EPS, dia);
+/** The inward verdict at the radius the engine uses for an exact fit: `eps` off each wall. */
+function exactFitOutcome(
+  nominal: Vec2[][],
+  r: number,
+  dia: number,
+  eps = EXACT_FIT_EPS,
+): BoundaryOutcome {
+  const slot = inwardOutcome(nominal, r - eps, dia);
   if (slot.kind !== "pieces") return slot;
   // Running ε inside each wall leaves a hairline along it at most 2ε thick —
   // under the tolerance that made it an exact fit, so not stock left standing.
@@ -700,12 +722,12 @@ function reachFindings(doc: CADDocument, op: CAMOperation): LintFinding[] {
   let hairlineBoundaries = 0;
   const flagged = new Set<string>();
 
-  for (const { paths: nominal, ids } of sets) {
+  for (const { paths: nominal, ids, round } of sets) {
     const outcome =
       op.type === "pocket"
-        ? pocketOutcome(nominal, r, eff.diameter)
+        ? pocketOutcome(nominal, r, eff.diameter, round)
         : inward
-          ? insideProfileOutcome(nominal, r, eff.diameter)
+          ? insideProfileOutcome(nominal, r, eff.diameter, round)
           : outwardOutcome(nominal, r - MORPH_EPS);
     if (outcome.kind === "dead") {
       deadBoundaries++;

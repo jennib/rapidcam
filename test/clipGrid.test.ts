@@ -173,23 +173,25 @@ it("cuts each pair of the fit test with the clearance it is marked with", () => 
       .filter((y) => y > y0 - D && y < y1 + D);
     return [...new Set(ys)].sort((a, b) => a - b);
   };
-  let joints = 0;
   for (let i = 1; i <= 6; i++) {
-    // Fingers and gaps alternate up each board, so between one cut and the next is
-    // wood, then a gap. The bit's own width is added to a gap and taken off a finger.
     const f = walls(`fingers-${i}`, (xs) => Math.max(...xs) - T / 2);
     const s = walls(`slots-${i}`, (xs) => Math.min(...xs) + T / 2);
-    const want = 0.254 + (i - 1) * 0.1016;
-    for (let k = 0; k + 1 < f.length; k += 2) {
-      const finger = f[k + 1] - f[k] - D;
-      // The slot opposite: the pair of cuts whose gap is nearest that finger's width.
-      const gaps = s.slice(1).map((y, n) => y - s[n] + D);
-      const slot = gaps.reduce((a, b) => (Math.abs(b - finger - want) < Math.abs(a - finger - want) ? b : a));
-      expect(Math.abs(slot - finger - want)).toBeLessThan(4 * POSTED);
-      joints++;
-    }
+    // Three fingers. Three slots, and the two ends of the board beside them.
+    expect([f.length, s.length]).toEqual([6, 8]);
+    const side = (0.254 + (i - 1) * 0.1016) / 2;
+    // Up from the bottom edge the boards share once they are put together, each wall of
+    // the one stands against its own wall of the other. The bit was outside the wood
+    // both times: above a wall facing up, and below one facing down.
+    const [bottomF, bottomS] = [`fingers-${i}`, `slots-${i}`].map((key) =>
+      Math.min(...(doc.entities.find((e) => e.id === ids[key]) as PolylineEntity).points.map((p) => p.y)),
+    );
+    f.forEach((y, k) => {
+      const up = k % 2 ? 1 : -1; // the first wall of each finger faces down, the second up
+      const finger = y - bottomF - (up * D) / 2;
+      const slot = s[k + 1] - bottomS + (up * D) / 2;
+      expect(Math.abs((slot - finger) * up - side)).toBeLessThan(2 * POSTED);
+    });
   }
-  expect(joints).toBeGreaterThan(6);
 });
 
 describe("a slot as wide as the bit", () => {
@@ -211,16 +213,15 @@ describe("a slot as wide as the bit", () => {
     }
   });
 
-  it("goes down the program once at each depth, a hair over or not", () => {
-    const passes = (w: number) => {
+  it("takes no longer to cut a hair over", () => {
+    const travel = (w: number) => {
       const doc = new CADDocument({ width: 120, height: 80 }, "mm");
       const e = doc.add(new RectEntity({ x: 20.3377, y: 30.9131 }, { x: 70.3377, y: 30.9131 + w }));
       const code = generateGCode([op({ type: "pocket", entityIds: [e.id], diameter: D })], doc) as string;
-      return bottomCuts(code).filter(([a, b]) => Math.abs(a.x - b.x) > 30).length;
+      return bottomCuts(code).reduce((sum, [a, b]) => sum + Math.hypot(a.x - b.x, a.y - b.y), 0);
     };
-    expect(passes(D)).toBe(1);
-    expect(passes(D + 0.004)).toBe(1);
-    expect(passes(D + 0.03)).toBeGreaterThan(1);
+    expect(travel(D + 0.004)).toBeCloseTo(travel(D), 1);
+    expect(travel(D + 0.03)).toBeGreaterThan(travel(D) + 10);
   });
 
   it("is not a round hole, and that says it will not be cut", () => {

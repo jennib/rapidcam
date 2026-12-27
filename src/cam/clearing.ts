@@ -152,6 +152,25 @@ export function cuttableRegion(outer: Vec2[], holes: Vec2[][], toolR: number): V
  */
 export const EXACT_FIT_EPS = 0.01;
 
+/** What rounding can add to or take off a radius (mm): a few steps of the grid (`clip.ts`). */
+const GRID_NOISE = 0.0003;
+
+/**
+ * The shortest path (mm) worth ramping or spiralling down along. On less the bit only
+ * shivers in one spot: a loop a few microns round has to be gone round thousands of times
+ * to come down at the angle asked for, and the program was 100,000 lines of it.
+ */
+export const shortestRampFor = (toolR: number): number => Math.min(1, toolR / 2);
+
+/**
+ * Whether a bit has room to go round in a hole of radius `r`. The circle its centre makes
+ * has to be one a machine can follow: a program is written to a thousandth, and a GRBL
+ * controller draws arcs out of lines to within 0.002 mm. A hole closer than that to the
+ * bit's own size is a drill's. The program, the preview and the check before export all
+ * ask here.
+ */
+export const roundHoleFits = (r: number, toolR: number): boolean => r - toolR >= 0.002 - 1e-9;
+
 /** Distance from p to the polyline `run` (open). */
 function distToRun(p: Vec2, run: Vec2[]): number {
   let best = Infinity;
@@ -169,21 +188,48 @@ function distToRun(p: Vec2, run: Vec2[]): number {
 }
 
 /**
- * The cut for a pocket exactly as wide as the bit: a ¼" dado and a ¼" end mill.
+ * Whether a bit has room to move in a pocket, other than along a slot its own width
+ * ({@link exactFit}). An area no thicker than the rounding is not room: at an exact fit it
+ * is there or not by chance, so a square hole the bit's own size was cut at one angle and
+ * refused at another. The program, the preview and the check before export all ask here.
+ */
+export const hasRoom = (outer: Vec2[], holes: Vec2[][], toolR: number): boolean =>
+  cuttableRegion(outer, holes, toolR + GRID_NOISE).length > 0;
+
+/**
+ * Where the bit's centre goes in a pocket exactly as wide as the bit, a ¼" dado and a ¼"
+ * end mill: loops with next to nothing inside, there and back along the centre line. None
+ * if the pocket isn't one.
  *
  * {@link cuttableRegion} insets the walls by a full radius, and at an exact fit
  * the opposite walls meet: no area, so every strategy reports "too small". But
- * the bit fits — centred, it touches both walls. Insetting by a radius LESS
- * {@link EXACT_FIT_EPS} leaves a sliver at most 20 µm thick around the slot's
- * centre line, which is the path.
+ * the bit fits — centred, it touches both walls. Insetting by a little less than a
+ * radius leaves a sliver around the slot's centre line, and the thinnest sliver that is
+ * still all there ({@link thinnest}) is the path.
  *
- * Returns [] unless the pocket is an exact fit: when the bit has room to move (the
- * clearers cut it), or the sliver does not exist (the bit is too big). Room is more
- * than {@link EXACT_FIT_EPS} in all. With less, the clearers would go up one side and
- * down the other, a few microns apart, and cut every depth twice.
+ * "Exactly" is {@link EXACT_FIT_EPS} either way, over the whole width. A bit wider than
+ * the slot by more is refused. In a slot wider than the bit by more, the clearers go up
+ * one side and down the other; with less than that to gain, it is the same cut twice.
  *
- * A round hole the size of the bit is not a slot. It has a sliver too, a ring smaller
- * across than the tolerance is wide, and it is a drill's.
+ * A hole that is the bit's size every way round is not a slot. It has no length to
+ * go along, and it is a drill's.
+ */
+export function exactFit(outer: Vec2[], holes: Vec2[][], toolR: number): Vec2[][] {
+  if (outer.length < 3 || toolR <= EXACT_FIT_EPS) return [];
+  // Half the tolerance on each wall is all of it across the slot.
+  const none = toolR + EXACT_FIT_EPS / 2 + GRID_NOISE;
+  const least = toolR - EXACT_FIT_EPS / 2 - GRID_NOISE;
+  if (cuttableRegion(outer, holes, none).length > 0) return [];
+  // Only the outer boundaries: a ring groove's sliver also has a hole loop, which runs
+  // alongside its outer loop no more than the sliver's width away. A loop so thin that
+  // rounding has turned it inside out goes too.
+  const slivers = (r: number): Vec2[][] =>
+    cuttableRegion(outer, holes, r).filter((l) => l.length >= 3 && signedArea(l) > 0 && !isPoint(l));
+  return thinnest(slivers, least, none, toolR);
+}
+
+/**
+ * The cut for a pocket exactly as wide as the bit (see {@link exactFit}), or [].
  *
  * A sliver with no branches is cut as ONE open run, end to end, rather than
  * traced round — tracing the thin loop would cut every depth twice. A branched
@@ -191,21 +237,63 @@ function distToRun(p: Vec2, run: Vec2[]): number {
  * its closed loop: correct, only slower.
  */
 export function exactFitSlot(outer: Vec2[], holes: Vec2[][], toolR: number): ClearingMove[] {
-  if (outer.length < 3 || toolR <= EXACT_FIT_EPS) return [];
-  if (cuttableRegion(outer, holes, toolR + EXACT_FIT_EPS / 2).length > 0) return [];
-  const sliver = cuttableRegion(outer, holes, toolR - EXACT_FIT_EPS);
-  // Only the outer boundaries: a ring groove's sliver also has a hole loop,
-  // which runs alongside its outer loop no more than the sliver's width away.
-  const loops = sliver.filter((l) => l.length >= 3 && signedArea(l) > 0 && !isPoint(l));
-  return loops.map((loop) => {
+  return exactFit(outer, holes, toolR).map((loop) => {
     const run = openRunOf(loop);
-    return run ? { loop: run, closed: false, link: false } : { loop, link: false };
+    return run ? { loop: withoutEndCrumbs(run), closed: false, link: false } : { loop, link: false };
   });
 }
 
-/** Whether nothing in `loop` is farther apart than the tolerance is wide: a round hole's sliver. */
+/**
+ * The region at the largest radius from `least` up that still reaches everywhere the one at
+ * `least` does, asked every `step` of the way: one side of a ring can go before the rest.
+ * Its two sides are then next to nothing apart, so either is the middle of the slot, where
+ * a wider one's is off to one side by half its width.
+ */
+function thinnest(
+  regionAt: (r: number) => Vec2[][],
+  least: number,
+  none: number,
+  step: number,
+): Vec2[][] {
+  let best = regionAt(least);
+  const all = best.flatMap((l) =>
+    l.flatMap((a, i) => {
+      const b = l[(i + 1) % l.length];
+      const n = Math.ceil(Math.sqrt(dist2(a, b)) / step);
+      return Array.from({ length: n }, (_, k) => ({
+        x: a.x + ((b.x - a.x) * k) / n,
+        y: a.y + ((b.y - a.y) * k) / n,
+      }));
+    }),
+  );
+  let [lo, hi] = [least, none];
+  while (all.length > 0 && hi - lo > GRID_NOISE / 2) {
+    const mid = (lo + hi) / 2;
+    const region = regionAt(mid);
+    const closed = region.map((l) => [...l, l[0]]);
+    if (all.every((p) => closed.some((l) => distToRun(p, l) <= 4 * EXACT_FIT_EPS))) {
+      best = region;
+      lo = mid;
+    } else hi = mid;
+  }
+  return best;
+}
+
+/** Whether nothing in `loop` is farther apart than the tolerance reaches: no length to cut along. */
 const isPoint = (loop: Vec2[]): boolean =>
-  loop.every((a) => loop.every((b) => dist2(a, b) <= (2 * EXACT_FIT_EPS + 1e-3) ** 2));
+  loop.every((a) => loop.every((b) => dist2(a, b) <= (3 * EXACT_FIT_EPS) ** 2));
+
+/** A run without the step across the sliver at either end, which is microns long. */
+function withoutEndCrumbs(run: Vec2[]): Vec2[] {
+  const [a, b] = [run[0], run[run.length - 1]];
+  const clear = (p: Vec2, q: Vec2): boolean => dist2(p, q) > EXACT_FIT_EPS ** 2;
+  // Only as far in as the crumbs go: a run may come by its own end again on the way, and
+  // without that point it would cut the corner, through whatever stands there.
+  let [i, j] = [1, run.length - 1];
+  while (i < j && !clear(run[i], a)) i++;
+  while (j > i && !clear(run[j - 1], b)) j--;
+  return [a, ...run.slice(i, j), b];
+}
 
 /**
  * The sliver as an open run between its two farthest-apart vertices, or null
@@ -273,7 +361,26 @@ export function contourParallelClear(
   const boundaries = inflate([ccwize(outer)], -toolR);
   const keepouts = holes.flatMap((h) => (h.length >= 3 ? inflate([ccwize(h)], toolR) : []));
 
-  return orderRings(concentricRings(areaPaths, stepover), toolR, boundaries, keepouts);
+  const rings = withoutSpecks(concentricRings(areaPaths, stepover), toolR, stepover);
+  return orderRings(rings, toolR, boundaries, keepouts);
+}
+
+/**
+ * `rings` without the innermost ones that are next to nothing across. What is left in the
+ * middle of a pocket after the last whole step is often a speck, and it was where the bit
+ * went in, by spiralling round it. The ring outside it is one stepover away and sweeps a
+ * whole radius, so when that is enough the speck is cut already.
+ */
+function withoutSpecks(
+  rings: { k: number; loop: Vec2[] }[],
+  toolR: number,
+  stepover: number,
+): { k: number; loop: Vec2[] }[] {
+  const small = shortestRampFor(toolR);
+  if (stepover + small / 2 > toolR) return rings;
+  const around = (l: Vec2[]): number =>
+    l.reduce((sum, p, i) => sum + Math.sqrt(dist2(p, l[(i + 1) % l.length])), 0);
+  return rings.filter(({ k, loop }) => k === 0 || around(loop) >= small);
 }
 
 /**
@@ -294,7 +401,8 @@ export function clearCentreRegion(
   keepouts: Vec2[][] = [],
 ): ClearingMove[] {
   if (centreRegion.length === 0 || toolR <= 0 || stepover <= 0) return [];
-  return orderRings(concentricRings(centreRegion, stepover), toolR, centreRegion, keepouts);
+  const rings = withoutSpecks(concentricRings(centreRegion, stepover), toolR, stepover);
+  return orderRings(rings, toolR, centreRegion, keepouts);
 }
 
 function orderRings(

@@ -10,7 +10,7 @@
 
 import type { Vec2 } from "../core/vec2";
 import type { CADDocument } from "../model/document";
-import { clipDifference, clipIntersection } from "./clip";
+import { COARSE_DECIMALS, clipDifference, clipIntersection } from "./clip";
 import { collectClosedLoops, pointInPolygon, type RegionLoop } from "./loops";
 import { signedArea } from "./offset";
 import { regionRefSubId, type RegionRef } from "./types";
@@ -38,6 +38,58 @@ const loopKey = (ids: readonly string[]): string => [...ids].sort().join("\u0000
 const loopRefIds = (L: RegionLoop): string[] =>
   L.sub === undefined ? [...L.ids].sort() : [regionRefSubId(L.ids[0], L.sub)];
 
+/** What is inside every one of `containing` and in none of `others`, or null if nothing is. */
+function commonArea(containing: RegionLoop[], others: RegionLoop[], decimals?: number): Vec2[][] | null {
+  let shape: Vec2[][] = [containing[0].verts];
+  for (let i = 1; i < containing.length; i++) {
+    shape = clipIntersection(shape, [containing[i].verts], decimals);
+    if (shape.length === 0) return null;
+  }
+  if (others.length > 0) {
+    // Subtract only the loops that genuinely cut into the shape. A loop that
+    // fully swallows it is an unlisted CONTAINING loop — hand-authored region
+    // refs (AI/manual .rcam) often name just the innermost boundary — and
+    // subtracting it would erase the region. Seed-picked refs list every
+    // containing loop, so nothing qualifies and this changes nothing for them.
+    const cutting = others.filter((L) => clipDifference(shape, [L.verts], decimals).length > 0);
+    if (cutting.length > 0)
+      shape = clipDifference(
+        shape,
+        cutting.map((L) => L.verts),
+        decimals,
+      );
+  }
+  return shape.filter((ring) => ring.length >= 3);
+}
+
+const areaOf = (ring: Vec2[]): number => Math.abs(signedArea(ring));
+const largest = (rings: Vec2[][]): Vec2[] | null =>
+  rings.reduce<Vec2[] | null>((best, r) => (best && areaOf(r) <= areaOf(best) ? best : r), null);
+
+/** How far apart (mm² for each mm of outline) two faces' areas must be for rounding not to matter. */
+const ROUNDED_BY = 0.02;
+
+/**
+ * The largest of `rings`, the faces of one saved area. A saved area does not say which
+ * face was picked, so this is what decides where the bit goes. When two are the same size
+ * but for rounding, the choice is made on the grid it was always made on: a finer one can
+ * make the other face the larger by a hair, and the pocket in a finished file would move
+ * across the part.
+ */
+function largestFace(rings: Vec2[][], containing: RegionLoop[], others: RegionLoop[]): Vec2[] | null {
+  const top = largest(rings);
+  const next = largest(rings.filter((r) => r !== top));
+  if (!top || !next) return top;
+  const around = top.reduce((sum, a, i) => {
+    const b = top[(i + 1) % top.length];
+    return sum + Math.hypot(b.x - a.x, b.y - a.y);
+  }, 0);
+  if (areaOf(top) - areaOf(next) > ROUNDED_BY * around) return top;
+  const coarse = largest(commonArea(containing, others, COARSE_DECIMALS) ?? []);
+  const at = coarse && interiorPoint(coarse);
+  return (at && rings.find((r) => pointInPolygon(at, r))) ?? top;
+}
+
 /**
  * Build the picked region from the loops that contain it (`containing`) and the
  * rest (`others`): intersect the containing loops, subtract the others, then pull
@@ -50,38 +102,17 @@ function buildRegion(
   pick: Vec2 | null,
 ): PickedRegion | null {
   if (containing.length === 0) return null;
-
-  let shape: Vec2[][] = [containing[0].verts];
-  for (let i = 1; i < containing.length; i++) {
-    shape = clipIntersection(shape, [containing[i].verts]);
-    if (shape.length === 0) return null;
-  }
-  if (others.length > 0) {
-    // Subtract only the loops that genuinely cut into the shape. A loop that
-    // fully swallows it is an unlisted CONTAINING loop — hand-authored region
-    // refs (AI/manual .rcam) often name just the innermost boundary — and
-    // subtracting it would erase the region. Seed-picked refs list every
-    // containing loop, so nothing qualifies and this changes nothing for them.
-    const cutting = others.filter((L) => clipDifference(shape, [L.verts]).length > 0);
-    if (cutting.length > 0)
-      shape = clipDifference(
-        shape,
-        cutting.map((L) => L.verts),
-      );
-  }
-
   // The result is a set of non-crossing rings (outers and holes). Pick the
   // face's outer ring: the smallest ring enclosing `pick`, or — with no point —
   // the largest-area ring (the dominant component for this loop signature).
-  const rings = shape.filter((ring) => ring.length >= 3);
+  const rings = commonArea(containing, others);
+  if (!rings) return null;
   let outer: Vec2[] | null = null;
   if (pick) {
     const around = rings.filter((ring) => pointInPolygon(pick, ring));
-    for (const ring of around)
-      if (!outer || Math.abs(signedArea(ring)) < Math.abs(signedArea(outer))) outer = ring;
+    for (const ring of around) if (!outer || areaOf(ring) < areaOf(outer)) outer = ring;
   } else {
-    for (const ring of rings)
-      if (!outer || Math.abs(signedArea(ring)) > Math.abs(signedArea(outer))) outer = ring;
+    outer = largestFace(rings, containing, others);
   }
   if (!outer) return null;
   const outerRing = outer;

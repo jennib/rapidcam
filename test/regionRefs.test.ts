@@ -89,3 +89,23 @@ test("a region reference fails (null) when its loop is gone", () => {
   // Boundary entity deleted → no loops → unresolved, rather than a wrong cut.
   expect(resolveRegion(ref!, collectClosedLoops([]))).toBeNull();
 });
+
+test("a saved area stays on the piece it was on when two are the same size", () => {
+  // A bar across a panel leaves two pieces, both inside the panel and outside the bar, so
+  // a saved area cannot say which was picked: the larger is cut. In the middle, they are
+  // the same size but for rounding, and rounding used to call it a draw, and a draw goes
+  // to the first. Finer rounding found one 0.4 square millimetres larger, and the pocket
+  // in a finished file moved to the other half of the part.
+  const cutAt = (x: number): "left" | "right" => {
+    const panel = new RectEntity({ x: 10, y: 20 }, { x: 110, y: 70 }, "panel");
+    const bar = new RectEntity({ x, y: 10 }, { x: x + 10, y: 80 }, "bar");
+    const loops = collectClosedLoops([panel, bar]);
+    const ref = refAtPoint({ x: 20, y: 40 }, loops);
+    const { maxX } = bounds(resolveRegion(ref!, loops)!.outer);
+    return maxX < x + 1 ? "left" : "right";
+  };
+  // Read off RapidCAM as it was before the rounding changed.
+  expect([54.996, 54.998, 55, 55.002, 55.004].map(cutAt)).toEqual(Array(5).fill("left"));
+  // Controls: a real difference in size still decides.
+  expect([45, 54.9, 55.1, 65].map(cutAt)).toEqual(["right", "right", "left", "left"]);
+});

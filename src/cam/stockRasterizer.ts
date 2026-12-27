@@ -78,8 +78,8 @@ import {
 } from "./tabs";
 import { textToContours } from "./textOutlines";
 import { ballHeight, coneHeight, taperedBallHeight, toolContactField } from "./toolProfile";
-import { exactFitSlot } from "./clearing";
-import { relieveWall } from "./pocketLap";
+import { exactFitSlot, hasRoom, roundHoleFits } from "./clearing";
+import { pocketLaps, relieveWall, wantsWallLap } from "./pocketLap";
 import { roughAndFinish } from "./profileOffset";
 import { fitLeads, leadNeighbours, orientForCut } from "./leads";
 import {
@@ -2036,7 +2036,7 @@ function rasProfileCircle(
 ): void {
   const toolR = op.diameter / 2;
   const cutR = op.side === "on" ? r : op.side === "outside" ? r + toolR : r - toolR;
-  if (cutR <= 0) return;
+  if (op.side === "inside" ? !roundHoleFits(r, toolR) : cutR <= 0) return;
   // A tab needs the tool to ride up over specific arc-length spans, which
   // sweepCircle's single full-turn arc has no way to express — it never
   // consulted op.tabs at all, so a tabbed circle previewed (and cut) as fully
@@ -2096,8 +2096,13 @@ function rasPocketPolygon(
         for (let i = 0; i < segs; i++) sweep(loop[i], loop[(i + 1) % n], depth);
       }
     }
+    if (wantsWallLap(op))
+      for (const lap of pocketLaps(verts, islands, op))
+        for (let i = 0; i < lap.length; i++)
+          sweep(lap[i], lap[(i + 1) % lap.length], stockT + op.depth);
     return;
   }
+  if (!restRegions && !hasRoom(verts, islands, toolR)) return;
 
   const insets = restRegions ? restRegions.map((r) => r.outer) : offsetPolygon(verts, -toolR);
   const islandKeepouts = restRegions
@@ -2170,7 +2175,10 @@ function rasPocketCircle(
     rasPocketPolygon(verts, islands, op, data, gridW, gridH, stockT, sweep);
     return;
   }
-  if (r - toolR <= 0) return;
+  if (!roundHoleFits(r, toolR)) return;
+  // The wall, as the arc the program cuts. The polygon below is a few microns inside the
+  // circle, and in a hole hardly wider than the bit there is no room for it at all.
+  sweepCircle(op, data, gridW, gridH, stockT, cx, cy, r - toolR, sweep);
   // Hand rasPocketPolygon the DRAWN boundary (radius r), same as every other
   // caller (RectEntity/PolylineEntity corners, region outers) — it does its own
   // -toolR inset below. Building this circle pre-inset at `r - toolR` (as this

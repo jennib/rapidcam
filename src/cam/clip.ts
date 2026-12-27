@@ -21,6 +21,13 @@ import type { Vec2 } from "../core/vec2";
  */
 export const CLIP_DECIMALS = 4;
 
+/**
+ * What everything used to be rounded to. Two things saved in files were decided on that
+ * grid, and still have to come out the same: the names of letters (`textOutlines.ts`) and
+ * which face of several a picked area is (`regions.ts`).
+ */
+export const COARSE_DECIMALS = 2;
+
 type Paths = readonly Vec2[][];
 
 const plain = (paths: readonly (readonly Vec2[])[]): Vec2[][] =>
@@ -53,17 +60,17 @@ export function clipOffset(paths: Paths, d: number, opts: ClipOffsetOptions = {}
   );
 }
 
-/** What of `a` is not in `b`. */
-export function clipDifference(a: Paths, b: Paths): Vec2[][] {
-  return plain(differenceD(a as Vec2[][], b as Vec2[][], FillRule.NonZero, CLIP_DECIMALS));
+/** What of `a` is not in `b`. `decimals` is only for {@link COARSE_DECIMALS}. */
+export function clipDifference(a: Paths, b: Paths, decimals = CLIP_DECIMALS): Vec2[][] {
+  return plain(differenceD(a as Vec2[][], b as Vec2[][], FillRule.NonZero, decimals));
 }
 
-/** What `a` and `b` share. */
-export function clipIntersection(a: Paths, b: Paths): Vec2[][] {
-  return plain(intersectD(a as Vec2[][], b as Vec2[][], FillRule.NonZero, CLIP_DECIMALS));
+/** What `a` and `b` share. `decimals` is only for {@link COARSE_DECIMALS}. */
+export function clipIntersection(a: Paths, b: Paths, decimals = CLIP_DECIMALS): Vec2[][] {
+  return plain(intersectD(a as Vec2[][], b as Vec2[][], FillRule.NonZero, decimals));
 }
 
-/** What is in `a`, in `b` or in both. `decimals` is only for text (`textOutlines.ts`). */
+/** What is in `a`, in `b` or in both. `decimals` is only for {@link COARSE_DECIMALS}. */
 export function clipUnion(a: Paths, b: Paths = [], decimals = CLIP_DECIMALS): Vec2[][] {
   return plain(unionD(a as Vec2[][], b as Vec2[][], FillRule.NonZero, decimals));
 }

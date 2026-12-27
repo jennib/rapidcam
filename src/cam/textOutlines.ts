@@ -6,6 +6,7 @@
 import { getFont, layoutTextLines, textPath } from "../core/fontManager";
 import type { Vec2 } from "../core/vec2";
 import type { TextEntity } from "../model/entities";
+import { COARSE_DECIMALS } from "./clip";
 import { unionPolygons } from "./offset";
 
 export interface TextContour {
@@ -19,7 +20,7 @@ export interface TextContour {
  * loops.ts), and a finer outline changes one name in four: the toolpaths in files people
  * already have would no longer find their letters.
  */
-const TEXT_DECIMALS = 2;
+const TEXT_DECIMALS = COARSE_DECIMALS;
 
 export function textToContours(ent: TextEntity, toleranceMM = 0.05): TextContour[] {
   const font = getFont(ent.fontId);
