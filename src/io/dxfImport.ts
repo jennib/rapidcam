@@ -137,6 +137,11 @@ function xformEntity(e: Entity, t: Xform): void {
     e.endAngle += angleShift;
   } else if (e instanceof PolylineEntity) {
     e.points = e.points.map((p) => xformPoint(p, t));
+  } else if (e instanceof EllipseEntity) {
+    e.center = xformPoint(e.center, t);
+    e.rx *= Math.abs(t.s);
+    e.ry *= Math.abs(t.s);
+    e.angle += angleShift;
   } else if (e instanceof PointEntity) {
     e.pos = xformPoint(e.pos, t);
   }

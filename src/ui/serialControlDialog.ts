@@ -23,7 +23,7 @@ import {
   getSerialProbeFeed,
   getHasToolChanger,
 } from "../core/prefs";
-import { formatLength } from "../core/units";
+import { formatLength, formatLengthFine } from "../core/units";
 import { toast } from "./toast";
 import { showError } from "./errorNotice";
 import { desktopAppLink, webSerialUnsupportedMessage } from "../io/desktopDownload";
@@ -623,17 +623,13 @@ export function showSerialControlDialog(opts: SerialControlOptions = {}): void {
           progTime.textContent = t("serial.progElapsed", {
             time: `${String(elMin).padStart(2, "0")}:${String(elSec).padStart(2, "0")}`,
           });
-          streamStatus.textContent = p.status.toUpperCase();
-
-          if (p.status === "tool_change") {
-            toolChangeCard.style.display = "flex";
-            tcDesc.textContent = t("serial.insertToolResume", { tool: p.activeTool ?? "" });
-          }
+          streamStatus.textContent = p.notice ?? p.status.toUpperCase();
         },
+        // The card is filled in here only: a progress report knows the tool, not its size.
         onToolChange: (info: ToolChangeInfo) => {
           toolChangeCard.style.display = "flex";
           const diaLabel = info.diameter
-            ? ` (⌀${formatLength(info.diameter, displayUnit)}${displayUnit})`
+            ? ` (⌀${formatLengthFine(info.diameter, displayUnit)}${displayUnit})`
             : "";
           tcDesc.textContent = t("serial.insertToolResume", { tool: `${info.toolNumber}${diaLabel}` });
         },

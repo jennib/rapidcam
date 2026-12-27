@@ -6,6 +6,7 @@
 import { drillPastDepth } from "../../../../cam/drillTip";
 import { regionFacePasses } from "../../../../cam/facing";
 import { halftonePlan } from "../../../../cam/halftone";
+import { opFace } from "../../../../cam/flip";
 import { EPS } from "../../../../cam/lint";
 import { collectClosedLoops } from "../../../../cam/loops";
 import { cuspReadout, FINISH_STEPOVER_BAND, spacingForCusp } from "../../../../cam/scallop";
@@ -131,7 +132,10 @@ export function buildCutSection(
     if (isLaser) return null;
     const { type, side } = OP_SHAPE_OF_COMBO[state.combo];
     if (!OP_HONOURS_START_DEPTH[type]) return null;
-    const before = doc.operations.filter((o) => o.id !== state.editingOpId);
+    // Of this face only: a pocket in the other one has left nothing out of this one.
+    const before = doc.operations.filter(
+      (o) => o.id !== state.editingOpId && (!doc.flip || opFace(o) === state.face),
+    );
     const probe: CAMOperation = {
       ...DEFAULTS,
       id: "__startDepthProbe__",

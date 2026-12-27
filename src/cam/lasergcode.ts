@@ -406,7 +406,7 @@ export function generateLaserGCode(
 
   // Air assist is per-op: turn it on for the first op that wants it, leave it on
   // across consecutive ops that do, and switch it off when one doesn't (or at
-  // program end). Only cuttable ops can request it.
+  // program end). Every kind of op can ask for it: the form offers it on a score too.
   const airOnLines = post.airOn?.() ?? AIR_ON_DEFAULT;
   const airOffLines = post.airOff?.() ?? AIR_OFF_DEFAULT;
   let airActive = false;
@@ -430,7 +430,7 @@ export function generateLaserGCode(
       `; --- ${typeLabel} "${op.name}"  power:${pct}% (S${post.formatPower(pct, maxPower)})  ` +
         `passes:${passCount(op)}  feed:${op.feedrate}mm/min ---`,
     );
-    const wantAir = (op.type === "profile" || op.type === "engrave") && !!op.airAssist;
+    const wantAir = !!op.airAssist;
     if (wantAir !== airActive) {
       lines.push(...(wantAir ? airOnLines : airOffLines));
       airActive = wantAir;

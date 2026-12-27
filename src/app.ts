@@ -781,7 +781,7 @@ export class App {
     const shared = await consumeSharedDesign();
     if (shared) {
       track("design_link_opened");
-      this.project.loadDocument(shared.file, shared.name);
+      if (!this.project.loadDocument(shared.file, shared.name)) this.openStartScreen();
       return;
     }
 
@@ -791,7 +791,10 @@ export class App {
     const fromHub = await consumeHubLink();
     if (fromHub) {
       track("hub_design_opened", { own: Boolean(fromHub.owned) });
-      this.project.loadDocument(fromHub.file, fromHub.name);
+      if (!this.project.loadDocument(fromHub.file, fromHub.name)) {
+        this.openStartScreen(); // nothing was opened, so there is nothing behind it
+        return;
+      }
       // After the load, which clears it: this is the one document that IS the
       // hub's, and saving it back may offer to record that — or, when it is
       // yours, to write a new version of it.

@@ -404,3 +404,12 @@ test("a flat document serializes without a rotary key", () => {
   const file = serializeDoc(doc, "flat") as unknown as Record<string, unknown>;
   expect("rotary" in file).toBe(false);
 });
+
+test("a machine-frame move written without spaces is left alone, like the spaced one", () => {
+  for (const park of ["G53 G0 X0 Y0", "G53G0X0Y0", "g53g0x0y0", "N10G53G0X0Y0", "G0G53X0Y0"]) {
+    const out = wrapGCode(`G0 X10 Y20\n${park}\n`, UNIT);
+    expect(out.split("\n")[1], park).toBe(park);
+  }
+  // Control: the same move in work coordinates is wrapped.
+  expect(wrapGCode("G0 X10 Y20\nG0X0Y0\n", UNIT).split("\n")[1]).toMatch(/A0\b/);
+});

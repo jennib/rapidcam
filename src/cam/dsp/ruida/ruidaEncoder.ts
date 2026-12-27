@@ -249,7 +249,7 @@ export function encodeRuidaProgram(
     rawBytes.push(...encodePowerCmds(pwr, cornerRatio));
 
     // Air assist
-    const wantAir = (op.type === "profile" || op.type === "engrave") && !!op.airAssist;
+    const wantAir = !!op.airAssist;
     if (wantAir !== airActive) {
       rawBytes.push(...encodeAirCmd(wantAir));
       airActive = wantAir;

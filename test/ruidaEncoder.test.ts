@@ -148,3 +148,21 @@ describe("ruidaEncoder and ruidaDecoder", () => {
   });
 });
 
+describe("air assist on a score", () => {
+  it("is switched on in the .rd file when the score asks for it", () => {
+    const doc = new CADDocument({ width: 100, height: 100 });
+    doc.machineKind = "laser";
+    doc.add(new RectEntity({ x: 10, y: 10 }, { x: 30, y: 30 }, "R1"));
+    const bytes = (type: "score" | "profile", airAssist: boolean) =>
+      descrambleRuida(
+        encodeRuidaProgram(doc, [
+          { ...BASE_OP, type, side: "on", entityIds: ["R1"], laserPower: 50, laserPasses: 1, airAssist },
+        ]),
+        0x88,
+      );
+    const airOn = (b: Uint8Array) => b.some((v, i) => v === 0xca && b[i + 1] === 0x01 && b[i + 2] === 0x13);
+    expect(airOn(bytes("profile", true)), "control").toBe(true);
+    expect(airOn(bytes("score", true))).toBe(true);
+    expect(airOn(bytes("score", false))).toBe(false);
+  });
+});
