@@ -460,7 +460,7 @@ export const en = {
     "sheetHeight": "Sheet height",
     "thickness": "Thickness",
     "jointClearance": "Joint clearance",
-    "jointClearanceTip": "How much wider a slot is than the part that goes into it, in total, so the parts slide together. Every generated joint follows it, as the formula fit. It depends on the board, the bit and the machine: Insert ▸ Fit Test Coupon cuts a test that finds it.",
+    "jointClearanceTip": "How much wider a slot is than the part that goes into it, in total, so the parts slide together. Every generated joint follows it, as the formula fit. It depends on the board, the bit and the machine: Insert ▸ Fit Test Coupon cuts a test that finds it, and Insert ▸ Finger Joint Fit Test one for finger joints.",
     "materialType": "Type",
     "materialTip": "What the board is. Choosing one sets the feed, plunge, spindle speed and depth per pass of every 1/8\" and 1/4\" end mill in the job, and the 3 mm and 6 mm beside them, to the numbers Sienci Labs publishes for an average hobby CNC (Regular speed). A starting point: your machine may want different ones. Other tools keep their own numbers.",
     "materialNotSet": "Not set",
@@ -3467,6 +3467,16 @@ export const en = {
         }
       }
     },
+    "finger-fit-test": {
+      "name": "Finger Joint Fit Test",
+      "description": "Pairs of finger-jointed boards over a range of clearances, each marked with its own: the first pair that fits gives your Joint clearance.",
+      "params": {
+        "thickness": "Material thickness",
+        "minClearance": "Smallest clearance",
+        "maxClearance": "Largest clearance",
+        "step": "Step between pairs"
+      }
+    },
     "fit-test": {
       "name": "Fit Test Coupon",
       "description": "A plate of slots that step up in width and a key from the same board: the first slot the key fits gives your Joint clearance.",
@@ -3704,6 +3714,8 @@ export const en = {
     }
   },
   "partNames": {
+    "fingers": "Fingers",
+    "slots": "Slots",
     "frontWall": "Front wall",
     "backWall": "Back wall",
     "leftWall": "Left wall",
@@ -3791,6 +3803,10 @@ export const en = {
     "clearanceGap": "Clearance adds ~{gap} of gap per mating face.",
     "fitTestSlots": "From the clipped corner, the slots are wider than the board by {list}.",
     "fitTestHowTo": "Cut it with the bit you cut joints with. Push the key's edge into each slot from the clipped corner: the first one it goes into by hand, without forcing, is your Joint clearance. Set it in Project Settings.",
+    "fingerFitInch": "Each pair is marked with its clearance in thousandths of an inch: {list}.",
+    "fingerFitMm": "Each pair is marked with its clearance in hundredths of a millimetre: {list}.",
+    "fingerFitCapped": "The range has more steps than that. Only the first {n} pairs are drawn: make the step larger.",
+    "fingerFitHowTo": "Cut it with the bit, pass depth and finishing pass you use for your joints. The first pair that goes together by hand has your Joint clearance. Set it in Project Settings.",
     "oddFingers": "{n} fingers is an odd count, so this panel will not mesh with a flipped copy of itself — a tab meets a tab at each end. Use an even count for a self-mating pair.",
     "clampNoStock": "This document has no stock to clamp against — set a stock size in Project Settings first.",
     "clampOverhangCapped": "Overhang can't exceed reach ({reach}) — using {used}.",

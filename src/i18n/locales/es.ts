@@ -474,7 +474,7 @@ export const es: TranslationDictionary = {
     "sheetHeight": "Alto de la hoja",
     "thickness": "Grosor",
     "jointClearance": "Holgura de las uniones",
-    "jointClearanceTip": "Cuánto más ancha es una ranura que la pieza que entra en ella, en total, para que las piezas encajen deslizando. Todas las uniones generadas la siguen, como la fórmula fit. Depende del tablero, la fresa y la máquina: Insertar ▸ Probeta de ajuste corta una prueba que la encuentra.",
+    "jointClearanceTip": "Cuánto más ancha es una ranura que la pieza que entra en ella, en total, para que las piezas encajen deslizando. Todas las uniones generadas la siguen, como la fórmula fit. Depende del tablero, la fresa y la máquina: Insertar ▸ Probeta de ajuste corta una prueba que la encuentra, e Insertar ▸ Prueba de ajuste de unión de dedos, una para uniones de dedos.",
     "materialType": "Tipo",
     "materialTip": "De qué es la pieza. Al elegirlo se ajustan el avance, la penetración, la velocidad del husillo y el paso vertical de cada fresa plana de 1/8\" y 1/4\" del trabajo (y las de 3 mm y 6 mm junto a ellas) a los valores que Sienci Labs publica para una CNC de aficionado media (Regular Speed). Es un punto de partida: tu máquina puede necesitar otros. Las demás herramientas conservan sus propios valores.",
     "materialNotSet": "Sin definir",
@@ -3481,6 +3481,16 @@ export const es: TranslationDictionary = {
         }
       }
     },
+    "finger-fit-test": {
+      "name": "Prueba de ajuste de unión de dedos",
+      "description": "Pares de tableros con unión de dedos en un rango de holguras, cada uno marcado con la suya: el primer par que encaja te da la holgura de las uniones.",
+      "params": {
+        "thickness": "Espesor del material",
+        "minClearance": "Holgura menor",
+        "maxClearance": "Holgura mayor",
+        "step": "Paso entre pares"
+      }
+    },
     "fit-test": {
       "name": "Probeta de ajuste",
       "description": "Una placa con ranuras que se ensanchan paso a paso y una llave del mismo tablero: la primera ranura en la que entra la llave te da la holgura de las uniones.",
@@ -3718,6 +3728,8 @@ export const es: TranslationDictionary = {
     }
   },
   "partNames": {
+    "fingers": "Dedos",
+    "slots": "Ranuras",
     "frontWall": "Pared frontal",
     "backWall": "Pared trasera",
     "leftWall": "Pared izquierda",
@@ -3805,6 +3817,10 @@ export const es: TranslationDictionary = {
     "clearanceGap": "La holgura añade ~{gap} de separación por cara de contacto.",
     "fitTestSlots": "Desde la esquina recortada, las ranuras son más anchas que el tablero en {list}.",
     "fitTestHowTo": "Córtala con la fresa con la que cortas las uniones. Mete el canto de la llave en cada ranura empezando por la esquina recortada: la primera en la que entra a mano, sin forzar, es tu holgura de las uniones. Ponla en Ajustes del proyecto.",
+    "fingerFitInch": "Cada par lleva marcada su holgura en milésimas de pulgada: {list}.",
+    "fingerFitMm": "Cada par lleva marcada su holgura en centésimas de milímetro: {list}.",
+    "fingerFitCapped": "El rango tiene más pasos. Solo se dibujan los primeros {n} pares: aumenta el paso.",
+    "fingerFitHowTo": "Córtala con la fresa, la profundidad de pasada y la pasada de acabado que usas en tus uniones. El primer par que encaja a mano tiene tu holgura de las uniones. Ponla en Ajustes del proyecto.",
     "oddFingers": "{n} espigas es un número impar, por lo que este panel no encajará con una copia volteada de sí mismo. Usa un número par para un par autoensamblable.",
     "clampNoStock": "Este documento no tiene material bruto definido contra el que apoyar la brida — define las dimensiones del material en Ajustes del proyecto primero.",
     "clampOverhangCapped": "El apoyo no puede superar el alcance ({reach}) — usando {used}.",

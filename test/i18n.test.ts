@@ -1512,6 +1512,7 @@ describe("generator notes", () => {
       ["cabinet-shelf", { shelfPlacement: 1, shelfAt1: 200, shelfAt2: 201 }],
       ["cabinet-shelf", { shelfSetback: 10 }],
       ["cross-lap", {}],
+      ["finger-fit-test", { maxClearance: 5 }],
       ["cross-lap", { crosswise: 12 }],
       ["cross-lap", { thickness: 110 }],
       ["bolted-joint", { boltLength: 20, fromEnd: 4 }],

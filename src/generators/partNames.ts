@@ -48,6 +48,8 @@ export const PART_NAMES: readonly (readonly [string, string, string])[] = [
   ["base", "base", "Base"],
   ["plate", "plate", "Plate"],
   ["key", "key", "Test key"],
+  ["fingers", "fingers", "Fingers"],
+  ["slots", "slots", "Slots"],
 ];
 
 /** A number on the end only tells equal pieces apart: shelf-1 and shelf-2 are two of one part. */

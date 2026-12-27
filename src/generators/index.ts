@@ -92,6 +92,7 @@ import { hardwareHoles } from "./hardwareHoles";
 import { threadedHole, threadTest } from "./threadedHoles";
 import { shelf } from "./shelf";
 import { fitTest } from "./fitTest";
+import { fingerFitTest } from "./fingerFitTest";
 import { spoilboard } from "./spoilboard";
 
 export interface Generator {
@@ -209,6 +210,7 @@ export const GENERATORS: Record<string, Generator> = {
   [slidingBox.id]: slidingBox,
   [shelf.id]: shelf,
   [fitTest.id]: fitTest,
+  [fingerFitTest.id]: fingerFitTest,
   [spoilboard.id]: spoilboard,
   [hardwareHoles.id]: hardwareHoles,
   [threadedHole.id]: threadedHole,
@@ -661,6 +663,12 @@ function upsertVariables(doc: CADDocument, sketch: Sketch): void {
  *    (unkeyed generators take this path wholesale — the original behavior).
  *
  * Anything left unpaired is added (fresh) or removed (old).
+ *
+ * `lastKeys`, the keys the generator drew last time, keep the second pass to the shapes
+ * it is for: those without a key, and those keyed by another version of the generator.
+ * A key drawn last time and not now is a shape that is gone, and one drawn now and not
+ * last time is a new shape. Paired up, the new one would get the toolpaths of the one
+ * that is gone: a lid's thumb recess was cut through, as the hole before it had been.
  */
 function matchEntities(
   oldIds: readonly string[],
@@ -668,16 +676,9 @@ function matchEntities(
   fresh: readonly Entity[],
   freshKeys: readonly (string | undefined)[] = [],
   keyIds: Readonly<Record<string, string>> = {},
-  /**
-   * Leave out the second pass. A hole that is gone and a recess that is new would
-   * pair up there, and the toolpath that cut the hole through would cut the
-   * recess through.
-   */
-  keyedOnly = false,
+  lastKeys?: ReadonlySet<string>,
 ): { pairs: { oldId: string; fresh: Entity }[]; added: Entity[]; removedIds: string[] } {
   const pairs: { oldId: string; fresh: Entity }[] = [];
-  const added: Entity[] = [];
-  const removedIds: string[] = [];
   const usedOld = new Set<string>();
   const pairedFresh = new Set<number>();
 
@@ -692,20 +693,23 @@ function matchEntities(
     }
   });
 
-  const remOld = oldIds.filter((id) => !usedOld.has(id));
-  const remFresh = fresh.filter((_, i) => !pairedFresh.has(i));
-  const n = Math.max(remOld.length, remFresh.length);
-  for (let i = 0; i < n; i++) {
-    const oldEnt = i < remOld.length ? byId.get(remOld[i]) : undefined;
-    const f = i < remFresh.length ? remFresh[i] : undefined;
-    if (!keyedOnly && oldEnt && f && oldEnt.type === f.type) {
-      pairs.push({ oldId: oldEnt.id, fresh: f });
-    } else {
-      if (f) added.push(f);
-      if (oldEnt) removedIds.push(oldEnt.id);
-    }
-  }
-  return { pairs, added, removedIds };
+  const keyOf = new Map(Object.entries(keyIds).map(([k, id]) => [id, k] as const));
+  const isGone = (id: string) => lastKeys?.has(keyOf.get(id) ?? "") === true;
+  const isNew = (k: string | undefined) => !!k && !!lastKeys && (!lastKeys.has(k) || k in keyIds);
+  const left = oldIds.filter((id) => !usedOld.has(id) && !isGone(id));
+  const rest = fresh.filter((_, i) => !pairedFresh.has(i) && !isNew(freshKeys[i]));
+  rest.forEach((f, i) => {
+    const oldEnt = byId.get(left[i]);
+    if (oldEnt?.type === f.type) pairs.push({ oldId: oldEnt.id, fresh: f });
+  });
+
+  const kept = new Set(pairs.map((p) => p.oldId));
+  const drawn = new Set(pairs.map((p) => p.fresh));
+  return {
+    pairs,
+    added: fresh.filter((f) => !drawn.has(f)),
+    removedIds: oldIds.filter((id) => !kept.has(id) && byId.has(id)),
+  };
 }
 
 /** Key → committed-entity-id map from a built sketch (empty object if unkeyed). */
@@ -899,7 +903,9 @@ export function runGenerator(
  * at the floor of a 3 mm recess begins at the floor of a 5 mm one. And WHAT IS
  * CUT: a grid of holes given another row had four holes drawn that nothing cut.
  * An op that cut every shape the generator suggested for it cuts every one it
- * suggests now; one somebody took a shape out of stays as they left it.
+ * suggests now; one somebody took a shape out of stays as they left it. That is
+ * asked of what it cut BEFORE the rebuild (`cutLast`): a living hinge's straight
+ * slits are lines and its wavy ones are not, so none of them is left to ask after.
  *
  * And one that comes BACK. A bolt that a thicker board outgrew takes its slots and
  * holes with it, and leaves their toolpaths empty. With a longer bolt they are
@@ -908,13 +914,14 @@ export function runGenerator(
  */
 function followSuggestedOps(
   doc: CADDocument,
-  featureIds: readonly string[],
+  /** The feature's shapes, and what each toolpath cut, before the rebuild. */
+  idsLast: ReadonlySet<string>,
+  cutLast: ReadonlyMap<CAMOperation, ReadonlySet<string>>,
   before: Sketch,
   after: Sketch,
   /** The document's shape for each one the generator drew last time, by its id in `before`. */
   docId: ReadonlyMap<string, string>,
 ): void {
-  const mine = new Set(featureIds);
   const was = new Map(before.opSuggestions.map((s) => [s.name, s] as const));
   for (const s of after.opSuggestions) {
     const old = was.get(s.name);
@@ -928,10 +935,11 @@ function followSuggestedOps(
       if (typeof s.depth === "number" && op.paramExprs?.depth === undefined) op.depth = s.depth;
       continue;
     }
-    const had = old.targets.map((t) => docId.get(t.id)).filter((id) => id !== undefined && mine.has(id));
+    const had = old.targets.map((t) => docId.get(t.id) ?? "").filter((id) => idsLast.has(id));
     for (const op of doc.operations) {
       if (op.name !== s.name) continue;
-      if (op.entityIds.length === 0 || !op.entityIds.every((id) => mine.has(id))) continue;
+      const cut = cutLast.get(op);
+      if (!cut?.size || ![...cut].every((id) => idsLast.has(id))) continue;
       if (
         typeof s.depth === "number" &&
         typeof old.depth === "number" &&
@@ -950,7 +958,7 @@ function followSuggestedOps(
       if (s.thread && old.thread) followThread(op, old.thread, s.thread);
       const cuts = new Set(op.entityIds);
       const now = s.targets.map((t) => t.id);
-      if (now.some((id) => !cuts.has(id)) && had.length > 0 && had.every((id) => cuts.has(id!))) {
+      if (now.some((id) => !cuts.has(id)) && had.length > 0 && had.every((id) => cut.has(id))) {
         op.entityIds = now;
         if (op.regions) op.regions = wholeRegions(doc, now);
       }
@@ -1171,13 +1179,17 @@ export function regenerateFeature(
       if (!move || !p.fits) outgrown.push(p.members);
     }
   }
+  // Without a rebuild to ask, what the feature says it drew.
+  const keysLast = before
+    ? before.entityKeys.filter((k) => k !== undefined)
+    : feature.keyIds && Object.keys(feature.keyIds);
   const { pairs, added: extra, removedIds } = matchEntities(
     group.entityIds,
     byId,
     sketch.entities,
     sketch.entityKeys,
     feature.keyIds ?? {},
-    onPart,
+    keysLast && new Set(keysLast),
   );
   // Which side is the longer can change with the size: a shelf narrower than it
   // is deep has its grain along its width. So the generator's own follows the
@@ -1191,6 +1203,8 @@ export function regenerateFeature(
     doc.replaceInstanceEntity(p.oldId, p.fresh);
   }
   for (const e of extra) doc.add(e);
+  const idsLast = new Set(group.entityIds);
+  const cutLast = new Map(doc.operations.map((op) => [op, new Set(op.entityIds)] as const));
 
   // The group record must reflect the new membership BEFORE the batched
   // removal: pruneReferences trims groups to live ids (dropping the feature if
@@ -1208,7 +1222,7 @@ export function regenerateFeature(
   upsertVariables(doc, sketch);
   if (before) {
     const docId = new Map(drawnIds.map((id, i) => [id, now[i]?.id ?? ""] as const));
-    followSuggestedOps(doc, group.entityIds, before, sketch, docId);
+    followSuggestedOps(doc, idsLast, cutLast, before, sketch, docId);
   }
   feature.params = effectiveParams(sketch);
   if (again) feature.offset = again.offset;
