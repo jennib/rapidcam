@@ -85,7 +85,8 @@ test("the slider brings the cuts in under the drawing", async ({ page }) => {
   const wood = await at(page, 163, 118); // no line or label there
   const bare = await light(page, wood);
   await showCuts(page, 70);
-  expect((await light(page, wood)) - bare).toBeGreaterThan(30);
+  // The material fades in, so one look can catch it half way.
+  await expect.poll(async () => (await light(page, wood)) - bare).toBeGreaterThan(30);
   // In the groove round the plate it is darker than the board beside it.
   expect((await light(page, wood)) - (await light(page, await at(page, 150, 75)))).toBeGreaterThan(20);
   expect((await state(page)).kept).toEqual({ show: 0.7 });
