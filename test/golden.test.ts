@@ -13,6 +13,10 @@
  * the current code reproduced all four previous hashes exactly, which proves
  * the change is confined to that one comment line and no motion moved. Do the
  * same before ever blessing a new hash here.
+ *
+ * `enclosure` moved a third time (2026-12-27), and that time the motion did: outlines
+ * are offset to 0.0001 mm and no longer to 0.01 (cam/clip.ts). Setting CLIP_DECIMALS
+ * back to 2 gave the previous hash, and the surface the two programs leave is the same.
  */
 import { test, expect } from "vitest";
 import { createHash } from "node:crypto";
@@ -156,7 +160,7 @@ function laserGcode(): string {
 // (clearing.ts HOP_END). 276 lines shorter: lifts and repeated laps. The other three
 // did not move: the controls.
 const GOLDEN = {
-  enclosure: "ef435097c303c0109912dd34059cc124922066bae955a34631d56ca78fbfdfb2",
+  enclosure: "8c45988c9f89413556f6e0e210ee00c3e159e2dad9e547d80bfb52dc3eea5225",
   rotary: "1f6b7a6af1ab9f58127ca35a65bbbf45da797367912b998766ca49bddce32728",
   laser: "f3e5f9507f27537af3aed24b87a86529e246937d36e48327912626e00a29c51a",
   centerBed: "d26b138009df8d74a2565cab32308ba4f629d74fe956677f1f95e1152c777ba5",

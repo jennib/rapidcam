@@ -59,7 +59,7 @@
  */
 
 import type { Vec2 } from "../core/vec2";
-import { inflatePathsD, JoinType, EndType } from "clipper2-ts";
+import { clipOffset } from "./clip";
 import { signedArea } from "./offset";
 import { pointInPolygon } from "./loops";
 import { type CAMOperation, startDepthOf } from "./types";
@@ -176,8 +176,7 @@ export function vcarveParamsForOp(op: CAMOperation): VCarveParams {
 function insetRegion(outer: Vec2[], holes: Vec2[][], d: number, miterLimit: number): Vec2[][] {
   const o = signedArea(outer) >= 0 ? outer : [...outer].reverse();
   const hs = holes.map((h) => (signedArea(h) <= 0 ? h : [...h].reverse()));
-  const result = inflatePathsD([o, ...hs], -d, JoinType.Miter, EndType.Polygon, miterLimit);
-  return result.map((path) => path.map((pt) => ({ x: pt.x, y: pt.y })));
+  return clipOffset([o, ...hs], -d, { miterLimit });
 }
 
 /**

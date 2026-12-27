@@ -83,7 +83,7 @@ function floorAt(segs: [P3, P3][], q: { x: number; y: number }, within = 1e-3): 
 }
 
 /** The spans the program rides over at tab height: what is meant to stay standing. */
-const tabSpans = (segs: [P3, P3][]) =>
+const tabSpans = (segs: [P3, P3][]): [P3, P3][] =>
   segs.filter(
     ([a, b]) =>
       Math.abs(a.z - TAB_Z) < 1e-6 &&
@@ -128,9 +128,13 @@ describe("tabs on a cut line two parts share", () => {
   it("a part keeps its own tabs and gains its neighbour's on the shared line", () => {
     // Three parts, 4 tabs each. Apart (2D: the cuts only just touch), 12 tabs.
     expect(distinctTabs(cutSegments(program(2 * D))).size).toBe(12);
-    // A shared line carries both parts' tabs, so there are more distinct spans
-    // ridden over — and still none is cut away (the test above).
-    expect(distinctTabs(cutSegments(program(D))).size).toBeGreaterThan(12);
+    // Two on each upright side when apart. A shared line carries both parts', and both
+    // laps ride over all four, at the same place.
+    const segs = cutSegments(program(D));
+    const onLine = (x: number) => tabSpans(segs).filter(([a, b]) => [a, b].every((p) => Math.abs(p.x - x) < 0.002));
+    const lines = [0, 1, 2, 3].map((i) => 10 - D / 2 + i * (100 + D));
+    expect(lines.map((x) => distinctTabs(onLine(x)).size)).toEqual([2, 4, 4, 2]);
+    expect(lines.map((x) => onLine(x).length)).toEqual([2, 8, 8, 2]);
   });
 
   it("parts far apart post exactly as before: no tab is borrowed across a real gap", () => {

@@ -857,6 +857,19 @@ function pocketPolygon(
     }
   };
 
+  // A pocket exactly as wide as the bit, a ¼" dado and a ¼" end mill, has no area once
+  // the walls are inset by a radius, so every strategy below would report it too small.
+  // The bit does fit: cut it down the centre line. Asked of the DRAWN walls whatever the
+  // allowance, because an exact-fit slot has no room to leave a skin, and its single pass
+  // is the wall. A rest pass is left out: there "nothing to cut" means the bigger tool
+  // already took it.
+  const slot = (op.restToolDiameter ?? 0) > 0 ? [] : exactFitSlot(verts, islands, op.diameter / 2);
+  if (slot.length > 0)
+    return [
+      `; exact-fit slot: the dia ${n(op.diameter)}mm tool is the slot's width — one pass down its centre`,
+      ...emitClearingMoves(slot, "exact-fit slot", op, ox, oy, zOff),
+    ];
+
   const allowance = finishAllowance(op);
   const lines: string[] = [];
   // Whether some arm of the pocket has room for the bit and not for the allowance
@@ -941,21 +954,6 @@ function pocketPolygon(
   } else {
     if (noRoom) lines.push(NO_ROOM_FOR_ALLOWANCE);
     addAll(lines, clear(verts, islands));
-  }
-
-  // A pocket exactly as wide as the bit — a ¼" dado and a ¼" end mill — has no
-  // area once the walls are inset by a radius, so every strategy above reported
-  // it too small. The bit does fit: cut it down the centre line. Tried on the
-  // DRAWN walls whatever the allowance, because an exact-fit slot has no room
-  // to leave a skin, and its single pass is the wall. A rest pass is left out:
-  // there "nothing to cut" means the bigger tool already took it.
-  if (restD <= 0 && !lines.some((l) => /^G[0-3]\b/.test(l))) {
-    const slot = exactFitSlot(verts, islands, op.diameter / 2);
-    if (slot.length > 0)
-      return [
-        `; exact-fit slot: the dia ${n(op.diameter)}mm tool is the slot's width — one pass down its centre`,
-        ...emitClearingMoves(slot, "exact-fit slot", op, ox, oy, zOff),
-      ];
   }
 
   // Add a finishing wall lap if clearing actually cut something — a pocket too

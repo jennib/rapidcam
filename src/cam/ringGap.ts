@@ -3,8 +3,7 @@
  *
  * Growing one outline until it overlaps the other (cam/offset.ts) also gives a
  * gap, but only a near one: the round corners are short chords inside the true
- * arc, the clipper rounds every point to a hundredth, and "overlaps" needs some
- * area before it counts. Where two CORNERS meet, that area grows so slowly that
+ * arc, and "overlaps" needs some area before it counts. Where two CORNERS meet, that area grows so slowly that
  * parts 6mm apart read as 6.11mm, and parts placed by it landed at 5.989mm.
  * Outlines here are straight edges, so the real distance is plain arithmetic.
  */

@@ -15,9 +15,6 @@ import { isConcave, offsetPolygon } from "./offset";
  */
 const NOTCH_MIN = 0.02;
 
-/** Offsets to 0.1 µm: rounded to 0.01 mm, a way in no wider than that closes or bends. */
-const FINE = 4;
-
 export function perimeter(paths: readonly Vec2[][]): number {
   let sum = 0;
   for (const p of paths)
@@ -108,17 +105,16 @@ function goesBeyond(paths: readonly Vec2[][], from: readonly Vec2[][], beyond: n
  * A corner relief the bit's own size is such a notch. Anything that narrows it stops the
  * bit short of the corner, and a 1/8" bit left 0.13 mm of wood in every corner of a joint
  * with 1/16" dog-bones. So its arc is drawn with lines outside it (`arcPoints` in
- * model/entities.ts), and the offsets here are finer than usual.
+ * model/entities.ts), and offsets are rounded far finer than its way in is wide (clip.ts).
  *
  * An outline the cutter cannot get into at all is still empty: a hole exactly the
  * bit's width is Pocket's or a drill's.
  */
 export function profileOffset(ccw: Vec2[], side: "outside" | "inside", toolR: number): Vec2[][] {
   const sign = side === "outside" ? 1 : -1;
-  if (!isConcave(ccw)) return offsetPolygon(ccw, sign * toolR);
-  const plain = offsetPolygon(ccw, sign * toolR, undefined, FINE);
-  if (plain.length === 0 || toolR <= EXACT_FIT_EPS) return plain;
-  const nearer = offsetPolygon(ccw, sign * (toolR - EXACT_FIT_EPS), undefined, FINE);
+  const plain = offsetPolygon(ccw, sign * toolR);
+  if (plain.length === 0 || toolR <= EXACT_FIT_EPS || !isConcave(ccw)) return plain;
+  const nearer = offsetPolygon(ccw, sign * (toolR - EXACT_FIT_EPS));
   // Going round once that much nearer is shorter by a circle of it, or by more. In and
   // out of a notch is twice its depth on top, so a path no longer than this found none.
   const nearerRound = 2 * Math.PI * EXACT_FIT_EPS;

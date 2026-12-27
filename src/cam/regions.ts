@@ -8,9 +8,9 @@
  * shapes fully inside a face become its holes (islands).
  */
 
-import { intersectD, differenceD, FillRule } from "clipper2-ts";
 import type { Vec2 } from "../core/vec2";
 import type { CADDocument } from "../model/document";
+import { clipDifference, clipIntersection } from "./clip";
 import { collectClosedLoops, pointInPolygon, type RegionLoop } from "./loops";
 import { signedArea } from "./offset";
 import { regionRefSubId, type RegionRef } from "./types";
@@ -21,9 +21,6 @@ export interface PickedRegion {
   /** ids of the loops that bound the region (for entity highlighting). */
   loopIds: string[];
 }
-
-const toVecs = (paths: { x: number; y: number }[][]): Vec2[][] =>
-  paths.map((path) => path.map((pt) => ({ x: pt.x, y: pt.y })));
 
 /** Order-independent key for a loop's entity-id set, for matching across reflow. */
 const loopKey = (ids: readonly string[]): string => [...ids].sort().join("\u0000");
@@ -56,7 +53,7 @@ function buildRegion(
 
   let shape: Vec2[][] = [containing[0].verts];
   for (let i = 1; i < containing.length; i++) {
-    shape = toVecs(intersectD(shape, [containing[i].verts], FillRule.NonZero));
+    shape = clipIntersection(shape, [containing[i].verts]);
     if (shape.length === 0) return null;
   }
   if (others.length > 0) {
@@ -65,16 +62,11 @@ function buildRegion(
     // refs (AI/manual .rcam) often name just the innermost boundary — and
     // subtracting it would erase the region. Seed-picked refs list every
     // containing loop, so nothing qualifies and this changes nothing for them.
-    const cutting = others.filter(
-      (L) => toVecs(differenceD(shape, [L.verts], FillRule.NonZero)).length > 0,
-    );
+    const cutting = others.filter((L) => clipDifference(shape, [L.verts]).length > 0);
     if (cutting.length > 0)
-      shape = toVecs(
-        differenceD(
-          shape,
-          cutting.map((L) => L.verts),
-          FillRule.NonZero,
-        ),
+      shape = clipDifference(
+        shape,
+        cutting.map((L) => L.verts),
       );
   }
 
@@ -233,7 +225,7 @@ export function loopsAreWholeRegions(doc: CADDocument, ids: ReadonlySet<string>)
       const face = p && regionAtPoint(p, loops);
       if (!face) return false;
       const whole = extent(L.verts);
-      // Clipping rounds to hundredths of a millimetre.
+      // Clipping rounds, and a face may be a few of its own chords off the outline.
       return extent(face.outer).every((v, i) => Math.abs(v - whole[i]) < 0.05);
     });
 }

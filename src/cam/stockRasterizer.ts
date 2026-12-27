@@ -2084,6 +2084,21 @@ function rasPocketPolygon(
       ? restCentreRegions(verts, islands, restD / 2, toolR, finishAllowance(op))
       : null;
 
+  // The program cuts a pocket exactly as wide as the bit down its centre line, and asks
+  // that before anything else (gcode.ts, `exactFitSlot`), so the preview does too.
+  const slot = restD > 0 ? [] : exactFitSlot(verts, islands, toolR);
+  if (slot.length > 0) {
+    for (const z of depthPasses(op)) {
+      const depth = stockT + z;
+      for (const { loop, closed } of slot) {
+        const n = loop.length;
+        const segs = closed === false ? n - 1 : n;
+        for (let i = 0; i < segs; i++) sweep(loop[i], loop[(i + 1) % n], depth);
+      }
+    }
+    return;
+  }
+
   const insets = restRegions ? restRegions.map((r) => r.outer) : offsetPolygon(verts, -toolR);
   const islandKeepouts = restRegions
     ? restRegions.flatMap((r) => r.holes) // already in centre space — no growing
@@ -2106,22 +2121,6 @@ function rasPocketPolygon(
   // preview, because it is believed — the same reason the rest-machining case
   // above exists.
   const centre = islandKeepouts.length > 0 ? subtractPolygonSets(insets, islandKeepouts) : insets;
-  if (centre.length === 0) {
-    // The program cuts a pocket exactly as wide as the bit down its centre line
-    // (gcode.ts, `exactFitSlot`), so the preview carves that same pass.
-    if (restRegions) return;
-    const slot = exactFitSlot(verts, islands, toolR);
-    for (const z of depthPasses(op)) {
-      const depth = stockT + z;
-      for (const { loop, closed } of slot) {
-        const n = loop.length;
-        const segs = closed === false ? n - 1 : n;
-        for (let i = 0; i < segs; i++) sweep(loop[i], loop[(i + 1) % n], depth);
-      }
-    }
-    return;
-  }
-
   for (const region of groupContoursIntoRegions(centre)) {
     if (region.outer.length < 2) continue;
     const rows =

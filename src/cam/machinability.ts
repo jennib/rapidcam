@@ -46,7 +46,7 @@ import { jointProblem, jointProblemEnglish } from "../model/jointProblem";
 import { type CAMOperation, resolveOpTool, seversOutline } from "./types";
 import { collectClosedLoops, pointInPolygon } from "./loops";
 import { resolveRegion } from "./regions";
-import { EXACT_FIT_EPS } from "./clearing";
+import { EXACT_FIT_EPS, exactFitSlot } from "./clearing";
 import { intersectPolygonSets, offsetPolygons, signedArea, subtractPolygonSets } from "./offset";
 import type { LintFinding } from "./lint";
 
@@ -578,7 +578,12 @@ function inwardOutcome(nominal: Vec2[][], rm: number, dia: number): BoundaryOutc
  */
 function pocketOutcome(nominal: Vec2[][], r: number, dia: number): BoundaryOutcome {
   const outcome = inwardOutcome(nominal, r + MORPH_EPS, dia);
-  return outcome.kind === "dead" ? exactFitOutcome(nominal, r, dia) : outcome;
+  if (outcome.kind !== "dead") return outcome;
+  const exact = exactFitOutcome(nominal, r, dia);
+  // A round hole the bit's own size has no line to go down, so the engine leaves it.
+  // "Technically fits" would say it is cut.
+  if (exact.kind !== "hairline" || offsetPolygons(nominal, -r, MITER).length > 0) return exact;
+  return exactFitSlot(nominal[0], nominal.slice(1), r).length > 0 ? exact : outcome;
 }
 
 /**

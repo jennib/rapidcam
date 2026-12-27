@@ -72,7 +72,8 @@ test("a hand-authored ref naming only the innermost loop resolves inside an encl
   const picked = refAtPoint({ x: 150, y: 400 }, loops);
   expect(picked!.containingLoops.flat().sort()).toEqual(["door", "panel"]);
   const rPicked = resolveRegion(picked!, loops);
-  expect(bounds(rPicked!.outer)).toMatchObject({ minX: 57.15, maxX: 247.65 });
+  expect(bounds(rPicked!.outer).minX).toBeCloseTo(57.15, 9);
+  expect(bounds(rPicked!.outer).maxX).toBeCloseTo(247.65, 9);
 
   // An island inside the panel still subtracts (it cuts, not contains).
   const knob = new CircleEntity({ x: 152.4, y: 380 }, 15, "knob");

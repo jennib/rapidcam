@@ -13,6 +13,14 @@ export interface TextContour {
   closed: boolean;
 }
 
+/**
+ * Text stays on the 0.01 mm grid that everything else has left (see clip.ts). A toolpath
+ * on one letter is saved under a name made from the letter's outline (`contourKey` in
+ * loops.ts), and a finer outline changes one name in four: the toolpaths in files people
+ * already have would no longer find their letters.
+ */
+const TEXT_DECIMALS = 2;
+
 export function textToContours(ent: TextEntity, toleranceMM = 0.05): TextContour[] {
   const font = getFont(ent.fontId);
   if (!font || !ent.text) return [];
@@ -116,7 +124,10 @@ export function textToContours(ent: TextEntity, toleranceMM = 0.05): TextContour
   // Every consumer of this function benefits at once — gcode, lasergcode, loops,
   // stockRasterizer, flip, dxfExport and the CAM geometry section — because the
   // overlap was never anything any of them wanted.
-  const merged = unionPolygons(contours.map((c) => c.points));
+  const merged = unionPolygons(
+    contours.map((c) => c.points),
+    TEXT_DECIMALS,
+  );
   // Clipper drops degenerate input; if it returns nothing (a glyph that is all
   // zero-area seams, or a font that flattened to slivers) keep the raw contours
   // rather than silently engraving a blank.

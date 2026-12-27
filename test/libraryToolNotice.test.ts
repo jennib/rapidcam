@@ -212,9 +212,9 @@ describe("the panel says when a tool in the job differs from the library", () =>
     button(notice(host), "Update").click();
     expect(jobTool(doc, EM_14)?.diameter).toBe(6);
     // Outside a 0..100 square, the tool centre runs half a diameter out.
-    expect(before).toContain("X103.18 ");
+    expect(before).toContain("X103.175 ");
     expect(program(doc)).toContain("X103 ");
-    expect(program(doc)).not.toContain("X103.18 ");
+    expect(program(doc)).not.toContain("X103.175 ");
   });
 
   test("a new tool number is not a difference, and an update leaves the job's numbers alone", () => {

@@ -23,7 +23,7 @@
  */
 
 import type { Vec2 } from "../core/vec2";
-import { inflatePathsD, differenceD, intersectD, JoinType, EndType, FillRule } from "clipper2-ts";
+import { clipDifference, clipIntersection, clipOffset } from "./clip";
 import { signedArea } from "./offset";
 import type { RasterImageEntity } from "../model/entities";
 import type { CADDocument } from "../model/document";
@@ -36,7 +36,6 @@ import { clipReliefField } from "./reliefBoundary";
 import { steepSplit } from "./steep";
 import { DEFAULTS, type CAMOperation } from "./types";
 
-const toV = (path: { x: number; y: number }[]): Vec2[] => path.map((p) => ({ x: p.x, y: p.y }));
 const ccwize = (pts: Vec2[]): Vec2[] => (signedArea(pts) >= 0 ? pts : [...pts].reverse());
 
 function inflate(paths: Vec2[][], delta: number): Vec2[][] {
@@ -44,7 +43,7 @@ function inflate(paths: Vec2[][], delta: number): Vec2[][] {
   if (valid.length === 0) return [];
   // Round joins, not miter: this is modelling the sweep of a round cutter, and a
   // mitered corner would claim the tool reached into a sharp point it cannot.
-  return inflatePathsD(valid, delta, JoinType.Round, EndType.Polygon, 4).map(toV);
+  return clipOffset(valid, delta, { join: "round" });
 }
 
 /** One leftover area to clear, as a boundary with its own islands. */
@@ -71,9 +70,7 @@ export function restRegions(
   if (outer.length < 3 || prevToolR <= 0) return [];
 
   const islands = holes.filter((h) => h.length >= 3).map(ccwize);
-  const area = islands.length
-    ? differenceD([ccwize(outer)], islands, FillRule.NonZero).map(toV)
-    : [ccwize(outer)];
+  const area = islands.length ? clipDifference([ccwize(outer)], islands) : [ccwize(outer)];
   if (area.length === 0) return [];
 
   // Where the previous cutter's centre could go, then what its edge swept.
@@ -87,7 +84,7 @@ export function restRegions(
   const reached = inflate(centres, prevToolR);
   if (reached.length === 0) return regionsFromPaths(area);
 
-  const rest = differenceD(area, reached, FillRule.NonZero).map(toV);
+  const rest = clipDifference(area, reached);
   return regionsFromPaths(rest).filter(isWorthCutting);
 }
 
@@ -183,9 +180,7 @@ export function restCentreRegions(
   if (rest.length === 0 || toolR <= 0) return [];
 
   const islands = holes.filter((h) => h.length >= 3).map(ccwize);
-  const pocket = islands.length
-    ? differenceD([ccwize(outer)], islands, FillRule.NonZero).map(toV)
-    : [ccwize(outer)];
+  const pocket = islands.length ? clipDifference([ccwize(outer)], islands) : [ccwize(outer)];
   // Where the cutter may legally be at all, for this pocket and this tool.
   const legal = inflate(pocket, -toolR);
   if (legal.length === 0) return [];
@@ -210,7 +205,7 @@ function intersect(a: Vec2[][], b: Vec2[][]): Vec2[][] {
   // tidy and cost 0.16mm: the two differences each round to Clipper's decimal
   // precision, and the error landed OUTSIDE the pocket wall — a gouge, on the
   // one boundary this clip exists to protect.
-  return intersectD(va, vb, FillRule.NonZero).map(toV);
+  return clipIntersection(va, vb);
 }
 
 /** Total area of a set of rest regions, mm² — used to decide if it's worth cutting. */

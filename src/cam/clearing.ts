@@ -13,7 +13,7 @@
  * already cleared by the previous loop's cut swath; otherwise the tool lifts.
  */
 import type { Vec2 } from "../core/vec2";
-import { inflatePathsD, differenceD, JoinType, EndType, FillRule } from "clipper2-ts";
+import { clipDifference, clipOffset } from "./clip";
 import { signedArea } from "./offset";
 
 /** One run of cutting to do at the current depth, plus how to get to it. */
@@ -35,7 +35,6 @@ export interface ClearingMove {
   link: boolean;
 }
 
-const toV = (path: { x: number; y: number }[]): Vec2[] => path.map((p) => ({ x: p.x, y: p.y }));
 const ccwize = (pts: Vec2[]): Vec2[] => (signedArea(pts) >= 0 ? pts : [...pts].reverse());
 const dist2 = (a: Vec2, b: Vec2): number => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 
@@ -43,7 +42,7 @@ const dist2 = (a: Vec2, b: Vec2): number => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 function inflate(paths: Vec2[][], delta: number): Vec2[][] {
   const valid = paths.filter((p) => p.length >= 3);
   if (valid.length === 0) return [];
-  return inflatePathsD(valid, delta, JoinType.Miter, EndType.Polygon, 4).map(toV);
+  return clipOffset(valid, delta);
 }
 
 /** Nearest point ON the loop's edges (not just a vertex) to p. */
@@ -120,7 +119,7 @@ function linkIsSafe(
   return true;
 }
 
-/** How short of its end a hop is looked at (mm): twice what the ring's own points are rounded by. */
+/** How short of its end a hop is looked at (mm): far more than the ring's own points are rounded by. */
 const HOP_END = 0.02;
 
 /**
@@ -141,9 +140,7 @@ export function cuttableRegion(outer: Vec2[], holes: Vec2[][], toolR: number): V
   const boundaries = inflate([ccwize(outer)], -toolR);
   if (boundaries.length === 0) return []; // smaller than the tool
   const keepouts = holes.flatMap((h) => (h.length >= 3 ? inflate([ccwize(h)], toolR) : []));
-  return keepouts.length > 0
-    ? differenceD(boundaries, keepouts, FillRule.NonZero).map(toV)
-    : boundaries;
+  return keepouts.length > 0 ? clipDifference(boundaries, keepouts) : boundaries;
 }
 
 /**
@@ -180,8 +177,13 @@ function distToRun(p: Vec2, run: Vec2[]): number {
  * {@link EXACT_FIT_EPS} leaves a sliver at most 20 µm thick around the slot's
  * centre line, which is the path.
  *
- * Returns [] unless the pocket is an exact fit: when the ordinary region exists
- * (the clearers cut it), or the sliver does not (the bit is too big).
+ * Returns [] unless the pocket is an exact fit: when the bit has room to move (the
+ * clearers cut it), or the sliver does not exist (the bit is too big). Room is more
+ * than {@link EXACT_FIT_EPS} in all. With less, the clearers would go up one side and
+ * down the other, a few microns apart, and cut every depth twice.
+ *
+ * A round hole the size of the bit is not a slot. It has a sliver too, a ring smaller
+ * across than the tolerance is wide, and it is a drill's.
  *
  * A sliver with no branches is cut as ONE open run, end to end, rather than
  * traced round — tracing the thin loop would cut every depth twice. A branched
@@ -190,16 +192,20 @@ function distToRun(p: Vec2, run: Vec2[]): number {
  */
 export function exactFitSlot(outer: Vec2[], holes: Vec2[][], toolR: number): ClearingMove[] {
   if (outer.length < 3 || toolR <= EXACT_FIT_EPS) return [];
-  if (cuttableRegion(outer, holes, toolR).length > 0) return [];
+  if (cuttableRegion(outer, holes, toolR + EXACT_FIT_EPS / 2).length > 0) return [];
   const sliver = cuttableRegion(outer, holes, toolR - EXACT_FIT_EPS);
   // Only the outer boundaries: a ring groove's sliver also has a hole loop,
   // which runs alongside its outer loop no more than the sliver's width away.
-  const loops = sliver.filter((l) => l.length >= 3 && signedArea(l) > 0);
+  const loops = sliver.filter((l) => l.length >= 3 && signedArea(l) > 0 && !isPoint(l));
   return loops.map((loop) => {
     const run = openRunOf(loop);
     return run ? { loop: run, closed: false, link: false } : { loop, link: false };
   });
 }
+
+/** Whether nothing in `loop` is farther apart than the tolerance is wide: a round hole's sliver. */
+const isPoint = (loop: Vec2[]): boolean =>
+  loop.every((a) => loop.every((b) => dist2(a, b) <= (2 * EXACT_FIT_EPS + 1e-3) ** 2));
 
 /**
  * The sliver as an open run between its two farthest-apart vertices, or null
