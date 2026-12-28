@@ -2435,7 +2435,13 @@ export class CADDocument {
     // Drop dangling entity refs from CAM operations so a removed entity — e.g. a
     // pattern instance when a count shrinks — leaves the toolpath consistent.
     for (const op of this.operations) {
-      op.entityIds = op.entityIds.filter((id) => ids.has(id));
+      const had = op.entityIds;
+      op.entityIds = had.filter((id) => ids.has(id));
+      // Asked before the groups are trimmed below: whose shapes these were (see emptiedFrom).
+      if (had.length > 0 && op.entityIds.length === 0) {
+        const of = this.groups.find((g) => g.entityIds.some((id) => had.includes(id)));
+        op.emptiedFrom = of && this.features.find((f) => f.groupId === of.id)?.id;
+      }
       if (op.islandIds) op.islandIds = op.islandIds.filter((id) => ids.has(id));
     }
     // Trim groups to surviving members (replacing only the id array so a held

@@ -495,10 +495,9 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
     row.appendChild(label);
     body.appendChild(row);
     if (editing) {
-      const ids = new Set(doc.groups.find((g) => g.id === editing.groupId)?.entityIds);
       row.style.display = "none";
       showNewCuts = (p) => {
-        row.style.display = newCuts(doc, ids, probe, p).length > 0 ? "" : "none";
+        row.style.display = newCuts(doc, editing, probe, p).length > 0 ? "" : "none";
       };
     }
   }

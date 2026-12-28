@@ -927,11 +927,12 @@ export function runGenerator(
  *
  * And one that comes BACK. A bolt that a thicker board outgrew takes its slots and
  * holes with it, and leaves their toolpaths empty. With a longer bolt they are
- * drawn again, and the empty toolpath of that name takes them: one for each, so
- * that a second joint still waiting for its own finds them.
+ * drawn again, and the empty toolpath of that name takes them: the one this part
+ * emptied (see {@link waitingOp}), so that a second joint still finds its own.
  */
 function followSuggestedOps(
   doc: CADDocument,
+  featureId: string,
   /** The feature's shapes, and what each toolpath cut, before the rebuild. */
   idsLast: ReadonlySet<string>,
   cutLast: ReadonlyMap<CAMOperation, ReadonlySet<string>>,
@@ -944,9 +945,10 @@ function followSuggestedOps(
   for (const s of after.opSuggestions) {
     const old = was.get(s.name);
     if (!old) {
-      const op = doc.operations.find((o) => o.name === s.name && lostItsShapes(doc, o));
+      const op = waitingOp(doc, featureId, s.name);
       if (!op) continue;
       op.entityIds = s.targets.map((t) => t.id);
+      op.emptiedFrom = undefined;
       if (op.type === "pocket") op.regions = wholeRegions(doc, op.entityIds);
       if (typeof s.depth === "number" && op.paramExprs?.depth === undefined) op.depth = s.depth;
       continue;
@@ -994,21 +996,31 @@ function lostItsShapes(doc: CADDocument, op: CAMOperation): boolean {
 }
 
 /**
+ * The empty toolpath of this name that a part's shapes go back to: the one that had them.
+ * Never one another part emptied, which holds the bit and the feeds chosen for that part.
+ * A file from before {@link CAMOperation.emptiedFrom} does not say whose one was, and it
+ * goes to whoever asks first.
+ */
+function waitingOp(doc: CADDocument, featureId: string, name: string): CAMOperation | undefined {
+  const empty = doc.operations.filter((o) => o.name === name && lostItsShapes(doc, o));
+  return empty.find((o) => o.emptiedFrom === featureId) ?? empty.find((o) => o.emptiedFrom === undefined);
+}
+
+/**
  * The cuts a part would gain by being rebuilt as `after`: those it did not have as
  * `before`, that no toolpath is waiting for. None for a part that is not cut at all.
  * One it had already and nobody cuts is one somebody took out.
  */
 export function newCuts(
   doc: CADDocument,
-  partIds: ReadonlySet<string>,
+  feature: FeatureInstance,
   before: Sketch,
   after: Sketch,
 ): OpSuggestion[] {
+  const partIds = new Set(doc.groups.find((g) => g.id === feature.groupId)?.entityIds);
   if (!doc.operations.some((op) => op.entityIds.some((id) => partIds.has(id)))) return [];
   const had = new Set(before.opSuggestions.map((s) => s.name));
-  return after.opSuggestions.filter(
-    (s) => !had.has(s.name) && !doc.operations.some((o) => o.name === s.name && lostItsShapes(doc, o)),
-  );
+  return after.opSuggestions.filter((s) => !had.has(s.name) && !waitingOp(doc, feature.id, s.name));
 }
 
 /**
@@ -1110,7 +1122,7 @@ export function regenerateFeature(
   }
   // Asked of the drawing as it is, before anything in it is replaced.
   const brought =
-    opts.createOps && before ? newCuts(doc, new Set(group.entityIds), before, sketch) : [];
+    opts.createOps && before ? newCuts(doc, feature, before, sketch) : [];
   // Read off before either is put anywhere: where a part went is told by these.
   const drewLast = before?.entities.map(drawnOutline) ?? [];
   const drewNow = sketch.entities.map(drawnOutline);
@@ -1275,14 +1287,17 @@ export function regenerateFeature(
 
   // An area goes with the shapes that drew it, or the toolpath looks as if it still had some.
   for (const [op, cut] of cutLast) {
-    if (op.regions && cut.size > 0 && lostItsShapes(doc, op)) op.regions = undefined;
+    if (cut.size === 0 || !lostItsShapes(doc, op)) continue;
+    op.regions = undefined;
+    // The group has its new shapes by now, so whose the old ones were is said here.
+    if ([...cut].some((id) => idsLast.has(id))) op.emptiedFrom = feature.id;
   }
 
   upsertVariables(doc, sketch);
   const operations: CAMOperation[] = [];
   if (before) {
     const docId = new Map(drawnIds.map((id, i) => [id, now[i]?.id ?? ""] as const));
-    followSuggestedOps(doc, idsLast, cutLast, before, sketch, docId);
+    followSuggestedOps(doc, feature.id, idsLast, cutLast, before, sketch, docId);
     operations.push(...buildSuggestedOps(doc, sketch, opts.library, undefined, brought));
     for (const op of operations) doc.operations.splice(insertIndexForNewCut(doc, sketch, op), 0, op);
   }

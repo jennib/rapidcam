@@ -1,9 +1,11 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateGCode } from "../src/cam/gcode";
 import { unreadableMove } from "../src/cam/gcodeMotion";
 import { arcPath, parseMoves } from "../src/cam/moveStream";
 import { type StitchResult, stitchGCode } from "../src/cam/stitch";
 import { type CAMOperation, DEFAULTS } from "../src/cam/types";
+import { applyFile, parseRcam } from "../src/io/fileio";
 import { CADDocument } from "../src/model/document";
 import { RectEntity } from "../src/model/entities";
 
@@ -143,5 +145,58 @@ describe("moves Stitch cannot follow", () => {
     expect(unreadableMove(job("G4 P2", "M3 S12000", "; G1 X5 in a comment", "(X57 noted)"))).toBeNull();
     // A mode set and put back with no move between is no trouble, nor is naming the usual one.
     expect(unreadableMove(job("G91", "G90", "G21"))).toBeNull();
+  });
+
+  // The rapid itself may pass as text, but then where the cut after it starts is unknown.
+  const start = (...lines: string[]) =>
+    ["G21", "G90", "G0 Z5", ...lines, "G1 Z-2 F140", "G1 X250 F800", "G0 Z5"].join("\n");
+  const BED = { tileW: 72, tileH: 100 };
+
+  it("a rapid it leaves as text is refused when a cut starts from it", () => {
+    for (const rapid of ["G0 X70 Y17 ; approach", "G90 G0 X70 Y17", "N5 G0 X70 Y17", "G28"]) {
+      const r = stitchGCode(start(rapid), BED);
+      expect(r.tiles, rapid).toEqual([]);
+      expect(r.warnings.join(" "), rapid).toMatch(/line 4\b/);
+    }
+    // Only half of the place is given again.
+    expect(unreadableMove(start("G0 X70 Y17 ; approach", "G0 X70"))?.line).toBe(4);
+    // Lifted by a line it does not read, then fed sideways through the air.
+    expect(unreadableMove(job("G0 Z5 ; lift", "G1 X57"))?.line).toBe(6);
+  });
+
+  it("and passes when the place is given again before the cut, as RapidCAM does after a park", () => {
+    const plain = stitchGCode(start("G0 X70 Y17"), BED);
+    expect(plain.tiles.length).toBeGreaterThan(1);
+    for (const lines of [
+      ["G0 X1 Y2 ; park for tool change", "G0 X70 Y17"],
+      ["N5 G0 X1 Y2", "G0 X70", "G0 Y17"],
+      ["G28", "G0 X70 Y17"],
+    ]) {
+      const r = stitchGCode(start(...lines), BED);
+      expect(r.warnings, lines.join(" / ")).toEqual([]);
+      expect(r.plan!.tiles.map((t) => t.rect)).toEqual(plain.plan!.tiles.map((t) => t.rect));
+    }
+    expect(unreadableMove(job("G0 Z5 ; lift", "G0 X57", "G1 Z-2", "G1 X90"))).toBeNull();
+  });
+
+  it("every example passes, with a park at each tool change and at the end", () => {
+    let jobs = 0;
+    let parks = 0;
+    for (const file of readdirSync("examples").filter((f) => f.endsWith(".rcam"))) {
+      const doc = new CADDocument({ width: 100, height: 100 }, "mm");
+      applyFile(doc, parseRcam(readFileSync(`examples/${file}`, "utf8")));
+      if (doc.machineKind !== "mill" || doc.operations.length === 0) continue;
+      doc.toolChangePosition = { x: 333, y: 222 };
+      doc.endPosition = { x: 1, y: 2 };
+      doc.operations.forEach((op, i) => {
+        op.toolNumber = (i % 2) + 1;
+      });
+      const program = generateGCode(doc.operations, doc);
+      jobs++;
+      parks += program.split("\n").filter((l) => l.startsWith("G0 X333 Y222 ;")).length;
+      expect(unreadableMove(program), file).toBeNull();
+    }
+    expect(jobs).toBeGreaterThan(10);
+    expect(parks).toBeGreaterThan(5);
   });
 });

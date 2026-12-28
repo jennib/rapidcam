@@ -332,6 +332,13 @@ export interface CAMOperation {
    */
   finishPass?: boolean;
   /**
+   * A toolpath with nothing left to cut: the part (`FeatureInstance.id`) that drew the last
+   * of its shapes. It waits for that part to draw them again and for no other, so one
+   * drawer's bit and feeds do not go to the next. Absent while it has shapes, and in files
+   * from before it was written.
+   */
+  emptiedFrom?: string;
+  /**
    * Outside profile on a mill: don't cut the stretches of each lap where the
    * cutter would be entirely in air beside the stock — a side of the part flush
    * with the board's edge. Each remaining run starts and ends just clear of the

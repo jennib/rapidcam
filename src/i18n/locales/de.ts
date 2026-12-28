@@ -3175,7 +3175,7 @@ export const de: TranslationDictionary = {
     "registration": "Ausrichtung",
     "output": "Ausgabe",
     "unsupported": "Dieser Auftrag verwendet {list}, was Stitch nicht kacheln kann. Erzeugen Sie ihn zuerst mit dem GRBL-Postprozessor neu (oder verzichten Sie auf Bézier-Gravur).",
-    "unreadableLine": "Stitch kann Zeile {line} („{text}“) nicht folgen. Schreiben Sie jede Bewegung als eigenes G0, G1, G2 oder G3, in Millimetern und absoluten Positionen, ohne Kommentar in einer Zeile, die schneidet. Eigene Programmblöcke stehen in den Maschineneinstellungen.",
+    "unreadableLine": "Stitch kann Zeile {line} („{text}“) nicht folgen. Schreiben Sie jede Bewegung als eigenes G0, G1, G2 oder G3, in Millimetern und absoluten Positionen, ohne Kommentar in einer Zeile, die schneidet oder von der aus ein Schnitt beginnt. Eigene Programmblöcke stehen in den Maschineneinstellungen.",
     "exportTiles": "Kacheln exportieren",
     "enterBed": "Geben Sie eine Tischgröße ein.",
     "fits": "Passt auf den Tisch — kein Kacheln nötig.",

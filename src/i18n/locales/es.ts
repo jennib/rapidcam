@@ -3176,7 +3176,7 @@ export const es: TranslationDictionary = {
     "registration": "Centrado y referencia",
     "output": "Salida",
     "unsupported": "Este trabajo utiliza {list}, no compatible con Stitch. Vuelve a postprocesar con GRBL primero.",
-    "unreadableLine": "Stitch no puede seguir la línea {line} (\"{text}\"). Escribe cada movimiento con su propio G0, G1, G2 o G3, en milímetros y posiciones absolutas, sin comentario en una línea que corta. Los bloques de programa personalizados están en Ajustes de máquina.",
+    "unreadableLine": "Stitch no puede seguir la línea {line} (\"{text}\"). Escribe cada movimiento con su propio G0, G1, G2 o G3, en milímetros y posiciones absolutas, sin comentario en una línea que corta o desde la que empieza un corte. Los bloques de programa personalizados están en Ajustes de máquina.",
     "exportTiles": "Exportar mosaicos",
     "enterBed": "Introduce el tamaño de la mesa.",
     "fits": "Cabe en la mesa — no se requiere división en mosaicos.",
