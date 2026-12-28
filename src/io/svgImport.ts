@@ -270,12 +270,16 @@ function computeScale(svgEl: Element, mmPerUnitOverride?: number): SvgScale {
   // Derive scale from (physical_mm / viewBox_dimension).
   // With a size and no viewBox a user unit is a CSS pixel, as SVG says and a browser draws
   // it, whatever unit the size is in. With no size, 1 unit = 1 mm, and ask.
+  // One direction is enough, and either will do: the height used to scale only itself, so a
+  // file without a width came in stretched.
   let scaleX = 1,
     scaleY = 1;
   let assumed = false;
   if (wMm !== null && vbW) {
     scaleX = wMm / vbW;
-  } else if (wMm !== null) {
+  } else if (hMm !== null && vbH) {
+    scaleX = hMm / vbH;
+  } else if (wMm !== null || hMm !== null) {
     scaleX = 25.4 / 96;
   } else {
     // Nothing physical to go on. A viewBox alone is the responsive-SVG idiom
