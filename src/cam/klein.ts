@@ -306,7 +306,8 @@ export function wrapGCode(
     if (!mv) {
       // Restore feed-per-minute just before the program ends, so the machine isn't
       // left in inverse-time mode after the job.
-      if (inverseTime && g93 && /^\s*M(?:30|0?2)\b/.test(codePart)) {
+      const ends = lexWords(codePart).some((w) => w.letter === "M" && (w.value === 2 || w.value === 30));
+      if (inverseTime && g93 && ends) {
         out.push("G94 ; feed per minute");
         g93 = false;
       }

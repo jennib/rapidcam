@@ -1108,6 +1108,12 @@ regenerated in place.
   whose entity has been deleted are pruned.
 - Entity ids are otherwise **stable across a regeneration**, which is what lets
   CAM operations reference generated geometry at all.
+- **`emptiedFrom` on an operation names the feature that left it empty.** A
+  drawer changed from rabbets to finger joints leaves its rabbet toolpath with
+  no `entityIds`. RapidCAM then writes the feature's id there, so that the
+  toolpath, with its tool and feeds, takes the rabbets of that drawer when they
+  are drawn again and never those of another. The feature it names may have been
+  deleted. Don't write it by hand.
 
 A `generatorId` of the form `plugin:<plugin id>/<generator id>` names a part made
 by a user-installed plugin ([plugin guide](https://rapidcam.app/docs/plugins.md)). Nothing else about the

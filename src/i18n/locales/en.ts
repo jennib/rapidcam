@@ -3162,7 +3162,7 @@ export const en = {
     "registration": "Registration",
     "output": "Output",
     "unsupported": "This job uses {list}, which Stitch can't tile. Re-post with the GRBL processor (or avoid bezier engraving) first.",
-    "unreadableLine": "Stitch can't follow line {line} (\"{text}\"). Write each move as its own G0, G1, G2 or G3, in millimetres and absolute positions, with no comment on a line that cuts. Custom program blocks are in Machine Settings.",
+    "unreadableLine": "Stitch can't follow line {line} (\"{text}\"). Write each move as its own G0, G1, G2 or G3, in millimetres and absolute positions, with no comment on a line that cuts or that a cut starts from. Custom program blocks are in Machine Settings.",
     "exportTiles": "Export tiles",
     "enterBed": "Enter a bed size.",
     "fits": "Fits the bed — no tiling needed.",

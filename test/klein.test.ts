@@ -428,3 +428,14 @@ test("feed per minute is restored before the end whichever way the program ends"
   const w = wrap("G1 Y25 F500", "M20", "G1 Y30", "M30");
   expect(g94(w)).toBeGreaterThan(w.indexOf("M20"));
 });
+
+test("the end of a program is found however its line is written", () => {
+  for (const end of ["m2", "N60 M2", "M5 M2", "N60M30", "M5 M30 ; done"]) {
+    const w = wrapGCode(`G1 Y25 F500\n${end}`, UNIT, { inverseTimeFeed: true }).split("\n");
+    expect(w.filter((l) => /^G94\b/.test(l)), end).toHaveLength(1);
+    expect(w.findIndex((l) => /^G94\b/.test(l)), end).toBeLessThan(w.indexOf(end));
+  }
+  // An end that is only spoken of is not one.
+  const w = wrapGCode("G1 Y25 F500\n; M2 comes later\n(M30)\nG1 Y30\nM30", UNIT, { inverseTimeFeed: true }).split("\n");
+  expect(w.findIndex((l) => /^G94\b/.test(l))).toBe(w.indexOf("M30") - 1);
+});

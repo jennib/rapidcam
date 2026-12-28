@@ -3168,7 +3168,7 @@ export const fr: TranslationDictionary = {
     "registration": "Repérage",
     "output": "Sortie",
     "unsupported": "Ce travail utilise {list}, que Stitch ne peut pas découper. Regénérez d'abord avec le post-processeur GRBL (ou évitez la gravure de Bézier).",
-    "unreadableLine": "Stitch ne peut pas suivre la ligne {line} (« {text} »). Écrivez chaque déplacement avec son propre G0, G1, G2 ou G3, en millimètres et en positions absolues, sans commentaire sur une ligne qui coupe. Les blocs de programme personnalisés sont dans les Paramètres machine.",
+    "unreadableLine": "Stitch ne peut pas suivre la ligne {line} (« {text} »). Écrivez chaque déplacement avec son propre G0, G1, G2 ou G3, en millimètres et en positions absolues, sans commentaire sur une ligne qui coupe ou d'où part une coupe. Les blocs de programme personnalisés sont dans les Paramètres machine.",
     "exportTiles": "Exporter les tuiles",
     "enterBed": "Saisissez la taille du plateau.",
     "fits": "Tient sur le plateau — pas besoin de tuiles.",

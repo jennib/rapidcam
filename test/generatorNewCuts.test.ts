@@ -5,6 +5,7 @@ import { buildLintContext, lintGCode } from "../src/cam/lint";
 import { parseMoves } from "../src/cam/moveStream";
 import { drawer } from "../src/generators/box";
 import { regenerateFeature, runGenerator } from "../src/generators/index";
+import { applyFile, parseRcam, serializeDoc } from "../src/io/fileio";
 import { CADDocument, type FeatureInstance } from "../src/model/document";
 import { openGeneratorDialog } from "../src/ui/generatorDialog";
 import { closeAllModals } from "../src/ui/modal";
@@ -108,6 +109,76 @@ describe("a drawer changed to rabbets", () => {
     expect(rabbetOps(doc)).toHaveLength(1);
     expect([...rabbetOps(doc)[0].entityIds].sort()).toEqual(rabbetIds(feature));
     expect(codes(doc)).not.toContain("cuts-nothing");
+  });
+});
+
+describe("two drawers in one drawing", () => {
+  /** A with rabbets cut at a feed of its own, and B with finger joints. */
+  function two() {
+    const doc = new CADDocument({ width: 3000, height: 2400 }, "mm");
+    doc.stockThickness = 12;
+    const add = (joinery: number) =>
+      runGenerator(doc, drawer, { ...SIZES, joinery }, { createOps: true }).feature;
+    const a = add(1);
+    const b = add(0);
+    const own = rabbetOps(doc)[0];
+    own.feedrate = 317;
+    return { doc, a, b, id: own.id };
+  }
+  const change = (doc: CADDocument, f: FeatureInstance, joinery: number) =>
+    regenerateFeature(doc, f.id, { joinery }, { createOps: true });
+  /** The toolpaths that cut a drawer's rabbets, all four of them. */
+  const cutting = (doc: CADDocument, f: FeatureInstance) =>
+    rabbetOps(doc).filter((o) => o.entityIds.length === 4 && o.entityIds.every((id) => rabbetIds(f).includes(id)));
+  /** As a save and an open leave it. */
+  const reopened = (doc: CADDocument) => {
+    const next = new CADDocument({ width: 100, height: 100 }, "mm");
+    applyFile(next, parseRcam(JSON.stringify(serializeDoc(doc, "two drawers"))));
+    return next;
+  };
+
+  it("each keeps its own toolpath, whichever is changed first", () => {
+    const { doc, a, b, id } = two();
+    for (let round = 0; round < 2; round++) {
+      change(doc, a, 0);
+      change(doc, b, 1);
+      expect(cutting(doc, b)).toHaveLength(1);
+      expect(cutting(doc, b)[0].id).not.toBe(id);
+      expect(cutting(doc, b)[0].feedrate).not.toBe(317);
+      change(doc, a, 1);
+      expect(cutting(doc, a).map((o) => [o.id, o.feedrate])).toEqual([[id, 317]]);
+      expect(rabbetOps(doc)).toHaveLength(2);
+      expect(codes(doc)).toEqual([]);
+      change(doc, b, 0);
+    }
+  });
+
+  it("also when the file is saved and opened in between", () => {
+    const { doc, a, b, id } = two();
+    change(doc, a, 0);
+    const again = reopened(doc);
+    const of = (f: FeatureInstance) => again.features.find((x) => x.id === f.id)!;
+    change(again, of(b), 1);
+    expect(cutting(again, of(b)).map((o) => o.feedrate)).not.toContain(317);
+    change(again, of(a), 1);
+    expect(cutting(again, of(a)).map((o) => [o.id, o.feedrate])).toEqual([[id, 317]]);
+  });
+
+  it("nor does one take the toolpath of a drawer that was deleted", () => {
+    const { doc, a, b, id } = two();
+    doc.batchRemove([...doc.groups.find((g) => g.id === a.groupId)!.entityIds]);
+    expect(rabbetOps(doc).map((o) => [o.id, o.entityIds.length])).toEqual([[id, 0]]);
+    change(doc, b, 1);
+    expect(cutting(doc, b).map((o) => o.id)).not.toContain(id);
+    expect(cutting(doc, b)).toHaveLength(1);
+  });
+
+  it("a toolpath that cuts again says nothing of a part", () => {
+    const { doc, a } = two();
+    change(doc, a, 0);
+    expect(rabbetOps(doc)[0].emptiedFrom).toBe(a.id);
+    change(doc, a, 1);
+    expect(JSON.stringify(serializeDoc(doc, "two drawers"))).not.toContain("emptiedFrom");
   });
 });
 

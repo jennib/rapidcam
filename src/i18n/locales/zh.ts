@@ -3092,7 +3092,7 @@ export const zh: TranslationDictionary = {
     "registration": "定位方式",
     "output": "输出",
     "unsupported": "此作业使用了 {list}，拼接无法分块。请先用 GRBL 后处理重新生成（或避免贝塞尔雕刻）。",
-    "unreadableLine": "拼接无法解读第 {line} 行（“{text}”）。请为每个移动单独写 G0、G1、G2 或 G3，使用毫米和绝对位置，切削的行不要带注释。自定义程序块在“机器设置”中。",
+    "unreadableLine": "拼接无法解读第 {line} 行（“{text}”）。请为每个移动单独写 G0、G1、G2 或 G3，使用毫米和绝对位置，切削的行以及移动到切削起点的行不要带注释。自定义程序块在“机器设置”中。",
     "exportTiles": "导出分块",
     "enterBed": "请输入台面尺寸。",
     "fits": "台面放得下 — 无需分块。",

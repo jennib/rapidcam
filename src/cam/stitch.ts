@@ -107,7 +107,7 @@ export function stitchGCode(gcode: string, opts: StitchGCodeOptions): StitchResu
   if (unreadable) {
     warnings.push(
       `Stitch can't follow line ${unreadable.line} ("${unreadable.text}"). Write each move as its own G0, G1, G2 ` +
-        `or G3, in millimetres and absolute positions, with no comment on a line that cuts`,
+        `or G3, in millimetres and absolute positions, with no comment on a line that cuts or that a cut starts from`,
     );
     return { tiles: [], plan: null, warnings };
   }

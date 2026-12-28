@@ -515,6 +515,8 @@ Pairs with ${info.pairsWith}`
       type,
       side,
       entityIds: ids,
+      // Still waiting for the shapes of the part it was made for.
+      emptiedFrom: ids.length === 0 ? existingFinish?.emptiedFrom : undefined,
       followPattern: state.followPattern ? undefined : false,
       // Double-sided: persist "bottom" only; "top" is the default, so omit it.
       face: doc.flip && state.face === "bottom" ? "bottom" : undefined,

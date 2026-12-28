@@ -188,4 +188,23 @@ describe("the toolpath form", () => {
     doc.emitChange();
     expect(picked()).toBe(1);
   });
+
+  test("a toolpath waiting for a part's shapes still waits for that part after an edit", () => {
+    // Deleting a part takes its shapes, and leaves the areas they enclosed.
+    const regions = [{ containingLoops: [["gone"]] }];
+    const waiting = {
+      ...op("waiting"),
+      type: "pocket",
+      entityIds: [],
+      regions,
+      emptiedFrom: "feat-a",
+    } as unknown as CAMOperation;
+    doc.operations = [waiting];
+    doc.emitChange();
+    edit(0);
+    nameField().value = "Side rabbets";
+    nameField().dispatchEvent(new Event("input"));
+    click(".tp-apply-btn");
+    expect(doc.operations.map((o) => [o.name, o.emptiedFrom])).toEqual([["Side rabbets", "feat-a"]]);
+  });
 });
