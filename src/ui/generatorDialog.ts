@@ -717,6 +717,19 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
     const read = readAll();
     if (!read) return false; // stays open, nothing committed
     const { params, paramExprs } = read;
+    if (!gen.prepare) {
+      // Before the undo step: values there is no part at change nothing.
+      const check = new Sketch({
+        ...probeInputs(doc, editing ? { ...editing.params, ...params } : params),
+        flatten: opts.flatten ?? (() => []),
+      });
+      gen.build(check);
+      if (check.refused) {
+        renderNotes(check.noteMessages);
+        toast(noteText(check.refused), 7000);
+        return false;
+      }
+    }
     const kerfWidth = kerfInput && opsCheck?.checked ? readKerf() : 0;
     if (kerfWidth === null) {
       flashInvalid(kerfInput!);

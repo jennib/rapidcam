@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Drawer Designer.** Insert ▸ **Drawer Designer** draws a drawer box that fits a cabinet opening. Type the opening and the room your slides need, and pick the corner joint: finger joints, rabbets, or marks for a pocket-hole jig. The bottom sits in a groove and can be a thinner board. The dialog says how big the drawer is, inside and outside. If a variable or the stock changes to a size no drawer can be made at, the drawer stays as it was, and a notice and the check before export say so. Not yet cut on a real machine.
+
 ### Fixed
 
 - **The check before export follows round cuts all the way round.** It looked only at where an arc starts and ends, and a full circle ends where it starts. So a clamp under the far side of a circular cut, a circle that ran off the material, or one too big for the machine's travel could go by without a word. All three are reported now. If you cut circles close to clamps, open the job and check it again.

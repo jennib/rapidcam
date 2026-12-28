@@ -3248,6 +3248,43 @@ export const es: TranslationDictionary = {
         "bore": "Ø de orificio central"
       }
     },
+    "drawer": {
+      "name": "Diseñador de cajones",
+      "description": "Ajusta el cajón al hueco con uniones dentadas, rebajes o guías de taladro inclinado.",
+      "params": {
+        "openingWidth": "Ancho del hueco",
+        "openingDepth": "Fondo disponible",
+        "openingHeight": "Altura del hueco",
+        "sideGap": "Holgura de guía por lado",
+        "rearGap": "Holgura trasera",
+        "verticalGap": "Holgura vertical total",
+        "thickness": "Espesor de pared",
+        "joinery": "Unión de esquina",
+        "rabbetSize": "Rebaje",
+        "rabbetDepth": "Profundidad del rebaje",
+        "holeCount": "Orificios por esquina",
+        "holeInset": "Margen sobre la ranura y bajo el borde",
+        "bottomBoard": "Fondo",
+        "bottomThickness": "Grosor del fondo",
+        "fingerWidth": "Anchura de espigas",
+        "jointClearance": "Holgura de unión"
+      },
+      "choices": {
+        "bottomBoard": {
+          "0": "Igual que las paredes",
+          "1": "Grosor propio"
+        },
+        "rabbetSize": {
+          "0": "La mitad del espesor de la pared",
+          "1": "Profundidad propia"
+        },
+        "joinery": {
+          "0": "Uniones dentadas",
+          "1": "Rebajes",
+          "2": "Taladros inclinados"
+        }
+      }
+    },
     "finger-box": {
       "name": "Caja con ensamble de lazos",
       "description": "Caja abierta con ensamble dentado desarrollada en plano: cuatro paredes, panel inferior y ranuras de encaje.",
@@ -3847,6 +3884,12 @@ export const es: TranslationDictionary = {
     "panelPocket": "El panel interior es un vaciado; el borde exterior es un corte de perfil pasante.",
     "panelInsetTooLarge": "El margen del panel es excesivo para su tamaño — panel interior omitido.",
     "boxSizes": "Interior: {inside}. Exterior: {outside}.",
+    "drawerNoRoom": "Deja más espacio para las paredes y el fondo, o reduce las holguras.",
+    "drawerRabbetDeep": "La profundidad del rebaje debe ser menor que el espesor de la pared.",
+    "drawerHolesNoRoom": "Reduce el margen de los orificios o aumenta la altura del cajón para que las marcas quepan sobre la ranura.",
+    "drawerFingersLoose": "Reduce la holgura de unión o aumenta la anchura de las espigas.",
+    "drawerRabbets": "Vacía los dos extremos de cada lateral, por la cara interior, a {depth} de profundidad.",
+    "drawerJig": "Solo son marcas para la guía de taladrado. Taladra los orificios inclinados por la cara exterior del frente y la trasera, el primero a {start} de la base y los demás cada {pitch}. Comprueba que la guía encaja.",
     "boxNoRoom": "Los tableros son demasiado gruesos para una caja tan pequeña: no queda espacio dentro.",
     "shelfOpenings": "Alturas libres, de abajo arriba: {list}.",
     "shelfOverlap": "Dos estantes están en el mismo sitio, o uno choca con la parte superior o inferior.",
@@ -4431,6 +4474,7 @@ export const es: TranslationDictionary = {
     "joint-nut-weak": "La tuerca de esta unión atornillada tiene muy poca madera de la que tirar en tableros de {board}, y el tablero vertical es demasiado bajo para un tornillo más largo. Selecciona un tablero, elige Editar… y haz más alto el tablero vertical, o vuelve a un tablero más fino.",
     "lap-left-out": "Se han omitido las ranuras de estos tableros cruzados: con {board} de grosor no hay sitio para ellas, así que ahora son tableros lisos. Selecciona uno, elige Editar… y agrándalo o usa menos tableros, o vuelve a un tablero más fino.",
     "recess-left-out": "Se ha omitido el avellanado de estos orificios: con {recess} no es más ancho que el orificio de {hole}. Selecciona uno, elige Editar… y haz el avellanado más ancho, o ponlo en 0 si no quieres ninguno.",
+    "part-not-rebuilt": "Esta pieza sigue con sus medidas anteriores: no se puede hacer con las que debería tener ahora. Selecciónala y elige Editar… para ver el motivo y cambiarlas, o deshaz el último cambio del material o de la variable.",
     "hidden-geometry": {
       "one": "{count} objeto oculto está asignado a {toolpathWord} {names} y NO se cortó — la geometría oculta se excluye del programa. Muéstralo en el árbol de diseño o quítalo de la trayectoria.",
       "other": "{count} objetos ocultos están asignados a {toolpathWord} {names} y NO se cortaron — la geometría oculta se excluye del programa. Muéstralos en el árbol de diseño o quítalos de la trayectoria."

@@ -3240,6 +3240,43 @@ export const fr: TranslationDictionary = {
         "bore": "Alésage Ø"
       }
     },
+    "drawer": {
+      "name": "Concepteur de tiroirs",
+      "description": "Adaptez un tiroir à son logement avec des queues droites, des feuillures ou des repères de perçage oblique.",
+      "params": {
+        "openingWidth": "Largeur de baie",
+        "openingDepth": "Profondeur disponible",
+        "openingHeight": "Hauteur de baie",
+        "sideGap": "Jeu de glissière par côté",
+        "rearGap": "Jeu arrière",
+        "verticalGap": "Jeu vertical total",
+        "thickness": "Épaisseur de paroi",
+        "joinery": "Assemblage d’angle",
+        "rabbetSize": "Feuillure",
+        "rabbetDepth": "Profondeur de feuillure",
+        "holeCount": "Perçages par angle",
+        "holeInset": "Marge au-dessus de la rainure et sous le bord",
+        "bottomBoard": "Fond",
+        "bottomThickness": "Épaisseur du fond",
+        "fingerWidth": "Largeur des doigts",
+        "jointClearance": "Jeu d'assemblage"
+      },
+      "choices": {
+        "bottomBoard": {
+          "0": "Comme les parois",
+          "1": "Sa propre épaisseur"
+        },
+        "rabbetSize": {
+          "0": "La moitié de l'épaisseur de paroi",
+          "1": "Sa propre profondeur"
+        },
+        "joinery": {
+          "0": "Queues droites",
+          "1": "Feuillures",
+          "2": "Perçages obliques"
+        }
+      }
+    },
     "finger-box": {
       "name": "Boîte à entures",
       "description": "Une boîte ouverte à entures, mise à plat — quatre parois, le fond et les rainures dans lesquelles il s'insère.",
@@ -3839,6 +3876,12 @@ export const fr: TranslationDictionary = {
     "panelPocket": "Le panneau intérieur est une poche ; le bord extérieur est une découpe de contour traversante.",
     "panelInsetTooLarge": "Le retrait est trop grand pour la taille du panneau — panneau intérieur omis.",
     "boxSizes": "Intérieur : {inside}. Extérieur : {outside}.",
+    "drawerNoRoom": "Laissez plus de place pour les parois et le fond, ou réduisez les jeux.",
+    "drawerRabbetDeep": "La profondeur de feuillure doit être inférieure à l'épaisseur de la paroi.",
+    "drawerHolesNoRoom": "Réduisez la marge des perçages ou augmentez la hauteur du tiroir pour que les repères tiennent au-dessus de la rainure.",
+    "drawerFingersLoose": "Réduisez le jeu d'assemblage ou augmentez la largeur des doigts.",
+    "drawerRabbets": "Fraisez en poche les deux extrémités de chaque côté, sur la face intérieure, à {depth} de profondeur.",
+    "drawerJig": "Ce ne sont que des repères pour le gabarit. Percez les trous obliques sur la face extérieure de l'avant et de l'arrière, le premier à {start} de la base, puis tous les {pitch}. Vérifiez que le gabarit convient.",
     "boxNoRoom": "Les panneaux sont trop épais pour une boîte aussi petite : il ne reste pas de place à l'intérieur.",
     "shelfOpenings": "Hauteurs libres, de bas en haut : {list}.",
     "shelfOverlap": "Deux étagères sont au même endroit, ou l'une touche le haut ou le bas.",
@@ -4423,6 +4466,7 @@ export const fr: TranslationDictionary = {
     "joint-nut-weak": "L'écrou de cet assemblage vissé a trop peu de bois sur quoi tirer dans des planches de {board}, et le montant est trop bas pour une vis plus longue. Sélectionnez une planche, choisissez Modifier… et rehaussez le montant, ou revenez à une planche plus mince.",
     "lap-left-out": "Les encoches de ces planches croisées sont omises : à {board} d'épaisseur, il n'y a pas de place pour elles, ce sont donc maintenant des planches simples. Sélectionnez-en une, choisissez Modifier… et agrandissez-la ou prenez moins de planches, ou revenez à une planche plus mince.",
     "recess-left-out": "Le lamage de ces trous est omis : à {recess}, il n'est pas plus large que le trou de {hole}. Sélectionnez-en un, choisissez Modifier… et élargissez le lamage, ou mettez-le à 0 si vous n'en voulez pas.",
+    "part-not-rebuilt": "Cette pièce a toujours ses anciennes dimensions : elle ne peut pas être réalisée avec celles qu'elle devrait avoir maintenant. Sélectionnez-la et choisissez Modifier… pour voir pourquoi et les changer, ou annulez la dernière modification du brut ou de la variable.",
     "hidden-geometry": {
       "one": "{count} objet masqué est assigné à la {toolpathWord} {names} et n'a PAS été coupé — la géométrie masquée est exclue du programme. Affichez-le dans l'arborescence de conception pour le couper, ou retirez-le de la trajectoire pour faire disparaître cet avertissement.",
       "other": "{count} objets masqués sont assignés aux {toolpathWord} {names} et n'ont PAS été coupés — la géométrie masquée est exclue du programme. Affichez-les dans l'arborescence de conception pour les couper, ou retirez-les de la trajectoire pour faire disparaître cet avertissement."

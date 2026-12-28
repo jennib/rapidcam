@@ -3247,6 +3247,43 @@ export const de: TranslationDictionary = {
         "bore": "Bohrung Ø"
       }
     },
+    "drawer": {
+      "name": "Schubladenplaner",
+      "description": "Schublade mit Fingerzinken, Falzen oder Markierungen für Taschenbohrungen einpassen.",
+      "params": {
+        "openingWidth": "Öffnungsbreite",
+        "openingDepth": "Verfügbare Tiefe",
+        "openingHeight": "Öffnungshöhe",
+        "sideGap": "Führungsspiel je Seite",
+        "rearGap": "Spiel hinten",
+        "verticalGap": "Spiel oben und unten gesamt",
+        "thickness": "Wandstärke",
+        "joinery": "Eckverbindung",
+        "rabbetSize": "Falz",
+        "rabbetDepth": "Falztiefe",
+        "holeCount": "Bohrungen je Ecke",
+        "holeInset": "Abstand über Nut und unter Oberkante",
+        "bottomBoard": "Boden",
+        "bottomThickness": "Dicke des Bodens",
+        "fingerWidth": "Zinkenbreite",
+        "jointClearance": "Fugenspiel"
+      },
+      "choices": {
+        "bottomBoard": {
+          "0": "Wie die Wände",
+          "1": "Eigene Dicke"
+        },
+        "rabbetSize": {
+          "0": "Halbe Wandstärke",
+          "1": "Eigene Tiefe"
+        },
+        "joinery": {
+          "0": "Fingerzinken",
+          "1": "Falze",
+          "2": "Taschenbohrungen"
+        }
+      }
+    },
     "finger-box": {
       "name": "Zinkenkasten",
       "description": "Ein oben offener Zinkenkasten, flach ausgelegt — vier Wände, die Bodenplatte und die Nuten, in die sie gesteckt wird.",
@@ -3846,6 +3883,12 @@ export const de: TranslationDictionary = {
     "panelPocket": "Das Innenfeld ist eine Tasche; der äußere Rand ist ein durchgehender Konturschnitt.",
     "panelInsetTooLarge": "Der Feldeinzug ist zu groß für die Paneelgröße — das Innenfeld wurde weggelassen.",
     "boxSizes": "Innen: {inside}. Außen: {outside}.",
+    "drawerNoRoom": "Lassen Sie mehr Platz für Wände und Boden, oder verringern Sie die Spiele.",
+    "drawerRabbetDeep": "Die Falztiefe muss kleiner sein als die Wandstärke.",
+    "drawerHolesNoRoom": "Verringern Sie den Abstand der Bohrungen oder machen Sie die Schublade höher, damit die Markierungen über die Nut passen.",
+    "drawerFingersLoose": "Verringern Sie das Fugenspiel oder machen Sie die Zinken breiter.",
+    "drawerRabbets": "Fräsen Sie beide Enden jeder Seitenwand auf der Innenseite als Tasche, {depth} tief.",
+    "drawerJig": "Nur Markierungen für die Bohrlehre. Bohren Sie die schrägen Löcher auf der Außenseite von Vorder- und Rückwand, das erste {start} über der Unterkante, die weiteren im Abstand von {pitch}. Prüfen Sie, ob die Bohrlehre passt.",
     "boxNoRoom": "Die Platten sind für einen so kleinen Kasten zu dick: Innen bleibt kein Platz.",
     "shelfOpenings": "Lichte Höhen von unten nach oben: {list}.",
     "shelfOverlap": "Zwei Böden liegen an derselben Stelle, oder einer stößt oben oder unten an.",
@@ -4430,6 +4473,7 @@ export const de: TranslationDictionary = {
     "joint-nut-weak": "Die Mutter dieser Schraubverbindung hat in Brettern von {board} zu wenig Holz, an dem sie ziehen kann, und das stehende Brett ist zu niedrig für eine längere Schraube. Wählen Sie ein Brett aus, klicken Sie auf Bearbeiten… und machen Sie das stehende Brett höher, oder nehmen Sie wieder ein dünneres Brett.",
     "lap-left-out": "Diesen überblatteten Brettern fehlen die Schlitze: Bei {board} Dicke ist kein Platz dafür, deshalb sind es jetzt glatte Bretter. Wählen Sie eines aus, klicken Sie auf Bearbeiten… und machen Sie es größer oder nehmen Sie weniger Bretter, oder nehmen Sie wieder ein dünneres Brett.",
     "recess-left-out": "Diesen Löchern fehlt die Senkung: Mit {recess} ist sie nicht breiter als das Loch von {hole}. Wählen Sie eines aus, klicken Sie auf Bearbeiten… und machen Sie die Senkung breiter, oder stellen Sie sie auf 0, wenn Sie keine wollen.",
+    "part-not-rebuilt": "Dieses Teil hat noch seine alten Maße: Mit denen, die es jetzt haben sollte, lässt es sich nicht herstellen. Wählen Sie es aus und klicken Sie auf Bearbeiten…, um den Grund zu sehen und die Maße zu ändern, oder machen Sie die letzte Änderung am Material oder an der Variablen rückgängig.",
     "hidden-geometry": {
       "one": "{toolpathWord} {names}: {count} verborgenes Objekt ist zugewiesen und wurde NICHT geschnitten — verborgene Geometrie wird aus dem Programm ausgelassen. Blenden Sie es im Entwurfsbaum ein, um es zu schneiden, oder entfernen Sie es aus dem Werkzeugweg, um diesen Hinweis zum Schweigen zu bringen.",
       "other": "{toolpathWord} {names}: {count} verborgene Objekte sind zugewiesen und wurden NICHT geschnitten — verborgene Geometrie wird aus dem Programm ausgelassen. Blenden Sie sie im Entwurfsbaum ein, um sie zu schneiden, oder entfernen Sie sie aus dem Werkzeugweg, um diesen Hinweis zum Schweigen zu bringen."

@@ -3161,6 +3161,43 @@ export const zh: TranslationDictionary = {
         "bore": "中心孔 Ø"
       }
     },
+    "drawer": {
+      "name": "抽屉设计器",
+      "description": "根据柜体开口设计抽屉，可选指接、裁口或斜孔定位线。",
+      "params": {
+        "openingWidth": "开口宽度",
+        "openingDepth": "可用深度",
+        "openingHeight": "开口高度",
+        "sideGap": "每侧滑轨间隙",
+        "rearGap": "后方间隙",
+        "verticalGap": "上下总间隙",
+        "thickness": "壁板厚度",
+        "joinery": "角部连接",
+        "rabbetSize": "裁口",
+        "rabbetDepth": "裁口深度",
+        "holeCount": "每角孔数",
+        "holeInset": "槽上方和顶边下方的边距",
+        "bottomBoard": "底板",
+        "bottomThickness": "底板厚度",
+        "fingerWidth": "指接齿宽度",
+        "jointClearance": "接缝间隙"
+      },
+      "choices": {
+        "bottomBoard": {
+          "0": "与侧板相同",
+          "1": "单独的厚度"
+        },
+        "rabbetSize": {
+          "0": "壁板厚度的一半",
+          "1": "单独的深度"
+        },
+        "joinery": {
+          "0": "指接",
+          "1": "裁口",
+          "2": "斜孔"
+        }
+      }
+    },
     "finger-box": {
       "name": "指接箱",
       "description": "平铺展开的无盖指接箱 — 四面侧板、底板以及底板嵌入的槽。",
@@ -3759,6 +3796,12 @@ export const zh: TranslationDictionary = {
     "panelPocket": "内板是型腔；外边是切透的轮廓切割。",
     "panelInsetTooLarge": "内板缩进对面板尺寸来说太大 — 已省略内板。",
     "boxSizes": "内部：{inside}。外部：{outside}。",
+    "drawerNoRoom": "请为壁板和底板留出更多空间，或减小间隙。",
+    "drawerRabbetDeep": "裁口深度必须小于壁板厚度。",
+    "drawerHolesNoRoom": "请减小孔的边距或增加抽屉高度，使定位线能放在槽的上方。",
+    "drawerFingersLoose": "请减小接缝间隙或增加指接齿宽度。",
+    "drawerRabbets": "在每块侧板内侧面的两端铣出深 {depth} 的型腔。",
+    "drawerJig": "这些只是夹具定位线。请在前板和后板的外侧面钻斜孔，第一个孔距底边 {start}，之后每隔 {pitch} 一个。请检查夹具是否合适。",
     "boxNoRoom": "对这么小的盒子来说板材太厚：内部没有空间。",
     "shelfOpenings": "净高，从下到上：{list}。",
     "shelfOverlap": "两块层板位于同一位置，或有层板碰到顶板或底板。",
@@ -4318,6 +4361,7 @@ export const zh: TranslationDictionary = {
     "joint-nut-weak": "在 {board} 厚的板上，这个螺栓连接的螺母没有足够的木料可以拉紧，而立板太低，装不下更长的螺栓。选中一块板，点击“编辑…”，把立板加高，或者换回较薄的板。",
     "lap-left-out": "这些十字搭接板的槽口已被省略：板厚 {board} 时放不下槽口，所以现在只是普通的板。选中其中一块，点击“编辑…”，把它加大或减少板的数量，或者换回较薄的板。",
     "recess-left-out": "这些孔的沉孔已被省略：沉孔 {recess} 不比 {hole} 的孔大。选中其中一个，点击“编辑…”，把沉孔加大；如果不需要沉孔，请设为 0。",
+    "part-not-rebuilt": "此零件仍是原来的尺寸：按现在应有的尺寸无法制作。选中它并点击“编辑…”可查看原因并修改尺寸，或者撤销对毛坯或变量的上一次更改。",
     "hidden-geometry": {
       "other": "{count} 个隐藏对象被指定给了{toolpathWord} {names}，但并未被切削 — 隐藏的几何图形不会出现在程序中。请在设计树中将其显示以便切削，或将其从刀路中移除以消除此提示。"
     },

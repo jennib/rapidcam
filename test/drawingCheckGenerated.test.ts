@@ -18,7 +18,7 @@ function made(id: string): CADDocument {
 }
 
 describe("the drawing check on a generated design", () => {
-  it.each(["finger-box", "closed-box", "bolted-joint", "box-joint", "cross-lap", "spur-gear"])(
+  it.each(["finger-box", "drawer", "closed-box", "bolted-joint", "box-joint", "cross-lap", "spur-gear"])(
     "finds nothing wrong with %s",
     (id) => {
       const doc = made(id);

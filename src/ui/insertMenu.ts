@@ -14,7 +14,7 @@ import { placeUnder } from "./overlayPlacement";
  * says every one has its place.
  */
 export const INSERT_HEADINGS = [
-  { heading: "insertBoxes", ids: ["finger-box", "closed-box", "sliding-box", "valet-tray"] },
+  { heading: "insertBoxes", ids: ["finger-box", "drawer", "closed-box", "sliding-box", "valet-tray"] },
   { heading: "insertJoints", ids: ["box-joint", "cross-lap", "bolted-joint", "cabinet-shelf", "hardware-holes", "threaded-hole"] },
   { heading: "insertShapes", ids: ["panel", "spur-gear", "kumiko-asanoha", "living-hinge"] },
   { heading: "insertWorkshop", ids: ["fit-test", "finger-fit-test", "thread-test", "clamp", "spoilboard-grid"] },
