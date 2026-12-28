@@ -1762,6 +1762,14 @@ function partProblem({ code, params: p }: PartProblem): Omit<LintFinding, "entit
           `The recess is left out of these holes: at ${p.recess} it is no wider than the ${p.hole} hole. ` +
           "Select one, choose Edit… and make the recess wider, or set it to 0 if you want none.",
       };
+    case "part-not-rebuilt":
+      return {
+        code: "part-not-rebuilt",
+        severity: "error",
+        message:
+          "This part still has its old sizes: it cannot be made at the ones it should have now. " +
+          "Select it and choose Edit… to see why and change them, or undo the last change to the stock or the variable.",
+      };
   }
 }
 

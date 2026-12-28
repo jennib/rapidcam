@@ -79,7 +79,7 @@ import {
 import { panel } from "./panel";
 import { boxJoint } from "./boxJoint";
 import { gear } from "./gear";
-import { box } from "./box";
+import { box, drawer } from "./box";
 import { closedBox } from "./closedBox";
 import { clamp } from "./clamp";
 import { kumiko } from "./kumiko";
@@ -166,6 +166,18 @@ export class GeneratorPending extends Error {
   }
 }
 
+/**
+ * Thrown instead of drawing a part whose generator turned these values down
+ * ({@link Sketch.refuse}). The document has not been touched.
+ */
+export class GeneratorRefused extends Error {}
+
+function buildOrRefuse(gen: Generator, sketch: Sketch): Handle[] {
+  const handles = gen.build(sketch);
+  if (sketch.refused) throw new GeneratorRefused(sketch.refused.text);
+  return handles;
+}
+
 /** Await whatever `gen` needs before `build` can answer for `inputs`. */
 export async function prepareGenerator(gen: Generator, inputs: SketchInputs): Promise<void> {
   await gen.prepare?.(inputs);
@@ -202,6 +214,7 @@ export const GENERATORS: Record<string, Generator> = {
   [boltedJoint.id]: boltedJoint,
   [gear.id]: gear,
   [box.id]: box,
+  [drawer.id]: drawer,
   [closedBox.id]: closedBox,
   [clamp.id]: clamp,
   [kumiko.id]: kumiko,
@@ -770,19 +783,23 @@ export function outgrownLayouts(doc: CADDocument): OutgrownLayout[] {
 /**
  * What a feature is missing, or has too weak, as it is drawn now (see
  * {@link PartProblem}). Worked out from the values it was last built with, so it
- * is true of the drawing and not of what a rebuild would make.
+ * is true of the drawing and not of what a rebuild would make. The exception is a
+ * part that could not follow a variable or the stock: that is told by the new values.
  */
 export function featureProblems(doc: CADDocument, feature: FeatureInstance): PartProblem[] {
   const gen = findGenerator(feature.generatorId);
   if (!gen) return [];
-  const s = new Sketch({
-    params: { ...feature.params },
-    flatten: () => [],
-    stock: stockDatum(doc),
-    displayUnit: doc.displayUnit,
-  });
+  const at = (params: Record<string, number>) =>
+    new Sketch({ params, flatten: () => [], stock: stockDatum(doc), displayUnit: doc.displayUnit });
+  const s = at({ ...feature.params });
   try {
     gen.build(s);
+    const wanted = resolveFeatureParams(doc, feature);
+    if (Object.keys(wanted).some((k) => wanted[k] !== feature.params[k])) {
+      const next = at(wanted);
+      gen.build(next);
+      if (next.refused) return [...s.problems, { code: "part-not-rebuilt", params: {} }];
+    }
   } catch (e) {
     // A plugin that has not run for these values yet. It reports no problems anyway.
     if (!(e instanceof GeneratorPending)) throw e;
@@ -835,7 +852,7 @@ export function runGenerator(
     stock: stockDatum(doc),
     displayUnit: doc.displayUnit,
   });
-  const handles = gen.build(sketch);
+  const handles = buildOrRefuse(gen, sketch);
 
   // Generators draw around the origin; put the parts on the stock, clear of what
   // is already there. Parts placed one by one are parts the user moved, as far
@@ -1011,6 +1028,8 @@ export function moveWithFeature(doc: CADDocument, feature: FeatureInstance, sket
  * longer produces are removed in one batch; new ones are added.
  *
  * Returns the updated result, or null if the feature or its generator is unknown.
+ * Throws {@link GeneratorRefused}, with the feature as it was, when there is no such
+ * part at the new values.
  */
 export function regenerateFeature(
   doc: CADDocument,
@@ -1037,7 +1056,7 @@ export function regenerateFeature(
     stock: stockDatum(doc),
     displayUnit: doc.displayUnit,
   });
-  const handles = gen.build(sketch);
+  const handles = buildOrRefuse(gen, sketch);
   const exprs = opts.paramExprs ?? feature.paramExprs;
   const wasOn = rethickenBoards(doc, feature, sketch, exprs);
   // What the generator suggested LAST time, so an operation still holding that
@@ -1323,9 +1342,15 @@ export function regenerateStaleFeatures(
   let changed = false;
   for (const f of [...doc.features]) {
     if (!isFeatureStale(doc, f)) continue;
-    const res = regenerateFeature(doc, f.id, resolveFeatureParams(doc, f), opts);
     // Nobody is looking at this part's dialog, which is where its notes are.
-    if (res?.sketch.problems.length) doc.problemsToTell.push(f.id);
+    try {
+      const res = regenerateFeature(doc, f.id, resolveFeatureParams(doc, f), opts);
+      if (res?.sketch.problems.length) doc.problemsToTell.push(f.id);
+    } catch (e) {
+      if (!(e instanceof GeneratorRefused)) throw e;
+      doc.problemsToTell.push(f.id);
+    }
+    // Also when it was refused: what there is to tell is told after a solve.
     changed = true;
   }
   return changed;
@@ -1382,7 +1407,12 @@ export function regenerateStockPlacedFeatures(
 export function reconcileLoadedFeatures(doc: CADDocument): void {
   for (const f of [...doc.features]) {
     if (!isFeatureStale(doc, f)) continue;
-    regenerateFeature(doc, f.id, resolveFeatureParams(doc, f));
+    try {
+      regenerateFeature(doc, f.id, resolveFeatureParams(doc, f));
+    } catch (e) {
+      // It stays as it was saved, and the export check says so (featureProblems).
+      if (!(e instanceof GeneratorRefused)) throw e;
+    }
   }
 }
 

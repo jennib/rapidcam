@@ -3163,6 +3163,43 @@ export const ja: TranslationDictionary = {
         "bore": "穴径 Ø"
       }
     },
+    "drawer": {
+      "name": "引き出し設計",
+      "description": "開口部に合わせて、あられ組み、相欠きまたは斜め穴用のガイドを使った引き出しを設計します。",
+      "params": {
+        "openingWidth": "開口幅",
+        "openingDepth": "有効奥行き",
+        "openingHeight": "開口高さ",
+        "sideGap": "片側のレール用隙間",
+        "rearGap": "背面の隙間",
+        "verticalGap": "上下の隙間の合計",
+        "thickness": "側板の厚さ",
+        "joinery": "角の接合",
+        "rabbetSize": "欠き込み",
+        "rabbetDepth": "欠き込み深さ",
+        "holeCount": "角ごとの穴数",
+        "holeInset": "溝の上と上端の下の余白",
+        "bottomBoard": "底板",
+        "bottomThickness": "底板の厚さ",
+        "fingerWidth": "指の幅",
+        "jointClearance": "継ぎ手の隙間"
+      },
+      "choices": {
+        "bottomBoard": {
+          "0": "側板と同じ",
+          "1": "別の厚さ"
+        },
+        "rabbetSize": {
+          "0": "側板の厚さの半分",
+          "1": "別の深さ"
+        },
+        "joinery": {
+          "0": "あられ組み",
+          "1": "欠き込み",
+          "2": "ポケットホール"
+        }
+      }
+    },
     "finger-box": {
       "name": "指組みの箱",
       "description": "上が開いた指組みの箱を平らに展開したもの — 4 枚の側面、底板、それがはまる溝。",
@@ -3761,6 +3798,12 @@ export const ja: TranslationDictionary = {
     "panelPocket": "内側のパネルはポケット。外側の縁は貫通する輪郭切り抜きです。",
     "panelInsetTooLarge": "パネルの入りが、パネルの大きさに対して大きすぎます — 内側のパネルは省略しました。",
     "boxSizes": "内寸：{inside}。外寸：{outside}。",
+    "drawerNoRoom": "側板と底板のための空間を広げるか、隙間を小さくしてください。",
+    "drawerRabbetDeep": "欠き込み深さは側板の厚さより小さくしてください。",
+    "drawerHolesNoRoom": "ガイドの印が溝の上に収まるように、穴の余白を減らすか、引き出しを高くしてください。",
+    "drawerFingersLoose": "継ぎ手の隙間を小さくするか、指の幅を大きくしてください。",
+    "drawerRabbets": "左右の側板の両端を、内側の面から深さ {depth} のポケットで削ります。",
+    "drawerJig": "これは治具用の印だけです。前板と後板の外側の面に斜め穴をあけてください。最初の穴は下端から {start}、以降は {pitch} 間隔です。治具が合うか確認してください。",
     "boxNoRoom": "この小ささの箱には板が厚すぎます。内側に空間が残りません。",
     "shelfOpenings": "棚の間の有効高さ（下から上へ）：{list}。",
     "shelfOverlap": "2 枚の棚が同じ位置にあるか、棚が上板または底板に当たっています。",
@@ -4323,6 +4366,7 @@ export const ja: TranslationDictionary = {
     "joint-nut-weak": "厚さ {board} の板では、このボルト接合のナットを受ける木が足りず、立て板が低いため長いボルトも使えません。板を選択して「編集…」を選び、立て板を高くするか、薄い板に戻してください。",
     "lap-left-out": "この相欠きの板は溝が省かれています。厚さ {board} では溝の入る余地がないため、今はただの板です。1枚を選択して「編集…」を選び、大きくするか枚数を減らすか、薄い板に戻してください。",
     "recess-left-out": "この穴は座ぐりが省かれています。座ぐり {recess} は穴 {hole} より大きくありません。1つを選択して「編集…」を選び、座ぐりを大きくするか、不要なら 0 にしてください。",
+    "part-not-rebuilt": "この部品は元の寸法のままです。今の設定の寸法では作れません。部品を選択して「編集…」を選ぶと、理由を確認して寸法を変更できます。または、材料や変数の直前の変更を元に戻してください。",
     "hidden-geometry": {
       "other": "非表示のオブジェクト {count} 個が{toolpathWord} {names} に割り当てられていますが、切削されていません — 非表示の形状はプログラムから除かれます。切削するにはデザインツリーで表示するか、この注意を消すにはツールパスから外してください。"
     },

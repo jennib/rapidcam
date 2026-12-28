@@ -66,7 +66,8 @@ export interface PartProblem {
     | "joint-bolt-short"
     | "joint-nut-weak"
     | "lap-left-out"
-    | "recess-left-out";
+    | "recess-left-out"
+    | "part-not-rebuilt";
   /** Sizes for the sentence, already written in the reader's unit (see {@link Sketch.len}). */
   params: Record<string, string>;
 }
@@ -362,6 +363,8 @@ export class Sketch {
   readonly noteMessages: NoteMessage[] = [];
   /** What is missing or too weak at these values. See {@link problem}. */
   readonly problems: PartProblem[] = [];
+  /** Why there is no part at these values, if there is none. See {@link refuse}. */
+  refused: NoteMessage | null = null;
   /** CAM operations the generator recommends for its output (see {@link OpSuggestion}). */
   readonly opSuggestions: OpSuggestion[] = [];
   /** Stable key per entity, parallel to {@link entities} (undefined = unkeyed; see {@link key}). */
@@ -535,6 +538,16 @@ export class Sketch {
   /** Say that the part is missing something, or too weak, as it is now. See {@link PartProblem}. */
   problem(code: PartProblem["code"], params: PartProblem["params"] = {}): void {
     this.problems.push({ code, params });
+  }
+
+  /**
+   * Say that no part can be drawn at these values, and why. `build` then returns
+   * nothing. An insert is turned down, and a part already in the drawing stays as it
+   * is (see GeneratorRefused in generators/index.ts).
+   */
+  refuse(text: string, message?: Omit<NoteMessage, "text">): void {
+    this.note(text, message);
+    this.refused = { text, ...message };
   }
 
   /** Declare a document variable (e.g. exposing a driving dimension by name). */

@@ -28,7 +28,7 @@ import { SolveCoordinator, type SolveSinks } from "../src/shell/solveCoordinator
 import { lintMessage } from "../src/ui/lintMessages";
 import { showPartProblemNotice } from "../src/ui/renestNotice";
 
-const CODES = ["joint-bolt-left-out", "joint-left-out", "joint-bolt-short", "joint-nut-weak", "lap-left-out", "recess-left-out"];
+const CODES = ["joint-bolt-left-out", "joint-left-out", "joint-bolt-short", "joint-nut-weak", "lap-left-out", "recess-left-out", "part-not-rebuilt"];
 
 function sheet(thickness: number, unit: "mm" | "in" = "mm"): CADDocument {
   const doc = new CADDocument({ width: 900, height: 600 }, unit);
@@ -238,7 +238,10 @@ describe("the export check", () => {
     thicken(tight.doc, 20);
     const holes = sheet(18);
     insert(holes, "hardware-holes", { holeUse: 2, screw: 5, recessDiameter: 4 });
-    const all = [...docs, low.doc, crossed.doc, tight.doc, holes].flatMap(found);
+    const drawer = sheet(18);
+    insert(drawer, "drawer", { thickness: 18 }, { thickness: "stock" });
+    thicken(drawer, 80);
+    const all = [...docs, low.doc, crossed.doc, tight.doc, holes, drawer].flatMap(found);
     expect(all.map((f) => f.code).sort()).toEqual([...CODES].sort());
     for (const f of all) expect(lintMessage(f)).toBe(f.message);
     for (const lang of ["de", "es", "fr", "ja", "zh-CN"] as const) {

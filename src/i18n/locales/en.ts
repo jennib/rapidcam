@@ -3234,6 +3234,43 @@ export const en = {
         "bore": "Bore Ø"
       }
     },
+    "drawer": {
+      "name": "Drawer Designer",
+      "description": "Fit a drawer box to a cabinet opening with finger joints, rabbets or pocket-hole jig guides.",
+      "params": {
+        "openingWidth": "Opening width",
+        "openingDepth": "Available depth",
+        "openingHeight": "Opening height",
+        "sideGap": "Slide clearance per side",
+        "rearGap": "Rear clearance",
+        "verticalGap": "Top + bottom clearance",
+        "thickness": "Wall thickness",
+        "joinery": "Corner joint",
+        "rabbetSize": "Rabbet",
+        "rabbetDepth": "Rabbet depth",
+        "holeCount": "Holes per corner",
+        "holeInset": "End margin above groove and below rim",
+        "bottomBoard": "Bottom",
+        "bottomThickness": "Bottom thickness",
+        "fingerWidth": "Finger width",
+        "jointClearance": "Joint clearance"
+      },
+      "choices": {
+        "bottomBoard": {
+          "0": "Same as the walls",
+          "1": "Its own thickness"
+        },
+        "rabbetSize": {
+          "0": "Half the wall thickness",
+          "1": "Its own depth"
+        },
+        "joinery": {
+          "0": "Finger joints",
+          "1": "Rabbets",
+          "2": "Pocket holes"
+        }
+      }
+    },
     "finger-box": {
       "name": "Finger-Joint Box",
       "description": "An open-top finger-jointed box, laid out flat — four walls, the bottom panel, and the grooves it drops into.",
@@ -3833,6 +3870,12 @@ export const en = {
     "panelPocket": "Inner panel is a pocket; the outer edge is a through profile cut.",
     "panelInsetTooLarge": "Panel inset is too large for the panel size — inner panel omitted.",
     "boxSizes": "Inside: {inside}. Outside: {outside}.",
+    "drawerNoRoom": "Allow more space for the walls and bottom, or reduce the clearances.",
+    "drawerRabbetDeep": "Rabbet depth must be less than wall thickness.",
+    "drawerHolesNoRoom": "Reduce the hole margin or increase drawer height to fit the jig marks above the groove.",
+    "drawerFingersLoose": "Reduce finger clearance or increase finger width.",
+    "drawerRabbets": "Pocket both ends of each side on the inside face to {depth}.",
+    "drawerJig": "Jig guides only. Drill angled holes on the outside of front and back, starting {start} from the base at {pitch} spacing. Check jig fit.",
     "boxNoRoom": "The boards are too thick for a box this small: there is no room inside.",
     "shelfOpenings": "Clear heights, bottom to top: {list}.",
     "shelfOverlap": "Two shelves are in the same place, or one runs into the top or bottom.",
@@ -4417,6 +4460,7 @@ export const en = {
     "joint-nut-weak": "The nut of this bolted joint has too little wood to pull on in {board} boards, and the upright is too low for a longer bolt. Select a board, choose Edit… and make the upright higher, or go back to a thinner board.",
     "lap-left-out": "The slots are left out of these cross-lap boards: at {board} thick there is no room for them, so they are plain boards now. Select one, choose Edit… and make it bigger or use fewer boards, or go back to a thinner board.",
     "recess-left-out": "The recess is left out of these holes: at {recess} it is no wider than the {hole} hole. Select one, choose Edit… and make the recess wider, or set it to 0 if you want none.",
+    "part-not-rebuilt": "This part still has its old sizes: it cannot be made at the ones it should have now. Select it and choose Edit… to see why and change them, or undo the last change to the stock or the variable.",
     "hidden-geometry": {
       "one": "{count} hidden object is assigned to {toolpathWord} {names} and was NOT cut — hidden geometry is left out of the program. Show it in the Design Tree to cut it, or remove it from the toolpath to silence this.",
       "other": "{count} hidden objects are assigned to {toolpathWord} {names} and were NOT cut — hidden geometry is left out of the program. Show them in the Design Tree to cut them, or remove them from the toolpath to silence this."

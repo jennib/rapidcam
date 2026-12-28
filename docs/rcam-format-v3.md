@@ -1076,6 +1076,14 @@ regenerated in place.
   `width` and `height` are the whole thing's size, `lengthwise` and `crosswise` how
   many boards run each way (1 to 20). Every board is slotted half its height, and
   the spaces between them are all the same size, the ones at the ends included.
+- **`drawer` fits a drawer box to a cabinet opening.** `openingWidth`,
+  `openingDepth` and `openingHeight` are the opening's. `sideGap` comes off the width
+  twice, once for each slide, `rearGap` off the depth, and `verticalGap` off the height,
+  top and bottom together. `joinery` is the corner joint: `0` finger joints, `1`
+  rabbets in the sides, `2` marks for a pocket-hole jig, which no toolpath cuts.
+  Rabbets are half as deep as the walls are thick, or `rabbetDepth` deep when
+  `rabbetSize` is `1`. Sizes no drawer can be made at are refused, and one already in
+  the drawing keeps the sizes it had.
 - **`bolted-joint` draws two boards that bolt together** at a right angle. `width` is
   both boards', `height` the upright's, the base's thickness included, and `length`
   the base's. `screw` is the metric size (`3`, `4`, `5`, `6` or `8`), `boltCount` how

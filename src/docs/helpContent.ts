@@ -332,6 +332,16 @@ export const HELP_TOPICS: HelpTopic[] = [
         ],
       },
       {
+        heading: "Drawer Designer",
+        body: "Insert ▸ Drawer Designer draws a drawer box that fits a cabinet opening. Type the opening's width, height and available depth, and the room to leave around the drawer: at each side for the slides, behind it, and above and below together. The dialog says how big the drawer comes out, inside and outside. Pick the corner joint: finger joints, rabbets in the sides that the front and back sit in, or pocket holes. The bottom drops into a groove in all four walls.",
+        tips: [
+          "Look up the room your slides need in the sheet that came with them. 12.7 mm at each side is where the dialog starts, not a figure for every slide.",
+          "Pocket holes are not cut. You get short lines on the front and back that show where to set a pocket-hole jig. Drill on the outside faces.",
+          "Rabbets are half as deep as the walls are thick, and stay so when the thickness changes. For another depth, set Rabbet to Its own depth.",
+          "If the stock or a variable changes to a size no drawer can be made at, the drawer stays as it was. A notice says so, and so does the check before export.",
+        ],
+      },
+      {
         heading: "Cross-Lap Boards",
         body: "Insert ▸ Cross-Lap Boards draws boards that cross at right angles, each slotted half way up so they slide into one another. One each way is an X stand. More make a divider for a drawer or a crate: type the size of the whole thing and how many boards run each way, and the dialog says how big each space comes out.",
         tips: [
@@ -354,7 +364,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Joint Clearance & the Fit Test Coupon",
-        body: "Joint clearance, in Project Settings, is how much wider a slot is than the part that goes into it: the total, not the room at each side. Every joint RapidCAM draws follows it unless you type it its own number: the fingers of the Finger-Joint Box, the Closed Box, the Sliding-Lid Box and the Box Joint Panel, the slots of the Cross-Lap Boards, the tab and nut slots of the Bolted Joint, the grooves the Finger-Joint and Sliding-Lid boxes' bottoms drop into, the dados of the Cabinet Shelf / Dado, and the Finger Joint tool. Change it and they all rebuild. It means the same on a laser once the cut has its Kerf width: the beam's own width is made up for, and only the clearance is left.",
+        body: "Joint clearance, in Project Settings, is how much wider a slot is than the part that goes into it: the total, not the room at each side. Every joint RapidCAM draws follows it unless you type it its own number: the fingers of the Finger-Joint Box, the Drawer Designer, the Closed Box, the Sliding-Lid Box and the Box Joint Panel, the slots of the Cross-Lap Boards, the tab and nut slots of the Bolted Joint, the grooves the bottoms of the Drawer Designer and the Finger-Joint and Sliding-Lid boxes drop into, the dados of the Cabinet Shelf / Dado, and the Finger Joint tool. Change it and they all rebuild. It means the same on a laser once the cut has its Kerf width: the beam's own width is made up for, and only the clearance is left.",
         tips: [
           "No clearance is right for everyone: it depends on the board, the bit and the machine. Find yours with Insert ▸ Fit Test Coupon. It draws a plate with a row of slots, starting at the board's own thickness and each a step wider than the last, and a key from the same board. Cut it with the bit you cut joints with.",
           "Push the key's edge into each slot, starting at the clipped corner, which marks the tightest. The first slot it goes into by hand, without forcing, is your clearance: the dialog lists what each slot adds to the board. Type that number into Joint clearance.",
