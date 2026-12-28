@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [3.4.0] — 2026-12-27
+
+A Drawer Designer, and many fixes to what a program cuts. If you have a tiled or two-sided job, or one with hidden shapes, please update and export its G-code again.
+
 ### Added
 
 - **Drawer Designer.** Insert ▸ **Drawer Designer** draws a drawer box that fits a cabinet opening. Type the opening and the room your slides need, and pick the corner joint: finger joints, rabbets, or marks for a pocket-hole jig. The bottom sits in a groove and can be a thinner board. The dialog says how big the drawer is, inside and outside. If a variable or the stock changes to a size no drawer can be made at, the drawer stays as it was, and a notice and the check before export say so. Not yet cut on a real machine.
