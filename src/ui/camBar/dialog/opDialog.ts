@@ -66,6 +66,9 @@ export interface OpDialogOptions {
   onPicking?: () => void;
 }
 
+/** What the user does to the drawing or to the form arrives as one of these. */
+const INPUT = ["pointerdown", "keydown"] as const;
+
 /** Closes the toolpath form that is up, if one is. */
 let closeOpenDialog: (() => void) | null = null;
 
@@ -103,6 +106,7 @@ export function openOpDialog(options: OpDialogOptions): void {
 
   const closeDialog = () => {
     seen?.disconnect();
+    for (const type of INPUT) window.removeEventListener(type, lookNow, true);
     if (closeOpenDialog === closeDialog) closeOpenDialog = null;
     // Nothing left to put back once applied: `keep` has settled it.
     reloads.putBack();
@@ -126,23 +130,35 @@ export function openOpDialog(options: OpDialogOptions): void {
   // keyboard is the drawing's again, and a click there picks nothing for it.
   let shown = true;
   let wasPicking = false;
+  const look = () => {
+    const now = form.offsetHeight > 0;
+    if (now === shown) return;
+    shown = now;
+    if (!now) {
+      wasPicking = getPickActive();
+      if (wasPicking) stopPickMode();
+    } else if (wasPicking) {
+      // What was selected meanwhile was not for this, and picking starts from the selection.
+      for (const e of doc.entities) if (!state.entityIds.has(e.id)) e.selected = false;
+      startPickMode();
+      doc.emitChange();
+    }
+  };
+  let observed = false;
   const seen =
     typeof ResizeObserver === "undefined"
       ? null
       : new ResizeObserver(() => {
-          const now = form.offsetHeight > 0;
-          if (now === shown) return;
-          shown = now;
-          if (!now) {
-            wasPicking = getPickActive();
-            if (wasPicking) stopPickMode();
-          } else if (wasPicking) {
-            // What was selected meanwhile was not for this, and picking starts from the selection.
-            for (const e of doc.entities) if (!state.entityIds.has(e.id)) e.selected = false;
-            startPickMode();
-            doc.emitChange();
-          }
+          observed = true;
+          look();
         });
+  // The observer reports with the next frame. A click or a key that comes before it must not
+  // be taken by a form that is already gone, so those look for themselves, before anything
+  // else hears them.
+  const lookNow = () => {
+    if (observed) look();
+  };
+  for (const type of INPUT) window.addEventListener(type, lookNow, true);
   unregisterModal = registerModal(form, closeDialog, { inUse: () => shown });
 
   // Name
