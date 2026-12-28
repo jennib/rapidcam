@@ -13,11 +13,14 @@
  *
  * Suggested ops are created ONCE, on insert. After that they are the user's:
  * regeneration keeps their entityIds valid (id-stable reconcile) and never
- * re-creates them. The one thing it carries over is a new suggested DEPTH, and
+ * re-creates them. It carries over a new suggested DEPTH, and
  * only onto an op still holding exactly the old suggestion (see
- * `followSuggestedOps` in ./index.ts) — a depth someone set is left alone.
+ * `followSuggestedOps` in ./index.ts) — a depth someone set is left alone. And an
+ * edit that brings a cut the part did not have (a drawer changed to rabbets) can
+ * ask for that one's op (`newCuts` in ./index.ts).
  */
 
+import { insertIndexForNewOp } from "../cam/lint";
 import type { Unit } from "../core/units";
 import type { CADDocument } from "../model/document";
 import type { Bounds } from "../model/entities";
@@ -352,9 +355,10 @@ export function buildSuggestedOps(
   sketch: Sketch,
   library?: readonly ToolDef[],
   kerfWidth?: number,
+  suggestions: readonly OpSuggestion[] = sketch.opSuggestions,
 ): CAMOperation[] {
   const ops: CAMOperation[] = [];
-  for (const asked of sketch.opSuggestions) {
+  for (const asked of suggestions) {
     const spec = drilledIfHeld(doc, asked, library);
     const op = buildOp(
       doc,
@@ -517,4 +521,26 @@ export function assignToolNumbers(
     byCutter.set(key, next);
     taken.add(next);
   }
+}
+
+/**
+ * Where a cut an edit brought goes among the toolpaths there are: where it would be had the
+ * part been inserted so. Before the first toolpath that
+ *  - cuts what the part declares after it: a recess comes before the hole in its floor;
+ *  - frees the piece it is in ({@link orderInsideOut}): a rabbet runs out past the panel's
+ *    edge, so it is not inside the outline, which is all pre-flight goes by;
+ *  - pre-flight would report it running after.
+ */
+export function insertIndexForNewCut(doc: CADDocument, sketch: Sketch, op: CAMOperation): number {
+  const at = sketch.opSuggestions.findIndex((s) => s.name === op.name);
+  const later = new Set(sketch.opSuggestions.slice(at + 1).flatMap((s) => s.targets.map((t) => t.id)));
+  for (const id of op.entityIds) later.delete(id);
+  const first = doc.operations.findIndex((o) => {
+    if (o.entityIds.some((id) => later.has(id))) return true;
+    const pair = [o, op];
+    orderInsideOut(pair, doc);
+    return pair[0] === op;
+  });
+  const checked = insertIndexForNewOp(doc, op);
+  return first < 0 ? checked : Math.min(first, checked);
 }

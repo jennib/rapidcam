@@ -186,7 +186,15 @@ export type LiveGeneratorRunResult =
   | { ok: false; error: string };
 
 export type LiveFeatureRegenResult =
-  | { ok: true; featureId: string; params: Record<string, number>; entityCount: number; unknownParams?: string[] }
+  | {
+      ok: true;
+      featureId: string;
+      params: Record<string, number>;
+      entityCount: number;
+      /** Toolpaths added for cuts the part did not have before. */
+      addedToolpaths?: string[];
+      unknownParams?: string[];
+    }
   | { ok: false; error: string };
 
 /** Structural mirror of `LiveUndoRedoResult` (`src/io/projectManager.ts`). */
@@ -439,7 +447,7 @@ function buildServer(getWindow: () => BrowserWindow | null): McpServer {
     "regenerate_feature",
     {
       description:
-        "Re-run an existing generator-built feature with new parameter values, in place — visible live in the window as it happens. Same blast radius as the app's own Edit-feature dialog (one feature's geometry, not the whole document): Ctrl+Z undoes it, no confirm dialog. Call list_features first for a valid featureId.",
+        "Re-run an existing generator-built feature with new parameter values, in place — visible live in the window as it happens. Same blast radius as the app's own Edit-feature dialog (one feature's geometry, not the whole document). A cut the part did not have before gets its toolpath, if the part is already cut. Ctrl+Z undoes it, no confirm dialog. Call list_features first for a valid featureId.",
       inputSchema: {
         featureId: z.string().describe("Feature id from list_features."),
         params: z
@@ -456,8 +464,9 @@ function buildServer(getWindow: () => BrowserWindow | null): McpServer {
         const unknown = result.unknownParams?.length
           ? ` (ignored unrecognized param name(s): ${result.unknownParams.join(", ")})`
           : "";
+        const added = result.addedToolpaths?.length ? ` Added toolpaths: ${result.addedToolpaths.join(", ")}.` : "";
         return text(
-          `Regenerated feature ${result.featureId}: ${result.entityCount} entities.${unknown}\nparams: ${JSON.stringify(result.params)}`,
+          `Regenerated feature ${result.featureId}: ${result.entityCount} entities.${added}${unknown}\nparams: ${JSON.stringify(result.params)}`,
         );
       } catch (e) {
         return text(`regenerate_feature failed: ${(e as Error).message}`);

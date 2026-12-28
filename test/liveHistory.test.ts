@@ -230,6 +230,23 @@ describe("a successful live call is exactly one undo step", () => {
     expect(h.doc.features[0].params.width).toBe(120);
   });
 
+  test("regenerate_feature: a cut the part did not have gets its toolpath, and is named", async () => {
+    const h = harness();
+    h.doc.stockThickness = 12;
+    const size = { openingWidth: 400, openingDepth: 340, openingHeight: 135, thickness: 12 };
+    const ran = await h.pm.runGenerator("drawer", { ...size, joinery: 0 }, true);
+    const featureId = ran.ok ? ran.featureId : "";
+    const made = h.doc.operations.length;
+    expect(made).toBeGreaterThan(0);
+
+    const res = await h.pm.regenerateFeature(featureId, { joinery: 1 });
+
+    expect(res.ok && res.addedToolpaths).toEqual(["Side rabbets"]);
+    expect(h.doc.operations).toHaveLength(made + 1);
+    h.pm.undoRedo("undo");
+    expect(h.doc.operations).toHaveLength(made);
+  });
+
   test("the snapshot pushed is the state BEFORE the edit, not after it", async () => {
     const h = harness();
     await h.pm.createEntity(LINE);

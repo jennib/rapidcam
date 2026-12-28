@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  parseLength,
   formatCanvasSize,
   formatFeed,
   formatInchFraction,
@@ -108,5 +109,18 @@ describe("formatCanvasSize (welcome-screen sheet summary)", () => {
   // π×80 mm of wrap, and stored the full 251.32741228718345.
   it("rounds a wrapped rotary sheet to whole millimetres", () => {
     expect(formatCanvasSize(120, 251.32741228718345, "mm")).toBe("120 × 251 mm");
+  });
+});
+
+describe("the sign of a mixed fraction whose whole part is zero", () => {
+  it("is the one that was typed", () => {
+    expect(parseLength("-0 1/4in", "mm")).toBeCloseTo(-6.35, 9);
+    expect(parseLength("-0 3/8", "in")).toBeCloseTo(-9.525, 9);
+  });
+  it("leaves the others as they were", () => {
+    expect(parseLength("0 1/4in", "mm")).toBeCloseTo(6.35, 9);
+    expect(parseLength("-1 1/4in", "mm")).toBeCloseTo(-31.75, 9);
+    expect(parseLength("1 1/4in", "mm")).toBeCloseTo(31.75, 9);
+    expect(parseLength("-1/4in", "mm")).toBeCloseTo(-6.35, 9);
   });
 });

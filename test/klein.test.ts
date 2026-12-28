@@ -413,3 +413,18 @@ test("a machine-frame move written without spaces is left alone, like the spaced
   // Control: the same move in work coordinates is wrapped.
   expect(wrapGCode("G0 X10 Y20\nG0X0Y0\n", UNIT).split("\n")[1]).toMatch(/A0\b/);
 });
+
+test("feed per minute is restored before the end whichever way the program ends", () => {
+  const wrap = (...lines: string[]) =>
+    wrapGCode(lines.join("\n"), UNIT, { inverseTimeFeed: true }).split("\n");
+  const g94 = (w: string[]) => w.findIndex((l) => /^G94\b/.test(l));
+  // Smoothieware's posts end with M2; the restore used to come after it, where nothing runs.
+  for (const end of ["M2 ; end program", "M30", "M02"]) {
+    const w = wrap("G0 X0 Y0", "G1 Y25 F500", end);
+    expect(w.filter((l) => /^G94\b/.test(l))).toHaveLength(1);
+    expect(g94(w)).toBeLessThan(w.indexOf(end));
+  }
+  // M20 is not the end of a program.
+  const w = wrap("G1 Y25 F500", "M20", "G1 Y30", "M30");
+  expect(g94(w)).toBeGreaterThan(w.indexOf("M20"));
+});

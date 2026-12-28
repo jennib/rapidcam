@@ -433,6 +433,13 @@ export class WebSerialEngine {
   private resetCount = 0;
   /** Status updates can arrive in the same millisecond as an acknowledgement. */
   private statusSequence = 0;
+  /**
+   * Alarms and restarts heard, and what the last one was. Counted as they arrive, because the
+   * state is soon Idle again: a machine that was reset has dropped its queued moves and stands
+   * still, which looks exactly like a machine that finished them.
+   */
+  private faults = 0;
+  private lastFault: "alarm" | "restart" = "alarm";
   /** `navigator.serial`, and the listener that notices the cable being pulled. */
   private serialApi: any = null;
   private serialDisconnectHandler: ((ev: Event) => void) | null = null;
@@ -484,6 +491,7 @@ export class WebSerialEngine {
   private emitStatus(s: MachineStatus): void {
     this.lastStatus = s;
     this.statusSequence++;
+    if (s.state === "Alarm") this.noteFault("alarm");
     for (const cb of this.statusListeners) {
       try {
         cb(s);
@@ -783,15 +791,23 @@ export class WebSerialEngine {
     this.emitLog(line, "in");
 
     if (RESET_BANNER.test(line)) {
+      this.noteFault("restart");
       this.finishResync();
       return;
     }
+
+    if (/^alarm[: ]/i.test(line)) this.noteFault("alarm");
 
     // 2. Response resolution for command promises
     if (isCommandResponse(line)) {
       const waiting = this.pendingResponses.shift();
       if (waiting) waiting.resolve(line);
     }
+  }
+
+  private noteFault(what: "alarm" | "restart"): void {
+    this.faults++;
+    this.lastFault = what;
   }
 
   private writeMutex: Promise<void> = Promise.resolve();
@@ -1095,6 +1111,8 @@ export class WebSerialEngine {
     const totalLines = validLines.length;
     const startTime = Date.now();
     let activeTool = 1;
+    // Faults heard before the last line was sent. One since then hit the moves being waited for.
+    let faultsBefore = this.faults;
 
     const reportProgress = (
       currentLine: number,
@@ -1129,7 +1147,7 @@ export class WebSerialEngine {
     const waitForStop = (at: number, waiting: string) => {
       const say = (text: string) => reportProgress(at, "streaming", text, undefined, undefined, text);
       say(waiting);
-      return this.finishQueuedMoves(session, (quiet) =>
+      return this.finishQueuedMoves(session, faultsBefore, (quiet) =>
         say(
           quiet
             ? "No status received. The machine may still be moving. Waiting for Idle. Press STOP to end the job."
@@ -1195,7 +1213,8 @@ export class WebSerialEngine {
         if (end !== "stopped") {
           this.isStreaming = false;
           if (end === "aborted") return reportProgress(lineIndex, "aborted", "Job stopped by operator.");
-          return reportProgress(lineIndex, "error", rawLine, "Controller alarm before the tool change", false);
+          const what = end === "alarm" ? "Controller alarm" : "Controller restarted";
+          return reportProgress(lineIndex, "error", rawLine, `${what} before the tool change`, false);
         }
 
         this.isToolChangePaused = true;
@@ -1223,6 +1242,8 @@ export class WebSerialEngine {
 
         this.isToolChangePaused = false;
         this.toolChangeResolver = null;
+        // One during the change (a probe that touched nothing) was the operator's to clear.
+        faultsBefore = this.faults;
 
         // Skip the comment line or M6 since it's already manually handled
         lineIndex++;
@@ -1236,8 +1257,11 @@ export class WebSerialEngine {
       // Send G-code command line and await response
       reportProgress(lineIndex, "streaming", rawLine);
 
+      faultsBefore = this.faults;
       try {
         const res = await this.sendCommand(line);
+        // `$H` and `$X` clear an alarm, and are still in it as they start.
+        if (line.startsWith("$")) faultsBefore = this.faults;
         if (isControllerError(res)) {
           this.isStreaming = false;
           const held = await this.holdAfterError();
@@ -1278,7 +1302,9 @@ export class WebSerialEngine {
         const why =
           end === "alarm"
             ? "Controller alarm while the machine finished its last moves"
-            : "Connection lost while the machine finished its last moves";
+            : end === "restart"
+              ? "Controller restarted while the machine finished its last moves"
+              : "Connection lost while the machine finished its last moves";
         return reportProgress(totalLines - 1, "error", lastLine, why, false);
       }
     }
@@ -1291,11 +1317,13 @@ export class WebSerialEngine {
    * Require a fresh Idle after the last acknowledgement. The reader can deliver an old
    * Idle and the move's ok in a single read, so take the baseline here before polling.
    * Silence only triggers a warning, even if the controller has never answered a poll.
+   * An alarm or a restart since `faultsBefore` ends it whatever the state is by now.
    */
   private async finishQueuedMoves(
     session: number,
+    faultsBefore: number,
     onQuiet: (quiet: boolean) => void,
-  ): Promise<"stopped" | "alarm" | "aborted" | "lost"> {
+  ): Promise<"stopped" | "alarm" | "restart" | "aborted" | "lost"> {
     let quiet = false;
     let heardAt = Date.now();
     let seen = this.statusSequence;
@@ -1303,9 +1331,9 @@ export class WebSerialEngine {
     for (;;) {
       if (session !== this.streamSession || !this.isConnected()) return "lost";
       if (this.streamAbortRequested) return "aborted";
+      if (this.faults !== faultsBefore) return this.lastFault;
       if (this.statusSequence !== seen) {
         seen = this.statusSequence;
-        if (this.lastStatus.state === "Alarm") return "alarm";
         if (this.lastStatus.state === "Idle") return "stopped";
         heardAt = Date.now();
         if (quiet) {

@@ -23,7 +23,7 @@ import {
 } from "../model/document";
 import type { Bounds, Entity } from "../model/entities";
 import { insertIndexForNewOp } from "../cam/lint";
-import type { CAMOperation, ToolDef } from "../cam/types";
+import { type CAMOperation, regionRefBaseId, type ToolDef } from "../cam/types";
 import {
   adoptBoards,
   boardIsRead,
@@ -39,7 +39,7 @@ import { sheetOf, sheetRects } from "../cam/nest/nestSheets";
 import { uniqueId } from "../model/ids";
 import { evalExpr } from "../core/expr";
 import { varMap } from "../model/variables";
-import { buildSuggestedOps, wholeRegions } from "./suggestOps";
+import { buildSuggestedOps, insertIndexForNewCut, wholeRegions } from "./suggestOps";
 import { drawnOutline, noteAdded } from "./addedShapes";
 import { keepPartPlacements, type LayoutPart, layoutParts } from "./keepPlacement";
 import { nameSketchParts, type PartNamer } from "./partNames";
@@ -67,6 +67,7 @@ import {
 import {
   type Handle,
   type LayerHint,
+  type OpSuggestion,
   type ParamSpec,
   type PartProblem,
   type Pt,
@@ -943,12 +944,10 @@ function followSuggestedOps(
   for (const s of after.opSuggestions) {
     const old = was.get(s.name);
     if (!old) {
-      // One that cuts by areas alone is not empty (see CAMOperation.regions).
-      const op = doc.operations.find(
-        (o) => o.name === s.name && o.entityIds.length === 0 && !o.regions?.length,
-      );
+      const op = doc.operations.find((o) => o.name === s.name && lostItsShapes(doc, o));
       if (!op) continue;
       op.entityIds = s.targets.map((t) => t.id);
+      if (op.type === "pocket") op.regions = wholeRegions(doc, op.entityIds);
       if (typeof s.depth === "number" && op.paramExprs?.depth === undefined) op.depth = s.depth;
       continue;
     }
@@ -964,8 +963,8 @@ function followSuggestedOps(
         Math.abs(op.depth - old.depth) <= 1e-9
       )
         op.depth = s.depth;
-      // Only from one recess to another, or to none. A recess that is new has no
-      // toolpath yet, and starting at its floor would plunge through solid wood.
+      // Only from one recess to another, or to none. A recess that is new may have no
+      // toolpath, and starting at its floor would then plunge through solid wood.
       if (
         old.startDepth !== undefined &&
         op.paramExprs?.startDepth === undefined &&
@@ -981,6 +980,35 @@ function followSuggestedOps(
       }
     }
   }
+}
+
+/**
+ * Whether a toolpath has nothing left to cut: no shapes, and no area whose outline is
+ * still drawn. One that cuts by areas alone is not empty (see CAMOperation.regions).
+ */
+function lostItsShapes(doc: CADDocument, op: CAMOperation): boolean {
+  if (op.entityIds.length > 0) return false;
+  if (!op.regions?.length) return true;
+  const live = new Set(doc.entities.map((e) => e.id));
+  return op.regions.every((r) => r.containingLoops.some((loop) => loop.some((id) => !live.has(regionRefBaseId(id)))));
+}
+
+/**
+ * The cuts a part would gain by being rebuilt as `after`: those it did not have as
+ * `before`, that no toolpath is waiting for. None for a part that is not cut at all.
+ * One it had already and nobody cuts is one somebody took out.
+ */
+export function newCuts(
+  doc: CADDocument,
+  partIds: ReadonlySet<string>,
+  before: Sketch,
+  after: Sketch,
+): OpSuggestion[] {
+  if (!doc.operations.some((op) => op.entityIds.some((id) => partIds.has(id)))) return [];
+  const had = new Set(before.opSuggestions.map((s) => s.name));
+  return after.opSuggestions.filter(
+    (s) => !had.has(s.name) && !doc.operations.some((o) => o.name === s.name && lostItsShapes(doc, o)),
+  );
 }
 
 /**
@@ -1040,6 +1068,10 @@ export function regenerateFeature(
     paramExprs?: Record<string, string>;
     /** Names new parts in the reader's language; one already named keeps its name. */
     partName?: PartNamer;
+    /** Also add a toolpath for each cut the part did not have before (see {@link newCuts}). */
+    createOps?: boolean;
+    /** The user's tools, for those. */
+    library?: readonly ToolDef[];
   } = {},
 ): GeneratorResult | null {
   const feature = doc.features.find((f) => f.id === featureId);
@@ -1076,6 +1108,9 @@ export function regenerateFeature(
   } catch {
     before = null;
   }
+  // Asked of the drawing as it is, before anything in it is replaced.
+  const brought =
+    opts.createOps && before ? newCuts(doc, new Set(group.entityIds), before, sketch) : [];
   // Read off before either is put anywhere: where a part went is told by these.
   const drewLast = before?.entities.map(drawnOutline) ?? [];
   const drewNow = sketch.entities.map(drawnOutline);
@@ -1238,10 +1273,18 @@ export function regenerateFeature(
   const nowAt = new Map(sketch.entities.map((e, i) => [e.id, drewNow[i]] as const));
   doc.addedToCheck.push(...added.follow((id) => nowAt.get(id)));
 
+  // An area goes with the shapes that drew it, or the toolpath looks as if it still had some.
+  for (const [op, cut] of cutLast) {
+    if (op.regions && cut.size > 0 && lostItsShapes(doc, op)) op.regions = undefined;
+  }
+
   upsertVariables(doc, sketch);
+  const operations: CAMOperation[] = [];
   if (before) {
     const docId = new Map(drawnIds.map((id, i) => [id, now[i]?.id ?? ""] as const));
     followSuggestedOps(doc, idsLast, cutLast, before, sketch, docId);
+    operations.push(...buildSuggestedOps(doc, sketch, opts.library, undefined, brought));
+    for (const op of operations) doc.operations.splice(insertIndexForNewCut(doc, sketch, op), 0, op);
   }
   feature.params = effectiveParams(sketch);
   if (again) feature.offset = again.offset;
@@ -1265,7 +1308,7 @@ export function regenerateFeature(
   );
   doc.emitChange();
 
-  return { feature, group, handles, sketch, operations: [], fits: true };
+  return { feature, group, handles, sketch, operations, fits: true };
 }
 
 // ---------------------------------------------------------------------------

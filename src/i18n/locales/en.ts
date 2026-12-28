@@ -1259,7 +1259,7 @@ export const en = {
     "turnedPart": "This part stands at an angle, so there is no edge to measure from. Turn it square, then insert these again.",
     "pastPart": "These reach past the edge of the part.",
     "crowdsPart": "Some of these holes meet, or nearly meet, something already on this part.",
-    "newUncut": "Some of these holes have no toolpath yet. Select their circles and choose Add Toolpath.",
+    "newUncut": "Some of the new shapes have no toolpath yet. Select them and choose Add Toolpath.",
     "cantRead": "Can't read \"{text}\" for {label}. Type a size, such as 200 or 8in, or a formula, such as stock * 2.",
     "toolNotInLibrary": "No tool in your library fits, so these toolpaths use a bit of the generator's size: {list}. Add a tool that fits to your library, or pick one in the toolpath.",
     "laserNoKerf": "No kerf width, so the beam's own width loosens every joint. Cut a test square, measure how much smaller than drawn it came out, and type that here.",
@@ -3162,6 +3162,7 @@ export const en = {
     "registration": "Registration",
     "output": "Output",
     "unsupported": "This job uses {list}, which Stitch can't tile. Re-post with the GRBL processor (or avoid bezier engraving) first.",
+    "unreadableLine": "Stitch can't follow line {line} (\"{text}\"). Write each move as its own G0, G1, G2 or G3, in millimetres and absolute positions, with no comment on a line that cuts. Custom program blocks are in Machine Settings.",
     "exportTiles": "Export tiles",
     "enterBed": "Enter a bed size.",
     "fits": "Fits the bed — no tiling needed.",
@@ -4401,6 +4402,9 @@ export const en = {
     "post-after-end": "The post \"{post}\" writes commands after the program ends (line {line}). A controller never runs them, or runs them as a second program.",
     "post-unknown-word": "The post \"{post}\" adds {words}, which the GRBL program does not use and a post may not add (first on line {line}). It may move the machine or change what the numbers mean.",
     "post-preview-differs": "The preview reads the post \"{post}\"'s program differently from the GRBL one (from drawn segment {segment}), so the picture would not show what this file does.",
+    "inches-left-on": "Line {line} switches the program to inches (G20) and nothing switches it back, so every toolpath after it is cut 25.4 times its size. Add G21 at the end of that custom program block (Machine Settings).",
+    "relative-left-on": "Line {line} switches the program to relative moves (G91) and nothing switches it back, so every toolpath after it runs in the wrong place and at the wrong depth. Add G90 at the end of that custom program block (Machine Settings).",
+    "moves-not-checked": "Line {line} cuts while {code} is on (G20 is inches, G91 is relative moves). Pre-flight cannot follow that, so nothing here has checked where this cut goes or how deep. Check it yourself, or write it in millimetres and absolute positions.",
     "invalid-number": {
       "one": "The program has {count} line with a value that is not a number (first: \"{word}\" on line {line}). A machine stops at that line with the cut half done. A setting in this design is not a number: check the toolpaths' and tools' values.",
       "other": "The program has {count} lines with a value that is not a number (first: \"{word}\" on line {line}). A machine stops at that line with the cut half done. A setting in this design is not a number: check the toolpaths' and tools' values."

@@ -154,6 +154,16 @@ export function arcPath(m: Move): Vec2[] {
  */
 const OP_HEADER = /"(.+?)"\s{2}/;
 
+/**
+ * Whether a line is a block header, and whose: the toolpath's name, or undefined for a
+ * block that is not a toolpath's (custom start/end). Null when it is no header. The generator
+ * writes one above each toolpath: `; --- <type> "<name>"  …` (cam/gcode.ts, cam/lasergcode.ts).
+ * A plugin post writes it as `(--- <type> "<name>"  …)` (cam/postprocessors/dialect.ts).
+ */
+export function blockHeader(raw: string): { op: string | undefined } | null {
+  return /^\s*(?:; |\()\s*--- /.test(raw) ? { op: OP_HEADER.exec(raw)?.[1] } : null;
+}
+
 export function parseMoves(gcode: string, zTop: number): Move[] {
   const moves: Move[] = [];
   let x = 0,
@@ -171,12 +181,11 @@ export function parseMoves(gcode: string, zTop: number): Move[] {
 
   for (const raw of gcode.split(/\r?\n/)) {
     lineNo++;
-    // A block header, not a move. The generator writes one above each toolpath:
-    // `; --- <type> "<name>"  …` (cam/gcode.ts, cam/lasergcode.ts). Any other
-    // `; --- ` block (custom start/end) ends the previous toolpath's name.
-    // A plugin post writes it as `(--- <type> "<name>"  …)` (cam/postprocessors/dialect.ts).
-    if (/^\s*(?:; |\()\s*--- /.test(raw)) {
-      op = OP_HEADER.exec(raw)?.[1];
+    // A block header, not a move. One that is no toolpath's (custom start/end) ends the
+    // previous toolpath's name.
+    const header = blockHeader(raw);
+    if (header) {
+      op = header.op;
       block++;
       continue;
     }

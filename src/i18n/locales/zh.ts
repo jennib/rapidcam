@@ -1233,7 +1233,7 @@ export const zh: TranslationDictionary = {
     "turnedPart": "此零件是倾斜的，没有可用来测量的边。请先将其转正，再重新插入。",
     "pastPart": "这些孔超出了零件边缘。",
     "crowdsPart": "其中一些孔与此零件上已有的图形相交，或几乎相接。",
-    "newUncut": "其中一些孔还没有刀路。请选中它们的圆，然后选择“添加刀路”。",
+    "newUncut": "部分新形状还没有刀路。请选中它们，然后选择“添加刀路”。",
     "cantRead": "无法识别 {label} 的“{text}”。请输入尺寸，例如 200 或 8in，或输入公式，例如 stock * 2。",
     "toolNotInLibrary": "您的刀具库中没有合适的刀具，因此这些刀路使用生成器尺寸的刀具：{list}。请把合适的刀具加入刀具库，或在刀路中选择一把。",
     "laserNoKerf": "没有切缝宽度，光束本身的宽度会让每个接合都变松。请切一个测试方块，量出它比图纸小多少，并把该值填在这里。",
@@ -3092,6 +3092,7 @@ export const zh: TranslationDictionary = {
     "registration": "定位方式",
     "output": "输出",
     "unsupported": "此作业使用了 {list}，拼接无法分块。请先用 GRBL 后处理重新生成（或避免贝塞尔雕刻）。",
+    "unreadableLine": "拼接无法解读第 {line} 行（“{text}”）。请为每个移动单独写 G0、G1、G2 或 G3，使用毫米和绝对位置，切削的行不要带注释。自定义程序块在“机器设置”中。",
     "exportTiles": "导出分块",
     "enterBed": "请输入台面尺寸。",
     "fits": "台面放得下 — 无需分块。",
@@ -4309,6 +4310,9 @@ export const zh: TranslationDictionary = {
     "post-after-end": "后处理“{post}”在程序结束后仍写入命令（第 {line} 行）。控制器要么从不执行，要么把它们当作第二个程序执行。",
     "post-unknown-word": "后处理“{post}”添加了 {words}，GRBL 程序不使用它，后处理也不得添加（首次出现在第 {line} 行）。它可能移动机器或改变数值的含义。",
     "post-preview-differs": "预览对后处理“{post}”程序的读取与 GRBL 程序不同（从绘制的第 {segment} 段起），因此图像不能反映此文件的实际动作。",
+    "inches-left-on": "第 {line} 行把程序切换为英寸（G20），之后没有切换回来，因此后面的每条刀路都会按 25.4 倍的尺寸切削。请在该自定义程序块末尾添加 G21（机器设置）。",
+    "relative-left-on": "第 {line} 行把程序切换为相对移动（G91），之后没有切换回来，因此后面的每条刀路都会在错误的位置、以错误的深度运行。请在该自定义程序块末尾添加 G90（机器设置）。",
+    "moves-not-checked": "第 {line} 行在 {code} 生效时切削（G20 是英寸，G91 是相对移动）。预检无法跟踪这种写法，因此没有检查过这次切削的位置和深度。请自行检查，或改用毫米和绝对位置书写。",
     "invalid-number": {
       "other": "程序中有 {count} 行包含不是数字的值（首次：第 {line} 行的“{word}”）。机床会在该行停止，切削只完成一半。此设计中有设置不是数字：请检查刀路和刀具的数值。"
     },

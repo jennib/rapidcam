@@ -227,6 +227,31 @@ export function computeSourceSnapshot(
 }
 
 /**
+ * Before some of a pattern's copies go: a toolpath that was following it by one of
+ * those alone is given the shape they are copies of, or it would cut none of the ones
+ * that stay. Not one that cuts by picked areas: that follows no pattern.
+ */
+export function keepFollowingPattern(
+  operations: readonly { entityIds: string[]; followPattern?: boolean; regions?: readonly unknown[] }[],
+  pat: PatternDef,
+  going: ReadonlySet<string>,
+): void {
+  const members = new Set([...pat.sourceIds, ...pat.instanceIds.flat()]);
+  for (const op of operations) {
+    if (op.followPattern === false || op.regions?.length) continue;
+    const held = new Set(op.entityIds.filter((id) => members.has(id)));
+    if (held.size === 0 || ![...held].every((id) => going.has(id))) continue;
+    const sources = new Set<string>();
+    for (const copy of pat.instanceIds) {
+      copy.forEach((id, i) => {
+        if (held.has(id)) sources.add(pat.sourceIds[i] ?? pat.sourceIds[0]);
+      });
+    }
+    op.entityIds = [...op.entityIds, ...sources];
+  }
+}
+
+/**
  * Before a pattern goes away with its copies left standing: name those copies in
  * every operation that was following it. An operation is given one of them and
  * finds the rest through the pattern (cam/patternExpand.ts), so without this the

@@ -47,7 +47,8 @@ import { finishAllowance } from "./finishAllowance";
 import { deepestPublishedCut, MATERIAL_NAME_EN, publishedCutFor } from "./materials";
 import { circumference, defaultRotarySettings, wrapAngleDeg } from "./klein";
 import { emittedFixtures, type Fixture } from "./fixtures";
-import { EPS, farPoints, type Move, parseMoves } from "./moveStream";
+import { lexWords } from "./gcodeWords";
+import { blockHeader, EPS, farPoints, type Move, parseMoves } from "./moveStream";
 import { isHalftone } from "./halftone";
 import { inlayFitForOp } from "./inlay";
 import { FINISH_STEPOVER_FRACTION, cuspReadout } from "./scallop";
@@ -3130,6 +3131,85 @@ function checkInvalidNumbers(gcode: string): LintFinding | null {
   };
 }
 
+/**
+ * ERROR: inches (G20) or relative moves (G91) switched on and still on when a toolpath
+ * starts. Every program is written in millimetres and absolute positions, so all of it is
+ * then cut at the wrong size or in the wrong place. Only a custom program block (Machine
+ * Settings) can do it: that goes in after the program's own G21 and G90.
+ *
+ * WARNING: a cut in such a block while one is on. Every check here reads the numbers as
+ * millimetres and positions (cam/moveStream.ts), so none of them has checked that cut. A
+ * rapid is let be: `G91`, `G0 Z10`, `G90` is an everyday lift.
+ */
+function checkProgramModes(gcode: string): LintFinding[] {
+  if (!/G\s*0*(?:20|91)(?![\d.])/i.test(gcode)) return [];
+  let inches = 0; // the line it was switched on at, or 0
+  let relative = 0;
+  let motion: number | null = null;
+  let inToolpath = false;
+  let unchecked: { line: number; code: string } | null = null;
+  const lines = gcode.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const header = blockHeader(lines[i]);
+    if (header) {
+      inToolpath = header.op !== undefined;
+      continue;
+    }
+    const words = lexWords(lines[i]);
+    for (const { letter, value } of words) {
+      if (letter !== "G") continue;
+      if (value === 0 || value === 1 || value === 2 || value === 3) motion = value;
+      else if (value === 20) inches ||= i + 1;
+      else if (value === 21) inches = 0;
+      else if (value === 91) relative ||= i + 1;
+      else if (value === 90) relative = 0;
+    }
+    if ((!inches && !relative) || motion === null) continue;
+    if (!words.some((w) => w.letter === "X" || w.letter === "Y" || w.letter === "Z")) continue;
+    if (inToolpath) {
+      const findings: LintFinding[] = [];
+      if (inches)
+        findings.push({
+          code: "inches-left-on",
+          severity: "error",
+          line: inches,
+          message:
+            `Line ${inches} switches the program to inches (G20) and nothing switches it back, so every ` +
+            "toolpath after it is cut 25.4 times its size. Add G21 at the end of that custom program block " +
+            "(Machine Settings).",
+          params: { line: inches },
+        });
+      if (relative)
+        findings.push({
+          code: "relative-left-on",
+          severity: "error",
+          line: relative,
+          message:
+            `Line ${relative} switches the program to relative moves (G91) and nothing switches it back, so ` +
+            "every toolpath after it runs in the wrong place and at the wrong depth. Add G90 at the end of that " +
+            "custom program block (Machine Settings).",
+          params: { line: relative },
+        });
+      return findings;
+    }
+    if (motion !== 0)
+      unchecked ??= { line: i + 1, code: [inches && "G20", relative && "G91"].filter(Boolean).join(" + ") };
+  }
+  if (!unchecked) return [];
+  return [
+    {
+      code: "moves-not-checked",
+      severity: "warning",
+      line: unchecked.line,
+      message:
+        `Line ${unchecked.line} cuts while ${unchecked.code} is on (G20 is inches, G91 is relative moves). ` +
+        "Pre-flight cannot follow that, so nothing here has checked where this cut goes or how deep. Check it " +
+        "yourself, or write it in millimetres and absolute positions.",
+      params: { line: unchecked.line, code: unchecked.code },
+    },
+  ];
+}
+
 /** What a plugin post's program is checked against. See {@link LintContext.postReference}. */
 export interface PostReference {
   grbl: string;
@@ -3157,6 +3237,7 @@ export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
 
   // XY bounds apply to every machine; the Z-based checks are milling-only (a
   // laser has no Z axis — no plunge, no depth, no through-cut).
+  findings.push(...checkProgramModes(gcode));
   findings.push(checkOutOfBounds(moves, ctx));
   findings.push(...lintDocument(ctx));
   if (!isLaser(ctx.machineKind)) {

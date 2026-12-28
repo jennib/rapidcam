@@ -1271,7 +1271,7 @@ export const de: TranslationDictionary = {
     "turnedPart": "Dieses Teil steht schräg, daher gibt es keine Kante, von der gemessen werden kann. Richten Sie es gerade aus und fügen Sie die Löcher dann erneut ein.",
     "pastPart": "Die Löcher reichen über den Rand des Teils hinaus.",
     "crowdsPart": "Einige dieser Löcher treffen oder berühren fast etwas, das schon auf diesem Teil ist.",
-    "newUncut": "Einige dieser Löcher haben noch keinen Werkzeugweg. Wählen Sie ihre Kreise aus und fügen Sie einen Werkzeugweg hinzu.",
+    "newUncut": "Einige der neuen Formen haben noch keinen Werkzeugweg. Wählen Sie sie aus und fügen Sie einen Werkzeugweg hinzu.",
     "cantRead": "„{text}“ ist für {label} nicht lesbar. Geben Sie eine Größe ein, z. B. 200 oder 8in, oder eine Formel, z. B. stock * 2.",
     "toolNotInLibrary": "Kein Werkzeug in Ihrer Bibliothek passt, daher verwenden diese Werkzeugwege einen Fräser in der Größe des Generators: {list}. Fügen Sie Ihrer Bibliothek ein passendes Werkzeug hinzu oder wählen Sie eines im Werkzeugweg.",
     "laserNoKerf": "Keine Schnittfugenbreite angegeben, daher macht die Breite des Strahls jede Verbindung locker. Schneiden Sie ein Testquadrat, messen Sie, wie viel kleiner als gezeichnet es geworden ist, und geben Sie diesen Wert hier ein.",
@@ -3175,6 +3175,7 @@ export const de: TranslationDictionary = {
     "registration": "Ausrichtung",
     "output": "Ausgabe",
     "unsupported": "Dieser Auftrag verwendet {list}, was Stitch nicht kacheln kann. Erzeugen Sie ihn zuerst mit dem GRBL-Postprozessor neu (oder verzichten Sie auf Bézier-Gravur).",
+    "unreadableLine": "Stitch kann Zeile {line} („{text}“) nicht folgen. Schreiben Sie jede Bewegung als eigenes G0, G1, G2 oder G3, in Millimetern und absoluten Positionen, ohne Kommentar in einer Zeile, die schneidet. Eigene Programmblöcke stehen in den Maschineneinstellungen.",
     "exportTiles": "Kacheln exportieren",
     "enterBed": "Geben Sie eine Tischgröße ein.",
     "fits": "Passt auf den Tisch — kein Kacheln nötig.",
@@ -4414,6 +4415,9 @@ export const de: TranslationDictionary = {
     "post-after-end": "Der Postprozessor „{post}“ schreibt Befehle nach dem Programmende (Zeile {line}). Ein Controller führt sie nie aus oder führt sie als zweites Programm aus.",
     "post-unknown-word": "Der Postprozessor „{post}“ fügt {words} hinzu, was das GRBL-Programm nicht verwendet und ein Postprozessor nicht hinzufügen darf (zuerst in Zeile {line}). Es kann die Maschine bewegen oder die Bedeutung der Zahlen ändern.",
     "post-preview-differs": "Die Vorschau liest das Programm des Postprozessors „{post}“ anders als das GRBL-Programm (ab gezeichnetem Abschnitt {segment}), daher würde das Bild nicht zeigen, was diese Datei tut.",
+    "inches-left-on": "Zeile {line} stellt das Programm auf Zoll um (G20), und nichts stellt es zurück. Jeder Werkzeugweg danach wird 25,4-mal so groß geschnitten. Fügen Sie G21 am Ende dieses eigenen Programmblocks ein (Maschineneinstellungen).",
+    "relative-left-on": "Zeile {line} stellt das Programm auf relative Bewegungen um (G91), und nichts stellt es zurück. Jeder Werkzeugweg danach läuft an der falschen Stelle und in der falschen Tiefe. Fügen Sie G90 am Ende dieses eigenen Programmblocks ein (Maschineneinstellungen).",
+    "moves-not-checked": "Zeile {line} schneidet, während {code} aktiv ist (G20 heißt Zoll, G91 heißt relative Bewegungen). Die Vorabprüfung kann dem nicht folgen, also wurde nicht geprüft, wohin dieser Schnitt geht und wie tief. Prüfen Sie ihn selbst oder schreiben Sie ihn in Millimetern und absoluten Positionen.",
     "invalid-number": {
       "one": "Das Programm hat {count} Zeile mit einem Wert, der keine Zahl ist (zuerst: „{word}“ in Zeile {line}). Eine Maschine hält an dieser Zeile an, mitten im Schnitt. Eine Einstellung in diesem Entwurf ist keine Zahl: Prüfen Sie die Werte der Werkzeugwege und Werkzeuge.",
       "other": "Das Programm hat {count} Zeilen mit einem Wert, der keine Zahl ist (zuerst: „{word}“ in Zeile {line}). Eine Maschine hält an dieser Zeile an, mitten im Schnitt. Eine Einstellung in diesem Entwurf ist keine Zahl: Prüfen Sie die Werte der Werkzeugwege und Werkzeuge."

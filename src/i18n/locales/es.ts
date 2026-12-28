@@ -1273,7 +1273,7 @@ export const es: TranslationDictionary = {
     "turnedPart": "Esta pieza está inclinada, así que no hay un borde desde el que medir. Ponla recta y vuelve a insertarlos.",
     "pastPart": "Estos orificios sobrepasan el borde de la pieza.",
     "crowdsPart": "Algunos de estos orificios tocan, o casi tocan, algo que ya está en esta pieza.",
-    "newUncut": "Algunos de estos orificios aún no tienen trayectoria. Selecciona sus círculos y elige Añadir trayectoria.",
+    "newUncut": "Algunas de las formas nuevas aún no tienen trayectoria. Selecciónalas y elige Añadir trayectoria.",
     "cantRead": "No se entiende «{text}» en {label}. Escribe una medida, como 200 u 8in, o una fórmula, como stock * 2.",
     "toolNotInLibrary": "Ninguna herramienta de tu biblioteca encaja, así que estas trayectorias usan una fresa del tamaño del generador: {list}. Añade a tu biblioteca una herramienta que encaje o elige una en la trayectoria.",
     "laserNoKerf": "Sin anchura de corte, el propio ancho del haz afloja todas las uniones. Corta un cuadrado de prueba, mide cuánto más pequeño ha salido que lo dibujado y escribe ese valor aquí.",
@@ -3176,6 +3176,7 @@ export const es: TranslationDictionary = {
     "registration": "Centrado y referencia",
     "output": "Salida",
     "unsupported": "Este trabajo utiliza {list}, no compatible con Stitch. Vuelve a postprocesar con GRBL primero.",
+    "unreadableLine": "Stitch no puede seguir la línea {line} (\"{text}\"). Escribe cada movimiento con su propio G0, G1, G2 o G3, en milímetros y posiciones absolutas, sin comentario en una línea que corta. Los bloques de programa personalizados están en Ajustes de máquina.",
     "exportTiles": "Exportar mosaicos",
     "enterBed": "Introduce el tamaño de la mesa.",
     "fits": "Cabe en la mesa — no se requiere división en mosaicos.",
@@ -4415,6 +4416,9 @@ export const es: TranslationDictionary = {
     "post-after-end": "El postprocesador \"{post}\" escribe comandos después del final del programa (línea {line}). Un controlador nunca los ejecuta, o los ejecuta como un segundo programa.",
     "post-unknown-word": "El postprocesador \"{post}\" añade {words}, que el programa GRBL no usa y que un postprocesador no puede añadir (primero en la línea {line}). Puede mover la máquina o cambiar lo que significan los números.",
     "post-preview-differs": "La vista previa lee el programa del postprocesador \"{post}\" de forma distinta al de GRBL (desde el segmento dibujado {segment}), así que la imagen no mostraría lo que hace este archivo.",
+    "inches-left-on": "La línea {line} cambia el programa a pulgadas (G20) y nada lo devuelve a milímetros, así que cada trayectoria posterior se corta 25,4 veces más grande. Añade G21 al final de ese bloque de programa personalizado (Ajustes de máquina).",
+    "relative-left-on": "La línea {line} cambia el programa a movimientos relativos (G91) y nada lo devuelve, así que cada trayectoria posterior se ejecuta en el lugar y a la profundidad equivocados. Añade G90 al final de ese bloque de programa personalizado (Ajustes de máquina).",
+    "moves-not-checked": "La línea {line} corta con {code} activo (G20 son pulgadas, G91 son movimientos relativos). La verificación previa no puede seguirlo, así que nada ha comprobado adónde va este corte ni a qué profundidad. Compruébalo tú, o escríbelo en milímetros y posiciones absolutas.",
     "invalid-number": {
       "one": "El programa tiene {count} línea con un valor que no es un número (primero: \"{word}\" en la línea {line}). La máquina se detiene en esa línea con el corte a medias. Un ajuste de este diseño no es un número: revisa los valores de las trayectorias y las herramientas.",
       "other": "El programa tiene {count} líneas con un valor que no es un número (primero: \"{word}\" en la línea {line}). La máquina se detiene en esa línea con el corte a medias. Un ajuste de este diseño no es un número: revisa los valores de las trayectorias y las herramientas."

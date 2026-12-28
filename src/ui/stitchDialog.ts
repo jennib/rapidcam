@@ -6,7 +6,7 @@
  * G-code file per tile (as a zip or separate downloads).
  */
 
-import { parseProgram, unsupportedMotions } from "../cam/gcodeMotion";
+import { parseProgram, unreadableMove, unsupportedMotions } from "../cam/gcodeMotion";
 import { formatThumbnailBlocks, insertThumbnailBlock } from "../cam/gcodeThumbnail";
 import { fitLineLength } from "../cam/lineLength";
 import type { RegistrationMode } from "../cam/registration";
@@ -150,6 +150,7 @@ export function openStitchDialog(params: StitchDialogParams): void {
     return;
   }
   const unsupported = unsupportedMotions(gcode);
+  const unreadable = unreadableMove(gcode);
   // Where a registration mark must not go: the part and every cut (cam/stitchKeepOut).
   // It depends on the pin size and the gutter, so it is rebuilt when they change.
   let keepKey = "";
@@ -250,10 +251,12 @@ export function openStitchDialog(params: StitchDialogParams): void {
   markWarn.style.cssText = "margin-top:8px;font-size:12px;color:var(--warn);line-height:1.4;";
   body.appendChild(markWarn);
 
-  if (unsupported.length) {
+  if (unsupported.length || unreadable) {
     const warn = document.createElement("div");
     warn.style.cssText = "margin-top:8px;font-size:12px;color:var(--warn);line-height:1.4;";
-    warn.textContent = t("stitch.unsupported", { list: unsupported.join(", ") });
+    warn.textContent = unsupported.length
+      ? t("stitch.unsupported", { list: unsupported.join(", ") })
+      : t("stitch.unreadableLine", { line: unreadable!.line, text: unreadable!.text });
     body.appendChild(warn);
   }
 
@@ -350,7 +353,7 @@ export function openStitchDialog(params: StitchDialogParams): void {
       }
       markWarn.textContent = text;
     }
-    exportBtn.disabled = unsupported.length > 0;
+    exportBtn.disabled = unsupported.length > 0 || unreadable !== null;
   };
 
   for (const el of [wIn, hIn, regSel, pinDIn, pinDepthIn, marginIn, gutterIn, outSel]) el.addEventListener("input", update);
