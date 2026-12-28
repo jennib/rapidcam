@@ -32,6 +32,7 @@ import {
   makeHexPattern,
   computeSourceSnapshot,
   assertNeverPattern,
+  keepFollowingPattern,
 } from "./patterns";
 
 /**
@@ -216,7 +217,7 @@ function regenerate(doc: CADDocument, pat: PatternDef, shape: PatternShape): boo
   // patternsWithMissingBoundary() is how the UI says so out loud.
   if (boundary === "missing") return false;
   const resolved = resolveShape(doc, shape);
-  const instanceIds = reconcile(doc, keyMap(doc, pat), buildSteps(sources, resolved, boundary));
+  const instanceIds = reconcile(doc, pat, keyMap(doc, pat), buildSteps(sources, resolved, boundary));
   const sourceSnapshot = computeSourceSnapshot(doc.entities, pat.sourceIds, pat.boundaryId);
   doc.updatePattern(pat.id, { instanceIds, params: resolved.params, sourceSnapshot });
   return true;
@@ -518,7 +519,12 @@ function keyMap(doc: CADDocument, pat: PatternDef): Map<string, EntityId[]> {
 // ---------------------------------------------------------------------------
 // Reconciliation
 
-function reconcile(doc: CADDocument, oldMap: Map<string, EntityId[]>, steps: Step[]): EntityId[][] {
+function reconcile(
+  doc: CADDocument,
+  pat: PatternDef,
+  oldMap: Map<string, EntityId[]>,
+  steps: Step[],
+): EntityId[][] {
   const used = new Set<EntityId>();
   const instanceIds = steps.map((step) => {
     const existing = oldMap.get(step.key);
@@ -540,7 +546,10 @@ function reconcile(doc: CADDocument, oldMap: Map<string, EntityId[]>, steps: Ste
   for (const ids of oldMap.values()) {
     for (const id of ids) if (!used.has(id)) removed.push(id);
   }
-  if (removed.length) doc.batchRemove(removed);
+  if (removed.length) {
+    keepFollowingPattern(doc.operations, pat, new Set(removed));
+    doc.batchRemove(removed);
+  }
 
   return instanceIds;
 }

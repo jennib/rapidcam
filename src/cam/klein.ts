@@ -306,7 +306,7 @@ export function wrapGCode(
     if (!mv) {
       // Restore feed-per-minute just before the program ends, so the machine isn't
       // left in inverse-time mode after the job.
-      if (inverseTime && g93 && /^\s*M30\b/.test(codePart)) {
+      if (inverseTime && g93 && /^\s*M(?:30|0?2)\b/.test(codePart)) {
         out.push("G94 ; feed per minute");
         g93 = false;
       }
@@ -383,7 +383,7 @@ export function wrapGCode(
     cy = ny;
     cz = nz;
   }
-  // Fallback: restore G94 if the program had no M30 to anchor it.
+  // Fallback: restore G94 if the program had no M30 or M2 to anchor it.
   if (inverseTime && g93) out.push("G94 ; feed per minute");
   return out.join("\n");
 }

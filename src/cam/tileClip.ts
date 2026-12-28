@@ -99,6 +99,12 @@ interface Extracted {
   hasVaryingZ: boolean;
 }
 
+/** Where the straight stretch a→b, one end below the surface, crosses it. */
+function atSurface(a: P3, b: P3): P3 {
+  const t = a.z / (a.z - b.z);
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: 0 };
+}
+
 function extractRuns(program: GProgram): Extracted {
   const items: Item[] = [];
   let prev: P3 = { x: 0, y: 0, z: 0 };
@@ -115,6 +121,19 @@ function extractRuns(program: GProgram): Extracted {
   let slopingDown = Infinity;
 
   let run: CutRun | null = null;
+  // A move that only changes Z gets its own point, so it stays vertical.
+  // It once REPLACED the previous point instead ("keep the deeper point",
+  // which it never did — it kept the newer one). On a tab lift the newer
+  // point is the tab top, so the whole span before the tab became a long
+  // climb to tab height, and the drop after it a diagonal through the tab:
+  // tiled parts were left joined by wedges of uncut stock. A point that
+  // changes nothing (same XY and Z) is the only one dropped.
+  const cutTo = (p: P3, rate: number) => {
+    if (!run) run = { pts: [], plunge: 0 };
+    const last = run.pts[run.pts.length - 1];
+    if (!last || Math.hypot(last.x - p.x, last.y - p.y) > 1e-9 || Math.abs(last.z - p.z) > 1e-9)
+      run.pts.push({ ...p, f: rate });
+  };
   const closeRun = () => {
     if (run && run.pts.length >= 1) {
       if (Number.isFinite(straightDown)) run.plunge = straightDown;
@@ -155,27 +174,26 @@ function extractRuns(program: GProgram): Extracted {
       straightDown = Infinity;
       slopingDown = Infinity;
       if (m.hasZ) safeZ = Math.max(safeZ, m.z);
-    } else if (end.z < 0) {
-      if (!run) run = { pts: [], plunge: 0 };
-      // A move that only changes Z gets its own point, so it stays vertical.
-      // It once REPLACED the previous point instead ("keep the deeper point",
-      // which it never did — it kept the newer one). On a tab lift the newer
-      // point is the tab top, so the whole span before the tab became a long
-      // climb to tab height, and the drop after it a diagonal through the tab:
-      // tiled parts were left joined by wedges of uncut stock. A point that
-      // changes nothing (same XY and Z) is the only one dropped.
-      for (const p of seg) {
-        const last = run.pts[run.pts.length - 1];
-        if (
-          !last ||
-          Math.hypot(last.x - p.x, last.y - p.y) > 1e-9 ||
-          Math.abs(last.z - p.z) > 1e-9
-        )
-          run.pts.push({ ...p, f: rate });
-      }
     } else {
-      closeRun();
-      if (m.hasZ) safeZ = Math.max(safeZ, m.z);
+      // The cut is what lies below the surface, from the point where it goes in to the
+      // point where it comes out. A run once began at the first END below the surface, so
+      // a ramp from Z0 lost its first stretch, and a chamfer the points of its corners.
+      let a = prev;
+      for (const b of seg) {
+        const sideways = Math.hypot(b.x - a.x, b.y - a.y) > 1e-9;
+        if (b.z < 0) {
+          if (!run && sideways) cutTo(a.z < 0 ? a : atSurface(a, b), rate);
+          cutTo(b, rate);
+        } else {
+          if (a.z < 0 && sideways) {
+            if (!run) cutTo(a, rate);
+            cutTo(atSurface(a, b), rate);
+          }
+          closeRun();
+        }
+        a = b;
+      }
+      if (end.z >= 0 && m.hasZ) safeZ = Math.max(safeZ, m.z);
     }
     prev = end;
   }

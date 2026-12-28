@@ -771,6 +771,68 @@ describe("a job is complete when the machine stops, not when the last line is qu
     expect(progress.currentGcodeLine).toBe("G1 X2"); // the dialog names a real line, not line N+1
   });
 
+  // A machine that is reset after an alarm, or whose reset button is pressed, reports Idle again.
+  // The queued moves are gone, so an Idle after either is not the end of the job.
+  for (const [what, line, says] of [
+    ["an ALARM line", "ALARM:1", /alarm/i],
+    ["an Alarm report", "<Alarm|MPos:0.000,0.000,0.000|FS:0,0>", /alarm/i],
+    ["a restart", BANNER, /restarted/i],
+  ] as const) {
+    for (const gap of [0, 300]) {
+      it(`${what} and then Idle ${gap} ms later is an error, not a completion`, async () => {
+        const { engine, port } = await connected({ drainQuietMs: 5000 });
+        ackingExcept(port, /^$/);
+        const job = engine.streamProgram("G1 X1\nG1 X2\n");
+        await vi.waitFor(() => expect(port.wire).toContain("G1 X2"));
+        report(port, "Run");
+        await sleep(80);
+        port.push(`${line}\r\n`);
+        if (gap) await sleep(gap);
+        report(port, "Idle");
+        const progress = ((await settle(job, 3000)) as { value: StreamProgress }).value;
+        expect(progress.status).toBe("error");
+        expect(progress.error).toMatch(says);
+        expect(engine.isStreamActive()).toBe(false);
+      });
+    }
+
+    it(`${what} on the way to a tool change ends the job, and asks for nothing`, async () => {
+      const { engine, port } = await connected({ drainQuietMs: 5000 });
+      ackingExcept(port, /^$/);
+      const asked = vi.fn();
+      const job = engine.streamProgram("G1 X1\nT2 M6\nG1 X2\n", { onToolChange: asked });
+      await vi.waitFor(() => expect(port.wire).toContain("G1 X1"));
+      report(port, "Run");
+      await sleep(80);
+      port.push(`${line}\r\n`);
+      report(port, "Idle");
+      const progress = ((await settle(job, 3000)) as { value: StreamProgress }).value;
+      expect(progress.status).toBe("error");
+      expect(progress.error).toMatch(says);
+      expect(asked).not.toHaveBeenCalled();
+    });
+  }
+
+  it("an alarm cleared while the bit was being changed does not fail the rest of the job", async () => {
+    const { engine, port } = await connected({ drainQuietMs: 5000 });
+    ackingExcept(port, /^$/);
+    const asked = vi.fn();
+    const job = engine.streamProgram("G1 X1\nT2 M6\nG1 X2\n", { onToolChange: asked });
+    await vi.waitFor(() => expect(port.wire).toContain("G1 X1"));
+    await sleep(80);
+    report(port, "Idle");
+    await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(1), 3000);
+    port.push("ALARM:5\r\n"); // a probe that touched nothing, then unlocked
+    report(port, "Alarm");
+    await sleep(80);
+    report(port, "Idle");
+    engine.resumeToolChange();
+    await vi.waitFor(() => expect(port.wire).toContain("G1 X2"));
+    await sleep(100);
+    report(port, "Idle");
+    expect(((await settle(job, 3000)) as { value: StreamProgress }).value.status).toBe("completed");
+  });
+
   it("STOP during the last moves ends it as aborted", async () => {
     const { engine, port } = await connected({ drainQuietMs: 200 });
     controller(port); // stays Run

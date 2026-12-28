@@ -88,7 +88,8 @@ export function parseNumberOrFraction(s: string): number | null {
     const num = parseInt(mixed[2], 10);
     const den = parseInt(mixed[3], 10);
     if (den === 0) return null;
-    const sign = whole < 0 ? -1 : 1;
+    // Read from the text: -0 is not below zero, and "-0 1/4" is.
+    const sign = mixed[1].startsWith("-") ? -1 : 1;
     return whole + sign * (num / den);
   }
   // simple fraction: "1/2"

@@ -443,13 +443,27 @@ describe("the dialog", () => {
     expect(text()).toContain("these holes get no toolpath");
   });
 
-  test("another use on Edit says its holes have no toolpath", () => {
-    const { doc } = boardDoc();
-    const { feature } = insert(doc, { holeUse: 1, screw: 5 });
-    open(doc, feature.id);
-    type("Holes are for", "5");
-    press("Update");
-    expect(text()).toContain("have no toolpath yet");
+  test("another use on Edit cuts its holes, or says they have no toolpath", () => {
+    const wants = () =>
+      [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((i) =>
+        i.closest("label")?.textContent?.includes("Create toolpaths"),
+      )!;
+    const uncut = (doc: CADDocument) => {
+      const cut = new Set(doc.operations.flatMap((o) => o.entityIds));
+      return doc.entities.filter((e) => e instanceof CircleEntity && !cut.has(e.id)).length;
+    };
+    for (const create of [true, false]) {
+      const { doc } = boardDoc();
+      const { feature } = insert(doc, { holeUse: 1, screw: 5 });
+      open(doc, feature.id);
+      type("Holes are for", "5");
+      wants().checked = create;
+      press("Update");
+      expect(uncut(doc) === 0).toBe(create);
+      expect(text().includes("have no toolpath yet")).toBe(!create);
+      closeAllModals();
+      document.body.innerHTML = "";
+    }
   });
 
   test("but not when they never had any", () => {

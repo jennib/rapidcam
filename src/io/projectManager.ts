@@ -156,6 +156,8 @@ export type LiveFeatureRegenResult =
       featureId: string;
       params: Record<string, number>;
       entityCount: number;
+      /** Toolpaths added for cuts the part did not have before. */
+      addedToolpaths?: string[];
       unknownParams?: string[];
     }
   | { ok: false; error: string };
@@ -981,7 +983,12 @@ export class ProjectManager {
     const before = this.doc.snapshot(); // committed only on success: see runGenerator
     let result: ReturnType<typeof regen>;
     try {
-      result = regen(this.doc, featureId, params, { partName: partNameText });
+      const createOps = !this.doc.isLaser && !this.doc.isTufting; // as the dialog offers it
+      result = regen(this.doc, featureId, params, {
+        partName: partNameText,
+        createOps,
+        library: createOps ? loadLibrary() : undefined,
+      });
     } catch (e) {
       this.keepUndoIfChanged(before);
       return { ok: false, error: `feature "${featureId}" failed to regenerate: ${(e as Error).message}` };
@@ -1005,6 +1012,7 @@ export class ProjectManager {
       featureId: result.feature.id,
       params: result.feature.params,
       entityCount: group?.entityIds.length ?? 0,
+      ...(result.operations.length ? { addedToolpaths: result.operations.map((o) => o.name) } : {}),
       ...(unknownParams.length ? { unknownParams } : {}),
     };
   }

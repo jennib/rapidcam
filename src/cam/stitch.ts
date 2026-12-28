@@ -13,7 +13,13 @@
  */
 
 import { planTiles, type StitchOptions, type StitchPlan } from "./tiling";
-import { parseProgram, emitProgram, unsupportedMotions, type GEvent } from "./gcodeMotion";
+import {
+  parseProgram,
+  emitProgram,
+  unreadableMove,
+  unsupportedMotions,
+  type GEvent,
+} from "./gcodeMotion";
 import { oneLine } from "./postprocessors/base";
 import { clipProgramToTile, programCutBounds } from "./tileClip";
 import {
@@ -93,6 +99,15 @@ export function stitchGCode(gcode: string, opts: StitchGCodeOptions): StitchResu
     warnings.push(
       `contains motions Stitch can't tile (${unsupported.join(", ")}) — re-post with the GRBL processor ` +
         `or avoid bezier engraving, then try again`,
+    );
+    return { tiles: [], plan: null, warnings };
+  }
+
+  const unreadable = unreadableMove(gcode);
+  if (unreadable) {
+    warnings.push(
+      `Stitch can't follow line ${unreadable.line} ("${unreadable.text}"). Write each move as its own G0, G1, G2 ` +
+        `or G3, in millimetres and absolute positions, with no comment on a line that cuts`,
     );
     return { tiles: [], plan: null, warnings };
   }
