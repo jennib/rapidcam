@@ -251,7 +251,7 @@ export class SelectTool implements Tool {
     let hitPoint: PointRef | null = null;
     let hitDist = Infinity;
     for (const ent of ctx.doc.entities) {
-      if (!ent.selected || ent.locked) continue;
+      if (!ent.selected || ent.locked || ctx.doc.isLinkedCopy(ent.id)) continue;
       if (ctx.doc.selectionGroupOf(ent.id)) continue;
       // `dragOnlyPoints` are grabbable but not solver DOFs — a bezier chain's
       // handles. Drop the second list and a polybezier's curve can only be
@@ -1348,8 +1348,13 @@ export class SelectTool implements Tool {
 /** The selection's transform box + handle layout. Shared by SelectTool (hit
  *  tests + overlay) and the app's cursor feedback, so they can't disagree. */
 export function computeTransformBox(doc: CADDocument, view: Viewport): TransformBox | null {
-  if (doc.selected.length === 0) return null;
-  const bounds = selectionBounds(doc.selected);
+  const selected = doc.selected;
+  if (!selected.length) return null;
+  if (doc.patterns.length) {
+    const copies = new Set(doc.patterns.flatMap(p => p.kind === "hex" ? [] : p.instanceIds.flat()));
+    if (selected.every(e => copies.has(e.id))) return null;
+  }
+  const bounds = selectionBounds(selected);
   if (!bounds) return null;
 
   const { min, max } = bounds;

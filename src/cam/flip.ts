@@ -26,6 +26,8 @@ import { CADDocument, type FlipSettings, stockBox } from "../model/document";
 import { CircleEntity, TextEntity } from "../model/entities";
 import { applyFlipH, applyFlipV } from "../core/transform";
 import { generateGCode, type GCodeOptions } from "./gcode";
+import { computeSourceSnapshot } from "../model/patterns";
+import { patternNeedsSync } from "../model/patternEngine";
 import { toAsciiGcode } from "./postprocessors/base";
 import { collectClosedLoops, pointInPolygon } from "./loops";
 import { tabsStayOn } from "./tabs";
@@ -169,6 +171,13 @@ export function mirrorDocForFlip(doc: CADDocument, axis: "h" | "v"): CADDocument
   // finger joint is looked up by its edge. Until the joints are put back on, they are on
   // the edges the shapes had before: fingers cut into the plain side of the panel.
   c.syncJoints();
+  // This output-only clone is already transformed as a whole. Carry valid
+  // checksums into the new frame without blessing a stale source document.
+  c.patterns.forEach((pat, i) => {
+    if (pat.kind === "hex" || patternNeedsSync(doc, doc.patterns[i])) return;
+    pat.sourceSnapshot = computeSourceSnapshot(c.entities, pat.sourceIds, pat.boundaryId);
+    pat.copySnapshot = computeSourceSnapshot(c.entities, pat.instanceIds.flat());
+  });
   return c;
 }
 

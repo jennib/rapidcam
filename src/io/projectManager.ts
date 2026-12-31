@@ -1031,7 +1031,7 @@ export class ProjectManager {
     if (!entity) return { ok: false, error: `entity type "${spec.type}" could not be built` };
     // Nothing has changed yet, so a failure above leaves history (and its redo stack) alone.
     const before = this.doc.snapshot();
-    this.doc.addSelected(entity);
+    this.doc.addSelected(entity, false);
     this.pushHistory(before);
     this.cb.onSolve();
     closeWelcomeScreen();
@@ -1503,7 +1503,7 @@ export class ProjectManager {
 
         this.pushHistory();
         const ent = new RasterImageEntity(id, { x: fit.x, y: fit.y }, fit.width, fit.height);
-        this.doc.addSelected(ent);
+        this.doc.addSelected(ent, false);
         this.doc.emitChange();
       },
       { laser },
@@ -1551,7 +1551,7 @@ export class ProjectManager {
         y: target.y + target.height / 2 - hf.heightMM / 2,
       };
       this.pushHistory();
-      this.doc.addSelected(new RasterImageEntity(id, pos, hf.widthMM, hf.heightMM));
+      this.doc.addSelected(new RasterImageEntity(id, pos, hf.widthMM, hf.heightMM), false);
 
       // The cutout perimeter is traced from `coverage` — the cells a triangle
       // actually covered — and NOT from the grey bytes. Thresholding the bytes

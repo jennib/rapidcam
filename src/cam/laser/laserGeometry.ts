@@ -41,6 +41,7 @@ import { groupContoursIntoRegions } from "../vcarve";
 import { orderOpenChains } from "../traverseOptimize";
 import type { ToolpathSegment, ToolpathBounds } from "../gcodePath";
 import { expandOpPatternTargets } from "../patternExpand";
+import { orderPatternOps } from "../patternPlan";
 
 /** A drawable/cuttable primitive produced by an op's geometry dispatch. */
 export type LaserPrim =
@@ -463,7 +464,7 @@ export function laserToolpathPreview(doc: CADDocument, ops: CAMOperation[]): Las
   const rapidFeed = 5000 / 60; // 5000 mm/min = ~83.3 mm/s
   let pos: Vec2 = { x: 0, y: 0 };
 
-  const opsToRun = ops.map((o) => expandOpPatternTargets(o, doc));
+  const opsToRun = orderPatternOps(ops.map((o) => expandOpPatternTargets(o, doc)), doc);
 
   for (const op of opsToRun) {
     const feed = op.feedrate ?? DEFAULTS.feedrate;

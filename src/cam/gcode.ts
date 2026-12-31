@@ -68,6 +68,7 @@ import { openSideSign, profileOpenLinePaths } from "./openOffset";
 import type { TuftMachine } from "./tufting/tuftMachine";
 import { chainLinesIntoPolygons, chainOpenCurvesIntoLoops, collectClosedLoops } from "./loops";
 import { expandOpPatternTargets } from "./patternExpand";
+import { checkPatternExport, orderPatternOps } from "./patternPlan";
 import { rasterRows, rasterRowsWithIslands, rowLink } from "./pocket";
 import { drillBottom, drillPastDepth } from "./drillTip";
 import {
@@ -3396,6 +3397,7 @@ export function generateGCode(
   if (rawOps.length === 0)
     return `; No toolpaths\n${getPostProcessor(opts.postProcessor ?? DEFAULT_MILL_POST).programEnd().split(" ;")[0]}\n`;
 
+  checkPatternExport(rawOps, doc);
   const first = emitProgram(rawOps, doc, opts, new Map(), []);
 
   // Clamp clearance (opt-in, see GCodeOptions.clampCeiling). Built a second time
@@ -3409,7 +3411,8 @@ export function generateGCode(
   const notes: string[] = [];
   for (const [i, z] of lift.raised) {
     const op = first.ops[i];
-    override.set(op.id, z);
+    // Instance ordering may emit the same authored operation several times.
+    override.set(op.id, Math.max(z, override.get(op.id) ?? z));
     notes.push(
       `; NOTE: retract raised from ${n(op.safeZ)}mm to ${n(z)}mm above the stock for "${op.name}" ` +
         `to clear a clamp (your highest safe retract: ${n(opts.clampCeiling ?? 0)}mm)`,
@@ -3430,11 +3433,11 @@ function emitProgram(
   // Expand pattern targets (so a toolpath follows its pattern's count), then
   // resolve each op's tool reference up front so every downstream read of
   // op.diameter/feedrate/etc. sees the embedded tool's values when toolId is set.
-  const ops = rawOps.map((op) => {
+  const ops = orderPatternOps(rawOps.map((op) => {
     const resolved = resolveOpTool(expandOpPatternTargets(op, doc), doc.tools);
     const z = safeZOverride.get(op.id);
     return z === undefined ? resolved : { ...resolved, safeZ: z };
-  });
+  }), doc);
 
   const { ox, oy, zOffset } = resolveOrigin(doc);
   const foot = stockFootprint(doc);

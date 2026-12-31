@@ -58,7 +58,9 @@ function geometryKey(doc: CADDocument, op: CAMOperation): string {
  */
 export function opProgramKey(doc: CADDocument, op: CAMOperation): string {
   const resolved = resolveOpTool(op, doc.tools);
-  return [doc.machineKind, doc.stockThickness, JSON.stringify(resolved), geometryKey(doc, op)].join(
+  const order = doc.patterns.filter(p => p.machiningOrder === "instance" && !p.excludedOpIds?.includes(op.id))
+    .map(p => [p.sourceIds, p.instanceIds]);
+  return [doc.machineKind, doc.stockThickness, JSON.stringify(resolved), geometryKey(doc, op), JSON.stringify(order)].join(
     "|",
   );
 }

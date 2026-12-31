@@ -14,7 +14,12 @@ import {
   regenerateLinearPattern,
   createCircularPattern,
   createHexPattern,
+  regenerateStalePatterns,
+  suppressInstance,
+  regenerateCircularPattern,
 } from "../src/model/patternEngine";
+import { detachInstance, orderPatternOps } from "../src/cam/patternPlan";
+import { mirrorDocForFlip } from "../src/cam/flip";
 import { expandOpPatternTargets, opPatternTargetCount } from "../src/cam/patternExpand";
 import { CamHighlighter } from "../src/ui/camBar/camHighlighter";
 import { generateGCode } from "../src/cam/gcode";
@@ -49,6 +54,222 @@ function freshDoc(): CADDocument {
   return new CADDocument({ width: 500, height: 500 });
 }
 
+describe.each(["linear", "circular"] as const)("%s linked editing", (kind) => {
+  function setup() {
+    const doc = freshDoc();
+    const a = doc.add(new CircleEntity({ x: 90, y: 90 }, 3));
+    const b = doc.add(new CircleEntity({ x: 103, y: 90 }, 3));
+    const ids = [a.id, b.id];
+    doc.groups.push({ id: "body", name: "Body", entityIds: [...ids] });
+    const pat =
+      kind === "linear"
+        ? createLinearPattern(doc, ids, lin(3))
+        : createCircularPattern(doc, ids, { cx: 150, cy: 150, totalAngle: Math.PI * 2, count: 3 });
+    doc.operations = [
+      drillOp([a.id]),
+      { ...drillOp([b.id]), name: "Second", id: "op2", toolNumber: 2 },
+    ];
+    return { doc, a, b, pat };
+  }
+
+  it("protects a partial selection, then suppresses just the complete row", () => {
+    const { doc, pat } = setup();
+    const [first, other] = pat.instanceIds;
+    const before = generateGCode(doc.operations, doc);
+    doc.entities.find((e) => e.id === first[0])!.selected = true;
+    expect(doc.partialPatternSelection()).toBe(true);
+    doc.removeSelected();
+    expect(generateGCode(doc.operations, doc)).toEqual(before);
+    doc.entities.find((e) => e.id === first[1])!.selected = true;
+    doc.removeSelected();
+    expect(pat.instanceIds).toEqual([other]);
+    expect(pat.suppressedKeys).toHaveLength(1);
+    expect(doc.patterns).toHaveLength(1);
+  });
+
+  it("isolates only the affected row after a lower-level geometry removal", () => {
+    const { doc, pat, b } = setup();
+    const [[deleted, survivor], other] = pat.instanceIds;
+    doc.remove(deleted);
+    expect(doc.patterns).toHaveLength(1);
+    expect(pat.instanceIds).toEqual([other]);
+    expect(pat.detachedKeys).toHaveLength(1);
+    b.radius = 4;
+    regenerateStalePatterns(doc);
+    const loaded = freshDoc();
+    applyFile(loaded, JSON.parse(JSON.stringify(serializeDoc(doc, "partial"))));
+    expect(loaded.patterns[0].instanceIds).toEqual([other]);
+    expect(loaded.entities.some((e) => e.id === deleted)).toBe(false);
+    expect((loaded.entities.find((e) => e.id === survivor) as CircleEntity).radius).toBe(3);
+    expect((loaded.entities.find((e) => e.id === other[1]) as CircleEntity).radius).toBe(4);
+    expect(expandOpPatternTargets(loaded.operations[1], loaded).entityIds.sort()).toEqual(
+      [b.id, survivor, other[1]].sort(),
+    );
+  });
+
+  it("limits automatic loose-shape membership to the master edit session", () => {
+    const { doc, pat } = setup();
+    doc.groups = [];
+    delete pat.masterGroupId;
+    const original = [...pat.sourceIds];
+    doc.editingPatternId = pat.id;
+    const hole = doc.addSelected(new CircleEntity({ x: 96, y: 96 }, 1));
+    doc.addSelected(new CircleEntity({ x: 98, y: 94 }, 1), false);
+    doc.isConstructionMode = true;
+    doc.addSelected(new CircleEntity({ x: 96, y: 99 }, 3));
+    doc.isConstructionMode = false;
+    regenerateStalePatterns(doc);
+    expect(pat.sourceIds).toEqual([...original, hole.id]);
+    expect(pat.instanceIds.map((row) => row.length)).toEqual([3, 3]);
+    const file = JSON.parse(JSON.stringify(serializeDoc(doc, "master")));
+    applyFile(doc, file);
+    expect(doc.editingPattern).toBeUndefined();
+    doc.addSelected(new CircleEntity({ x: 96, y: 97 }, 1));
+    expect(regenerateStalePatterns(doc)).toBe(false);
+    expect(doc.patterns[0].sourceIds).toEqual([...original, hole.id]);
+  });
+
+  it("can move an independent first drill while keeping overlapping cuts in order", () => {
+    const { doc, pat } = setup();
+    pat.machiningOrder = "tool";
+    const [a, b] = doc.operations;
+    const third = { ...a, entityIds: b.entityIds, id: "third" };
+    const order = (ops: CAMOperation[]) =>
+      orderPatternOps(
+        ops.map((op) => expandOpPatternTargets(op, doc)),
+        doc,
+      ).map((o) => o.id);
+    expect(order([a, b, third])).toEqual([b.id, a.id, third.id]);
+    for (const barrier of [
+      { ...b, type: "profile" as const },
+      { ...b, restToolDiameter: 6 },
+      { ...b, startDepth: -1 },
+      { ...b, face: "bottom" as const },
+    ]) {
+      expect(order([a, barrier, third])).toEqual([a.id, b.id, third.id]);
+    }
+    expect(order([a, b, { ...third, diameter: 9 }])).toEqual([a.id, b.id, third.id]);
+  });
+
+  it("keeps 1,000 instances aligned through regeneration, face selection and machining", () => {
+    const doc = freshDoc();
+    const a = doc.add(new CircleEntity({ x: 10, y: 10 }, 1));
+    const b = doc.add(new CircleEntity({ x: 20, y: 10 }, 1));
+    const pat =
+      kind === "linear"
+        ? createLinearPattern(doc, [a.id, b.id], lin(1000))
+        : createCircularPattern(doc, [a.id, b.id], {
+            cx: 5000,
+            cy: 10,
+            count: 1000,
+            totalAngle: 2 * Math.PI,
+          });
+    const original = pat.instanceIds.map((row) => [...row]);
+    a.radius = 1.5;
+    regenerateStalePatterns(doc);
+    expect(pat.instanceIds).toEqual(original);
+    const drill = expandOpPatternTargets(drillOp([a.id]), doc);
+    const pocket = expandOpPatternTargets(
+      { ...drillOp([]), id: "face", type: "pocket", regions: [{ containingLoops: [[b.id]] }] },
+      doc,
+    );
+    expect(pocket.regions).toHaveLength(1000);
+    pat.machiningOrder = "instance";
+    const planned = orderPatternOps([drill, pocket], doc);
+    expect(planned).toHaveLength(2000);
+    expect(planned.flatMap((op) => op.entityIds)).toEqual([a.id, ...original.map((row) => row[0])]);
+    expect(planned.flatMap((op) => op.regions?.[0].containingLoops.flat() ?? [])).toEqual([
+      b.id,
+      ...original.map((row) => row[1]),
+    ]);
+    expect(regenerateStalePatterns(doc)).toBe(false);
+  });
+
+  it("tracks group additions, feature deletion and master changes in place", () => {
+    const { doc, a, b, pat } = setup();
+    const first = pat.instanceIds[0][0];
+    const c = doc.add(new CircleEntity({ x: 110, y: 90 }, 2));
+    doc.groups[0].entityIds.push(c.id);
+    a.radius = 4;
+    expect(() => generateGCode(doc.operations, doc)).toThrow(/out of date/);
+    expect(regenerateStalePatterns(doc)).toBe(true);
+    expect(pat.instanceIds[0][0]).toBe(first);
+    expect((doc.entities.find((e) => e.id === first) as CircleEntity).radius).toBe(4);
+    const newIds = pat.instanceIds.map((row) => row[2]);
+    expect(expandOpPatternTargets(drillOp([c.id]), doc).entityIds).toEqual([c.id, ...newIds]);
+    doc.remove(b);
+    regenerateStalePatterns(doc);
+    expect(pat.sourceIds).toEqual([a.id, c.id]);
+    expect(pat.instanceIds.map((row) => row[1])).toEqual(newIds);
+    expect(doc.operations[1].entityIds).toEqual([]);
+  });
+
+  it("remembers suppressed and detached slots and keeps detached CAM independent", () => {
+    const { doc, pat, a } = setup();
+    const independent = pat.instanceIds[0][0];
+    detachInstance(doc, pat, 0);
+    suppressInstance(doc, pat, 0);
+    a.radius = 7;
+    doc.operations[0].depth = -8;
+    regenerateStalePatterns(doc);
+    const loaded = freshDoc();
+    applyFile(loaded, JSON.parse(JSON.stringify(serializeDoc(doc, "links"))));
+    const restored = loaded.patterns[0];
+    expect(restored.instanceIds).toHaveLength(0);
+    expect(loaded.operations[1].entityIds).toEqual([independent]);
+    expect(loaded.operations[1].depth).toBe(-5);
+    expect((loaded.entities.find((e) => e.id === independent) as CircleEntity).radius).toBe(3);
+    restored.suppressedKeys = [];
+    if (restored.kind === "circular") regenerateCircularPattern(loaded, restored, restored.params);
+    if (restored.kind === "linear") regenerateLinearPattern(loaded, restored, restored.params);
+    expect(restored.instanceIds).toHaveLength(1);
+    expect(expandOpPatternTargets(loaded.operations[0], loaded).entityIds).toHaveLength(2);
+    expect(generateGCode(loaded.operations, loaded)).toContain("depth:-8mm");
+  });
+
+  it("posts one operation per instance in sequence without changing the authored list", () => {
+    const { doc, pat } = setup();
+    pat.machiningOrder = "instance";
+    const names = () =>
+      [...generateGCode(doc.operations, doc).matchAll(/; --- .*?"([^"]+)"/g)].map((m) => m[1]);
+    expect(names()).toEqual(["Drill", "Second", "Drill", "Second", "Drill", "Second"]);
+    expect(doc.operations).toHaveLength(2);
+    pat.excludedOpIds = ["op1"];
+    expect(expandOpPatternTargets(doc.operations[0], doc).entityIds).toHaveLength(1);
+    expect(names()).toEqual(["Drill", "Second", "Second", "Second"]);
+  });
+
+  it("keeps exclusions local, updates toolpaths live and restores links on undo", () => {
+    const { doc, a, pat } = setup();
+    const other = createLinearPattern(doc, [a.id], { ...lin(2), spacingX: 200 });
+    const before = doc.snapshot();
+    pat.excludedOpIds = ["op1"];
+    const op = doc.operations[0];
+    expect(expandOpPatternTargets(op, doc).entityIds).toEqual([a.id, ...other.instanceIds.flat()]);
+    const added = { ...op, id: "later", depth: -9 };
+    doc.operations.push(added);
+    expect(expandOpPatternTargets(added, doc).entityIds).toHaveLength(4);
+    expect(generateGCode([added], doc)).toContain("depth:-9mm");
+    const flipped = mirrorDocForFlip(doc, "h");
+    expect(generateGCode([added], flipped)).toContain("depth:-9mm");
+    doc.restore(before);
+    expect(doc.operations).toHaveLength(2);
+    expect(expandOpPatternTargets(doc.operations[0], doc).entityIds).toHaveLength(4);
+  });
+
+  it("groups independent drills by tool but leaves a shared hole in order", () => {
+    const { doc, pat, b } = setup();
+    pat.machiningOrder = "tool";
+    const third = { ...doc.operations[0], id: "op3", name: "Third" };
+    doc.operations.push(third);
+    const program = generateGCode(doc.operations, doc);
+    expect(program.indexOf('"Third"')).toBeLessThan(program.indexOf('"Second"'));
+    third.entityIds = [b.id];
+    const dependent = generateGCode(doc.operations, doc);
+    expect(dependent.indexOf('"Third"')).toBeGreaterThan(dependent.indexOf('"Second"'));
+  });
+});
+
 describe("CAM ops follow patterns", () => {
   it("keeps a deleted drill instance out of the program after save and reopen", () => {
     const doc = freshDoc();
@@ -64,7 +285,8 @@ describe("CAM ops follow patterns", () => {
     const loaded = freshDoc();
     applyFile(loaded, JSON.parse(JSON.stringify(serializeDoc(doc, "deleted"))));
     expect(loaded.entities.some((e) => e.id === middle)).toBe(false);
-    expect(loaded.operations[0].entityIds).toEqual([src.id, last]);
+    expect(loaded.patterns[0].suppressedKeys).toEqual(["0,1"]);
+    expect(expandOpPatternTargets(loaded.operations[0], loaded).entityIds).toEqual([src.id, last]);
     expect(generateGCode(loaded.operations, loaded)).toEqual(before);
   });
 
@@ -98,7 +320,9 @@ describe("CAM ops follow patterns", () => {
 
   it("keeps linked faces and islands separate without pinning unrelated copies", () => {
     const doc = freshDoc();
-    const [outer, inner, other] = [9, 3, 1].map((r) => doc.add(new CircleEntity({ x: 10, y: 10 }, r)).id);
+    const [outer, inner, other] = [9, 3, 1].map(
+      (r) => doc.add(new CircleEntity({ x: 10, y: 10 }, r)).id,
+    );
     const parent = createLinearPattern(doc, [outer, inner], lin(2));
     const child = createLinearPattern(doc, parent.instanceIds[0], { ...lin(2), spacingX: 100 });
     createLinearPattern(doc, [other], lin(2));
@@ -115,7 +339,12 @@ describe("CAM ops follow patterns", () => {
     doc.removePattern(child.id);
     expect(expandOpPatternTargets(face, doc).regions).toEqual(before);
     expect(before).toHaveLength(3);
-    expect(pocket.entityIds).toEqual([outer, other, parent.instanceIds[0][0], child.instanceIds[0][0]]);
+    expect(pocket.entityIds).toEqual([
+      outer,
+      other,
+      parent.instanceIds[0][0],
+      child.instanceIds[0][0],
+    ]);
     expect(pocket.islandIds).toEqual([inner, parent.instanceIds[0][1], child.instanceIds[0][1]]);
     expect(fixed.entityIds).toEqual([outer]);
   });
@@ -327,9 +556,17 @@ describe("mixed pocket/profile patterns", () => {
     const pat = createLinearPattern(doc, [outline.id, groove.id], drawerRow(3));
     const copies = pat.instanceIds.map((row) => [...row]);
     doc.remove(copies[0][0]);
-    expect(doc.patterns).toHaveLength(0);
-    expect(doc.operations[0].entityIds).toEqual([groove.id, copies[0][1], copies[1][1]]);
-    expect(doc.operations[1].entityIds).toEqual([outline.id, copies[1][0]]);
+    expect(doc.patterns).toHaveLength(1);
+    expect(pat.instanceIds).toEqual([copies[1]]);
+    expect(expandOpPatternTargets(doc.operations[0], doc).entityIds).toEqual([
+      groove.id,
+      copies[0][1],
+      copies[1][1],
+    ]);
+    expect(expandOpPatternTargets(doc.operations[1], doc).entityIds).toEqual([
+      outline.id,
+      copies[1][0],
+    ]);
   });
 
   it("expands islands separately from boundaries and honors opt-out", () => {

@@ -75,13 +75,15 @@ describe("a toolpath that follows a pattern, once the parts are nested", () => {
     expect([0, 1].map((k) => sheetDocument(doc, k).operations.length)).toEqual([2, 2]);
   });
 
-  it("deleting the first hole leaves the copies, and they are still drilled", () => {
+  it("deleting the master hole removes linked drilling but keeps the panels", () => {
     const doc = patterned();
     const first = doc.operations[0].entityIds[0];
+    const before = places(doc, "cutout");
     doc.entities = doc.entities.filter((e) => e.id !== first);
     doc.pruneReferences();
     expect(doc.patterns, "control: that pattern is gone").toHaveLength(1);
-    expect(places(doc, "holes")).toBe(3);
+    expect(places(doc, "holes")).toBe(0);
+    expect(places(doc, "cutout")).toBe(before);
   });
 
   it("and still only the one when it was told not to follow", () => {

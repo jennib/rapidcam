@@ -666,6 +666,7 @@ export function applyFile(doc: CADDocument, fileIn: RcamFile): void {
     selectedDimensionId: null,
   };
   doc.cutsView = readCutsView(file.cutsView);
+  doc.editingPatternId = null;
   doc.restore(snap);
   // Reconcile any pattern whose stored instances don't match the count its
   // (expression-driven) params resolve to — so a hand- or AI-authored file with

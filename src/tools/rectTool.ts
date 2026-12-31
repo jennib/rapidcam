@@ -258,7 +258,7 @@ export class RectTool implements Tool {
       isConstruction: ctx.doc.isConstructionMode,
     });
     ctx.doc.clearSelection();
-    ctx.doc.add(rect);
+    ctx.doc.add(rect, true);
     rect.selected = true;
     ctx.doc.emitChange();
     ctx.solve();

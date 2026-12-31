@@ -120,8 +120,11 @@ You can also type a formula **directly into a scalar property field** — a circ
 
 - **Linear pattern** — copies geometry in an X/Y grid; **Circular pattern** — copies around a centre point over a total angle
 - **Count *and* spacing accept variable expressions** (e.g. a `tabs` variable, or `pitch * 2`), so a variable can drive how *many* copies exist, not just where they sit
-- Patterns **regenerate automatically** when a driving variable changes — whether it changes the *count* (bump `tabs` from 6 to 10) or moves the *source* geometry (a `pcd` that drives the master's position) — preserving existing copies' identity along with any constraints/dimensions on them (dragging source geometry by hand instead flags the pattern for **Edit → Regenerate Patterns**)
-- **CAM toolpaths follow patterns** — assign a profile, drill, etc. to the master and every copy is cut, tracking the count as it changes
+- Linear and circular patterns update after a master edit or variable change. Surviving instances keep their IDs. A selected copy has a dashed outline and its master is highlighted in teal. Choose **Edit Master** to draw additional shapes directly into the pattern, even without a group. Click **Done** when finished. Construction guides and fixtures are excluded. You can also select existing shapes with the master and choose **Add Selection to Master**.
+- Deleting a master feature removes its linked copies. Delete and Cut accept complete linked instances. For a change to just one feature in one copy, use **Make Independent** first.
+- Right-click a copy to **Edit Master**, **Select Pattern**, **Make Independent** (keeps a separate copy of its machining), or **Suppress Instance**. Reopen the pattern to restore suppressed positions. Independent positions stay outside the pattern.
+- **CAM toolpaths follow patterns** by default. Use **Include associated toolpaths** to choose which existing operations repeat in this pattern. New toolpaths follow automatically unless you turn off **Follow pattern** on the toolpath. Explicitly selected targets are always retained.
+- **Machining order** defaults to **By operation**. **By instance** repeats consecutive operations confined to the same pattern, in their original sequence for each part. **By tool** groups compatible drilling, pocketing and engraving operations on separate targets. It preserves the order of overlapping cutter envelopes, rest passes and releases. It searches for the fewest tool changes in runs of up to ten operations, then uses a greedy schedule for longer runs. Mixed selections and setup changes separate runs. Check the preview before posting.
 
 ### Layers
 

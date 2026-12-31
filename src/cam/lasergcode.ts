@@ -19,6 +19,7 @@ import type { CAMOperation } from "./types";
 import { DEFAULTS, resolveOpLaser } from "./types";
 import { fitArcs } from "./arcfit";
 import { expandOpPatternTargets } from "./patternExpand";
+import { checkPatternExport, orderPatternOps } from "./patternPlan";
 import { insertTimeEstimateComment } from "./timeEstimate";
 import { keepCommentsOnOneLine, n, toAsciiGcode, X, Y } from "./postprocessors/base";
 import { type LaserGCodePost, DEFAULT_LASER_POST, getLaserPost } from "./laserposts";
@@ -365,9 +366,10 @@ export function generateLaserGCode(
   // hold), then expand pattern targets so a toolpath follows its pattern's
   // count. There is no tool resolution here — a laser's "tool" is the beam
   // recipe, which lives on the layer or inline on the op.
-  const ops = rawOps.map((op) =>
+  checkPatternExport(rawOps, doc);
+  const ops = orderPatternOps(rawOps.map((op) =>
     expandOpPatternTargets(resolveOpLaser(op, doc.layers, doc.entities), doc),
-  );
+  ), doc);
   const { ox, oy } = resolveOrigin(doc); // Z origin is irrelevant for a laser
   const foot = stockFootprint(doc);
   const rawPost = getLaserPost(opts.postProcessor);

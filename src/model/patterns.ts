@@ -101,6 +101,12 @@ interface PatternDefBase {
   instanceIds: EntityId[][];
   /** Structural step keys, in instanceIds order (optional for older files). */
   instanceKeys?: string[];
+  suppressedKeys?: string[];
+  detachedKeys?: string[];
+  masterGroupId?: string;
+  copySnapshot?: number;
+  excludedOpIds?: string[];
+  machiningOrder?: "operation" | "instance" | "tool";
   /**
    * A closed shape the pattern is confined to: copies whose motif does not fit
    * wholly inside it are not generated at all.
@@ -165,7 +171,14 @@ export function makeLinearPattern(
   params: LinearPatternParams,
   sourceSnapshot?: number,
 ): LinearPatternDef {
-  return { id: uniqueId("pat"), kind: "linear", sourceIds, instanceIds, params, sourceSnapshot };
+  return {
+    id: uniqueId("pat"),
+    kind: "linear",
+    sourceIds: [...sourceIds],
+    instanceIds,
+    params,
+    sourceSnapshot,
+  };
 }
 
 export function makeCircularPattern(
@@ -174,7 +187,14 @@ export function makeCircularPattern(
   params: CircularPatternParams,
   sourceSnapshot?: number,
 ): CircularPatternDef {
-  return { id: uniqueId("pat"), kind: "circular", sourceIds, instanceIds, params, sourceSnapshot };
+  return {
+    id: uniqueId("pat"),
+    kind: "circular",
+    sourceIds: [...sourceIds],
+    instanceIds,
+    params,
+    sourceSnapshot,
+  };
 }
 
 export function makeHexPattern(
@@ -201,6 +221,9 @@ export function clonePatternDef<T extends PatternDef>(p: T): T {
   const copy = {
     ...p,
     sourceIds: [...p.sourceIds],
+    ...(p.suppressedKeys && { suppressedKeys: [...p.suppressedKeys] }),
+    ...(p.detachedKeys && { detachedKeys: [...p.detachedKeys] }),
+    ...(p.excludedOpIds && { excludedOpIds: [...p.excludedOpIds] }),
     instanceIds: p.instanceIds.map((inst) => [...inst]),
     ...(p.instanceKeys ? { instanceKeys: [...p.instanceKeys] } : {}),
     params: { ...p.params },
@@ -221,14 +244,35 @@ export function computeSourceSnapshot(
   entities: Entity[],
   sourceIds: EntityId[],
   boundaryId?: EntityId,
+  legacy = false,
 ): number {
   let h = 0x811c9dc5; // FNV-32 offset basis
   // The boundary is hashed alongside the sources, so MOVING or RESIZING the
   // panel makes the pattern source-stale and re-culls on the next regenerate.
   // Without it, dragging the boundary would leave copies hanging outside it.
+  const index = sourceIds.length > 8 ? new Map(entities.map((e) => [e.id, e])) : null;
   for (const id of boundaryId === undefined ? sourceIds : [...sourceIds, boundaryId]) {
-    const ent = entities.find((e) => e.id === id);
+    const ent = index ? index.get(id) : entities.find((e) => e.id === id);
     if (!ent) continue;
+    // The solver exposes only the largest fillet. A smaller corner or a
+    // change of corner style still changes the shape sent to CAM.
+    const extra = legacy
+      ? ""
+      : JSON.stringify(
+          [
+            ent.type,
+            ent.layerId,
+            ent.isConstruction,
+            "cornerRadii" in ent ? ent.cornerRadii : null,
+            "cornerTypes" in ent ? ent.cornerTypes : null,
+            "fontId" in ent ? ent.fontId : null,
+            "align" in ent ? ent.align : null,
+            "text" in ent ? ent.text : null,
+            "closed" in ent ? ent.closed : null,
+          ],
+          (_, v) => (v instanceof Map ? [...v] : v),
+        );
+    for (let i = 0; i < extra.length; i++) h = Math.imul(h, 0x01000193) ^ extra.charCodeAt(i);
     // `dragOnlyPoints` too: dragging a polybezier's HANDLE re-shapes the curve
     // without moving a single knot, so a hash over DOFs alone calls the source
     // unchanged and every copy keeps the old shape.
@@ -338,14 +382,20 @@ export function expandPatternRegions(
     ...context.flatMap((p) => [...p.sourceIds, ...p.instanceIds.flat()]),
   ]);
   const result = new Map(refs.map((ref) => [regionKey(ref), ref]));
+  // One mapping already visits every sibling. A generated face may still
+  // seed a different pattern, so track completion per pattern, not globally.
+  const visited = new Map(patterns.map(p => [p, new Set<string>()]));
   let added = false;
-  for (const ref of result.values()) {
+  for (const [sourceKey, ref] of result) {
     for (const pat of patterns) {
+      const seen = visited.get(pat)!;
+      if (seen.has(sourceKey)) continue;
       const mapped = regionMapper(ref, pat, known, context);
       if (!mapped) continue;
       for (const row of mapped.rows) {
         const copy = mapped.mapTo(row);
         const key = regionKey(copy);
+        seen.add(key);
         if (!result.has(key)) {
           result.set(key, copy);
           added = true;
@@ -356,7 +406,12 @@ export function expandPatternRegions(
   return added ? [...result.values()] : refs;
 }
 
+export function followsPattern(op: PatternOperation, pat: PatternDef): boolean {
+  return op.followPattern !== false && !(op.id && pat.excludedOpIds?.includes(op.id));
+}
+
 type PatternOperation = {
+  id?: string;
   entityIds: string[];
   islandIds?: string[];
   followPattern?: boolean;
@@ -372,12 +427,13 @@ export function keepFollowingPattern(
   context: readonly PatternDef[] = [pat],
 ): void {
   for (const op of operations) {
-    if (op.followPattern === false) continue;
+    if (!followsPattern(op, pat)) continue;
+    const active = context.filter((p) => followsPattern(op, p));
     if (op.regions?.length) {
       const known = new Set([...(knownIds ?? []), ...pat.sourceIds, ...pat.instanceIds.flat()]);
       const refs = op.regions.map((ref) => {
         if (!ref.containingLoops.flat().some((id) => going.has(regionBase(id, known)))) return ref;
-        return regionMapper(ref, pat, known, context)?.mapTo(pat.sourceIds) ?? ref;
+        return regionMapper(ref, pat, known, active)?.mapTo(pat.sourceIds) ?? ref;
       });
       op.regions = [...new Map(refs.map((ref) => [regionKey(ref), ref])).values()];
       continue;
@@ -402,28 +458,30 @@ export function keepPatternTargets(
   pat: PatternDef,
   knownIds?: ReadonlySet<string>,
   context: readonly PatternDef[] = [pat],
+  only?: ReadonlySet<string>,
 ): void {
-  const members = new Set([...pat.sourceIds, ...pat.instanceIds.flat()]);
-  const retain = (ids: string[]) => {
+  const members = only ?? new Set([...pat.sourceIds, ...pat.instanceIds.flat()]);
+  const retain = (ids: string[], active: PatternDef[]) => {
     const result = new Set(ids);
-    for (const id of expandPatternIds(ids, context)) {
+    for (const id of expandPatternIds(ids, active)) {
       if (members.has(id)) result.add(id);
     }
     return [...result];
   };
   for (const op of operations) {
-    if (op.followPattern === false) continue;
+    if (!followsPattern(op, pat)) continue;
+    const active = context.filter((p) => followsPattern(op, p));
     if (op.regions?.length) {
       const original = new Set(op.regions);
       const known = new Set([...(knownIds ?? []), ...members]);
-      op.regions = expandPatternRegions(op.regions, context, knownIds).filter(
+      op.regions = expandPatternRegions(op.regions, active, knownIds).filter(
         (ref) =>
           original.has(ref) ||
           ref.containingLoops.some((loop) => loop.some((id) => members.has(regionBase(id, known)))),
       );
       continue;
     }
-    op.entityIds = retain(op.entityIds);
-    if (op.islandIds) op.islandIds = retain(op.islandIds);
+    op.entityIds = retain(op.entityIds, active);
+    if (op.islandIds) op.islandIds = retain(op.islandIds, active);
   }
 }
