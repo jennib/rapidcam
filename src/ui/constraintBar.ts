@@ -187,9 +187,22 @@ export function buildConstraintsFor(type: ConstraintType, doc: CADDocument): Bui
     }
 
     case "pointOnArc":
-      return pts.length === 1 && arcs.length === 1
-        ? ok([makeConstraint("pointOnArc", { points: [pts[0]], entities: [arcs[0].id] })])
-        : err(t("constraintHints.errPointOnArc"));
+    case "pointOnCircle": {
+      // The picked point also selects its owner. Constraining a centre to
+      // its own circumference would shrink the radius to zero.
+      const targets = (type === "pointOnArc" ? arcs : circles).filter(
+        (e) => e.id !== pts[0]?.entityId,
+      );
+      return pts.length === 1 && targets.length === 1
+        ? ok([makeConstraint(type, { points: [pts[0]], entities: [targets[0].id] })])
+        : err(
+            t(
+              type === "pointOnArc"
+                ? "constraintHints.errPointOnArc"
+                : "constraintHints.errPointOnCircle",
+            ),
+          );
+    }
 
     case "midpoint": {
       const targetLines =
@@ -200,25 +213,23 @@ export function buildConstraintsFor(type: ConstraintType, doc: CADDocument): Bui
         return ok([makeConstraint("midpoint", { points: [pts[0]], entities: [targetLines[0]] })]);
       // Two-point variant: the first selected point becomes the midpoint of
       // the other two (e.g. circle centre + two opposite rectangle corners).
-      if (pts.length === 3 && ents.length === 0)
+      if (pts.length === 3 && ents.every((e) => pts.some((p) => p.entityId === e.id)))
         return ok([makeConstraint("midpoint", { points: [pts[0], pts[1], pts[2]] })]);
       return err(t("constraintHints.errMidpoint"));
     }
 
-    case "symmetric":
-      return pts.length === 2 && lineRefs.length === 1
-        ? ok([makeConstraint("symmetric", { points: [pts[0], pts[1]], entities: [lineRefs[0]] })])
+    case "symmetric": {
+      // A line selected through an endpoint is not a separately picked axis.
+      const axes = lineRefs.filter((ref) => !pts.some((p) => p.entityId === ref));
+      return pts.length === 2 && axes.length === 1
+        ? ok([makeConstraint("symmetric", { points: [pts[0], pts[1]], entities: axes })])
         : err(t("constraintHints.errSymmetric"));
+    }
 
     case "collinear":
       return lineRefs.length === 2
         ? ok([makeConstraint("collinear", { entities: lineRefs })])
         : err(t("constraintHints.errTwoLines"));
-
-    case "pointOnCircle":
-      return pts.length === 1 && circles.length === 1
-        ? ok([makeConstraint("pointOnCircle", { points: [pts[0]], entities: [circles[0].id] })])
-        : err(t("constraintHints.errPointOnCircle"));
 
     case "angle": {
       if (lineRefs.length !== 2) return err(t("constraintHints.errTwoLines"));

@@ -1,9 +1,60 @@
 import { describe, it, expect } from "vitest";
 import { CADDocument } from "../src/model/document";
-import { LineEntity, CircleEntity, RectEntity } from "../src/model/entities";
+import { ArcEntity, LineEntity, CircleEntity, RectEntity } from "../src/model/entities";
 import { makeConstraint } from "../src/model/constraints";
 import { solve } from "../src/solver/solver";
 import { buildConstraintsFor } from "../src/ui/constraintBar";
+
+describe("constraint targets with Ctrl-picked points and their selected parents", () => {
+  it.each(["pointOnCircle", "pointOnArc"] as const)("%s needs a different target", (type) => {
+    const doc = new CADDocument({ width: 200, height: 200 });
+    const shape = (x: number) =>
+      type === "pointOnCircle"
+        ? new CircleEntity({ x, y: 50 }, 10)
+        : new ArcEntity({ x, y: 50 }, 10, 0, Math.PI);
+    const source = doc.add(shape(50));
+    source.selected = true;
+    doc.selectedPoints = [{ entityId: source.id, key: "c" }];
+    expect(buildConstraintsFor(type, doc).ok).toBe(false);
+    const target = doc.add(shape(30));
+    target.selected = true;
+    const result = buildConstraintsFor(type, doc);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.constraints[0].entities).toEqual([target.id]);
+  });
+
+  it("uses the separately selected line as the symmetry axis", () => {
+    const doc = new CADDocument({ width: 200, height: 200 });
+    const source = doc.add(new LineEntity({ x: 10, y: 10 }, { x: 50, y: 10 }));
+    source.selected = true;
+    doc.selectedPoints = ["a", "b"].map((key) => ({ entityId: source.id, key }));
+    expect(buildConstraintsFor("symmetric", doc).ok).toBe(false);
+    const axis = doc.add(new LineEntity({ x: 30, y: 0 }, { x: 30, y: 40 }));
+    axis.selected = true;
+    const result = buildConstraintsFor("symmetric", doc);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.constraints[0].entities).toEqual([axis.id]);
+  });
+
+  it("centres a circle between two picked rectangle corners", () => {
+    const doc = new CADDocument({ width: 200, height: 200 });
+    const rect = doc.add(new RectEntity({ x: 10, y: 10 }, { x: 90, y: 50 }));
+    const circle = doc.add(new CircleEntity({ x: 25, y: 15 }, 4));
+    rect.selected = circle.selected = true;
+    doc.selectedPoints = [
+      { entityId: circle.id, key: "c" },
+      { entityId: rect.id, key: "bl" },
+      { entityId: rect.id, key: "tr" },
+    ];
+    doc.addConstraint(makeConstraint("fixed", { entities: [rect.id] }));
+    const result = buildConstraintsFor("midpoint", doc);
+    if (!result.ok) throw new Error(result.error);
+    doc.addConstraint(result.constraints[0]);
+    expect(solve(doc).converged).toBe(true);
+    expect(circle.getPoint("c").x).toBeCloseTo(50, 3);
+    expect(circle.getPoint("c").y).toBeCloseTo(30, 3);
+  });
+});
 
 describe("midpoint constraint — two-point variant", () => {
   it.each(["pointOnLine", "midpoint"] as const)(
