@@ -6,6 +6,7 @@
 import { track } from "../../analytics";
 import { formatExportName, timeStamp } from "../../cam/exportName";
 import { buildSideB, opFace, partitionOps } from "../../cam/flip";
+import { flipLintContext } from "../../cam/flipLint";
 import { type GCodeOptions, generateGCode } from "../../cam/gcode";
 import { formatThumbnailBlocks, insertThumbnailBlock } from "../../cam/gcodeThumbnail";
 import { type MaleBoardMinimum, minimumMaleBoardForOp } from "../../cam/inlay";
@@ -126,8 +127,6 @@ interface OutgoingProgram {
   /** What its tab is called, when the job is several programs. */
   tab?: string;
   part?: ProgramPart;
-  /** How far under the stock it may go on purpose (pin holes), mm. */
-  extraDepthBelowBottom?: number;
   /** What the drawing check compares it with; absent when it is not checked. */
   drawing?: { doc: CADDocument; ops: CAMOperation[] };
 }
@@ -222,22 +221,25 @@ export class CamExportService {
    * Apollo pre-flight: lint the generated G-code before it reaches the machine.
    * Clean output exports silently; any findings gate behind a review dialog the
    * user can override ("Export anyway"). Errors colour the confirm red. Returns
-   * true to proceed with export.
+   * true to proceed with export. `side` says which side of a two-sided job it is.
    */
   public async preflight(
     gcode: string,
-    ctxOpts?: { extraDepthBelowBottom?: number },
+    side?: "a" | "b",
     drawing?: { doc: CADDocument; ops: CAMOperation[] },
   ): Promise<boolean> {
-    const findings = lintGCode(gcode, buildLintContext(this.doc, {
-        ...ctxOpts,
-        bed: getBed(),
-        clampCeiling: getClampCeiling(),
-        toolChangerAssumed: isToolChangerAssumed(),
-        motion: estimateOptsFromPrefs(this.doc).motion,
-        tufting: getTuftMachine(),
-        postReference: this.postRefs.get(gcode),
-      }));
+    const lintOpts = {
+      bed: getBed(),
+      clampCeiling: getClampCeiling(),
+      toolChangerAssumed: isToolChangerAssumed(),
+      motion: estimateOptsFromPrefs(this.doc).motion,
+      tufting: getTuftMachine(),
+      postReference: this.postRefs.get(gcode),
+    };
+    const findings = lintGCode(
+      gcode,
+      side ? flipLintContext(this.doc, side, lintOpts) : buildLintContext(this.doc, lintOpts),
+    );
     // The experimental drawing check, when it is on and the caller says which
     // operations this program holds. It runs on the same program as the lint.
     const drawingSummary = drawing ? this.drawingCheckSummary(gcode, drawing) : null;
@@ -594,18 +596,18 @@ export class CamExportService {
         ? `${fw} × ${fh}mm`
         : `${fw} × ${fh} × ${formatLength(doc.stockThickness, "mm")}mm`;
     const estimateOpts = estimateOptsFromPrefs(this.doc);
-    const lintCtx = buildLintContext(doc, {
+    const lintOpts = {
       bed: getBed(),
       clampCeiling: getClampCeiling(),
       toolChangerAssumed: isToolChangerAssumed(),
       motion: estimateOptsFromPrefs(this.doc).motion,
       tufting: getTuftMachine(),
       postReference: program.ref,
-      ...(program.extraDepthBelowBottom ? { extraDepthBelowBottom: program.extraDepthBelowBottom } : {}),
-    });
-    // The facts are measured from the real underside, not from how far below it this
-    // program is allowed to go.
-    const board = { ...lintCtx, zBottom: lintCtx.zBottom + (program.extraDepthBelowBottom ?? 0) };
+    };
+    const lintCtx =
+      part?.kind === "side-a" || part?.kind === "side-b"
+        ? flipLintContext(doc, part.kind === "side-a" ? "a" : "b", lintOpts)
+        : buildLintContext(doc, lintOpts);
     // A tufting program is drawn as the machine runs it, which for a rug tufted
     // from its back is mirrored — lettering in the preview reads backwards, and
     // without a word about it that looks like a bug.
@@ -635,7 +637,7 @@ export class CamExportService {
               rows: setupRows(
                 doc,
                 ops,
-                doc.isLaser ? laserFacts(gcode) : jobFacts(program.ref?.grbl ?? gcode, board),
+                doc.isLaser ? laserFacts(gcode) : jobFacts(program.ref?.grbl ?? gcode, lintCtx),
                 part,
               ),
               ...(isRotary
@@ -1006,9 +1008,6 @@ export class CamExportService {
           ops: top,
           tab: t("setupSheet.tabSideA"),
           part: { kind: "side-a", pins },
-          // Side A may bore the registration pins past the stock bottom by design —
-          // allow that depth rather than failing pre-flight on it.
-          ...(hasPins ? { extraDepthBelowBottom: flip.pinDepth } : {}),
           drawing: this.flipSideAScope(ops),
         },
         {
@@ -1325,8 +1324,7 @@ export class CamExportService {
   }
 
   private async sendFlip(app: SendTarget, ops: CAMOperation[]): Promise<void> {
-    const flip = this.doc.flip!;
-    const { sideA, sideB, warnings, hasPins } = await generateFlipProgramsInWorker(
+    const { sideA, sideB, warnings } = await generateFlipProgramsInWorker(
       this.doc,
       this.gcodeOpts(),
       ops,
@@ -1346,16 +1344,7 @@ export class CamExportService {
     if (postedB === null) return;
     const a = await this.thumbnailed(postedA);
     const b = await this.thumbnailed(postedB);
-    // Side A may bore the registration pins past the stock bottom by design —
-    // allow that depth rather than failing pre-flight on it.
-    if (
-      !(await this.preflight(
-        a,
-        hasPins ? { extraDepthBelowBottom: flip.pinDepth } : undefined,
-        this.flipSideAScope(ops),
-      ))
-    )
-      return;
+    if (!(await this.preflight(a, "a", this.flipSideAScope(ops)))) return;
 
     const project = this.projectName();
     const stamp = timeStamp();
@@ -1399,7 +1388,7 @@ export class CamExportService {
       toast(app === "GEditor" ? t("export.sideBNotOpened") : t("export.sideBNotSent", { app }));
       return;
     }
-    if (!(await this.preflight(b, undefined, this.flipSideBScope(ops)))) return;
+    if (!(await this.preflight(b, "b", this.flipSideBScope(ops)))) return;
     toast(app === "GEditor" ? t("export.openingSideB") : t("export.sendingSideB", { app }));
 
     const resB = await this.sendProgram(app, nameB, b);

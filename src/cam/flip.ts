@@ -26,6 +26,8 @@ import { CADDocument, type FlipSettings, stockBox } from "../model/document";
 import { CircleEntity, TextEntity } from "../model/entities";
 import { applyFlipH, applyFlipV } from "../core/transform";
 import { generateGCode, type GCodeOptions } from "./gcode";
+import { computeSourceSnapshot } from "../model/patterns";
+import { patternNeedsSync } from "../model/patternEngine";
 import { toAsciiGcode } from "./postprocessors/base";
 import { collectClosedLoops, pointInPolygon } from "./loops";
 import { tabsStayOn } from "./tabs";
@@ -165,24 +167,59 @@ export function mirrorDocForFlip(doc: CADDocument, axis: "h" | "v"): CADDocument
   for (const e of c.entities) {
     if (e instanceof TextEntity) e.mirror = { axis, c: center };
   }
+  // A mirror swaps a rectangle's left and right edges and turns a polyline round, and a
+  // finger joint is looked up by its edge. Until the joints are put back on, they are on
+  // the edges the shapes had before: fingers cut into the plain side of the panel.
+  c.syncJoints();
+  // This output-only clone is already transformed as a whole. Carry valid
+  // checksums into the new frame without blessing a stale source document.
+  c.patterns.forEach((pat, i) => {
+    if (pat.kind === "hex" || patternNeedsSync(doc, doc.patterns[i])) return;
+    pat.sourceSnapshot = computeSourceSnapshot(c.entities, pat.sourceIds, pat.boundaryId);
+    pat.copySnapshot = computeSourceSnapshot(c.entities, pat.instanceIds.flat());
+  });
   return c;
+}
+
+/** What the program calls the toolpath that bores the pin holes. */
+export const pinOpName = (flip: FlipSettings): string => `Registration pin holes ⌀${flip.pinDiameter}mm`;
+
+/** A pin hole this much off the pin's size is still the pin's size (mm). */
+const PIN_FIT = 0.05;
+
+/**
+ * Whether this toolpath's tool makes a pin hole the size of the pin: a flat end mill no
+ * wider than it, which bores it out, or a twist drill of that size. A drill only goes
+ * straight down, so a narrower one cannot open the hole up.
+ */
+function boresPin(tool: CAMOperation, pinDiameter: number): boolean {
+  const type = tool.toolType ?? "end-mill";
+  if (type === "drill") return Math.abs(tool.diameter - pinDiameter) <= PIN_FIT;
+  return type === "end-mill" && tool.diameter <= pinDiameter + PIN_FIT;
+}
+
+/**
+ * The top-side toolpath whose tool bores the pin holes: the last one, so that nothing has
+ * to be changed for them, unless its tool cannot do it and an earlier one's can. When none
+ * can it is the last all the same, and {@link validateFlip} says what is wrong with it.
+ */
+function pinTool(top: CAMOperation[], doc: CADDocument, pinDiameter: number): CAMOperation | undefined {
+  const tools = top.map((op) => resolveOpTool(op, doc.tools));
+  for (let i = tools.length - 1; i >= 0; i--) if (boresPin(tools[i], pinDiameter)) return tools[i];
+  return tools[tools.length - 1];
 }
 
 /**
  * Build the registration pin geometry + a synthetic op that bores it, sized from
- * a prototype op (the last top-side op = the tool already in the spindle). Bores
- * to `pinDiameter` when it exceeds the tool (helical pocket), else drills a
- * tool-diameter hole. Depth reaches `pinDepth` into the spoilboard past the
+ * a prototype op (see {@link pinTool}). Bores to `pinDiameter` when it exceeds an
+ * end mill (helical pocket), else drills a tool-diameter hole. Depth reaches `pinDepth` into the spoilboard past the
  * stock bottom.
  */
 function pinBore(
   doc: CADDocument,
   flip: FlipSettings,
-  protoRaw: CAMOperation | undefined,
+  proto: CAMOperation | undefined,
 ): { circles: CircleEntity[]; op: CAMOperation } {
-  // Resolve any library-tool reference so the bore's geometry/feeds match the
-  // physical tool (and agree with validateFlip's guards).
-  const proto = protoRaw ? resolveOpTool(protoRaw, doc.tools) : undefined;
   const diameter = proto?.diameter ?? DEFAULTS.diameter;
   const toolNumber = proto?.toolNumber ?? DEFAULTS.toolNumber;
   const feedrate = proto?.feedrate ?? DEFAULTS.feedrate;
@@ -199,18 +236,19 @@ function pinBore(
   );
   // A pin wider than the tool is bored out (helical pocket-on-circle); a pin at
   // ~tool diameter is a straight drilled hole.
-  const helical = flip.pinDiameter > diameter + 0.2;
+  const twistDrill = proto?.toolType === "drill";
+  const helical = !twistDrill && flip.pinDiameter > diameter + 0.2;
   const depth = -(doc.stockThickness + flip.pinDepth);
 
   const op: CAMOperation = {
     id: "cam-flippins",
-    name: `Registration pin holes ⌀${flip.pinDiameter}mm`,
+    name: pinOpName(flip),
     type: helical ? "pocket" : "drill",
     entityIds: circles.map((c) => c.id),
     side: "inside",
-    // A flat end mill bores a clean round hole regardless of the prototype's
-    // geometry; keep its diameter/feeds and T-number so no tool change is forced.
-    toolType: "end-mill",
+    // The tool as it is: a twist drill goes straight down. Any other that is not a flat
+    // end mill has been warned about (validateFlip) and bores as if it were one.
+    toolType: twistDrill ? "drill" : "end-mill",
     toolNumber,
     diameter,
     feedrate,
@@ -362,11 +400,13 @@ export function validateFlip(doc: CADDocument): string[] {
         );
       }
 
-      // The pins are bored with the last top-side tool (whatever is in the
-      // spindle). Guard the two ways that goes wrong.
-      const protoRaw = top[top.length - 1];
-      const proto = protoRaw ? resolveOpTool(protoRaw, doc.tools) : undefined;
-      if (proto) {
+      // The pins are bored with a top-side tool. Guard the ways that goes wrong.
+      const proto = pinTool(top, doc, flip.pinDiameter);
+      if (proto?.toolType === "drill" && !boresPin(proto, flip.pinDiameter)) {
+        out.push(
+          `The registration pins would be drilled with a ${proto.diameter}mm drill, which can only make a ${proto.diameter}mm hole, not one for a ${flip.pinDiameter}mm pin. Add a top toolpath with a flat end mill no wider than the pin, or use a pin the size of the drill.`,
+        );
+      } else if (proto) {
         if (
           proto.toolType === "v-bit" ||
           proto.toolType === "ball-nose" ||
@@ -374,7 +414,7 @@ export function validateFlip(doc: CADDocument): string[] {
           proto.toolType === "thread-mill"
         ) {
           out.push(
-            `The registration pins would be bored with the last top-side tool — a ${proto.toolType}, which can't cut a clean straight hole. Make the last top op use a flat end mill, or bore the pins in a separate setup.`,
+            `The registration pins would be bored with the last top-side tool — a ${proto.toolType}, which can't cut a clean straight hole. Use a flat end mill no wider than the pin for one of the top toolpaths, or bore the pins in a separate setup.`,
           );
         }
         if (flip.pinDiameter < proto.diameter - 0.05) {
@@ -426,7 +466,7 @@ export function buildSideA(doc: CADDocument): FlipSide {
   const docA = cloneDoc(doc);
   const topA = docA.operations.filter((op) => opFace(op) !== "bottom");
   if (flipUsesPins(doc)) {
-    const { circles, op } = pinBore(docA, flip, topA[topA.length - 1]);
+    const { circles, op } = pinBore(docA, flip, pinTool(topA, docA, flip.pinDiameter));
     for (const c of circles) docA.entities.push(c);
     return { ops: [...topA, op], doc: docA };
   }

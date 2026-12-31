@@ -31,6 +31,7 @@ export const COLORS = {
   entitySelected: "#f97316",
   entityConflict: "#e05a5a",
   entityPatternStale: "#c8982a",
+  patternMaster: "#4ccdc9",
   // Under-defined geometry — the SolidWorks convention: geometry that can still
   // move (free DOF) is blue; once fully constrained it reverts to its layer
   // colour.

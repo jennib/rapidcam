@@ -156,6 +156,8 @@ export type LiveFeatureRegenResult =
       featureId: string;
       params: Record<string, number>;
       entityCount: number;
+      /** Toolpaths added for cuts the part did not have before. */
+      addedToolpaths?: string[];
       unknownParams?: string[];
     }
   | { ok: false; error: string };
@@ -223,6 +225,12 @@ export class ProjectManager {
   private autosaveToFileFailed = false;
   /** See {@link allowLeaving}. */
   private leavingAllowed = false;
+  /** Counts edits and documents opened: "is this still what I started saving?" */
+  private revision = 0;
+  /** Counts documents opened: "is this still the same project?" */
+  private documentNo = 0;
+  /** The last file write, settled or not. Writes go one after the other: see {@link writeToHandle}. */
+  private lastWrite: Promise<unknown> = Promise.resolve();
 
   constructor(
     private doc: CADDocument,
@@ -234,6 +242,7 @@ export class ProjectManager {
     // `CADDocument.emitViewChange`.
     this.doc.onChange((transient) => {
       if (transient) return;
+      this.revision++;
       this.markDirty();
       this.scheduleAutosave();
     });
@@ -280,6 +289,19 @@ export class ProjectManager {
     if (this.isDirty) return;
     this.isDirty = true;
     this.notifyDirtyChanged();
+  }
+
+  /**
+   * Another project has taken the place of the one that was open. A save of the old one
+   * may still be running, and an autosave of it may be waiting: neither may touch this one.
+   */
+  private documentReplaced(): void {
+    this.documentNo++;
+    this.revision++;
+    if (this.autosaveTimeout !== null) {
+      clearTimeout(this.autosaveTimeout);
+      this.autosaveTimeout = null;
+    }
   }
 
   markClean(): void {
@@ -395,6 +417,7 @@ export class ProjectManager {
         }
         this.currentFileName = cfg.name;
         this.currentFileHandle = null;
+        this.documentReplaced();
         this.cb.onNewProject?.();
         dropDraft();
         this.doc.emitChange();
@@ -568,7 +591,7 @@ export class ProjectManager {
 
     if (this.currentFileHandle) {
       try {
-        this.recordSave(await this.writeToHandle(this.currentFileHandle));
+        await this.saveTo(this.currentFileHandle);
         return;
       } catch (e) {
         console.error("Save to file handle failed, prompting for a new file:", e);
@@ -592,6 +615,7 @@ export class ProjectManager {
   /** Pick a file, adopt it as the open one, write it. */
   private async saveToNewFile(): Promise<void> {
     const before = { handle: this.currentFileHandle, name: this.currentFileName };
+    let adopted: FileSystemFileHandle | null = null;
     try {
       const handle = await (window as any).showSaveFilePicker({
         suggestedName: this.currentFileName.endsWith(".rcam")
@@ -608,7 +632,8 @@ export class ProjectManager {
       // so adopting the picked name after the write would bake the old one in.
       this.currentFileHandle = handle;
       this.currentFileName = handle.name.replace(/\.rcam$/i, "");
-      this.recordSave(await this.writeToHandle(handle));
+      adopted = handle;
+      await this.saveTo(handle);
     } catch (e) {
       if ((e as Error).name === "AbortError") return;
       // Anything else used to fall through to `saveByDownload`, silently
@@ -620,9 +645,11 @@ export class ProjectManager {
         t("project.saveFailed", { name: this.currentFileName, error: (e as Error).message }),
       );
       // The project did not move to the file it could not write: the next Save must
-      // not go there, nor under that name.
-      this.currentFileHandle = before.handle;
-      this.currentFileName = before.name;
+      // not go there, nor under that name. (Unless another project was opened meanwhile.)
+      if (adopted !== null && this.currentFileHandle === adopted) {
+        this.currentFileHandle = before.handle;
+        this.currentFileName = before.name;
+      }
     }
   }
 
@@ -647,11 +674,22 @@ export class ProjectManager {
     track("project_saved");
   }
 
-  /** Everything a successful write to `currentFileName` implies. */
-  private recordSave(data: RcamFile): void {
-    pushRecent({ name: this.currentFileName, savedAt: Date.now(), data });
-    dropDraft();
-    this.markClean();
+  /**
+   * Write the project to `handle` and record everything a successful save implies.
+   *
+   * The write takes time, and the user can go on drawing or open something else while it
+   * runs. What was saved is the project as it was at the start, so only if it is still
+   * that is the project clean and its draft no longer needed.
+   */
+  private async saveTo(handle: FileSystemFileHandle): Promise<void> {
+    const name = this.currentFileName;
+    const saved = this.revision;
+    const data = await this.writeToHandle(handle);
+    pushRecent({ name, savedAt: Date.now(), data });
+    if (this.revision === saved) {
+      dropDraft();
+      this.markClean();
+    }
     track("project_saved");
   }
 
@@ -765,14 +803,16 @@ export class ProjectManager {
       if (!proceed) return false;
     }
     track("ai_import_loaded");
-    this.pushHistory();
+    const before = this.doc.snapshot();
     this.isDocumentLoading = true;
     this.cb.onCloseEditors(true);
-    applyFile(this.doc, file);
+    if (!this.applyOrPutBack(file, name)) return false;
+    this.pushHistory(before);
     this.currentFileName = name;
     // No file handle: a later Save prompts rather than overwriting whatever
     // file the pre-import design came from.
     this.currentFileHandle = null;
+    this.documentReplaced();
     this.cb.onSolve();
     this.cb.onFitView();
     this.isDocumentLoading = false;
@@ -943,7 +983,12 @@ export class ProjectManager {
     const before = this.doc.snapshot(); // committed only on success: see runGenerator
     let result: ReturnType<typeof regen>;
     try {
-      result = regen(this.doc, featureId, params, { partName: partNameText });
+      const createOps = !this.doc.isLaser && !this.doc.isTufting; // as the dialog offers it
+      result = regen(this.doc, featureId, params, {
+        partName: partNameText,
+        createOps,
+        library: createOps ? loadLibrary() : undefined,
+      });
     } catch (e) {
       this.keepUndoIfChanged(before);
       return { ok: false, error: `feature "${featureId}" failed to regenerate: ${(e as Error).message}` };
@@ -967,6 +1012,7 @@ export class ProjectManager {
       featureId: result.feature.id,
       params: result.feature.params,
       entityCount: group?.entityIds.length ?? 0,
+      ...(result.operations.length ? { addedToolpaths: result.operations.map((o) => o.name) } : {}),
       ...(unknownParams.length ? { unknownParams } : {}),
     };
   }
@@ -985,7 +1031,7 @@ export class ProjectManager {
     if (!entity) return { ok: false, error: `entity type "${spec.type}" could not be built` };
     // Nothing has changed yet, so a failure above leaves history (and its redo stack) alone.
     const before = this.doc.snapshot();
-    this.doc.addSelected(entity);
+    this.doc.addSelected(entity, false);
     this.pushHistory(before);
     this.cb.onSolve();
     closeWelcomeScreen();
@@ -1021,43 +1067,65 @@ export class ProjectManager {
     if (!(await this.confirmDiscard(t("dialog.discardActionOpenHubDesign", { name: design.title }))))
       return false;
     track("hub_designs_opened");
-    this.loadDocument(opened.file, opened.file.name || opened.design.title);
+    if (!this.loadDocument(opened.file, opened.file.name || opened.design.title)) return false;
     // After the load, which clears both (see forgetHubOrigin).
     rememberHubOrigin({ username: opened.design.username, slug: opened.design.slug });
     rememberOwnedDesign(opened.design);
     return true;
   }
 
-  /** Shared load path for open-file, open-recent, and draft-restore. */
+  /**
+   * Put `file` into the document, or, when it cannot be read, put the document back as it
+   * was, say so and return false. `applyFile` trusts a file's shape (File -> Open does not
+   * schema-check), so it can throw with half the file in the document. Left like that, the
+   * open project would be a mixture of the two under its own name, and the next save or
+   * autosave would write the mixture over its file.
+   *
+   * Called with `isDocumentLoading` set, and clears it when it fails: latched, it switches
+   * off the unsaved marker and autosave for good.
+   */
+  private applyOrPutBack(file: RcamFile, name: string): boolean {
+    const before = this.doc.snapshot();
+    // Not in a snapshot: applyFile sets these two by itself.
+    const { displayUnit, cutsView } = this.doc;
+    try {
+      applyFile(this.doc, file);
+      return true;
+    } catch (e) {
+      console.error(`Could not open "${name}":`, e);
+      this.doc.displayUnit = displayUnit;
+      this.doc.cutsView = cutsView;
+      this.doc.restore(before);
+      this.cb.onSolve();
+      this.isDocumentLoading = false;
+      showError(t("project.malformed", { name }));
+      return false;
+    }
+  }
+
+  /**
+   * Shared load path for open-file, open-recent, and draft-restore. False when the file
+   * could not be read: the project that was open is then still open, with its undo
+   * history, its file and its hub link.
+   */
   loadDocument(
     file: RcamFile,
     name: string,
     handle: FileSystemFileHandle | null = null,
     clearDraft = true,
-  ): void {
+  ): boolean {
     this.isDocumentLoading = true;
-    // Whatever is being loaded, it is no longer the hub design that was open.
+    this.cb.onCloseEditors(true);
+    if (!this.applyOrPutBack(file, name)) return false;
+    // Whatever was loaded, it is no longer the hub design that was open.
     // Cleared HERE rather than at each call site so a load path added later
     // cannot quietly inherit a stale attribution; the hub open re-establishes it
     // afterwards, which is the one place that should.
     forgetHubOrigin();
     this.history = new History<DocSnapshot>();
-    this.cb.onCloseEditors(true);
-    try {
-      applyFile(this.doc, file);
-    } catch (e) {
-      // `applyFile` trusts a file's shape (File -> Open does not schema-check),
-      // and `restore` is the last line of defence. A malformed field it does not
-      // guard must not wedge the app with `isDocumentLoading` latched true
-      // forever — that disables markDirty and autosave. Report it, reset the
-      // latch, and bail; the same pattern already protects restoreDraft.
-      console.error(`Could not open "${name}":`, e);
-      showError(t("project.malformed", { name }));
-      this.isDocumentLoading = false;
-      return;
-    }
     this.currentFileName = name;
     this.currentFileHandle = handle;
+    this.documentReplaced();
     if (clearDraft) dropDraft();
     this.cb.onSolve();
     this.cb.onFitView();
@@ -1067,6 +1135,7 @@ export class ProjectManager {
     this.warnMissingImages();
     this.warnUnreadableContent(file);
     this.cb.onOpened?.();
+    return true;
   }
 
   /**
@@ -1215,15 +1284,25 @@ export class ProjectManager {
    * Write the document through `handle`. Throws if the grant is gone and either
    * could not be renewed or `interactive` forbade asking — callers must handle
    * that rather than treating a failed write as a no-op.
+   *
+   * The project is read before anything is waited for. Asking for the grant takes time,
+   * and read after it, the document could be another project by then, written over this
+   * one's file. Writes also wait for each other, so an autosave that started before a
+   * save cannot finish after it and leave the older version in the file.
    */
   async writeToHandle(handle: FileSystemFileHandle, interactive = true): Promise<RcamFile> {
-    if (!(await this.canWriteTo(handle, interactive))) {
-      throw new DOMException("Write permission for this file was not granted", "NotAllowedError");
-    }
     const data = serializeDoc(this.doc, this.currentFileName);
-    const writable = await handle.createWritable();
-    await writable.write(JSON.stringify(data, null, 2));
-    await writable.close();
+    const text = JSON.stringify(data, null, 2);
+    const write = this.lastWrite.then(async () => {
+      if (!(await this.canWriteTo(handle, interactive))) {
+        throw new DOMException("Write permission for this file was not granted", "NotAllowedError");
+      }
+      const writable = await handle.createWritable();
+      await writable.write(text);
+      await writable.close();
+    });
+    this.lastWrite = write.catch(() => {}); // one failed write must not stop the next
+    await write;
     return data;
   }
 
@@ -1311,6 +1390,12 @@ export class ProjectManager {
   async performAutosave(): Promise<void> {
     if (this.isDocumentLoading) return;
 
+    // If another project is opened while this one is being written, the draft is no
+    // longer this one's to write: opening the other has just cleared it.
+    const project = this.documentNo;
+    const name = this.currentFileName;
+    const hubLink = ownedHubDesign();
+
     if (this.currentFileHandle) {
       try {
         // interactive: false — autosave runs off a timer, and a permission
@@ -1318,11 +1403,13 @@ export class ProjectManager {
         // typing, is worse than falling back to the draft. The renewal happens
         // on the next real Save, which HAS the user gesture it needs.
         const data = await this.writeToHandle(this.currentFileHandle, false);
-        await saveDraft(this.currentFileName, data, ownedHubDesign());
+        if (this.documentNo !== project) return;
+        await saveDraft(name, data, hubLink);
         this.autosaveToFileFailed = false;
         return;
       } catch (e) {
         console.error("Autosave to file handle failed:", e);
+        if (this.documentNo !== project) return;
         // Say it ONCE. This runs every 2s, so a repeated toast would be its own
         // bug — but staying completely silent is what made "save stopped
         // working" undiagnosable in the first place. The draft below still
@@ -1416,7 +1503,7 @@ export class ProjectManager {
 
         this.pushHistory();
         const ent = new RasterImageEntity(id, { x: fit.x, y: fit.y }, fit.width, fit.height);
-        this.doc.addSelected(ent);
+        this.doc.addSelected(ent, false);
         this.doc.emitChange();
       },
       { laser },
@@ -1464,7 +1551,7 @@ export class ProjectManager {
         y: target.y + target.height / 2 - hf.heightMM / 2,
       };
       this.pushHistory();
-      this.doc.addSelected(new RasterImageEntity(id, pos, hf.widthMM, hf.heightMM));
+      this.doc.addSelected(new RasterImageEntity(id, pos, hf.widthMM, hf.heightMM), false);
 
       // The cutout perimeter is traced from `coverage` — the cells a triangle
       // actually covered — and NOT from the grey bytes. Thresholding the bytes
@@ -1802,8 +1889,10 @@ export class ProjectManager {
     const draft = await loadDraft();
     if (!draft) return;
     const { data } = draft;
+    this.isDocumentLoading = true;
+    this.cb.onCloseEditors(true);
+    if (!this.applyOrPutBack(data, getDraftMeta()?.name ?? this.currentFileName)) return;
     try {
-      this.isDocumentLoading = true;
       // This path does not go through loadDocument(), which is where every other
       // load forgets the hub link — so it forgets here. It matters: the draft may
       // have been written by ANOTHER tab, and the link in memory belongs to
@@ -1812,10 +1901,9 @@ export class ProjectManager {
       // one that can be right for what is being restored.
       forgetHubOrigin();
       this.history = new History<DocSnapshot>();
-      this.cb.onCloseEditors(true);
-      applyFile(this.doc, data);
       this.currentFileName = getDraftMeta()?.name ?? this.currentFileName;
       this.currentFileHandle = null;
+      this.documentReplaced();
       this.cb.onSolve();
       this.cb.onFitView();
       this.isDocumentLoading = false;

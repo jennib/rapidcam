@@ -390,3 +390,14 @@ test("perforate settings round-trip through serialize/apply", () => {
     gapWidth: 3,
   });
 });
+
+test("a score turns the air on when it asks for it, as a cut does", () => {
+  const doc = laserDoc();
+  doc.entities.push(new LineEntity({ x: 0, y: 0 }, { x: 10, y: 0 }, "L1"));
+  const post = (airAssist: boolean) =>
+    generateLaserGCode([baseOp({ type: "score", entityIds: ["L1"], airAssist })], doc);
+  expect(post(true)).toMatch(/^G1 /m); // guard: the score really posted
+  expect(post(true)).toMatch(/^M8/m);
+  expect(post(true)).toMatch(/^M9/m);
+  expect(post(false)).not.toMatch(/^M8/m);
+});

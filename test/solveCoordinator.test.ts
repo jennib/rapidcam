@@ -231,31 +231,21 @@ describe("SolveCoordinator — variables and regeneration", () => {
     expect(calls.renders).toBe(rendersBefore);
   });
 
-  it("a pattern whose source moved is reported stale, and regenerating it opens one undo step", () => {
+  it("a committed master move refreshes copies without a second undo step", () => {
     const doc = new CADDocument({ width: 200, height: 200 });
     const src = doc.add(new LineEntity({ x: 0, y: 0 }, { x: 50, y: 0 }));
-    const copy = doc.add(new LineEntity({ x: 0, y: 20 }, { x: 50, y: 20 }));
-    doc.patterns.push({
-      id: "pat1",
-      kind: "linear",
-      sourceIds: [src.id],
-      instanceIds: [[copy.id]],
-      params: { countX: 2, countY: 1, dx: 0, dy: 20 } as never,
-      // A snapshot that cannot match the current geometry — the pattern reads
-      // stale without needing to simulate an edit.
-      sourceSnapshot: -1,
-    });
+    const pat = createLinearPattern(doc, [src.id], { countX: 1, countY: 2, spacingX: 0, spacingY: 20 });
+    const id = pat.instanceIds[0][0];
+    src.translate({ x: 10, y: 5 });
 
     const { sinks, calls } = recordingSinks();
     const c = new SolveCoordinator(doc, sinks);
     c.run();
 
-    expect(c.staleCount).toBe(1);
-    expect(calls.staleness.at(-1)?.count).toBe(1);
-    expect(calls.staleness.at(-1)?.ids.has(copy.id)).toBe(true);
-
-    c.regenerateStale();
-    expect(calls.historyPushes).toBe(1);
+    expect(c.staleCount).toBe(0);
+    expect(calls.staleness.at(-1)?.count).toBe(0);
+    expect(doc.entities.find(e => e.id === id)?.bounds().min).toEqual({x: 10, y: 25});
+    expect(calls.historyPushes).toBe(0);
   });
 });
 
@@ -278,7 +268,7 @@ describe("staleness of a pattern confined to a panel", () => {
   // hash, which did not include the boundary. So moving the panel changed what
   // the pattern should contain while the status bar said nothing was stale.
   // It now asks the engine, which is the single definition.
-  it("sees a moved panel as stale", () => {
+  it("automatically re-culls copies after a panel move", () => {
     const { doc, panel } = bounded();
     const { sinks, calls } = recordingSinks();
     const co = new SolveCoordinator(doc, sinks);
@@ -288,8 +278,9 @@ describe("staleness of a pattern confined to a panel", () => {
 
     panel.translate({ x: 40, y: 0 });
     co.run();
-    expect(co.staleCount).toBe(1);
-    expect(calls.staleness[calls.staleness.length - 1].count).toBe(1);
+    expect(co.staleCount).toBe(0);
+    expect(calls.staleness.at(-1)?.count).toBe(0);
+    expect(doc.patterns[0].instanceKeys).toEqual(["0,2", "0,3"]);
   });
 
   it("counts a deleted panel as blocked, separately from stale", () => {

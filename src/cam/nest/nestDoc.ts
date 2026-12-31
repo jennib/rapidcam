@@ -51,6 +51,7 @@ import { applyRotate, rotateBlock, translateBlock } from "../../core/transform";
 import { pointInPolygon, runsThrough } from "../../core/polygon";
 import { constraintEntityIds } from "../../model/constraints";
 import { builtinContext, type CADDocument, type GroupDef } from "../../model/document";
+import { expandOpPatternTargets } from "../patternExpand";
 import { patternStepKeys, patternTurns, turnPattern } from "../../model/patternEngine";
 import { keepPatternTargets, type PatternDef } from "../../model/patterns";
 import type { Dimension } from "../../model/dimensions";
@@ -269,14 +270,15 @@ export function scanParts(doc: CADDocument, only?: ReadonlySet<EntityId>): PartS
       }
     }
   }
-  const cutIds = new Set(doc.operations.flatMap((op) => op.entityIds));
+  const operations = doc.operations.map((op) => expandOpPatternTargets(op, doc));
+  const cutIds = new Set(operations.flatMap((op) => op.entityIds));
   const profiled = new Set(
-    doc.operations
+    operations
       .filter((op) => op.type === "profile" && op.side !== "inside")
       .flatMap((op) => op.entityIds),
   );
   const cutOut = new Set(
-    doc.operations
+    operations
       .filter((op) => op.type === "profile" && op.side === "outside")
       .flatMap((op) => op.entityIds),
   );
@@ -640,8 +642,9 @@ export function applyNest(
   // independently, so it is dissolved, like a constraint that tied them.
   const patternPlans = new Map<string, { pat: PatternDef; keys: string[] }[]>();
   let removedPatterns = 0;
+  const patternContext = [...doc.patterns];
   const dissolve = (pat: PatternDef) => {
-    keepPatternTargets(doc.operations, pat);
+    keepPatternTargets(doc.operations, pat, new Set(doc.entities.map((e) => e.id)), patternContext);
     doc.patterns = doc.patterns.filter((p) => p.id !== pat.id);
     removedPatterns++;
   };

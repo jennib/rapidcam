@@ -118,7 +118,9 @@ export function showPartProblemNotice(
     hint: [...new Set(found.map(lintMessage))].join("\n"),
     action: t("parts.strandedShow"),
     run: () => show(ids),
-    over: () => values().some((v, i) => v === undefined || v !== was[i]),
+    // One that could not follow a variable is right again, unchanged, once that is put back.
+    over: () =>
+      values().some((v, i) => v === undefined || v !== was[i]) || partProblems(doc, featureIds).length === 0,
   });
 }
 

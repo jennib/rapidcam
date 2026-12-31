@@ -17,6 +17,7 @@ import { isFontResolvable } from "../core/fontManager";
 import type { CADDocument } from "../model/document";
 import { TextEntity } from "../model/entities";
 import { generateFlipPrograms } from "./flip";
+import { flipLintContext } from "./flipLint";
 import { type GCodeOptions, generateGCode, generateInlayPrograms } from "./gcode";
 import { generateRotaryProgram } from "./klein";
 import { fitLineLength } from "./lineLength";
@@ -101,25 +102,18 @@ export function postPrograms(
       });
     });
   } else if (hasBottom) {
-    const flip = doc.flip!;
-    const { sideA, sideB, warnings: w, hasPins } = generateFlipPrograms(doc, opts);
+    const { sideA, sideB, warnings: w } = generateFlipPrograms(doc, opts);
     warnings.push(...w);
     programs.push({
       name: `${baseName}-sideA.nc`,
       gcode: sideA,
-      lint: lintGCode(
-        sideA,
-        buildLintContext(doc, {
-          ...lintOpts,
-          ...(hasPins ? { extraDepthBelowBottom: flip.pinDepth } : {}),
-        }),
-      ),
+      lint: lintGCode(sideA, flipLintContext(doc, "a", lintOpts)),
     });
     if (sideB) {
       programs.push({
         name: `${baseName}-sideB.nc`,
         gcode: sideB,
-        lint: lintGCode(sideB, buildLintContext(doc, lintOpts)),
+        lint: lintGCode(sideB, flipLintContext(doc, "b", lintOpts)),
       });
     }
   } else if (hasInlay) {

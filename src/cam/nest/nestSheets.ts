@@ -29,7 +29,7 @@ import {
 } from "../../model/document";
 import { ORIGIN_ENTITY_ID } from "../../model/ids";
 import { constraintEntityIds } from "../../model/constraints";
-import { keepPatternTargets } from "../../model/patterns";
+import { expandOpPatternTargets } from "../patternExpand";
 import type { Bounds } from "../../model/entities";
 import { evaluateAll } from "../../model/variables";
 import { applyMaterial } from "../applyMaterial";
@@ -207,7 +207,9 @@ function narrowedDocument(
   copy.restore(doc.snapshot());
   const kept = new Set<string>([ORIGIN_ENTITY_ID, ...keep(copy)]);
   const present = (id: string) => kept.has(id);
-  copy.entities = copy.entities.filter((e) => kept.has(e.id));
+  const mates = keepJointsAsDrawn(copy, present);
+  copy.entities = copy.entities.filter((e) => kept.has(e.id) || mates.has(e.id));
+  for (const e of copy.entities) if (mates.has(e.id)) e.isConstruction = true;
   copy.constraints = copy.constraints.filter((c) => constraintEntityIds(c).every(present));
   copy.dimensions = copy.dimensions.filter(
     (d) =>
@@ -216,7 +218,7 @@ function narrowedDocument(
   );
   for (const g of copy.groups) g.entityIds = g.entityIds.filter(present);
   // An operation may be named one hole of a pattern and find this one through it.
-  for (const pat of copy.patterns) keepPatternTargets(copy.operations, pat);
+  copy.operations = copy.operations.map((op) => expandOpPatternTargets(op, doc));
   // The program is written by a worker that is sent this copy as a file, and
   // opening a file redraws a generated part or a pattern whose formulas no longer
   // agree with it. Here `stock` and `stock_width` are this piece's, so they never
@@ -230,7 +232,31 @@ function narrowedDocument(
   copy.stockRect = { x, y, width, height };
   copy.nestSheets = null;
   copy.boards = [];
+  copy.syncJoints(); // as the worker does when it opens the copy
   return copy;
+}
+
+/**
+ * Keep the finger joints of the shapes that are `present` just as they are drawn, and
+ * return the shapes that takes besides them.
+ *
+ * A joint is drawn from both of its panels, and nesting is free to put them on different
+ * sheets. Without the other panel the joint is dropped when the copy is opened, and this
+ * one is cut with a plain edge. So the other comes along as construction geometry, which
+ * nothing cuts, and no operation is left naming it.
+ */
+function keepJointsAsDrawn(copy: CADDocument, present: (id: string) => boolean): Set<string> {
+  const mates = new Set<string>();
+  copy.fingerJoints = copy.fingerJoints.flatMap((j) => {
+    const sides = [j.a.entityId, j.b.entityId];
+    const here = sides.filter(present).length;
+    // One that is not drawn stays only to be reported, which takes both of its panels.
+    if (here === 0 || (here === 1 && copy.fingerJointProblems.has(j.id))) return [];
+    for (const id of sides) if (!present(id)) mates.add(id);
+    // Its depth is the drawing's, also when this sheet is a board of another thickness.
+    return [{ ...j, depthFromSheet: false }];
+  });
+  return mates;
 }
 
 /**

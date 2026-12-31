@@ -11,6 +11,7 @@ import { resolveOrigin, stockFootprint } from "../../../model/document";
 import type { CAMOperation } from "../../types";
 import { DEFAULTS, resolveOpLaser } from "../../types";
 import { expandOpPatternTargets } from "../../patternExpand";
+import { checkPatternExport, orderPatternOps } from "../../patternPlan";
 import type { Vec2 } from "../../../core/vec2";
 import {
   type LaserPrim,
@@ -215,9 +216,10 @@ export function encodeRuidaProgram(
 
   const toMach = (pt: Vec2) => toMachineCoords(pt, ox, oy, bedW, bedH, corner);
 
-  const ops = rawOps.map((op) =>
+  checkPatternExport(rawOps, doc);
+  const ops = orderPatternOps(rawOps.map((op) =>
     expandOpPatternTargets(resolveOpLaser(op, doc.layers, doc.entities), doc),
-  );
+  ), doc);
 
   const rawBytes: number[] = [];
 
@@ -249,7 +251,7 @@ export function encodeRuidaProgram(
     rawBytes.push(...encodePowerCmds(pwr, cornerRatio));
 
     // Air assist
-    const wantAir = (op.type === "profile" || op.type === "engrave") && !!op.airAssist;
+    const wantAir = !!op.airAssist;
     if (wantAir !== airActive) {
       rawBytes.push(...encodeAirCmd(wantAir));
       airActive = wantAir;

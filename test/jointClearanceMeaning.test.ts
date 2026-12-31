@@ -106,6 +106,26 @@ describe(`at a Joint clearance of ${C}, every slot is ${C} wider than what goes 
     expect(maxY(bottom) - minY(bottom)).toBeCloseTo(W - t - C, 9);
   });
 
+  test("drawer: each corner finger, and the bottom in its grooves with every corner joint", () => {
+    const t = 12;
+    const [L, W, H] = [200, 160, 90];
+    const size = { openingWidth: L, sideGap: 0, openingDepth: W, rearGap: 0, openingHeight: H, verticalGap: 0 };
+    for (const joinery of [0, 1, 2]) {
+      const s = build("drawer", { ...size, thickness: t, fingerWidth: 18, joinery, jointClearance: C });
+      if (joinery === 0) {
+        const left = keyed(s, "left-wall");
+        const fits = cornerFits(keyed(s, "front-wall"), left, minX(left) + t, t, H);
+        expect(fits.some((f) => f.interior)).toBe(true);
+        for (const f of fits) expect(f.slack).toBeCloseTo(f.interior ? C : C / 2, 9);
+      }
+      for (const key of ["groove-front", "groove-left"])
+        expect(maxY(keyed(s, key)) - minY(keyed(s, key))).toBeCloseTo(t + C, 9);
+      const bottom = keyed(s, "bottom");
+      expect(maxX(bottom) - minX(bottom)).toBeCloseTo(L - t - C, 9);
+      expect(maxY(bottom) - minY(bottom)).toBeCloseTo(W - t - C, 9);
+    }
+  });
+
   test("closed box: each finger, on all three kinds of edge", () => {
     const t = 6;
     const s = build("closed-box", { length: 100, width: 80, height: 60, thickness: t, fingerWidth: 12, jointClearance: C });
@@ -240,7 +260,7 @@ describe(`at a Joint clearance of ${C}, every slot is ${C} wider than what goes 
   test("every built-in generator with a Joint clearance is measured above", () => {
     // A new joint generator has to be added here, or its own idea of the
     // clearance goes unmeasured, which is how two meanings went unnoticed.
-    const measured = new Set(["finger-box", "closed-box", "sliding-box", "box-joint", "cross-lap", "bolted-joint", "cabinet-shelf"]);
+    const measured = new Set(["finger-box", "drawer", "closed-box", "sliding-box", "box-joint", "cross-lap", "bolted-joint", "cabinet-shelf"]);
     const declaring = Object.values(GENERATORS)
       .filter((g) => {
         const s = new Sketch();

@@ -404,3 +404,38 @@ test("a flat document serializes without a rotary key", () => {
   const file = serializeDoc(doc, "flat") as unknown as Record<string, unknown>;
   expect("rotary" in file).toBe(false);
 });
+
+test("a machine-frame move written without spaces is left alone, like the spaced one", () => {
+  for (const park of ["G53 G0 X0 Y0", "G53G0X0Y0", "g53g0x0y0", "N10G53G0X0Y0", "G0G53X0Y0"]) {
+    const out = wrapGCode(`G0 X10 Y20\n${park}\n`, UNIT);
+    expect(out.split("\n")[1], park).toBe(park);
+  }
+  // Control: the same move in work coordinates is wrapped.
+  expect(wrapGCode("G0 X10 Y20\nG0X0Y0\n", UNIT).split("\n")[1]).toMatch(/A0\b/);
+});
+
+test("feed per minute is restored before the end whichever way the program ends", () => {
+  const wrap = (...lines: string[]) =>
+    wrapGCode(lines.join("\n"), UNIT, { inverseTimeFeed: true }).split("\n");
+  const g94 = (w: string[]) => w.findIndex((l) => /^G94\b/.test(l));
+  // Smoothieware's posts end with M2; the restore used to come after it, where nothing runs.
+  for (const end of ["M2 ; end program", "M30", "M02"]) {
+    const w = wrap("G0 X0 Y0", "G1 Y25 F500", end);
+    expect(w.filter((l) => /^G94\b/.test(l))).toHaveLength(1);
+    expect(g94(w)).toBeLessThan(w.indexOf(end));
+  }
+  // M20 is not the end of a program.
+  const w = wrap("G1 Y25 F500", "M20", "G1 Y30", "M30");
+  expect(g94(w)).toBeGreaterThan(w.indexOf("M20"));
+});
+
+test("the end of a program is found however its line is written", () => {
+  for (const end of ["m2", "N60 M2", "M5 M2", "N60M30", "M5 M30 ; done"]) {
+    const w = wrapGCode(`G1 Y25 F500\n${end}`, UNIT, { inverseTimeFeed: true }).split("\n");
+    expect(w.filter((l) => /^G94\b/.test(l)), end).toHaveLength(1);
+    expect(w.findIndex((l) => /^G94\b/.test(l)), end).toBeLessThan(w.indexOf(end));
+  }
+  // An end that is only spoken of is not one.
+  const w = wrapGCode("G1 Y25 F500\n; M2 comes later\n(M30)\nG1 Y30\nM30", UNIT, { inverseTimeFeed: true }).split("\n");
+  expect(w.findIndex((l) => /^G94\b/.test(l))).toBe(w.indexOf("M30") - 1);
+});

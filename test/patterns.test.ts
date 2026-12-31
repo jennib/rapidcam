@@ -22,8 +22,8 @@ import {
   reconcileLoadedPatterns,
 } from "../src/model/patternEngine";
 import type { LinearPatternParams, CircularPatternParams } from "../src/model/patterns";
-import { evaluateAll } from "../src/model/variables";
-import { applyFile } from "../src/io/fileio";
+import { evaluateAll, pinVariableUnits } from "../src/model/variables";
+import { applyFile, serializeDoc } from "../src/io/fileio";
 
 function lin(countX: number, countY: number, sx = 20, sy = 20): LinearPatternParams {
   return { countX, countY, spacingX: sx, spacingY: sy };
@@ -132,6 +132,40 @@ describe("variable-driven count", () => {
     const after = pat.instanceIds.flat();
     expect(after.length).toBe(4);
     expect(after.slice(0, 2)).toEqual(before); // surviving ids stable
+  });
+
+  it("accepts a scalar quantity formula in an inch drawing", () => {
+    const doc = freshDoc();
+    doc.variables.push({ id: "v", name: "quantity", expr: "2*1", value: 0 });
+    evaluateAll(doc.variables, doc.dimensions, "in");
+    expect(doc.variables[0].value).toBe(2);
+    const src = doc.add(new CircleEntity({ x: 0, y: 0 }, 5));
+    const pat = createLinearPattern(doc, [src.id], { ...lin(2, 1), countXExpr: "quantity" });
+    expect(pat.instanceIds).toHaveLength(1);
+  });
+
+  it("keeps explicitly scalar counts unitless across save/reopen and unit changes", () => {
+    const doc = freshDoc();
+    doc.displayUnit = "in";
+    doc.variables.push({ id: "n", name: "quantity", expr: "2", value: 0, kind: "scalar" });
+    doc.variables.push({ id: "w", name: "width", expr: "2", value: 0 });
+    evaluateAll(doc.variables, doc.dimensions, "in");
+    expect(doc.variables.map((v) => v.value)).toEqual([2, 50.8]);
+    const src = doc.add(new CircleEntity({ x: 0, y: 0 }, 5));
+    createLinearPattern(doc, [src.id], { ...lin(2, 1), countXExpr: "quantity" });
+    const reopened = freshDoc();
+    applyFile(reopened, JSON.parse(JSON.stringify(serializeDoc(doc, "quantity"))));
+    expect(reopened.variables[0].kind).toBe("scalar");
+    expect(reopened.patterns[0].instanceIds).toHaveLength(1);
+    pinVariableUnits(reopened.variables, "in");
+    expect(reopened.variables[0].expr).toBe("2");
+    expect(reopened.variables[1].expr).toBe("2in");
+    evaluateAll(reopened.variables, reopened.dimensions, "mm");
+    expect(reopened.variables.map((v) => v.value)).toEqual([2, 50.8]);
+    reopened.variables[0].expr = "4";
+    evaluateAll(reopened.variables, reopened.dimensions, "mm");
+    expect(regenerateStalePatterns(reopened)).toBe(true);
+    expect(reopened.patterns[0].instanceIds).toHaveLength(3);
   });
 
   it("rounds and clamps a non-integer / sub-minimum count expression", () => {

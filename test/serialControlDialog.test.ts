@@ -8,6 +8,7 @@
  * engine itself is covered over a fake port in test/webserialEngine.test.ts.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setHasToolChanger } from "../src/core/prefs";
 import { setLocaleSetting, t } from "../src/i18n";
 import { type MachineStatus, type StreamProgress, serialEngine } from "../src/io/webserial";
 
@@ -197,6 +198,37 @@ describe("the state pill", () => {
     expect(pill.style.color).toBe(holdColor);
     report("Run");
     expect(pill.style.color).not.toBe(holdColor); // the control: the colour does depend on the state
+  });
+});
+
+describe("a tool change", () => {
+  it("shows the tool and the size of the bit once the engine has said everything it says", async () => {
+    setHasToolChanger(false); // on by default, and then the machine changes the bit
+    openConnected("; *** Manual tool change to T2 (dia 3.175mm) ***\nM0\nM30");
+    // Only the port is stubbed: the engine reports the change in two calls, and the second
+    // one used to write over the size.
+    const engine = serialEngine as unknown as { finishQueuedMoves(): Promise<string> };
+    vi.spyOn(engine, "finishQueuedMoves").mockResolvedValue("stopped");
+    vi.spyOn(serialEngine, "sendCommand").mockResolvedValue("ok");
+
+    button(t("serial.btnStreamStart")).click();
+    await vi.waitFor(() => expect(serialEngine.isPausedForToolChange()).toBe(true));
+    const card = button(t("serial.tcResume")).parentElement as HTMLElement;
+    expect(card.style.display).toBe("flex");
+    expect(card.textContent).toContain("#2 (\u23003.175mm)");
+
+    button(t("serial.tcResume")).click();
+    await vi.waitFor(() => expect(serialEngine.isStreamActive()).toBe(false));
+  });
+
+  it("shows what the job is waiting for", async () => {
+    openConnected();
+    vi.spyOn(serialEngine, "streamProgram").mockImplementation(async (_gcode, opts) => {
+      opts?.onProgress?.(job({ status: "streaming", error: undefined, notice: "Waiting for it" }));
+      return job({ status: "completed", error: undefined });
+    });
+    button(t("serial.btnStreamStart")).click();
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Waiting for it"));
   });
 });
 

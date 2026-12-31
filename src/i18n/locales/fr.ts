@@ -693,6 +693,9 @@ export const fr: TranslationDictionary = {
     "open": "Ouvert"
   },
   "variables": {
+    "length": "Longueur",
+    "scalar": "Nombre",
+    "kindTip": "Type de variable : longueur ou nombre sans unité",
     "title": "Variables",
     "openTip": "Variables : des mesures nommées, utilisables dans toute cote",
     "addVariable": "+ Ajouter une variable",
@@ -1265,7 +1268,7 @@ export const fr: TranslationDictionary = {
     "turnedPart": "Cette pièce est de biais, il n'y a donc pas de bord d'où mesurer. Remettez-la d'équerre, puis insérez à nouveau.",
     "pastPart": "Ces trous dépassent du bord de la pièce.",
     "crowdsPart": "Certains de ces trous touchent, ou touchent presque, un élément déjà présent sur cette pièce.",
-    "newUncut": "Certains de ces trous n'ont pas encore de parcours. Sélectionnez leurs cercles et ajoutez un parcours.",
+    "newUncut": "Certaines des nouvelles formes n'ont pas encore de parcours. Sélectionnez-les et ajoutez un parcours.",
     "cantRead": "« {text} » n'est pas lisible pour {label}. Saisissez une dimension, comme 200 ou 8in, ou une formule, comme stock * 2.",
     "toolNotInLibrary": "Aucun outil de votre bibliothèque ne convient, donc ces parcours utilisent une fraise à la taille du générateur : {list}. Ajoutez un outil qui convient à votre bibliothèque, ou choisissez-en un dans le parcours.",
     "laserNoKerf": "Sans largeur de saignée, la largeur du faisceau donne du jeu à chaque assemblage. Découpez un carré d'essai, mesurez de combien il est plus petit que le dessin et saisissez cette valeur ici.",
@@ -1960,7 +1963,7 @@ export const fr: TranslationDictionary = {
     "tipFlat": "La largeur du méplat au bout de la dent. Laissez 0 pour une dent pointue. Le fabricant de l'outil la donne.",
     "tuftStitchSpeed": "La vitesse à laquelle le pistolet avance en tuftant. Plus lent resserre les points ; réglez-la sur la cadence de votre pistolet.",
     "tuftRowSpacing": "La distance entre deux rangs de fil voisins : la jauge. Des rangs plus serrés donnent un velours plus dense et consomment plus de fil.",
-    "tuftFillDirection": "Le sens des rangs, dans le dessin tel qu'il est tracé. Chaque rang est piqué comme la machine le permet : sur une machine dont le Y ne fait que monter, les rangs verticaux vont toujours de bas en haut. Avec Tourner sur place activé (Réglages machine), les rangs horizontaux sont les plus rapides : le pistolet fait des allers-retours sans se relever.",
+    "tuftFillDirection": "Le sens des rangs, dans le dessin tel qu'il est tracé. Chaque rang est piqué comme la machine le permet : sur une machine dont le Y ne fait que monter, les rangs verticaux vont toujours de bas en haut. Avec Tourner sur place activé (Paramètres machine), les rangs horizontaux sont les plus rapides : le pistolet fait des allers-retours sans se relever.",
     "tuftOutline": "Tufte le contour de chaque forme avant de la remplir, pour un bord net et une ligne où les rangs s'arrêtent.",
     "tuftPause": "S'arrête avant cette trajectoire pour que vous changiez de fil. Décochez-la quand cette trajectoire utilise le même fil que la précédente.",
     "dragKnifeOffset": "La distance dont la pointe de la lame se trouve derrière le centre du porte-lame : le décalage indiqué par le fabricant du couteau. Le porte-lame est avancé d'autant devant la pointe, pour que la pointe suive votre ligne et que les angles restent nets.",
@@ -2357,7 +2360,7 @@ export const fr: TranslationDictionary = {
     "gougeWarning": "Attention · l'ébauche descend sous la surface de finition",
     "gougeTip": "L'ébauche descend à {rough} {unit} mais la finition n'atteint que {finish} {unit} — elle creusera sous la surface finale. Réduisez la profondeur de cette opération ou augmentez sa surépaisseur de finition.",
     "followsPattern": "↳ suit le motif · usine {n}",
-    "followsPatternTip": "Cette trajectoire couvre tout le motif et suit son nombre d'éléments quand il change.",
+    "followsPatternTip": "Cette trajectoire couvre les copies correspondantes des formes sélectionnées et suit leur nombre.",
     "noGeometry": "Attention · aucune géométrie — n'usine rien",
     "noGeometryTip": "Cette trajectoire n'est liée à aucune forme : elle ne produit aucun mouvement et est ignorée à l'export. Sélectionnez la ou les formes à usiner, puis supprimez et rajoutez cette trajectoire (ou utilisez Modifier).",
     "skimsBlank": "surface le brut",
@@ -3168,6 +3171,7 @@ export const fr: TranslationDictionary = {
     "registration": "Repérage",
     "output": "Sortie",
     "unsupported": "Ce travail utilise {list}, que Stitch ne peut pas découper. Regénérez d'abord avec le post-processeur GRBL (ou évitez la gravure de Bézier).",
+    "unreadableLine": "Stitch ne peut pas suivre la ligne {line} (« {text} »). Écrivez chaque déplacement avec son propre G0, G1, G2 ou G3, en millimètres et en positions absolues, sans commentaire sur une ligne qui coupe ou d'où part une coupe. Les blocs de programme personnalisés sont dans les Paramètres machine.",
     "exportTiles": "Exporter les tuiles",
     "enterBed": "Saisissez la taille du plateau.",
     "fits": "Tient sur le plateau — pas besoin de tuiles.",
@@ -3238,6 +3242,43 @@ export const fr: TranslationDictionary = {
         "module": "Module",
         "pressureAngle": "Angle de pression (°)",
         "bore": "Alésage Ø"
+      }
+    },
+    "drawer": {
+      "name": "Concepteur de tiroirs",
+      "description": "Adaptez un tiroir à son logement avec des queues droites, des feuillures ou des repères de perçage oblique.",
+      "params": {
+        "openingWidth": "Largeur de baie",
+        "openingDepth": "Profondeur disponible",
+        "openingHeight": "Hauteur de baie",
+        "sideGap": "Jeu de glissière par côté",
+        "rearGap": "Jeu arrière",
+        "verticalGap": "Jeu vertical total",
+        "thickness": "Épaisseur de paroi",
+        "joinery": "Assemblage d’angle",
+        "rabbetSize": "Feuillure",
+        "rabbetDepth": "Profondeur de feuillure",
+        "holeCount": "Perçages par angle",
+        "holeInset": "Marge au-dessus de la rainure et sous le bord",
+        "bottomBoard": "Fond",
+        "bottomThickness": "Épaisseur du fond",
+        "fingerWidth": "Largeur des doigts",
+        "jointClearance": "Jeu d'assemblage"
+      },
+      "choices": {
+        "bottomBoard": {
+          "0": "Comme les parois",
+          "1": "Sa propre épaisseur"
+        },
+        "rabbetSize": {
+          "0": "La moitié de l'épaisseur de paroi",
+          "1": "Sa propre profondeur"
+        },
+        "joinery": {
+          "0": "Queues droites",
+          "1": "Feuillures",
+          "2": "Perçages obliques"
+        }
       }
     },
     "finger-box": {
@@ -3839,6 +3880,12 @@ export const fr: TranslationDictionary = {
     "panelPocket": "Le panneau intérieur est une poche ; le bord extérieur est une découpe de contour traversante.",
     "panelInsetTooLarge": "Le retrait est trop grand pour la taille du panneau — panneau intérieur omis.",
     "boxSizes": "Intérieur : {inside}. Extérieur : {outside}.",
+    "drawerNoRoom": "Laissez plus de place pour les parois et le fond, ou réduisez les jeux.",
+    "drawerRabbetDeep": "La profondeur de feuillure doit être inférieure à l'épaisseur de la paroi.",
+    "drawerHolesNoRoom": "Réduisez la marge des perçages ou augmentez la hauteur du tiroir pour que les repères tiennent au-dessus de la rainure.",
+    "drawerFingersLoose": "Réduisez le jeu d'assemblage ou augmentez la largeur des doigts.",
+    "drawerRabbets": "Fraisez en poche les deux extrémités de chaque côté, sur la face intérieure, à {depth} de profondeur.",
+    "drawerJig": "Ce ne sont que des repères pour le gabarit. Percez les trous obliques sur la face extérieure de l'avant et de l'arrière, le premier à {start} de la base, puis tous les {pitch}. Vérifiez que le gabarit convient.",
     "boxNoRoom": "Les panneaux sont trop épais pour une boîte aussi petite : il ne reste pas de place à l'intérieur.",
     "shelfOpenings": "Hauteurs libres, de bas en haut : {list}.",
     "shelfOverlap": "Deux étagères sont au même endroit, ou l'une touche le haut ou le bas.",
@@ -4364,6 +4411,9 @@ export const fr: TranslationDictionary = {
     "post-after-end": "Le post-processeur « {post} » écrit des commandes après la fin du programme (ligne {line}). Un contrôleur ne les exécute jamais, ou les exécute comme un second programme.",
     "post-unknown-word": "Le post-processeur « {post} » ajoute {words}, que le programme GRBL n'utilise pas et qu'un post-processeur ne peut pas ajouter (d'abord à la ligne {line}). Cela peut déplacer la machine ou changer le sens des nombres.",
     "post-preview-differs": "L'aperçu lit le programme du post-processeur « {post} » autrement que celui de GRBL (à partir du segment tracé {segment}) : l'image ne montrerait pas ce que fait ce fichier.",
+    "inches-left-on": "La ligne {line} passe le programme en pouces (G20) et rien ne le remet en millimètres : chaque trajectoire qui suit est coupée 25,4 fois trop grande. Ajoutez G21 à la fin de ce bloc de programme personnalisé (Paramètres machine).",
+    "relative-left-on": "La ligne {line} passe le programme en déplacements relatifs (G91) et rien ne le remet : chaque trajectoire qui suit se fait au mauvais endroit et à la mauvaise profondeur. Ajoutez G90 à la fin de ce bloc de programme personnalisé (Paramètres machine).",
+    "moves-not-checked": "La ligne {line} coupe alors que {code} est actif (G20 : pouces, G91 : déplacements relatifs). Le contrôle avant usinage ne peut pas le suivre : rien n'a vérifié où va cette coupe ni sa profondeur. Vérifiez-la vous-même, ou écrivez-la en millimètres et en positions absolues.",
     "invalid-number": {
       "one": "Le programme a {count} ligne avec une valeur qui n'est pas un nombre (première : « {word} » à la ligne {line}). Une machine s'arrête à cette ligne, la coupe à moitié faite. Un réglage de ce dessin n'est pas un nombre : vérifiez les valeurs des trajectoires et des outils.",
       "other": "Le programme a {count} lignes avec une valeur qui n'est pas un nombre (première : « {word} » à la ligne {line}). Une machine s'arrête à cette ligne, la coupe à moitié faite. Un réglage de ce dessin n'est pas un nombre : vérifiez les valeurs des trajectoires et des outils."
@@ -4423,6 +4473,7 @@ export const fr: TranslationDictionary = {
     "joint-nut-weak": "L'écrou de cet assemblage vissé a trop peu de bois sur quoi tirer dans des planches de {board}, et le montant est trop bas pour une vis plus longue. Sélectionnez une planche, choisissez Modifier… et rehaussez le montant, ou revenez à une planche plus mince.",
     "lap-left-out": "Les encoches de ces planches croisées sont omises : à {board} d'épaisseur, il n'y a pas de place pour elles, ce sont donc maintenant des planches simples. Sélectionnez-en une, choisissez Modifier… et agrandissez-la ou prenez moins de planches, ou revenez à une planche plus mince.",
     "recess-left-out": "Le lamage de ces trous est omis : à {recess}, il n'est pas plus large que le trou de {hole}. Sélectionnez-en un, choisissez Modifier… et élargissez le lamage, ou mettez-le à 0 si vous n'en voulez pas.",
+    "part-not-rebuilt": "Cette pièce a toujours ses anciennes dimensions : elle ne peut pas être réalisée avec celles qu'elle devrait avoir maintenant. Sélectionnez-la et choisissez Modifier… pour voir pourquoi et les changer, ou annulez la dernière modification du brut ou de la variable.",
     "hidden-geometry": {
       "one": "{count} objet masqué est assigné à la {toolpathWord} {names} et n'a PAS été coupé — la géométrie masquée est exclue du programme. Affichez-le dans l'arborescence de conception pour le couper, ou retirez-le de la trajectoire pour faire disparaître cet avertissement.",
       "other": "{count} objets masqués sont assignés aux {toolpathWord} {names} et n'ont PAS été coupés — la géométrie masquée est exclue du programme. Affichez-les dans l'arborescence de conception pour les couper, ou retirez-les de la trajectoire pour faire disparaître cet avertissement."

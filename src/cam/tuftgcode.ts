@@ -26,6 +26,7 @@ import type { Vec2 } from "../core/vec2";
 import { type FitMove, fitArcs } from "./arcfit";
 import { type CADDocument, stockFootprint } from "../model/document";
 import { expandOpPatternTargets } from "./patternExpand";
+import { checkPatternExport, orderPatternOps } from "./patternPlan";
 import { insertTimeEstimateComment } from "./timeEstimate";
 import { keepCommentsOnOneLine, n, oneLine, toAsciiGcode } from "./postprocessors/base";
 import type { CAMOperation } from "./types";
@@ -117,8 +118,7 @@ export function planTuftOps(
   let pos: Vec2 = { x: 0, y: 0 };
   const plans: TuftOpPlan[] = [];
 
-  for (const raw of rawOps) {
-    const op = expandOpPatternTargets(raw, doc);
+  for (const op of orderPatternOps(rawOps.map(raw => expandOpPatternTargets(raw, doc)), doc)) {
     const notes: string[] = [];
     let runs: TuftRun[] = [];
     const pn = emptyNotes();
@@ -716,6 +716,7 @@ export function generateTuftGCode(
   const machine = sanitizeTuftMachine(opts.machine);
   const m = plannerFrame(machine);
   const word = (a: number): string => n(machine.aZeroLeft ? flipA(a) : a);
+  checkPatternExport(rawOps, doc);
   const plans = planTuftOps(rawOps, doc, machine);
   const foot = stockFootprint(doc);
 

@@ -54,9 +54,10 @@ export function validateExpr(expr: string, vars: VarMap): string | null {
   try {
     const s = clean(expr);
     const p = new Parser(s, vars);
-    p.parseExpr();
+    const v = p.parseExpr();
     if (!p.done()) return "Unexpected characters after expression";
-    return null;
+    // What evalExpr refuses, this must too, or a formula that has no value passes the check.
+    return Number.isFinite(v) ? null : "The result is not a number that can be used";
   } catch (e) {
     return e instanceof Error ? e.message : "Invalid expression";
   }
@@ -114,10 +115,19 @@ class Parser {
     this.skipWs();
     if (this.pos < this.src.length && this.src[this.pos] === "^") {
       this.pos++;
-      const exp = this.parseUnary(); // right-associative via recursion in parseUnary
-      return base ** exp;
+      return base ** this.parseExponent();
     }
     return base;
+  }
+
+  /** Right-associative: `2^3^2` is `2^(3^2)`, and a sign takes in all that follows it. */
+  private parseExponent(): number {
+    this.skipWs();
+    if (this.src[this.pos] === "-") {
+      this.pos++;
+      return -this.parsePower();
+    }
+    return this.parsePower();
   }
 
   private parseUnary(): number {

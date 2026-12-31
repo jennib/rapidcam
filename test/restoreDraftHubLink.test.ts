@@ -128,13 +128,20 @@ describe("restoreDraft", () => {
     expect(ownedHubDesign()).toEqual(B);
   });
 
-  test("a draft that cannot be restored leaves NO link behind", async () => {
-    rememberOwnedDesign(A);
+  test("a draft that cannot be restored leaves the open design, and its own link, as they were", async () => {
     // `constraints` as a non-array makes the restore throw part-way, after it has started.
-    await saveDraft("broken", doc("broken", { constraints: "garbage" }), B);
     const pm = manager();
+    pm.loadDocument(doc("design a", { canvas: { width: 321, height: 123 } }), "design a");
+    rememberOwnedDesign(A);
+    // The load above clears the stored draft, so this one is written after it.
+    await saveDraft("broken", doc("broken", { constraints: "garbage" }), B);
+    const before = JSON.stringify(pm.serializeCurrentFile());
+    vi.spyOn(console, "error").mockImplementation(() => {});
     await pm.restoreDraft();
-    expect(ownedHubDesign()).toBeNull();
+    // Link and document still belong together: A's link is right only because this is A.
+    expect(JSON.stringify(pm.serializeCurrentFile())).toBe(before);
+    expect(pm.currentFileName).toBe("design a");
+    expect(ownedHubDesign()).toEqual(A);
     expect(pm.isDirty).toBe(false);
   });
 

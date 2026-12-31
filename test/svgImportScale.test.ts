@@ -115,3 +115,47 @@ describe("which reading to recommend", () => {
     expect(px.mmPerUnit).toBeCloseTo(25.4 / 96, 9);
   });
 });
+
+/**
+ * Only the width was read for the scale. A file that gave its height alone was
+ * asked about as if it said nothing, and its height was used all the same: the two
+ * directions had different scales, and a square came in twice as wide as it was high.
+ */
+describe("a file that gives only its height", () => {
+  const size = (attrs: string, rect = 'width="100" height="100"') => {
+    const r = importSvg(`<svg xmlns="http://www.w3.org/2000/svg" ${attrs}><rect ${rect}/></svg>`);
+    const b = r.entities[0].bounds();
+    return { w: b.max.x - b.min.x, h: b.max.y - b.min.y, asks: r.unitsAssumed };
+  };
+
+  it("is read by its height, in both directions, whatever the width says", () => {
+    for (const width of ["", 'width="100%"', 'width="auto"']) {
+      const got = size(`${width} height="150mm" viewBox="0 0 300 300"`);
+      expect(got.w, width).toBeCloseTo(50, 6);
+      expect(got.h, width).toBeCloseTo(50, 6);
+      expect(got.asks, width).toBe(false);
+    }
+  });
+
+  it("matches the same file with its width alone, and with both", () => {
+    const byHeight = size('height="150mm" viewBox="0 0 300 300"');
+    expect(byHeight).toEqual(size('width="150mm" viewBox="0 0 300 300"'));
+    expect(byHeight).toEqual(size('width="150mm" height="150mm" viewBox="0 0 300 300"'));
+  });
+
+  it("with no viewBox, a unit is a CSS pixel, so 96px is as wide as 1in", () => {
+    for (const given of ['height="150mm"', 'width="150mm"', 'width="150mm" height="150mm"']) {
+      for (const wide of ["96", "96px", "1in", "25.4mm"]) {
+        const got = size(given, `width="${wide}" height="10mm"`);
+        expect(got.w, `${given} ${wide}`).toBeCloseTo(25.4, 6);
+        expect(got.h, `${given} ${wide}`).toBeCloseTo(10, 6);
+        expect(got.asks).toBe(false);
+      }
+    }
+  });
+
+  it("still asks when neither is given", () => {
+    expect(size('viewBox="0 0 300 300"').asks).toBe(true);
+    expect(size('width="100%" height="100%" viewBox="0 0 300 300"').asks).toBe(true);
+  });
+});

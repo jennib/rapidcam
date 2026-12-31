@@ -33,6 +33,7 @@ import {
   type RotarySettings,
 } from "../model/document";
 import { generateGCode, type GCodeOptions } from "./gcode";
+import { lexWords } from "./gcodeWords";
 import { n, toAsciiGcode } from "./postprocessors/base";
 
 export type { RotarySettings, RotaryAxisWord } from "../model/document";
@@ -295,7 +296,8 @@ export function wrapGCode(
     // at all: emit it untouched and leave the tracked work position alone, since
     // where the tool now sits in work coordinates is not knowable (the same
     // reasoning as cam/lint.ts's machineFrame flag).
-    if (/(^|\s)G53(\s|$)/.test(codePart.toUpperCase())) {
+    // Lexed, because `G53G0X0Y0` is as legal as the spaced form and looks for no spaces.
+    if (lexWords(codePart).some((w) => w.letter === "G" && w.value === 53)) {
       out.push(rawLine);
       continue;
     }
@@ -304,7 +306,8 @@ export function wrapGCode(
     if (!mv) {
       // Restore feed-per-minute just before the program ends, so the machine isn't
       // left in inverse-time mode after the job.
-      if (inverseTime && g93 && /^\s*M30\b/.test(codePart)) {
+      const ends = lexWords(codePart).some((w) => w.letter === "M" && (w.value === 2 || w.value === 30));
+      if (inverseTime && g93 && ends) {
         out.push("G94 ; feed per minute");
         g93 = false;
       }
@@ -381,7 +384,7 @@ export function wrapGCode(
     cy = ny;
     cz = nz;
   }
-  // Fallback: restore G94 if the program had no M30 to anchor it.
+  // Fallback: restore G94 if the program had no M30 or M2 to anchor it.
   if (inverseTime && g93) out.push("G94 ; feed per minute");
   return out.join("\n");
 }

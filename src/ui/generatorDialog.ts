@@ -23,6 +23,7 @@ import {
   type Generator,
   insertPlacement,
   moveWithFeature,
+  newCuts,
   prepareGenerator,
   effectiveParams,
   partParams,
@@ -475,10 +476,12 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
     warnEl.style.display = warnings.length ? "" : "none";
   };
 
-  // Insert only: offer the generator's suggested toolpaths (default on). Edit
-  // never re-creates ops — after insert they belong to the user.
+  // Offer the generator's suggested toolpaths (default on). Edit never re-creates
+  // one — after insert they belong to the user — so there the offer shows only while
+  // the sizes typed bring a cut the part did not have: finger joints made rabbets.
   let opsCheck: HTMLInputElement | null = null;
-  if (!editing && probe.opSuggestions.length > 0) {
+  let showNewCuts: (p: Sketch) => void = () => {};
+  if (editing ? !doc.isLaser && !doc.isTufting : probe.opSuggestions.length > 0) {
     const row = document.createElement("div");
     row.className = "tp-field";
     const label = document.createElement("label");
@@ -491,6 +494,12 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
     label.appendChild(document.createTextNode(t("generator.createToolpaths")));
     row.appendChild(label);
     body.appendChild(row);
+    if (editing) {
+      row.style.display = "none";
+      showNewCuts = (p) => {
+        row.style.display = newCuts(doc, editing, probe, p).length > 0 ? "" : "none";
+      };
+    }
   }
 
   // On a laser the created cuts also need the beam's width, or every joint comes
@@ -498,7 +507,7 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
   // its toolpath's, and is set there.
   let kerfInput: HTMLInputElement | null = null;
   let kerfSeed = { text: "", mm: 0 };
-  if (opsCheck && doc.isLaser && probe.opSuggestions.some((o) => o.kind.startsWith("profile"))) {
+  if (!editing && opsCheck && doc.isLaser && probe.opSuggestions.some((o) => o.kind.startsWith("profile"))) {
     const mm = startingKerf(doc);
     kerfSeed = { mm, text: formatLength(mm, doc.displayUnit) };
     const row = document.createElement("div");
@@ -632,6 +641,7 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
       ...(put?.onPart === "past" ? [{ text: t("generator.pastPart") }] : []),
     ]);
     renderWarnings(dialogWarnings(specs, effectiveParams(p), doc, laserCut(p)));
+    showNewCuts(p);
     if (opts.onPreview) {
       if (editing || !put) {
         const there = gen.placement === "stock" || (editing !== null && moveWithFeature(doc, editing, p));
@@ -717,6 +727,19 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
     const read = readAll();
     if (!read) return false; // stays open, nothing committed
     const { params, paramExprs } = read;
+    if (!gen.prepare) {
+      // Before the undo step: values there is no part at change nothing.
+      const check = new Sketch({
+        ...probeInputs(doc, editing ? { ...editing.params, ...params } : params),
+        flatten: opts.flatten ?? (() => []),
+      });
+      gen.build(check);
+      if (check.refused) {
+        renderNotes(check.noteMessages);
+        toast(noteText(check.refused), 7000);
+        return false;
+      }
+    }
     const kerfWidth = kerfInput && opsCheck?.checked ? readKerf() : 0;
     if (kerfWidth === null) {
       flashInvalid(kerfInput!);
@@ -742,11 +765,14 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
       );
       const had = new Set(doc.groups.find((g) => g.id === editing.groupId)?.entityIds);
       const wasCut = doc.operations.some((op) => op.entityIds.some((id) => had.has(id)));
+      const createOps = opsCheck?.checked ?? false;
       const updated = measure(`generator:update:${gen.id}`, () =>
         regenerateFeature(doc, editing.id, params, {
           flatten: opts.flatten,
           paramExprs,
           partName: partNameText,
+          createOps,
+          library: createOps ? loadLibrary() : undefined,
         }),
       );
       for (const op of doc.operations) {
@@ -754,7 +780,7 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
           toast(t("generator.lostGeometry", { name: op.name }));
         }
       }
-      // Shapes added to holes that are already cut: toolpaths are only made on insert.
+      // A new cut whose toolpath was not wanted, on a part that is cut.
       const isNew = (name: string) => !probe.opSuggestions.some((o) => o.name === name);
       const cut = new Set(doc.operations.flatMap((op) => op.entityIds));
       const uncut = (updated?.sketch.opSuggestions ?? []).filter(

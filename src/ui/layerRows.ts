@@ -4,6 +4,7 @@
  */
 
 import { loadPresets } from "../cam/laserPresets";
+import { expandOpPatternTargets } from "../cam/patternExpand";
 import { DEFAULTS, getAssociatedOperations, type LaserJobKind } from "../cam/types";
 import { formatLength, fromMM, parseLength, toMM } from "../core/units";
 import { t, tPlural } from "../i18n";
@@ -267,7 +268,7 @@ export class LayerRows {
     const entsOnLayer = this.doc.entitiesOnLayer(layer.id);
     if (entsOnLayer.length > 0) {
       const ops = getAssociatedOperations(
-        this.doc.operations,
+        this.doc.operations.map((op) => expandOpPatternTargets(op, this.doc)),
         entsOnLayer.map((e) => e.id),
       );
       const opsNote =

@@ -164,4 +164,47 @@ describe("the toolpath form", () => {
     doc.emitChange();
     expect(picked()).toBe(1);
   });
+
+  test("nor one clicked before the browser has said the form is out of sight", () => {
+    const other = doc.add(new RectEntity({ x: 80, y: 10 }, { x: 90, y: 20 }));
+    doc.operations = [];
+    doc.emitChange();
+    click(".cam-add-btn");
+    laidOut(500);
+    const picked = () => host.querySelectorAll(".tp-picked-row").length;
+    const press = () => document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    const unseen = (height: number) =>
+      Object.defineProperty(form()!, "offsetHeight", { value: height, configurable: true });
+
+    unseen(0); // hidden, and the observer has yet to report: it does with the next frame
+    press();
+    other.selected = true;
+    doc.emitChange();
+    expect(picked()).toBe(0);
+
+    unseen(500); // and the same on the way back
+    press();
+    other.selected = true;
+    doc.emitChange();
+    expect(picked()).toBe(1);
+  });
+
+  test("a toolpath waiting for a part's shapes still waits for that part after an edit", () => {
+    // Deleting a part takes its shapes, and leaves the areas they enclosed.
+    const regions = [{ containingLoops: [["gone"]] }];
+    const waiting = {
+      ...op("waiting"),
+      type: "pocket",
+      entityIds: [],
+      regions,
+      emptiedFrom: "feat-a",
+    } as unknown as CAMOperation;
+    doc.operations = [waiting];
+    doc.emitChange();
+    edit(0);
+    nameField().value = "Side rabbets";
+    nameField().dispatchEvent(new Event("input"));
+    click(".tp-apply-btn");
+    expect(doc.operations.map((o) => [o.name, o.emptiedFrom])).toEqual([["Side rabbets", "feat-a"]]);
+  });
 });

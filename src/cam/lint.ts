@@ -39,6 +39,7 @@ import {
   seversOutline,
   startDepthOf,
 } from "./types";
+import { expandOpPatternTargets } from "./patternExpand";
 import { fixtureHits, LIFT_MARGIN } from "./fixtureLift";
 import type { MachineMotion } from "./timeEstimate";
 import { SPOILBOARD_NO_BED_NOTE, STOCK_EDGE_NOTHING_NOTE } from "./gcode";
@@ -47,7 +48,8 @@ import { finishAllowance } from "./finishAllowance";
 import { deepestPublishedCut, MATERIAL_NAME_EN, publishedCutFor } from "./materials";
 import { circumference, defaultRotarySettings, wrapAngleDeg } from "./klein";
 import { emittedFixtures, type Fixture } from "./fixtures";
-import { EPS, type Move, parseMoves } from "./moveStream";
+import { lexWords } from "./gcodeWords";
+import { blockHeader, EPS, farPoints, type Move, parseMoves } from "./moveStream";
 import { isHalftone } from "./halftone";
 import { inlayFitForOp } from "./inlay";
 import { FINISH_STEPOVER_FRACTION, cuspReadout } from "./scallop";
@@ -179,9 +181,15 @@ export interface LintContext {
   edgeAllowance?: ReadonlyMap<string, number>;
   /**
    * How far (mm) below its own depth each toolpath sends a drill's point because it was
-   * asked to, keyed like `edgeAllowance`. That much is not "too deep".
+   * asked to, keyed like `edgeAllowance`. That much is not "too deep". The pin holes of a
+   * two-sided job are in here too (cam/flipLint.ts).
    */
   pointAllowance?: ReadonlyMap<string, number>;
+  /**
+   * The whole job, when `doc` holds only one side of it: a tool number that means one
+   * cutter on this side and another on the other is still a mistake.
+   */
+  job?: CADDocument;
   /**
    * The program's tool-change setting is the app's default, not something the owner
    * chose (they have never saved Machine Settings). Read only by
@@ -356,6 +364,7 @@ function checkOutOfBounds(moves: Move[], ctx: LintContext): LintFinding | null {
   const { xMin, xMax, yMin, yMax } = ctx.bounds;
   const engaged = (m: Move) => isLaser(ctx.machineKind) || Math.min(m.pz, m.z) < ctx.zTop - EPS;
   let first: Move | null = null,
+    where: Vec2 | null = null,
     count = 0;
   for (const m of moves) {
     // No hasX/hasY guard: a pure-Z plunge still leaves the tool at (x,y), and
@@ -364,13 +373,18 @@ function checkOutOfBounds(moves: Move[], ctx: LintContext): LintFinding | null {
     if (m.machineFrame) continue; // machine coordinates, not comparable to the stock
     if (!engaged(m)) continue;
     const tol = EPS + ((m.op !== undefined && ctx.edgeAllowance?.get(m.op)) || 0);
-    const out = m.x < xMin - tol || m.x > xMax + tol || m.y < yMin - tol || m.y > yMax + tol;
+    const out = farPoints(m).find(
+      (p) => p.x < xMin - tol || p.x > xMax + tol || p.y < yMin - tol || p.y > yMax + tol,
+    );
     if (out) {
       count++;
-      if (!first) first = m;
+      if (!first) {
+        first = m;
+        where = out;
+      }
     }
   }
-  if (!first) return null;
+  if (!first || !where) return null;
   return {
     code: "out-of-bounds",
     severity: "error",
@@ -378,7 +392,7 @@ function checkOutOfBounds(moves: Move[], ctx: LintContext): LintFinding | null {
     message:
       `${count} move${count > 1 ? "s" : ""} travel outside the stock ` +
       `(${r(xMin)}…${r(xMax)} × ${r(yMin)}…${r(yMax)} mm; first at line ${first.line}` +
-      `${inToolpath(first.op)}, X${r(first.x)} Y${r(first.y)}). ` +
+      `${inToolpath(first.op)}, X${r(where.x)} Y${r(where.y)}). ` +
       `Move the toolpath inside the stock, or make the stock larger in Settings.`,
     params: {
       count,
@@ -387,8 +401,8 @@ function checkOutOfBounds(moves: Move[], ctx: LintContext): LintFinding | null {
       yMin: r(yMin),
       yMax: r(yMax),
       line: first.line,
-      x: r(first.x),
-      y: r(first.y),
+      x: r(where.x),
+      y: r(where.y),
       ...(first.op ? { opName: first.op } : {}),
     },
   };
@@ -601,9 +615,9 @@ function checkFeedAboveMachine(moves: Move[], ctx: LintContext): LintFinding[] {
  *  - **Then identity, where both sides have one.** Two ⌀6 end mills from the
  *    library are not one tool: different stickout, so different length offsets
  *    under the same T-word, and no geometry hash can see that. An op that never
- *    referenced the library has no id to compare, so a bucket holding any inline
- *    op stays one cutter rather than inventing a collision between a saved tool
- *    and the identical numbers someone typed by hand.
+ *    referenced the library has no id to compare, so it adds no cutter of its own:
+ *    a saved tool and the identical numbers someone typed by hand are no collision.
+ *    It does not make one out of two saved tools either.
  */
 function distinctCutters(ops: CAMOperation[], doc: CADDocument): CAMOperation[] {
   // Shared with generators/suggestOps, which hands out the numbers this check
@@ -623,17 +637,13 @@ function distinctCutters(ops: CAMOperation[], doc: CADDocument): CAMOperation[] 
 
   const out: CAMOperation[] = [];
   for (const bucket of byShape.values()) {
-    // Only split one shape by library id when every op in it carries one.
-    if (bucket.every((o) => resolvedId(o) !== null)) {
-      const byId = new Map<string, CAMOperation>();
-      for (const o of bucket) {
-        const id = resolvedId(o) as string;
-        if (!byId.has(id)) byId.set(id, o);
-      }
-      out.push(...byId.values());
-    } else {
-      out.push(bucket[0]);
+    const byId = new Map<string, CAMOperation>();
+    for (const o of bucket) {
+      const id = resolvedId(o);
+      if (id !== null && !byId.has(id)) byId.set(id, o);
     }
+    if (byId.size > 1) out.push(...byId.values());
+    else out.push(bucket[0]);
   }
   return out;
 }
@@ -875,11 +885,13 @@ function checkBedTravel(moves: Move[], ctx: LintContext): LintFinding | null {
   for (const m of moves) {
     // Mixing machine-frame coordinates into a work-frame span measures neither.
     if (m.machineFrame) continue;
-    // Both ends of every move: a span is defined by where the tool actually goes.
-    xMin = Math.min(xMin, m.px, m.x);
-    xMax = Math.max(xMax, m.px, m.x);
-    yMin = Math.min(yMin, m.py, m.y);
-    yMax = Math.max(yMax, m.py, m.y);
+    // Start, end and an arc's sides: a span is defined by where the tool actually goes.
+    for (const p of [{ x: m.px, y: m.py }, ...farPoints(m)]) {
+      xMin = Math.min(xMin, p.x);
+      xMax = Math.max(xMax, p.x);
+      yMin = Math.min(yMin, p.y);
+      yMax = Math.max(yMax, p.y);
+    }
   }
   const spanX = xMax - xMin;
   const spanY = yMax - yMin;
@@ -1648,7 +1660,7 @@ function checkReliefEngagement(doc: CADDocument): LintFinding | null {
 function checkHiddenGeometry(doc: CADDocument): LintFinding | null {
   const affected = new Map<string, string[]>();
   for (const op of doc.operations) {
-    const hidden = hiddenOpEntityIds(doc, opTargetEntityIds(op));
+    const hidden = hiddenOpEntityIds(doc, opTargetEntityIds(expandOpPatternTargets(op, doc)));
     if (hidden.length > 0) affected.set(op.name, hidden);
   }
   if (affected.size === 0) return null;
@@ -1677,7 +1689,9 @@ function checkHiddenGeometry(doc: CADDocument): LintFinding | null {
  * has been resized since, so they are no longer that far from its edges.
  */
 function checkOutgrownLayouts(doc: CADDocument): LintFinding[] {
-  const cut = new Set(doc.operations.flatMap(opTargetEntityIds));
+  const cut = new Set(
+    doc.operations.flatMap((op) => opTargetEntityIds(expandOpPatternTargets(op, doc))),
+  );
   return outgrownLayouts(doc).flatMap(({ feature, was, now }) => {
     const group = doc.groups.find((g) => g.id === feature.groupId);
     const ids = group?.entityIds.filter((id) => cut.has(id)) ?? [];
@@ -1752,6 +1766,14 @@ function partProblem({ code, params: p }: PartProblem): Omit<LintFinding, "entit
           `The recess is left out of these holes: at ${p.recess} it is no wider than the ${p.hole} hole. ` +
           "Select one, choose Edit… and make the recess wider, or set it to 0 if you want none.",
       };
+    case "part-not-rebuilt":
+      return {
+        code: "part-not-rebuilt",
+        severity: "error",
+        message:
+          "This part still has its old sizes: it cannot be made at the ones it should have now. " +
+          "Select it and choose Edit… to see why and change them, or undo the last change to the stock or the variable.",
+      };
   }
 }
 
@@ -1762,7 +1784,9 @@ function partProblem({ code, params: p }: PartProblem): Omit<LintFinding, "entit
  * `featureIds`, those parts, cut or not.
  */
 export function partProblems(doc: CADDocument, featureIds?: readonly string[]): LintFinding[] {
-  const cut = new Set(doc.operations.flatMap(opTargetEntityIds));
+  const cut = new Set(
+    doc.operations.flatMap((op) => opTargetEntityIds(expandOpPatternTargets(op, doc))),
+  );
   return doc.features.flatMap((feature) => {
     if (featureIds && !featureIds.includes(feature.id)) return [];
     const all = doc.groups.find((g) => g.id === feature.groupId)?.entityIds ?? [];
@@ -1798,7 +1822,7 @@ function checkMachinedFixture(doc: CADDocument): LintFinding | null {
     // alone let it cut a clamp without this warning — `fixture-collision` still
     // fired, but that one reasons about MOVES, and "you are machining a clamp"
     // is the sentence that matches what is happening.
-    const onFixture = opTargetEntityIds(op).filter((id) => {
+    const onFixture = opTargetEntityIds(expandOpPatternTargets(op, doc)).filter((id) => {
       const e = byId.get(id);
       // A hidden one is already excluded from output and reported by
       // checkHiddenGeometry; warning about it twice would just be noise.
@@ -3037,7 +3061,7 @@ export function lintDocumentFast(ctx: LintContext): LintFinding[] {
   // Empty-toolpath is doc-level and machine-agnostic (an empty cut/engrave on a
   // laser cuts nothing too); the move stream can't see it since it emits none.
   findings.push(checkEmptyOps(doc));
-  findings.push(checkToolNumberCollision(doc));
+  findings.push(checkToolNumberCollision(ctx.job ?? doc));
   findings.push(checkRestToolMismatch(doc));
   findings.push(checkAreaClearingTool(doc));
   findings.push(...checkTabWidth(doc));
@@ -3112,6 +3136,85 @@ function checkInvalidNumbers(gcode: string): LintFinding | null {
   };
 }
 
+/**
+ * ERROR: inches (G20) or relative moves (G91) switched on and still on when a toolpath
+ * starts. Every program is written in millimetres and absolute positions, so all of it is
+ * then cut at the wrong size or in the wrong place. Only a custom program block (Machine
+ * Settings) can do it: that goes in after the program's own G21 and G90.
+ *
+ * WARNING: a cut in such a block while one is on. Every check here reads the numbers as
+ * millimetres and positions (cam/moveStream.ts), so none of them has checked that cut. A
+ * rapid is let be: `G91`, `G0 Z10`, `G90` is an everyday lift.
+ */
+function checkProgramModes(gcode: string): LintFinding[] {
+  if (!/G\s*0*(?:20|91)(?![\d.])/i.test(gcode)) return [];
+  let inches = 0; // the line it was switched on at, or 0
+  let relative = 0;
+  let motion: number | null = null;
+  let inToolpath = false;
+  let unchecked: { line: number; code: string } | null = null;
+  const lines = gcode.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const header = blockHeader(lines[i]);
+    if (header) {
+      inToolpath = header.op !== undefined;
+      continue;
+    }
+    const words = lexWords(lines[i]);
+    for (const { letter, value } of words) {
+      if (letter !== "G") continue;
+      if (value === 0 || value === 1 || value === 2 || value === 3) motion = value;
+      else if (value === 20) inches ||= i + 1;
+      else if (value === 21) inches = 0;
+      else if (value === 91) relative ||= i + 1;
+      else if (value === 90) relative = 0;
+    }
+    if ((!inches && !relative) || motion === null) continue;
+    if (!words.some((w) => w.letter === "X" || w.letter === "Y" || w.letter === "Z")) continue;
+    if (inToolpath) {
+      const findings: LintFinding[] = [];
+      if (inches)
+        findings.push({
+          code: "inches-left-on",
+          severity: "error",
+          line: inches,
+          message:
+            `Line ${inches} switches the program to inches (G20) and nothing switches it back, so every ` +
+            "toolpath after it is cut 25.4 times its size. Add G21 at the end of that custom program block " +
+            "(Machine Settings).",
+          params: { line: inches },
+        });
+      if (relative)
+        findings.push({
+          code: "relative-left-on",
+          severity: "error",
+          line: relative,
+          message:
+            `Line ${relative} switches the program to relative moves (G91) and nothing switches it back, so ` +
+            "every toolpath after it runs in the wrong place and at the wrong depth. Add G90 at the end of that " +
+            "custom program block (Machine Settings).",
+          params: { line: relative },
+        });
+      return findings;
+    }
+    if (motion !== 0)
+      unchecked ??= { line: i + 1, code: [inches && "G20", relative && "G91"].filter(Boolean).join(" + ") };
+  }
+  if (!unchecked) return [];
+  return [
+    {
+      code: "moves-not-checked",
+      severity: "warning",
+      line: unchecked.line,
+      message:
+        `Line ${unchecked.line} cuts while ${unchecked.code} is on (G20 is inches, G91 is relative moves). ` +
+        "Pre-flight cannot follow that, so nothing here has checked where this cut goes or how deep. Check it " +
+        "yourself, or write it in millimetres and absolute positions.",
+      params: { line: unchecked.line, code: unchecked.code },
+    },
+  ];
+}
+
 /** What a plugin post's program is checked against. See {@link LintContext.postReference}. */
 export interface PostReference {
   grbl: string;
@@ -3139,6 +3242,7 @@ export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
 
   // XY bounds apply to every machine; the Z-based checks are milling-only (a
   // laser has no Z axis — no plunge, no depth, no through-cut).
+  findings.push(...checkProgramModes(gcode));
   findings.push(checkOutOfBounds(moves, ctx));
   findings.push(...lintDocument(ctx));
   if (!isLaser(ctx.machineKind)) {
@@ -3164,13 +3268,6 @@ export function lintGCode(gcode: string, ctx: LintContext): LintFinding[] {
 export function buildLintContext(
   doc: CADDocument,
   opts: {
-    /**
-     * Extra depth (mm) a program is *allowed* to cut below the stock bottom
-     * before the over-deep check fires — for a program that intentionally bores
-     * past the stock (e.g. double-sided registration pin holes into the
-     * spoilboard). Lowers the effective `zBottom` by this much.
-     */
-    extraDepthBelowBottom?: number;
     /** Machine travel envelope; omit/null to skip the fit check. */
     bed?: { width: number; height: number } | null;
     /** Highest retract the owner allows over a clamp; omit/null when unset. */
@@ -3227,7 +3324,7 @@ export function buildLintContext(
             yMax: sy + height - oy,
           },
     zTop: zOffset,
-    zBottom: zOffset - doc.stockThickness - (opts.extraDepthBelowBottom ?? 0),
+    zBottom: zOffset - doc.stockThickness,
     fixtures,
     // A ROTARY job's wrapped axis is not bed travel, so the fit check must not
     // see it. On a laser rotary the wrap is emitted on an ordinary LINEAR word in

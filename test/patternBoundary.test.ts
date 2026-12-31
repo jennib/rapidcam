@@ -12,6 +12,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { applyFile, serializeDoc } from "../src/io/fileio";
 import { CADDocument } from "../src/model/document";
 import { CircleEntity, RectEntity } from "../src/model/entities";
 import {
@@ -73,6 +74,36 @@ describe("a pattern confined to a boundary", () => {
     panel.p1 = { x: 135, y: 10 };
     regenerateStalePatterns(doc);
     expect(pat.instanceIds[0][0]).toBe(keptId); // the x=30 copy is the same entity
+  });
+
+  it("removes culled copies and keeps the identity of surviving lattice steps", () => {
+    const { doc, panel, pat } = docWithBoundedPattern();
+    const [first, second] = pat.instanceIds.flat();
+    // Moving the left boundary past the first copy must not move its ID to
+    // the second copy or leave the culled geometry loose in the drawing.
+    panel.p0 = { x: 45, y: -10 };
+    expect(regenerateStalePatterns(doc)).toBe(true);
+    expect(pat.instanceIds).toEqual([[second]]);
+    expect(doc.entities.some((e) => e.id === first)).toBe(false);
+    expect(doc.entities.filter((e) => e instanceof CircleEntity)).toHaveLength(2);
+  });
+
+  it("keeps legacy bounded pattern keys without rewriting an unedited file", () => {
+    const { doc, panel, pat } = docWithBoundedPattern();
+    const [first, second] = pat.instanceIds.flat();
+    const file = JSON.parse(JSON.stringify(serializeDoc(doc, "legacy")));
+    delete file.patterns[0].instanceKeys;
+    const loaded = new CADDocument({ width: 500, height: 500 });
+    applyFile(loaded, file);
+    expect(loaded.patterns[0].instanceKeys).toBeUndefined();
+    expect(JSON.stringify(serializeDoc(loaded, "legacy"))).toBe(JSON.stringify(file));
+    // History cloning must retain the transient keys as well.
+    loaded.restore(loaded.snapshot());
+    const boundary = loaded.entities.find((e) => e.id === panel.id) as RectEntity;
+    boundary.p0 = { x: 45, y: -10 };
+    expect(regenerateStalePatterns(loaded)).toBe(true);
+    expect(loaded.patterns[0].instanceIds).toEqual([[second]]);
+    expect(loaded.entities.some((e) => e.id === first)).toBe(false);
   });
 
   // THE safety property. Deleting the panel must not silently un-cull.

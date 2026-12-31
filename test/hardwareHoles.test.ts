@@ -402,12 +402,32 @@ describe("the dialog", () => {
     expect(open(plateDoc().doc).textContent).not.toContain("No one part is selected");
   });
 
-  test("a recess added on Edit has no toolpath, and it says so", () => {
+  test("a recess added on Edit is cut as in a new part", () => {
+    const { doc } = plateDoc();
+    const { feature } = insert(doc, { holeUse: 1, screw: 3 });
+    const d = open(doc, feature.id);
+    set(d, "Holes are for", "2");
+    apply(d);
+    const fresh = plateDoc().doc;
+    insert(fresh, { holeUse: 2, screw: 3 });
+    const cuts = (of: CADDocument) =>
+      of.operations.map((o) => [o.name, o.type, o.depth, o.entityIds.length]);
+    expect(cuts(fresh)).toHaveLength(2);
+    expect(cuts(doc)).toEqual(cuts(fresh)); // the recess first, and as deep
+    // The hole that was there still starts at the surface: safe with the recess cut or not.
+    expect(holeOp(doc).startDepth ?? 0).toBe(0);
+  });
+
+  test("a recess added on Edit, its toolpath not wanted, is said to have none", () => {
     const said = (use: string) => {
       const { doc } = plateDoc();
       const { feature } = insert(doc, { holeUse: 1, screw: 3 });
       const d = open(doc, feature.id);
       set(d, "Holes are for", use);
+      const box = [...d.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((i) =>
+        i.closest("label")?.textContent?.includes("Create toolpaths"),
+      )!;
+      box.checked = false;
       apply(d);
       const text = document.body.textContent ?? "";
       closeAllModals();

@@ -11,6 +11,43 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [3.4.0] — 2026-12-27
+
+A Drawer Designer, and many fixes to what a program cuts. If you have a tiled or two-sided job, or one with hidden shapes, please update and export its G-code again.
+
+### Added
+
+- **Drawer Designer.** Insert ▸ **Drawer Designer** draws a drawer box that fits a cabinet opening. Type the opening and the room your slides need, and pick the corner joint: finger joints, rabbets, or marks for a pocket-hole jig. The bottom sits in a groove and can be a thinner board. The dialog says how big the drawer is, inside and outside. If a variable or the stock changes to a size no drawer can be made at, the drawer stays as it was, and a notice and the check before export say so. Not yet cut on a real machine.
+
+### Fixed
+
+- **The check before export follows round cuts all the way round.** It looked only at where an arc starts and ends, and a full circle ends where it starts. So a clamp under the far side of a circular cut, a circle that ran off the material, or one too big for the machine's travel could go by without a word. All three are reported now. If you cut circles close to clamps, open the job and check it again.
+- **A tiled job goes down at the plunge rate everywhere.** After each holding tab, the bit went straight down at the cutting feed, often three times too fast. A tile that starts in the middle of a cut that ramps in could go in too fast as well. Each part of a cut now has the same speed as in the untiled job. Export tiled jobs again.
+- **A file that cannot be opened leaves your project alone.** Part of the broken file could end up in the project that was open, with nothing to undo, and the next save wrote the mixture over your file. Now the project, its undo steps and its file stay as they were.
+- **A save writes the project it was started for.** If you opened another project while an autosave was still waiting, the new one could be written over the old one's file. And what you drew while a save was still writing was marked as saved. It stays marked as unsaved now.
+- **DXF ellipses come in at the right size and place.** They ignored the file's unit and the block they were in, so an ellipse from an inch drawing was 25.4 times too small.
+- **SVG shapes sized in inches, millimetres, points or percent come in at that size.** Only the number was read, so a rectangle 1 inch wide could come in 1 mm wide.
+- **Tool changes and job completion wait for a fresh Idle report.** When RapidCAM sends a job, it could ask for the next bit or report the job finished while the machine was still moving. It now waits for the controller to report Idle after acknowledging the last command. If no status arrives, RapidCAM warns you and keeps waiting. You can press STOP to end the job. The tool change prompt also shows the size of the bit now.
+- **A job ends when the connection does.** A job waiting at a tool change, or paused, could go on after you disconnected and connected again, and send its remaining lines. It ends with an error now, and has to be started again.
+- **Rotary jobs leave `G53G0X0Y0` alone.** A machine position in your own start or end code was turned into a rotation when it was written without spaces.
+- **Air assist works on a Score** on a laser. The form offered it, but the program never turned the air on.
+- **Two-sided jobs with finger joints cut side B correctly.** The fingers of the turned-over panel were cut into the wrong edge. If you have such a job, export it again.
+- **Finger joints stay when their two panels are on different sheets.** The edge was cut plain. The same happened to one part cut again. Export those jobs again.
+- **Registration pin holes use a bit that can make them.** After a drill narrower than the pins, that drill was moved round in circles like an end mill. Now an end mill from another toolpath on the top side bores them, and if there is none, you get a warning.
+- **The check before export looks at each side of a two-sided job by itself.** A pocket in one face counted as material already gone from the other, and the extra depth of the pin holes was allowed to every toolpath on that side, so one that cut too deep was not reported.
+- **Two-Sided Setup works in inches in an inch project,** where 0.25 meant 0.25 mm. Opening it and pressing Save no longer moves pins that you have placed.
+- **A hidden area is not cut.** If you hid a shape or its layer after picking the area for a Pocket, V-Carve, Inlay or Facing, the check said it was not cut and the 3D view left it out, but the program cut it. Now it is left out of the program too. An island that you hide is kept: in some older files it was cut away. If a job has hidden shapes, export it again.
+- **Round profiles follow the cut direction.** Climb and Conventional gave the same path round a circle, always clockwise. Inside a circle Climb now runs the other way, and so does Conventional outside one.
+- **Round profiles have their leads.** Lead-in and Lead-out were left out on a circle without tabs. A straight lead inside a circle would cut into the part, so that one is still left out, and the program says so.
+- **A rest pass cuts a round pocket that the bigger tool could not enter.** If the pocket was exactly as wide as the bigger tool, both toolpaths skipped it.
+- **Each board keeps its own tab and lead sizes.** When they follow the thickness of the stock, making the program for a thinner board changed them in your drawing too, and in its undo steps.
+- **Two different tools with the same number are always reported.** Drills with different points were not. Two tools from your library were missed when another toolpath with that number had its tool typed in by hand.
+- **An SVG file with a size and no viewBox comes in at the size a browser shows.** Its plain numbers were read as millimetres, so 96 pixels came in 96 mm wide instead of 25.4 mm. If you scaled such a file down yourself after importing it, you no longer have to.
+
+## [3.3.0] — 2026-12-27
+
+See the cuts in the drawing, and finger joints that are cut clean into their corners. If you cut finger joints, please update and export their G-code again.
+
 ### Added
 
 - **See the cuts in the drawing.** A slider under the drawing, **Show cuts**, brings in the material under your lines, with the cuts your toolpaths make in it. All sheets of a nested job show at once. Press **Y** to go between 0% and your last setting. It is off until you use it, and where you leave it is saved with the design. The toolpath you pick in the list stays in view over the material, also at 100%. When you pick a drawing tool, paste or insert something, the slider comes down to 25% so that you can see your lines.

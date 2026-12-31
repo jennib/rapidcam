@@ -22,7 +22,7 @@ import { regenerateStaleFeatures, regenerateStockPlacedFeatures } from "../gener
 import { builtinContext, type CADDocument, docGeo } from "../model/document";
 import { detachedDimensions } from "../model/dimensions";
 import {
-  isSourceStale,
+  patternNeedsSync,
   patternsWithMissingBoundary,
   regenerateAllStalePatterns,
   regenerateStalePatterns,
@@ -190,11 +190,22 @@ export class SolveCoordinator {
       builtinContext(this.doc),
       this.doc.operations,
     );
-    const res = solve(this.doc, pins);
+    let res = solve(this.doc, pins);
     // Joints follow their panels, mid-drag too: it is arithmetic per joint.
     this.doc.syncJoints();
 
     if (!pins) {
+      if (!this.autoRegenerating && this.doc.patterns.length) {
+        this.autoRegenerating = true;
+        try {
+          if (regenerateStalePatterns(this.doc, true)) {
+            res = solve(this.doc);
+            this.doc.syncJoints();
+          }
+        } finally {
+          this.autoRegenerating = false;
+        }
+      }
       this.lastResult = res;
       this.lastStatus = computeEntityDofStatus(this.doc, res);
       this.updatePatternStaleness();
@@ -299,13 +310,10 @@ export class SolveCoordinator {
   }
 
   private updatePatternStaleness(): void {
-    // isSourceStale is the ONE definition of this. Recomputing the hash here
-    // meant a second copy, and it drifted the moment the boundary joined the
-    // snapshot: the engine counted a moved panel as stale and this did not,
-    // so the status bar stayed silent while the copies were wrong.
+    // Report the same unresolved changes that would prevent posting.
     const stale = new Set<string>();
     for (const pat of this.doc.patterns) {
-      if (isSourceStale(this.doc, pat)) stale.add(pat.id);
+      if (patternNeedsSync(this.doc, pat)) stale.add(pat.id);
     }
     this.stalePatternIds = stale;
     this.blockedPatternIds = new Set(patternsWithMissingBoundary(this.doc).map((p) => p.id));

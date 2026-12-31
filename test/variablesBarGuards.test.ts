@@ -89,6 +89,24 @@ describe("the variables bar", () => {
     expect(doc.variables.map((v) => v.name).sort()).toEqual(["h", "width"]);
   });
 
+  it("lets an existing inch variable switch to a unitless number", () => {
+    doc.displayUnit = "in";
+    const v = doc.variables[0];
+    v.expr = "2";
+    evaluateAll(doc.variables, doc.dimensions, "in");
+    expect(v.value).toBe(50.8);
+    const select = host.querySelector<HTMLSelectElement>(`select[data-vid="${v.id}"]`)!;
+    expect(select.value).toBe("length");
+    select.value = "scalar";
+    select.dispatchEvent(new Event("change"));
+    evaluateAll(doc.variables, doc.dimensions, "in");
+    expect(v.kind).toBe("scalar");
+    expect(v.value).toBe(2);
+    expect(host.querySelector<HTMLSelectElement>(`select[data-vid="${v.id}"]`)!.value).toBe(
+      "scalar",
+    );
+  });
+
   it("keeps a zero right after the decimal point in a value", async () => {
     const inp = rowFor("50"); // the value box of `w`
     inp!.value = "3.05";

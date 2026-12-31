@@ -20,6 +20,7 @@ import {
   flipSides,
   opFace,
 } from "../src/cam/flip";
+import { flipLintContext } from "../src/cam/flipLint";
 import { lintGCode, buildLintContext } from "../src/cam/lint";
 import { serializeDoc, applyFile } from "../src/io/fileio";
 import type { CAMOperation } from "../src/cam/types";
@@ -392,9 +393,7 @@ test("side B is in bounds; registration bores don't trip over-deep with the pin 
   // Side A bores 4mm into the spoilboard: over-deep without the allowance, clean with it.
   expect(lintGCode(sideA, buildLintContext(doc)).some((f) => f.code === "over-deep")).toBe(true);
   expect(
-    lintGCode(sideA, buildLintContext(doc, { extraDepthBelowBottom: 4 })).some(
-      (f) => f.code === "over-deep",
-    ),
+    lintGCode(sideA, flipLintContext(doc, "a")).some((f) => f.code === "over-deep"),
   ).toBe(false);
 });
 

@@ -105,6 +105,30 @@ test("a depth that follows a variable following the stock follows the board too"
   expect(deepest(generateGCode(other.operations, other))).toBeCloseTo(-6, 3);
 });
 
+test("tab and lead sizes that follow the stock are worked out for each board by itself", () => {
+  const { doc } = twoBoards();
+  const op = doc.operations[0];
+  op.tabs = { enabled: true, count: 4, width: 8, height: 1 };
+  op.leadIn = { type: "arc", length: 1 };
+  op.paramExprs = { depth: "-stock", "tabs.height": "stock / 4", leadInLen: "stock / 4" };
+  evaluate(doc);
+  expect([op.tabs.height, op.leadIn.length]).toEqual([3, 3]);
+  const undo = doc.snapshot();
+
+  const thin = sheetDocument(doc, 1).operations[0];
+  expect([thin.tabs?.height, thin.leadIn?.length]).toEqual([1.5, 1.5]);
+  // Neither the drawing nor the undo step taken before may have moved with it.
+  expect([op.tabs.height, op.leadIn.length]).toEqual([3, 3]);
+  expect(undo.operations?.[0].tabs?.height).toBe(3);
+
+  doc.stockThickness = 20;
+  evaluate(doc);
+  expect(doc.operations[0].tabs?.height).toBe(5);
+  expect(undo.operations?.[0].tabs?.height).toBe(3);
+  doc.restore(undo);
+  expect(doc.operations[0].tabs?.height).toBe(3);
+});
+
 test("a depth that names a board is kept through the copy a worker is sent", () => {
   const { doc } = twoBoards();
   doc.operations[0].paramExprs = { depth: "-board2 / 2" };

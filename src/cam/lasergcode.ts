@@ -19,6 +19,7 @@ import type { CAMOperation } from "./types";
 import { DEFAULTS, resolveOpLaser } from "./types";
 import { fitArcs } from "./arcfit";
 import { expandOpPatternTargets } from "./patternExpand";
+import { checkPatternExport, orderPatternOps } from "./patternPlan";
 import { insertTimeEstimateComment } from "./timeEstimate";
 import { keepCommentsOnOneLine, n, toAsciiGcode, X, Y } from "./postprocessors/base";
 import { type LaserGCodePost, DEFAULT_LASER_POST, getLaserPost } from "./laserposts";
@@ -365,9 +366,10 @@ export function generateLaserGCode(
   // hold), then expand pattern targets so a toolpath follows its pattern's
   // count. There is no tool resolution here — a laser's "tool" is the beam
   // recipe, which lives on the layer or inline on the op.
-  const ops = rawOps.map((op) =>
+  checkPatternExport(rawOps, doc);
+  const ops = orderPatternOps(rawOps.map((op) =>
     expandOpPatternTargets(resolveOpLaser(op, doc.layers, doc.entities), doc),
-  );
+  ), doc);
   const { ox, oy } = resolveOrigin(doc); // Z origin is irrelevant for a laser
   const foot = stockFootprint(doc);
   const rawPost = getLaserPost(opts.postProcessor);
@@ -406,7 +408,7 @@ export function generateLaserGCode(
 
   // Air assist is per-op: turn it on for the first op that wants it, leave it on
   // across consecutive ops that do, and switch it off when one doesn't (or at
-  // program end). Only cuttable ops can request it.
+  // program end). Every kind of op can ask for it: the form offers it on a score too.
   const airOnLines = post.airOn?.() ?? AIR_ON_DEFAULT;
   const airOffLines = post.airOff?.() ?? AIR_OFF_DEFAULT;
   let airActive = false;
@@ -430,7 +432,7 @@ export function generateLaserGCode(
       `; --- ${typeLabel} "${op.name}"  power:${pct}% (S${post.formatPower(pct, maxPower)})  ` +
         `passes:${passCount(op)}  feed:${op.feedrate}mm/min ---`,
     );
-    const wantAir = (op.type === "profile" || op.type === "engrave") && !!op.airAssist;
+    const wantAir = !!op.airAssist;
     if (wantAir !== airActive) {
       lines.push(...(wantAir ? airOnLines : airOffLines));
       airActive = wantAir;

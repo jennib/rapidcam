@@ -701,6 +701,9 @@ export const es: TranslationDictionary = {
     "open": "Abierto"
   },
   "variables": {
+    "length": "Longitud",
+    "scalar": "Número",
+    "kindTip": "Tipo de variable: longitud o número sin unidad",
     "title": "Variables",
     "openTip": "Variables: medidas con nombre que puedes usar en cualquier cota",
     "addVariable": "+ Añadir variable",
@@ -1273,7 +1276,7 @@ export const es: TranslationDictionary = {
     "turnedPart": "Esta pieza está inclinada, así que no hay un borde desde el que medir. Ponla recta y vuelve a insertarlos.",
     "pastPart": "Estos orificios sobrepasan el borde de la pieza.",
     "crowdsPart": "Algunos de estos orificios tocan, o casi tocan, algo que ya está en esta pieza.",
-    "newUncut": "Algunos de estos orificios aún no tienen trayectoria. Selecciona sus círculos y elige Añadir trayectoria.",
+    "newUncut": "Algunas de las formas nuevas aún no tienen trayectoria. Selecciónalas y elige Añadir trayectoria.",
     "cantRead": "No se entiende «{text}» en {label}. Escribe una medida, como 200 u 8in, o una fórmula, como stock * 2.",
     "toolNotInLibrary": "Ninguna herramienta de tu biblioteca encaja, así que estas trayectorias usan una fresa del tamaño del generador: {list}. Añade a tu biblioteca una herramienta que encaje o elige una en la trayectoria.",
     "laserNoKerf": "Sin anchura de corte, el propio ancho del haz afloja todas las uniones. Corta un cuadrado de prueba, mide cuánto más pequeño ha salido que lo dibujado y escribe ese valor aquí.",
@@ -2365,7 +2368,7 @@ export const es: TranslationDictionary = {
     "gougeWarning": "Advertencia · el desbaste profundiza más que la superficie de acabado",
     "gougeTip": "El desbaste llega a {rough} {unit} pero el acabado solo a {finish} {unit} — dañará la superficie final. Reduce la profundidad o aumenta el margen de acabado.",
     "followsPattern": "↳ sigue patrón · corta {n}",
-    "followsPatternTip": "Esta trayectoria abarca el patrón completo y actualiza su cantidad automáticamente.",
+    "followsPatternTip": "Esta trayectoria abarca las copias correspondientes de las formas seleccionadas y actualiza su cantidad.",
     "noGeometry": "Advertencia · sin geometría — no corta nada",
     "noGeometryTip": "Esta trayectoria no está vinculada a ninguna forma, por lo que se omitirá en la exportación. Selecciona las formas a cortar.",
     "skimsBlank": "planea la pieza en bruto",
@@ -3176,6 +3179,7 @@ export const es: TranslationDictionary = {
     "registration": "Centrado y referencia",
     "output": "Salida",
     "unsupported": "Este trabajo utiliza {list}, no compatible con Stitch. Vuelve a postprocesar con GRBL primero.",
+    "unreadableLine": "Stitch no puede seguir la línea {line} (\"{text}\"). Escribe cada movimiento con su propio G0, G1, G2 o G3, en milímetros y posiciones absolutas, sin comentario en una línea que corta o desde la que empieza un corte. Los bloques de programa personalizados están en Ajustes de máquina.",
     "exportTiles": "Exportar mosaicos",
     "enterBed": "Introduce el tamaño de la mesa.",
     "fits": "Cabe en la mesa — no se requiere división en mosaicos.",
@@ -3246,6 +3250,43 @@ export const es: TranslationDictionary = {
         "module": "Módulo",
         "pressureAngle": "Ángulo de presión (°)",
         "bore": "Ø de orificio central"
+      }
+    },
+    "drawer": {
+      "name": "Diseñador de cajones",
+      "description": "Ajusta el cajón al hueco con uniones dentadas, rebajes o guías de taladro inclinado.",
+      "params": {
+        "openingWidth": "Ancho del hueco",
+        "openingDepth": "Fondo disponible",
+        "openingHeight": "Altura del hueco",
+        "sideGap": "Holgura de guía por lado",
+        "rearGap": "Holgura trasera",
+        "verticalGap": "Holgura vertical total",
+        "thickness": "Espesor de pared",
+        "joinery": "Unión de esquina",
+        "rabbetSize": "Rebaje",
+        "rabbetDepth": "Profundidad del rebaje",
+        "holeCount": "Orificios por esquina",
+        "holeInset": "Margen sobre la ranura y bajo el borde",
+        "bottomBoard": "Fondo",
+        "bottomThickness": "Grosor del fondo",
+        "fingerWidth": "Anchura de espigas",
+        "jointClearance": "Holgura de unión"
+      },
+      "choices": {
+        "bottomBoard": {
+          "0": "Igual que las paredes",
+          "1": "Grosor propio"
+        },
+        "rabbetSize": {
+          "0": "La mitad del espesor de la pared",
+          "1": "Profundidad propia"
+        },
+        "joinery": {
+          "0": "Uniones dentadas",
+          "1": "Rebajes",
+          "2": "Taladros inclinados"
+        }
       }
     },
     "finger-box": {
@@ -3847,6 +3888,12 @@ export const es: TranslationDictionary = {
     "panelPocket": "El panel interior es un vaciado; el borde exterior es un corte de perfil pasante.",
     "panelInsetTooLarge": "El margen del panel es excesivo para su tamaño — panel interior omitido.",
     "boxSizes": "Interior: {inside}. Exterior: {outside}.",
+    "drawerNoRoom": "Deja más espacio para las paredes y el fondo, o reduce las holguras.",
+    "drawerRabbetDeep": "La profundidad del rebaje debe ser menor que el espesor de la pared.",
+    "drawerHolesNoRoom": "Reduce el margen de los orificios o aumenta la altura del cajón para que las marcas quepan sobre la ranura.",
+    "drawerFingersLoose": "Reduce la holgura de unión o aumenta la anchura de las espigas.",
+    "drawerRabbets": "Vacía los dos extremos de cada lateral, por la cara interior, a {depth} de profundidad.",
+    "drawerJig": "Solo son marcas para la guía de taladrado. Taladra los orificios inclinados por la cara exterior del frente y la trasera, el primero a {start} de la base y los demás cada {pitch}. Comprueba que la guía encaja.",
     "boxNoRoom": "Los tableros son demasiado gruesos para una caja tan pequeña: no queda espacio dentro.",
     "shelfOpenings": "Alturas libres, de abajo arriba: {list}.",
     "shelfOverlap": "Dos estantes están en el mismo sitio, o uno choca con la parte superior o inferior.",
@@ -4372,6 +4419,9 @@ export const es: TranslationDictionary = {
     "post-after-end": "El postprocesador \"{post}\" escribe comandos después del final del programa (línea {line}). Un controlador nunca los ejecuta, o los ejecuta como un segundo programa.",
     "post-unknown-word": "El postprocesador \"{post}\" añade {words}, que el programa GRBL no usa y que un postprocesador no puede añadir (primero en la línea {line}). Puede mover la máquina o cambiar lo que significan los números.",
     "post-preview-differs": "La vista previa lee el programa del postprocesador \"{post}\" de forma distinta al de GRBL (desde el segmento dibujado {segment}), así que la imagen no mostraría lo que hace este archivo.",
+    "inches-left-on": "La línea {line} cambia el programa a pulgadas (G20) y nada lo devuelve a milímetros, así que cada trayectoria posterior se corta 25,4 veces más grande. Añade G21 al final de ese bloque de programa personalizado (Ajustes de máquina).",
+    "relative-left-on": "La línea {line} cambia el programa a movimientos relativos (G91) y nada lo devuelve, así que cada trayectoria posterior se ejecuta en el lugar y a la profundidad equivocados. Añade G90 al final de ese bloque de programa personalizado (Ajustes de máquina).",
+    "moves-not-checked": "La línea {line} corta con {code} activo (G20 son pulgadas, G91 son movimientos relativos). La verificación previa no puede seguirlo, así que nada ha comprobado adónde va este corte ni a qué profundidad. Compruébalo tú, o escríbelo en milímetros y posiciones absolutas.",
     "invalid-number": {
       "one": "El programa tiene {count} línea con un valor que no es un número (primero: \"{word}\" en la línea {line}). La máquina se detiene en esa línea con el corte a medias. Un ajuste de este diseño no es un número: revisa los valores de las trayectorias y las herramientas.",
       "other": "El programa tiene {count} líneas con un valor que no es un número (primero: \"{word}\" en la línea {line}). La máquina se detiene en esa línea con el corte a medias. Un ajuste de este diseño no es un número: revisa los valores de las trayectorias y las herramientas."
@@ -4431,6 +4481,7 @@ export const es: TranslationDictionary = {
     "joint-nut-weak": "La tuerca de esta unión atornillada tiene muy poca madera de la que tirar en tableros de {board}, y el tablero vertical es demasiado bajo para un tornillo más largo. Selecciona un tablero, elige Editar… y haz más alto el tablero vertical, o vuelve a un tablero más fino.",
     "lap-left-out": "Se han omitido las ranuras de estos tableros cruzados: con {board} de grosor no hay sitio para ellas, así que ahora son tableros lisos. Selecciona uno, elige Editar… y agrándalo o usa menos tableros, o vuelve a un tablero más fino.",
     "recess-left-out": "Se ha omitido el avellanado de estos orificios: con {recess} no es más ancho que el orificio de {hole}. Selecciona uno, elige Editar… y haz el avellanado más ancho, o ponlo en 0 si no quieres ninguno.",
+    "part-not-rebuilt": "Esta pieza sigue con sus medidas anteriores: no se puede hacer con las que debería tener ahora. Selecciónala y elige Editar… para ver el motivo y cambiarlas, o deshaz el último cambio del material o de la variable.",
     "hidden-geometry": {
       "one": "{count} objeto oculto está asignado a {toolpathWord} {names} y NO se cortó — la geometría oculta se excluye del programa. Muéstralo en el árbol de diseño o quítalo de la trayectoria.",
       "other": "{count} objetos ocultos están asignados a {toolpathWord} {names} y NO se cortaron — la geometría oculta se excluye del programa. Muéstralos en el árbol de diseño o quítalos de la trayectoria."

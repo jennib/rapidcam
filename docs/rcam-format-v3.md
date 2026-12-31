@@ -826,6 +826,10 @@ rather than quietly refusing a spoilboard nobody has drawn yet.
 references other variables** (`"width * 0.1"`). Variables are evaluated in
 dependency order, so declaration order doesn't matter; a reference cycle (or a
 self-reference) leaves those variables at their last value rather than looping.
+Optional `kind: "scalar"` makes a variable unitless: `expr: "2"` evaluates to
+2 even in an inch document, and is never converted when display units change.
+Use the Number option in the variable editor for counts and ratios. Omitted
+`kind` (or `"length"`) preserves the length interpretation of existing files.
 Bare numbers inside a formula are millimetres (like dimension formulas), and a
 number may carry its own unit: `"width - 3mm"`, `"width - 1/4in"`. That holds
 for every expression in the format, not only a variable's. An app older than
@@ -936,7 +940,9 @@ it does not generate geometry on load.
 - `count*` and `spacing*` are resolved caches; when an `*Expr` is present it is the
   source of truth — re-evaluated against `variables` (counts rounded, clamped to
   ≥1 linear / ≥2 circular) when the pattern is created or regenerated. So a
-  variable can drive how *many* copies exist, not just their spacing. The
+  variable can drive how *many* copies exist, not just their spacing. In an
+  inch document, set the quantity variable to `kind: "scalar"` so a bare
+  expression of `2` evaluates to 2, not 50.8 mm. The
   `instanceIds` snapshot still must match the resolved count; regenerating in the
   app reconciles it.
 - `boundaryId` (optional) names a closed entity — a rectangle or closed polyline
@@ -950,11 +956,36 @@ it does not generate geometry on load.
   reports it instead of generating the copies the boundary was holding back.
 - **CAM follows patterns.** A toolpath whose `entityIds` reference any member of a
   pattern (its source or any instance) is expanded at toolpath/preview time to
-  cover the whole pattern — so a profile/drill assigned to patterned geometry
-  cuts every copy and tracks the count as it grows or shrinks. You only need to
-  assign the op to the master; you don't have to list every copy in `entityIds`.
-  Set the op's `followPattern` to `false` to opt out (cut only the literal
-  `entityIds`).
+  cover only the corresponding copies of each targeted source entity. The
+  first ID in every `instanceIds` row is a copy of the first source, and so on.
+  A profile of a part outline never also profiles its pocket or holes. Each
+  operation tracks its own targets as the pattern grows or shrinks. Set
+  `followPattern` to `false` to cut only the literal `entityIds`.
+  Legacy pocket `islandIds` follow their own corresponding copies. Picked
+  `regions` follow corresponding faces by mapping complete loops from one
+  instance to another; fixed enclosing loops can remain in place. Ambiguous
+  faces that span multiple independently patterned shapes or mix patterned
+  and fixed edges in one loop are not expanded.
+- `instanceKeys` (optional) lists the structural step keys in `instanceIds`
+  order, preserving instance identity even when boundary culling changes.
+  In linear and circular patterns deleting a complete keyed instance suppresses
+  its position. Delete and Cut require a complete linked row. If a lower-level
+  geometry edit removes a member, the surviving shapes in that row retain
+  their CAM assignments as explicit targets. Other rows stay linked.
+- `suppressedKeys` lists positions intentionally skipped until restored.
+  `detachedKeys` reserves positions made independent, so resizing the pattern
+  cannot recreate cuts there. Both arrays use the same addresses as
+  `instanceKeys` (zero-based `row,column` or circular step number as a string).
+  Neither contributes rows to `instanceIds`.
+- `masterGroupId` identifies the whole group selected as a master. Shapes
+  added to the group join the pattern. Edit Master also appends newly drawn
+  shapes to `sourceIds` for ungrouped selections. The edit session ends on
+  file open. `copySnapshot` is the generated copies'
+  geometry checksum. Omit checksums when authoring a new file.
+- `excludedOpIds` lists operation IDs excluded from expansion for this pattern
+  alone. Explicit selections still cut. `machiningOrder` is `operation` by
+  default. `instance` repeats a consecutive set of operations per position.
+  `tool` groups independent cuts using the same tool when possible.
 - **Instances are owned by the pattern.** Editing a single copy — moving or
   re-layering it — is overwritten the next time the pattern regenerates. Edit the
   source (or the pattern params/variables) instead; the copies follow.
@@ -1076,6 +1107,14 @@ regenerated in place.
   `width` and `height` are the whole thing's size, `lengthwise` and `crosswise` how
   many boards run each way (1 to 20). Every board is slotted half its height, and
   the spaces between them are all the same size, the ones at the ends included.
+- **`drawer` fits a drawer box to a cabinet opening.** `openingWidth`,
+  `openingDepth` and `openingHeight` are the opening's. `sideGap` comes off the width
+  twice, once for each slide, `rearGap` off the depth, and `verticalGap` off the height,
+  top and bottom together. `joinery` is the corner joint: `0` finger joints, `1`
+  rabbets in the sides, `2` marks for a pocket-hole jig, which no toolpath cuts.
+  Rabbets are half as deep as the walls are thick, or `rabbetDepth` deep when
+  `rabbetSize` is `1`. Sizes no drawer can be made at are refused, and one already in
+  the drawing keeps the sizes it had.
 - **`bolted-joint` draws two boards that bolt together** at a right angle. `width` is
   both boards', `height` the upright's, the base's thickness included, and `length`
   the base's. `screw` is the metric size (`3`, `4`, `5`, `6` or `8`), `boltCount` how
@@ -1100,6 +1139,12 @@ regenerated in place.
   whose entity has been deleted are pruned.
 - Entity ids are otherwise **stable across a regeneration**, which is what lets
   CAM operations reference generated geometry at all.
+- **`emptiedFrom` on an operation names the feature that left it empty.** A
+  drawer changed from rabbets to finger joints leaves its rabbet toolpath with
+  no `entityIds`. RapidCAM then writes the feature's id there, so that the
+  toolpath, with its tool and feeds, takes the rabbets of that drawer when they
+  are drawn again and never those of another. The feature it names may have been
+  deleted. Don't write it by hand.
 
 A `generatorId` of the form `plugin:<plugin id>/<generator id>` names a part made
 by a user-installed plugin ([plugin guide](https://rapidcam.app/docs/plugins.md)). Nothing else about the

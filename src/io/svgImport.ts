@@ -240,6 +240,14 @@ interface SvgScale {
    * trusting the geometry — see ui/importScaleDialog.
    */
   assumed: boolean;
+  /**
+   * How many user units a CSS pixel (1/96 inch) is, for a length that names its own unit
+   * (`width="1in"`). One, as SVG says, unless the file gives no size at all and the scale is
+   * a guess: an inch must still come out as an inch.
+   */
+  unitsPerPx: number;
+  /** The drawing's size in user units, which is what a percentage is of. Null if unknown. */
+  view: { w: number; h: number } | null;
 }
 
 function computeScale(svgEl: Element, mmPerUnitOverride?: number): SvgScale {
@@ -260,14 +268,19 @@ function computeScale(svgEl: Element, mmPerUnitOverride?: number): SvgScale {
   const hMm = hDim ? unitToMm(hDim.value, hDim.unit) : null;
 
   // Derive scale from (physical_mm / viewBox_dimension).
-  // If either is missing, fall back to 1 unit = 1 mm and warn.
+  // With a size and no viewBox a user unit is a CSS pixel, as SVG says and a browser draws
+  // it, whatever unit the size is in. With no size, 1 unit = 1 mm, and ask.
+  // One direction is enough, and either will do: the height used to scale only itself, so a
+  // file without a width came in stretched.
   let scaleX = 1,
     scaleY = 1;
   let assumed = false;
   if (wMm !== null && vbW) {
     scaleX = wMm / vbW;
-  } else if (wMm !== null) {
-    scaleX = 1; // no viewBox — treat vbW = wMm
+  } else if (hMm !== null && vbH) {
+    scaleX = hMm / vbH;
+  } else if (wMm !== null || hMm !== null) {
+    scaleX = 25.4 / 96;
   } else {
     // Nothing physical to go on. A viewBox alone is the responsive-SVG idiom
     // every modern exporter emits, so this is the common case, not a corner.
@@ -290,7 +303,11 @@ function computeScale(svgEl: Element, mmPerUnitOverride?: number): SvgScale {
   // drawing by (vbX, vbY) in any other — Inkscape and several CAD exporters
   // emit a non-zero origin routinely.
   const m: Mat = [scaleX, 0, 0, -scaleY, -vbX * scaleX, H + vbY * scaleY];
-  return { m, assumed };
+  const unitsPerPx = hasVb ? 1 : 25.4 / 96 / scaleX;
+  const viewW = vbW ?? (wMm !== null ? wMm / scaleX : null);
+  const viewH = vbH ?? (hMm !== null ? hMm / scaleY : null);
+  const view = viewW !== null && viewH !== null ? { w: viewW, h: viewH } : null;
+  return { m, assumed, unitsPerPx, view };
 }
 
 /**
@@ -852,8 +869,39 @@ function parsePointsList(attr: string, sc: SvgScale): Vec2[] {
   return out;
 }
 
-function fa(el: Element, name: string): number {
-  return parseFloat(el.getAttribute(name) ?? "0") || 0;
+const LENGTH = /^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\s*([a-z]*|%)\s*$/i;
+
+/** CSS pixels per unit a length may name. A bare number and `px` are user units already. */
+const PX_PER_UNIT: Record<string, number> = {
+  mm: 96 / 25.4,
+  cm: 960 / 25.4,
+  q: 24 / 25.4,
+  in: 96,
+  pt: 96 / 72,
+  pc: 16,
+};
+
+/**
+ * A length attribute in user units, 0 when absent. It may name its own unit: the number
+ * alone was read once, so a rectangle of `1in` came in 1 mm wide with nothing said.
+ */
+function lengthAttr(el: Element, name: string, sc: SvgScale, log: WarningLog): number {
+  const text = el.getAttribute(name);
+  if (text === null) return 0;
+  const m = LENGTH.exec(text);
+  if (!m) return parseFloat(text) || 0;
+  const value = parseFloat(m[1]);
+  const unit = m[2].toLowerCase();
+  if (unit === "" || unit === "px") return value;
+  if (unit === "%" && sc.view) {
+    const { w, h } = sc.view;
+    const whole = name === "r" ? Math.hypot(w, h) / Math.SQRT2 : /^(x|cx|rx|width)/.test(name) ? w : h;
+    return (value / 100) * whole;
+  }
+  const px = PX_PER_UNIT[unit];
+  if (px !== undefined) return value * px * sc.unitsPerPx;
+  log.warn(`a length in "${unit}" was read as a plain number — check the size of the shape`);
+  return value;
 }
 
 function processElement(el: Element, parentSc: SvgScale, out: Entity[], log: WarningLog): void {
@@ -866,6 +914,7 @@ function processElement(el: Element, parentSc: SvgScale, out: Entity[], log: War
     // <path> elements and no <g> at all, so warning only on the group — which
     // is what this did — printed nothing at all and imported the art mirrored.
     const sc = withTransform(parentSc, child.getAttribute("transform"), log);
+    const len = (name: string): number => lengthAttr(child, name, sc, log);
 
     switch (tag) {
       case "g":
@@ -883,16 +932,16 @@ function processElement(el: Element, parentSc: SvgScale, out: Entity[], log: War
       case "line":
         out.push(
           new LineEntity(
-            absXY(fa(child, "x1"), fa(child, "y1"), sc),
-            absXY(fa(child, "x2"), fa(child, "y2"), sc),
+            absXY(len("x1"), len("y1"), sc),
+            absXY(len("x2"), len("y2"), sc),
           ),
         );
         break;
 
       case "circle": {
-        const r = fa(child, "r");
+        const r = len("r");
         if (r <= 0) break;
-        const c = { x: fa(child, "cx"), y: fa(child, "cy") };
+        const c = { x: len("cx"), y: len("cy") };
         if (isSimilarity(sc.m)) {
           out.push(new CircleEntity(absXY(c.x, c.y, sc), r * scaleOf(sc.m)));
         } else {
@@ -913,13 +962,13 @@ function processElement(el: Element, parentSc: SvgScale, out: Entity[], log: War
       }
 
       case "rect": {
-        if (fa(child, "rx") || fa(child, "ry")) {
+        if (len("rx") || len("ry")) {
           log.warn("rounded rect (rx/ry) — corner radii ignored, imported as a plain rect");
         }
-        const rx = fa(child, "x"),
-          ry = fa(child, "y");
-        const rw = fa(child, "width"),
-          rh = fa(child, "height");
+        const rx = len("x"),
+          ry = len("y");
+        const rw = len("width"),
+          rh = len("height");
         if (rw > 0 && rh > 0) {
           if (isAxisAligned(sc.m)) {
             // SVG rect: top-left = (rx, ry), bottom-right = (rx+rw, ry+rh) in Y-down.
@@ -960,10 +1009,10 @@ function processElement(el: Element, parentSc: SvgScale, out: Entity[], log: War
         // the same reasoning the skewed-<circle> branch above already applies,
         // and the DXF importer already applies to ELLIPSE. The warning says the
         // shape is an approximation; silence said the shape was never there.
-        const erx = fa(child, "rx"),
-          ery = fa(child, "ry");
+        const erx = len("rx"),
+          ery = len("ry");
         if (erx > 0 && ery > 0) {
-          const ec = { x: fa(child, "cx"), y: fa(child, "cy") };
+          const ec = { x: len("cx"), y: len("cy") };
           if (isSimilarity(sc.m)) {
             // EXACT now. This branch used to tessellate and warn (#238, which
             // was itself an improvement on dropping the element); there is a

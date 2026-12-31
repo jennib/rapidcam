@@ -102,6 +102,7 @@ export class Clipboard {
 
   /** Take the selection and remove it. Returns false when nothing is selected. */
   cut(): boolean {
+    if (this.doc.partialPatternSelection()) return false;
     const snap = this.snapshot();
     if (!snap) return false;
     this.load(snap);

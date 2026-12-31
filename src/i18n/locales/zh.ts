@@ -674,6 +674,9 @@ export const zh: TranslationDictionary = {
     "open": "开放"
   },
   "variables": {
+    "length": "长度",
+    "scalar": "数值",
+    "kindTip": "变量类型：长度或无单位数值",
     "title": "变量",
     "openTip": "变量：带名称的尺寸，可用于任何标注",
     "addVariable": "+ 添加变量",
@@ -1233,7 +1236,7 @@ export const zh: TranslationDictionary = {
     "turnedPart": "此零件是倾斜的，没有可用来测量的边。请先将其转正，再重新插入。",
     "pastPart": "这些孔超出了零件边缘。",
     "crowdsPart": "其中一些孔与此零件上已有的图形相交，或几乎相接。",
-    "newUncut": "其中一些孔还没有刀路。请选中它们的圆，然后选择“添加刀路”。",
+    "newUncut": "部分新形状还没有刀路。请选中它们，然后选择“添加刀路”。",
     "cantRead": "无法识别 {label} 的“{text}”。请输入尺寸，例如 200 或 8in，或输入公式，例如 stock * 2。",
     "toolNotInLibrary": "您的刀具库中没有合适的刀具，因此这些刀路使用生成器尺寸的刀具：{list}。请把合适的刀具加入刀具库，或在刀路中选择一把。",
     "laserNoKerf": "没有切缝宽度，光束本身的宽度会让每个接合都变松。请切一个测试方块，量出它比图纸小多少，并把该值填在这里。",
@@ -2312,7 +2315,7 @@ export const zh: TranslationDictionary = {
     "gougeWarning": "警告 · 粗加工低于精加工表面",
     "gougeTip": "粗加工深度达 {rough} {unit}，而精加工仅到 {finish} {unit} — 会过切最终表面。请减小此工序的深度或增大精加工余量。",
     "followsPattern": "↳ 跟随阵列 · 加工 {n} 处",
-    "followsPatternTip": "此刀路覆盖整个阵列，并随阵列数量变化自动更新。",
+    "followsPatternTip": "此刀路覆盖所选形状的对应副本，并随副本数量变化自动更新。",
     "noGeometry": "警告 · 无几何 — 不会加工任何内容",
     "noGeometryTip": "此刀路未绑定任何图形，因此不产生运动，导出时会被跳过。请选中要加工的图形，然后删除并重新添加此刀路（或使用编辑）。",
     "skimsBlank": "铣平坯料",
@@ -3092,6 +3095,7 @@ export const zh: TranslationDictionary = {
     "registration": "定位方式",
     "output": "输出",
     "unsupported": "此作业使用了 {list}，拼接无法分块。请先用 GRBL 后处理重新生成（或避免贝塞尔雕刻）。",
+    "unreadableLine": "拼接无法解读第 {line} 行（“{text}”）。请为每个移动单独写 G0、G1、G2 或 G3，使用毫米和绝对位置，切削的行以及移动到切削起点的行不要带注释。自定义程序块在“机器设置”中。",
     "exportTiles": "导出分块",
     "enterBed": "请输入台面尺寸。",
     "fits": "台面放得下 — 无需分块。",
@@ -3159,6 +3163,43 @@ export const zh: TranslationDictionary = {
         "module": "模数",
         "pressureAngle": "压力角 (°)",
         "bore": "中心孔 Ø"
+      }
+    },
+    "drawer": {
+      "name": "抽屉设计器",
+      "description": "根据柜体开口设计抽屉，可选指接、裁口或斜孔定位线。",
+      "params": {
+        "openingWidth": "开口宽度",
+        "openingDepth": "可用深度",
+        "openingHeight": "开口高度",
+        "sideGap": "每侧滑轨间隙",
+        "rearGap": "后方间隙",
+        "verticalGap": "上下总间隙",
+        "thickness": "壁板厚度",
+        "joinery": "角部连接",
+        "rabbetSize": "裁口",
+        "rabbetDepth": "裁口深度",
+        "holeCount": "每角孔数",
+        "holeInset": "槽上方和顶边下方的边距",
+        "bottomBoard": "底板",
+        "bottomThickness": "底板厚度",
+        "fingerWidth": "指接齿宽度",
+        "jointClearance": "接缝间隙"
+      },
+      "choices": {
+        "bottomBoard": {
+          "0": "与侧板相同",
+          "1": "单独的厚度"
+        },
+        "rabbetSize": {
+          "0": "壁板厚度的一半",
+          "1": "单独的深度"
+        },
+        "joinery": {
+          "0": "指接",
+          "1": "裁口",
+          "2": "斜孔"
+        }
       }
     },
     "finger-box": {
@@ -3759,6 +3800,12 @@ export const zh: TranslationDictionary = {
     "panelPocket": "内板是型腔；外边是切透的轮廓切割。",
     "panelInsetTooLarge": "内板缩进对面板尺寸来说太大 — 已省略内板。",
     "boxSizes": "内部：{inside}。外部：{outside}。",
+    "drawerNoRoom": "请为壁板和底板留出更多空间，或减小间隙。",
+    "drawerRabbetDeep": "裁口深度必须小于壁板厚度。",
+    "drawerHolesNoRoom": "请减小孔的边距或增加抽屉高度，使定位线能放在槽的上方。",
+    "drawerFingersLoose": "请减小接缝间隙或增加指接齿宽度。",
+    "drawerRabbets": "在每块侧板内侧面的两端铣出深 {depth} 的型腔。",
+    "drawerJig": "这些只是夹具定位线。请在前板和后板的外侧面钻斜孔，第一个孔距底边 {start}，之后每隔 {pitch} 一个。请检查夹具是否合适。",
     "boxNoRoom": "对这么小的盒子来说板材太厚：内部没有空间。",
     "shelfOpenings": "净高，从下到上：{list}。",
     "shelfOverlap": "两块层板位于同一位置，或有层板碰到顶板或底板。",
@@ -4266,6 +4313,9 @@ export const zh: TranslationDictionary = {
     "post-after-end": "后处理“{post}”在程序结束后仍写入命令（第 {line} 行）。控制器要么从不执行，要么把它们当作第二个程序执行。",
     "post-unknown-word": "后处理“{post}”添加了 {words}，GRBL 程序不使用它，后处理也不得添加（首次出现在第 {line} 行）。它可能移动机器或改变数值的含义。",
     "post-preview-differs": "预览对后处理“{post}”程序的读取与 GRBL 程序不同（从绘制的第 {segment} 段起），因此图像不能反映此文件的实际动作。",
+    "inches-left-on": "第 {line} 行把程序切换为英寸（G20），之后没有切换回来，因此后面的每条刀路都会按 25.4 倍的尺寸切削。请在该自定义程序块末尾添加 G21（机器设置）。",
+    "relative-left-on": "第 {line} 行把程序切换为相对移动（G91），之后没有切换回来，因此后面的每条刀路都会在错误的位置、以错误的深度运行。请在该自定义程序块末尾添加 G90（机器设置）。",
+    "moves-not-checked": "第 {line} 行在 {code} 生效时切削（G20 是英寸，G91 是相对移动）。预检无法跟踪这种写法，因此没有检查过这次切削的位置和深度。请自行检查，或改用毫米和绝对位置书写。",
     "invalid-number": {
       "other": "程序中有 {count} 行包含不是数字的值（首次：第 {line} 行的“{word}”）。机床会在该行停止，切削只完成一半。此设计中有设置不是数字：请检查刀路和刀具的数值。"
     },
@@ -4318,6 +4368,7 @@ export const zh: TranslationDictionary = {
     "joint-nut-weak": "在 {board} 厚的板上，这个螺栓连接的螺母没有足够的木料可以拉紧，而立板太低，装不下更长的螺栓。选中一块板，点击“编辑…”，把立板加高，或者换回较薄的板。",
     "lap-left-out": "这些十字搭接板的槽口已被省略：板厚 {board} 时放不下槽口，所以现在只是普通的板。选中其中一块，点击“编辑…”，把它加大或减少板的数量，或者换回较薄的板。",
     "recess-left-out": "这些孔的沉孔已被省略：沉孔 {recess} 不比 {hole} 的孔大。选中其中一个，点击“编辑…”，把沉孔加大；如果不需要沉孔，请设为 0。",
+    "part-not-rebuilt": "此零件仍是原来的尺寸：按现在应有的尺寸无法制作。选中它并点击“编辑…”可查看原因并修改尺寸，或者撤销对毛坯或变量的上一次更改。",
     "hidden-geometry": {
       "other": "{count} 个隐藏对象被指定给了{toolpathWord} {names}，但并未被切削 — 隐藏的几何图形不会出现在程序中。请在设计树中将其显示以便切削，或将其从刀路中移除以消除此提示。"
     },

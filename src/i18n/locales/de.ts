@@ -699,6 +699,9 @@ export const de: TranslationDictionary = {
     "open": "Offen"
   },
   "variables": {
+    "length": "Länge",
+    "scalar": "Zahl",
+    "kindTip": "Variablentyp: Länge oder einheitenlose Zahl",
     "title": "Variablen",
     "openTip": "Variablen: benannte Maße, die Sie in jeder Bemaßung verwenden können",
     "addVariable": "+ Variable hinzufügen",
@@ -1271,7 +1274,7 @@ export const de: TranslationDictionary = {
     "turnedPart": "Dieses Teil steht schräg, daher gibt es keine Kante, von der gemessen werden kann. Richten Sie es gerade aus und fügen Sie die Löcher dann erneut ein.",
     "pastPart": "Die Löcher reichen über den Rand des Teils hinaus.",
     "crowdsPart": "Einige dieser Löcher treffen oder berühren fast etwas, das schon auf diesem Teil ist.",
-    "newUncut": "Einige dieser Löcher haben noch keinen Werkzeugweg. Wählen Sie ihre Kreise aus und fügen Sie einen Werkzeugweg hinzu.",
+    "newUncut": "Einige der neuen Formen haben noch keinen Werkzeugweg. Wählen Sie sie aus und fügen Sie einen Werkzeugweg hinzu.",
     "cantRead": "„{text}“ ist für {label} nicht lesbar. Geben Sie eine Größe ein, z. B. 200 oder 8in, oder eine Formel, z. B. stock * 2.",
     "toolNotInLibrary": "Kein Werkzeug in Ihrer Bibliothek passt, daher verwenden diese Werkzeugwege einen Fräser in der Größe des Generators: {list}. Fügen Sie Ihrer Bibliothek ein passendes Werkzeug hinzu oder wählen Sie eines im Werkzeugweg.",
     "laserNoKerf": "Keine Schnittfugenbreite angegeben, daher macht die Breite des Strahls jede Verbindung locker. Schneiden Sie ein Testquadrat, messen Sie, wie viel kleiner als gezeichnet es geworden ist, und geben Sie diesen Wert hier ein.",
@@ -2364,7 +2367,7 @@ export const de: TranslationDictionary = {
     "gougeWarning": "Warnung · Schruppen geht unter die Schlichtfläche",
     "gougeTip": "Das Schruppen räumt bis {rough} {unit} aus, aber der Schlichtarbeitsschritt erreicht nur {finish} {unit} — er würde unter die endgültige Fläche einstechen. Verringern Sie die Tiefe dieses Arbeitsschritts oder erhöhen Sie seine Schlichtzugabe.",
     "followsPattern": "↳ folgt dem Muster · schneidet {n}",
-    "followsPatternTip": "Dieser Werkzeugweg umfasst das ganze Muster und verfolgt seine Anzahl, wenn sie sich ändert.",
+    "followsPatternTip": "Dieser Werkzeugweg umfasst die entsprechenden Kopien der ausgewählten Formen und folgt ihrer Anzahl.",
     "noGeometry": "Warnung · keine Geometrie — schneidet nichts",
     "noGeometryTip": "Dieser Werkzeugweg ist an keine Form gebunden, erzeugt daher keine Bewegung und wird beim Export übersprungen. Wählen Sie die Form(en) aus, die er schneiden soll, und löschen und fügen Sie diesen Werkzeugweg dann neu hinzu (oder verwenden Sie Bearbeiten).",
     "skimsBlank": "plant den Rohling ab",
@@ -3175,6 +3178,7 @@ export const de: TranslationDictionary = {
     "registration": "Ausrichtung",
     "output": "Ausgabe",
     "unsupported": "Dieser Auftrag verwendet {list}, was Stitch nicht kacheln kann. Erzeugen Sie ihn zuerst mit dem GRBL-Postprozessor neu (oder verzichten Sie auf Bézier-Gravur).",
+    "unreadableLine": "Stitch kann Zeile {line} („{text}“) nicht folgen. Schreiben Sie jede Bewegung als eigenes G0, G1, G2 oder G3, in Millimetern und absoluten Positionen, ohne Kommentar in einer Zeile, die schneidet oder von der aus ein Schnitt beginnt. Eigene Programmblöcke stehen in den Maschineneinstellungen.",
     "exportTiles": "Kacheln exportieren",
     "enterBed": "Geben Sie eine Tischgröße ein.",
     "fits": "Passt auf den Tisch — kein Kacheln nötig.",
@@ -3245,6 +3249,43 @@ export const de: TranslationDictionary = {
         "module": "Modul",
         "pressureAngle": "Eingriffswinkel (°)",
         "bore": "Bohrung Ø"
+      }
+    },
+    "drawer": {
+      "name": "Schubladenplaner",
+      "description": "Schublade mit Fingerzinken, Falzen oder Markierungen für Taschenbohrungen einpassen.",
+      "params": {
+        "openingWidth": "Öffnungsbreite",
+        "openingDepth": "Verfügbare Tiefe",
+        "openingHeight": "Öffnungshöhe",
+        "sideGap": "Führungsspiel je Seite",
+        "rearGap": "Spiel hinten",
+        "verticalGap": "Spiel oben und unten gesamt",
+        "thickness": "Wandstärke",
+        "joinery": "Eckverbindung",
+        "rabbetSize": "Falz",
+        "rabbetDepth": "Falztiefe",
+        "holeCount": "Bohrungen je Ecke",
+        "holeInset": "Abstand über Nut und unter Oberkante",
+        "bottomBoard": "Boden",
+        "bottomThickness": "Dicke des Bodens",
+        "fingerWidth": "Zinkenbreite",
+        "jointClearance": "Fugenspiel"
+      },
+      "choices": {
+        "bottomBoard": {
+          "0": "Wie die Wände",
+          "1": "Eigene Dicke"
+        },
+        "rabbetSize": {
+          "0": "Halbe Wandstärke",
+          "1": "Eigene Tiefe"
+        },
+        "joinery": {
+          "0": "Fingerzinken",
+          "1": "Falze",
+          "2": "Taschenbohrungen"
+        }
       }
     },
     "finger-box": {
@@ -3846,6 +3887,12 @@ export const de: TranslationDictionary = {
     "panelPocket": "Das Innenfeld ist eine Tasche; der äußere Rand ist ein durchgehender Konturschnitt.",
     "panelInsetTooLarge": "Der Feldeinzug ist zu groß für die Paneelgröße — das Innenfeld wurde weggelassen.",
     "boxSizes": "Innen: {inside}. Außen: {outside}.",
+    "drawerNoRoom": "Lassen Sie mehr Platz für Wände und Boden, oder verringern Sie die Spiele.",
+    "drawerRabbetDeep": "Die Falztiefe muss kleiner sein als die Wandstärke.",
+    "drawerHolesNoRoom": "Verringern Sie den Abstand der Bohrungen oder machen Sie die Schublade höher, damit die Markierungen über die Nut passen.",
+    "drawerFingersLoose": "Verringern Sie das Fugenspiel oder machen Sie die Zinken breiter.",
+    "drawerRabbets": "Fräsen Sie beide Enden jeder Seitenwand auf der Innenseite als Tasche, {depth} tief.",
+    "drawerJig": "Nur Markierungen für die Bohrlehre. Bohren Sie die schrägen Löcher auf der Außenseite von Vorder- und Rückwand, das erste {start} über der Unterkante, die weiteren im Abstand von {pitch}. Prüfen Sie, ob die Bohrlehre passt.",
     "boxNoRoom": "Die Platten sind für einen so kleinen Kasten zu dick: Innen bleibt kein Platz.",
     "shelfOpenings": "Lichte Höhen von unten nach oben: {list}.",
     "shelfOverlap": "Zwei Böden liegen an derselben Stelle, oder einer stößt oben oder unten an.",
@@ -4371,6 +4418,9 @@ export const de: TranslationDictionary = {
     "post-after-end": "Der Postprozessor „{post}“ schreibt Befehle nach dem Programmende (Zeile {line}). Ein Controller führt sie nie aus oder führt sie als zweites Programm aus.",
     "post-unknown-word": "Der Postprozessor „{post}“ fügt {words} hinzu, was das GRBL-Programm nicht verwendet und ein Postprozessor nicht hinzufügen darf (zuerst in Zeile {line}). Es kann die Maschine bewegen oder die Bedeutung der Zahlen ändern.",
     "post-preview-differs": "Die Vorschau liest das Programm des Postprozessors „{post}“ anders als das GRBL-Programm (ab gezeichnetem Abschnitt {segment}), daher würde das Bild nicht zeigen, was diese Datei tut.",
+    "inches-left-on": "Zeile {line} stellt das Programm auf Zoll um (G20), und nichts stellt es zurück. Jeder Werkzeugweg danach wird 25,4-mal so groß geschnitten. Fügen Sie G21 am Ende dieses eigenen Programmblocks ein (Maschineneinstellungen).",
+    "relative-left-on": "Zeile {line} stellt das Programm auf relative Bewegungen um (G91), und nichts stellt es zurück. Jeder Werkzeugweg danach läuft an der falschen Stelle und in der falschen Tiefe. Fügen Sie G90 am Ende dieses eigenen Programmblocks ein (Maschineneinstellungen).",
+    "moves-not-checked": "Zeile {line} schneidet, während {code} aktiv ist (G20 heißt Zoll, G91 heißt relative Bewegungen). Die Vorabprüfung kann dem nicht folgen, also wurde nicht geprüft, wohin dieser Schnitt geht und wie tief. Prüfen Sie ihn selbst oder schreiben Sie ihn in Millimetern und absoluten Positionen.",
     "invalid-number": {
       "one": "Das Programm hat {count} Zeile mit einem Wert, der keine Zahl ist (zuerst: „{word}“ in Zeile {line}). Eine Maschine hält an dieser Zeile an, mitten im Schnitt. Eine Einstellung in diesem Entwurf ist keine Zahl: Prüfen Sie die Werte der Werkzeugwege und Werkzeuge.",
       "other": "Das Programm hat {count} Zeilen mit einem Wert, der keine Zahl ist (zuerst: „{word}“ in Zeile {line}). Eine Maschine hält an dieser Zeile an, mitten im Schnitt. Eine Einstellung in diesem Entwurf ist keine Zahl: Prüfen Sie die Werte der Werkzeugwege und Werkzeuge."
@@ -4430,6 +4480,7 @@ export const de: TranslationDictionary = {
     "joint-nut-weak": "Die Mutter dieser Schraubverbindung hat in Brettern von {board} zu wenig Holz, an dem sie ziehen kann, und das stehende Brett ist zu niedrig für eine längere Schraube. Wählen Sie ein Brett aus, klicken Sie auf Bearbeiten… und machen Sie das stehende Brett höher, oder nehmen Sie wieder ein dünneres Brett.",
     "lap-left-out": "Diesen überblatteten Brettern fehlen die Schlitze: Bei {board} Dicke ist kein Platz dafür, deshalb sind es jetzt glatte Bretter. Wählen Sie eines aus, klicken Sie auf Bearbeiten… und machen Sie es größer oder nehmen Sie weniger Bretter, oder nehmen Sie wieder ein dünneres Brett.",
     "recess-left-out": "Diesen Löchern fehlt die Senkung: Mit {recess} ist sie nicht breiter als das Loch von {hole}. Wählen Sie eines aus, klicken Sie auf Bearbeiten… und machen Sie die Senkung breiter, oder stellen Sie sie auf 0, wenn Sie keine wollen.",
+    "part-not-rebuilt": "Dieses Teil hat noch seine alten Maße: Mit denen, die es jetzt haben sollte, lässt es sich nicht herstellen. Wählen Sie es aus und klicken Sie auf Bearbeiten…, um den Grund zu sehen und die Maße zu ändern, oder machen Sie die letzte Änderung am Material oder an der Variablen rückgängig.",
     "hidden-geometry": {
       "one": "{toolpathWord} {names}: {count} verborgenes Objekt ist zugewiesen und wurde NICHT geschnitten — verborgene Geometrie wird aus dem Programm ausgelassen. Blenden Sie es im Entwurfsbaum ein, um es zu schneiden, oder entfernen Sie es aus dem Werkzeugweg, um diesen Hinweis zum Schweigen zu bringen.",
       "other": "{toolpathWord} {names}: {count} verborgene Objekte sind zugewiesen und wurden NICHT geschnitten — verborgene Geometrie wird aus dem Programm ausgelassen. Blenden Sie sie im Entwurfsbaum ein, um sie zu schneiden, oder entfernen Sie sie aus dem Werkzeugweg, um diesen Hinweis zum Schweigen zu bringen."

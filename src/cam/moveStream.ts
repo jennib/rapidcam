@@ -10,6 +10,7 @@
  * means to a geometric check; `test/gcodeParserAgreement.test.ts` keeps covering it.
  */
 
+import type { Vec2 } from "../core/vec2";
 import { lexWords } from "./gcodeWords";
 
 /**
@@ -68,6 +69,77 @@ export interface Move {
   machineFrame: boolean;
 }
 
+const TWO_PI = 2 * Math.PI;
+
+interface ArcGeometry {
+  cx: number;
+  cy: number;
+  radius: number;
+  /** Angle the arc starts at, radians. */
+  from: number;
+  /** How far round it goes: positive counter-clockwise, a whole turn at most. */
+  sweep: number;
+}
+
+/** An arc move's circle and how far round it goes, or null for a straight move. */
+function arcOf(m: Move): ArcGeometry | null {
+  if (m.motion !== 2 && m.motion !== 3) return null;
+  const radius = Math.hypot(m.i ?? 0, m.j ?? 0);
+  if (radius < 1e-9) return null;
+  const ccw = m.motion === 3;
+  const cx = m.px + (m.i ?? 0);
+  const cy = m.py + (m.j ?? 0);
+  const from = Math.atan2(m.py - cy, m.px - cx);
+  // An arc that ends where it starts is a whole turn, not no move at all.
+  let turn = TWO_PI;
+  if (Math.hypot(m.x - m.px, m.y - m.py) >= 1e-6) {
+    const to = Math.atan2(m.y - cy, m.x - cx);
+    turn = turnFrom(from, to, ccw);
+  }
+  return { cx, cy, radius, from, sweep: ccw ? turn : -turn };
+}
+
+/** The angle from `a` to `b` going one way round, 0 up to a whole turn. */
+function turnFrom(a: number, b: number, ccw: boolean): number {
+  return (((ccw ? b - a : a - b) % TWO_PI) + TWO_PI) % TWO_PI;
+}
+
+/**
+ * Where a move gets furthest in X and Y after its start: its end, and on an arc
+ * every side of the circle it goes round. Anything asking "does this stay inside a
+ * box?" must ask it of these: a full circle ends where it starts, so its ends alone
+ * say the tool never moved.
+ */
+export function farPoints(m: Move): Vec2[] {
+  const out: Vec2[] = [];
+  const arc = arcOf(m);
+  if (arc) {
+    for (let side = 0; side < 4; side++) {
+      const a = (side * Math.PI) / 2;
+      if (turnFrom(arc.from, a, arc.sweep > 0) > Math.abs(arc.sweep)) continue;
+      out.push({ x: arc.cx + arc.radius * Math.cos(a), y: arc.cy + arc.radius * Math.sin(a) });
+    }
+  }
+  out.push({ x: m.x, y: m.y });
+  return out;
+}
+
+/** The path a move takes after its start, in straight steps within {@link EPS} of an arc. */
+export function arcPath(m: Move): Vec2[] {
+  const out: Vec2[] = [];
+  const arc = arcOf(m);
+  if (arc) {
+    const step = 2 * Math.acos(Math.max(0, 1 - EPS / arc.radius));
+    const steps = Math.ceil(Math.abs(arc.sweep) / step);
+    for (let k = 1; k < steps; k++) {
+      const a = arc.from + (arc.sweep * k) / steps;
+      out.push({ x: arc.cx + arc.radius * Math.cos(a), y: arc.cy + arc.radius * Math.sin(a) });
+    }
+  }
+  out.push({ x: m.x, y: m.y });
+  return out;
+}
+
 /**
  * Parse a program into absolute moves, tracking modal motion / feed / position
  * across ALL lines — including move lines that carry a trailing comment. The
@@ -81,6 +153,16 @@ export interface Move {
  * on a mill, before the power on a laser). Tool and depth are not kept.
  */
 const OP_HEADER = /"(.+?)"\s{2}/;
+
+/**
+ * Whether a line is a block header, and whose: the toolpath's name, or undefined for a
+ * block that is not a toolpath's (custom start/end). Null when it is no header. The generator
+ * writes one above each toolpath: `; --- <type> "<name>"  …` (cam/gcode.ts, cam/lasergcode.ts).
+ * A plugin post writes it as `(--- <type> "<name>"  …)` (cam/postprocessors/dialect.ts).
+ */
+export function blockHeader(raw: string): { op: string | undefined } | null {
+  return /^\s*(?:; |\()\s*--- /.test(raw) ? { op: OP_HEADER.exec(raw)?.[1] } : null;
+}
 
 export function parseMoves(gcode: string, zTop: number): Move[] {
   const moves: Move[] = [];
@@ -99,12 +181,11 @@ export function parseMoves(gcode: string, zTop: number): Move[] {
 
   for (const raw of gcode.split(/\r?\n/)) {
     lineNo++;
-    // A block header, not a move. The generator writes one above each toolpath:
-    // `; --- <type> "<name>"  …` (cam/gcode.ts, cam/lasergcode.ts). Any other
-    // `; --- ` block (custom start/end) ends the previous toolpath's name.
-    // A plugin post writes it as `(--- <type> "<name>"  …)` (cam/postprocessors/dialect.ts).
-    if (/^\s*(?:; |\()\s*--- /.test(raw)) {
-      op = OP_HEADER.exec(raw)?.[1];
+    // A block header, not a move. One that is no toolpath's (custom start/end) ends the
+    // previous toolpath's name.
+    const header = blockHeader(raw);
+    if (header) {
+      op = header.op;
       block++;
       continue;
     }

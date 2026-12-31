@@ -154,6 +154,8 @@ export class Renderer {
   private dpr = 1;
   entityStatus: EntityStatusMap = new Map();
   stalePatternEntityIds: Set<string> = new Set();
+  readonly patternMasters = new Set<string>();
+  readonly linkedSelection = new Set<string>();
   /**
    * Entities the active dialog's ghost stands in for, hidden for as long as it
    * is on screen. Editing a pattern previews the NEW layout in place of the old
@@ -943,7 +945,9 @@ export class Renderer {
         continue;
       }
 
-      const color = e.selected
+      const master = this.patternMasters.has(e.id);
+      const linked = this.linkedSelection.has(e.id);
+      const color = master && !isToolpathHighlight ? COLORS.patternMaster : e.selected
         ? COLORS.entitySelected
         : isHover
           ? COLORS.entityHover
@@ -960,7 +964,7 @@ export class Renderer {
                     : dofStatus === "under-defined"
                       ? COLORS.entityUnderDefined
                       : layer.color;
-      const width = 1.5;
+      const width = linked || master ? 2.5 : 1.5;
       this.ctx.save();
       if (inContext && !inContext.has(e.id)) this.ctx.globalAlpha = DIMMED_OUT_OF_CONTEXT;
       // Once the cutter path itself is on screen, the geometry the operation is
@@ -972,12 +976,14 @@ export class Renderer {
       if (isToolpathHighlight && doc.toolpathBackplots.length > 0) this.ctx.globalAlpha *= 0.45;
       if (e.isConstruction) {
         this.ctx.setLineDash([5, 5]);
+      } else if (linked) {
+        this.ctx.setLineDash([6, 3]);
       } else if (layer.fixture) {
         this.ctx.setLineDash([2, 3]); // fixtures: keep-out, not a cut path
       }
       this.drawEntity(e, view, color, width);
       this.ctx.restore();
-      if (e.selected && !doc.selectionGroupOf(e.id)) this.drawHandles(e, view);
+      if (e.selected && !linked && !doc.selectionGroupOf(e.id)) this.drawHandles(e, view);
     }
   }
 

@@ -13,7 +13,8 @@
  * passed through untouched. Lines that carry a trailing comment are treated as
  * pass-through so their text is preserved. `G5` splines (LinuxCNC bezier engrave)
  * are not moves here — {@link unsupportedMotions} reports them so the export can
- * warn rather than mis-clip.
+ * warn rather than mis-clip, and {@link unreadableMove} a cut written in a form that
+ * passes through untouched, which would leave it out of the tiles.
  */
 
 import { n } from "./postprocessors/base";
@@ -211,4 +212,71 @@ export function unsupportedMotions(gcode: string): string[] {
     seen.add(head);
   }
   return [...seen];
+}
+
+/** Commands whose X, Y and Z are not where a move goes: dwell, offsets, homes. */
+const NOT_A_MOVE = new Set([4, 10, 28, 28.1, 30, 30.1, 92, 92.1, 92.2, 92.3]);
+
+/**
+ * The first line that moves the tool in a way {@link parseProgram} does not follow, so that
+ * Stitch would leave it out of the tiles or put it in the wrong place: a cut with a comment
+ * after it, a line that relies on the G1 before it, one that starts with another word, or
+ * any move in inches or relative ones. Our posts write none of these; a custom program
+ * block can. Null when there is none.
+ *
+ * Two are let through, because passing them on as they are is right: a commented rapid (our
+ * own park, see above), and a rapid in Z alone, which no tile shifts. But
+ * {@link parseProgram} does not know where those went, nor where a G28 or G30 did, so one
+ * is refused all the same when a cut comes before the place is given again: the cut would
+ * be taken to start from wherever the tool was before it.
+ */
+export function unreadableMove(gcode: string): { line: number; text: string } | null {
+  let motion: number | null = null;
+  let inches = false;
+  let relative = false;
+  /** Per axis, the line that moved it where the parser did not follow. */
+  const lost: { X?: number; Y?: number; Z?: number } = {};
+  const lines = gcode.split(/\r?\n/);
+  const at = (i: number) => ({ line: i + 1, text: lines[i].trim() });
+  for (let i = 0; i < lines.length; i++) {
+    const words = lexWords(lines[i]);
+    const codes = words.filter((w) => w.letter === "G").map((w) => w.value);
+    for (const g of codes) {
+      if (g === 0 || g === 1 || g === 2 || g === 3) motion = g;
+      else if (g === 20 || g === 21) inches = g === 20;
+      else if (g === 90 || g === 91) relative = g === 91;
+    }
+    const has = (letters: string) => words.some((w) => letters.includes(w.letter));
+    if (codes.includes(28) || codes.includes(30)) lost.X = lost.Y = lost.Z = i;
+    if (!has("XYZ") || codes.some((g) => NOT_A_MOVE.has(g))) continue;
+    const loses = () => {
+      for (const axis of ["X", "Y", "Z"] as const) if (has(axis)) lost[axis] = i;
+    };
+    const lead = words[0];
+    if (lead.letter === "G" && !MOVE_WORDS.has(`G${lead.value}`) && motion === 0) {
+      loses();
+      continue;
+    }
+    if (lead.letter === "G" && lead.value === 53) continue; // unsupportedMotions names it
+    const written = lead.letter === "G" && MOVE_WORDS.has(`G${lead.value}`);
+    const followed =
+      written && !inches && !relative && !codes.includes(53) && (motion === 0 || !lines[i].includes(";"));
+    if (followed && !lines[i].includes(";")) {
+      // A plunge says itself how deep it goes, so only where it is has to be known.
+      const from = lost.X ?? lost.Y ?? (has("Z") && !has("XY") ? undefined : lost.Z);
+      if (motion !== 0 && from !== undefined) return at(from);
+      for (const axis of ["X", "Y", "Z"] as const) if (has(axis)) lost[axis] = undefined;
+      continue;
+    }
+    if (
+      followed ||
+      (written && motion === 0 && !has("XY")) ||
+      (!written && motion === 0 && !"XYZ".includes(lead.letter))
+    ) {
+      loses();
+      continue;
+    }
+    return at(i);
+  }
+  return null;
 }

@@ -247,8 +247,8 @@ export interface CAMOperation {
    */
   side: ProfileSide;
   /**
-   * When the op's geometry belongs to a pattern, the toolpath covers the whole
-   * pattern and follows its count (resolved at toolpath time). Set false to opt
+   * When the op's geometry belongs to a pattern, the toolpath covers copies of
+   * each targeted source entity and follows its count (resolved at toolpath time). Set false to opt
    * out and cut only the literal `entityIds`. Default (undefined) = follow.
    */
   followPattern?: boolean;
@@ -331,6 +331,13 @@ export interface CAMOperation {
    * between depth levels. Default false.
    */
   finishPass?: boolean;
+  /**
+   * A toolpath with nothing left to cut: the part (`FeatureInstance.id`) that drew the last
+   * of its shapes. It waits for that part to draw them again and for no other, so one
+   * drawer's bit and feeds do not go to the next. Absent while it has shapes, and in files
+   * from before it was written.
+   */
+  emptiedFrom?: string;
   /**
    * Outside profile on a mill: don't cut the stretches of each lap where the
    * cutter would be entirely in air beside the stock — a side of the part flush
@@ -1123,12 +1130,25 @@ export function seversOutline(
   return Math.abs(op.depth) >= stock.thickness - 1e-6;
 }
 
+/** A copy that shares nothing with `op`: no list, and no tabs, lead or perforation settings. */
+export function cloneOperation(op: CAMOperation): CAMOperation {
+  const copy = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(copy);
+    if (v === null || typeof v !== "object") return v;
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, copy(x)]));
+  };
+  return copy(op) as CAMOperation;
+}
+
 export function cutterKey(op: CAMOperation): string {
   const um = (mm: number | undefined) => Math.round((mm ?? 0) * 1000);
   // Two thread mills the same width across are different cutters when the tooth or the neck is.
   const tooth =
     op.toolType === "thread-mill" ? `|${um(op.tipFlat)}|${um(op.neckDiameter)}|${um(op.reach)}` : "";
-  return `${op.toolType}|${um(op.diameter)}|${Math.round((op.vAngle ?? 0) * 100)}|${um(op.tipDiameter)}${tooth}`;
+  // A drill's point sets how deep it has to go to be through (see drillTip.ts).
+  const point =
+    op.toolType === "drill" ? `|${Math.round((op.tipAngle || DEFAULTS.tipAngle) * 100)}` : "";
+  return `${op.toolType}|${um(op.diameter)}|${Math.round((op.vAngle ?? 0) * 100)}|${um(op.tipDiameter)}${tooth}${point}`;
 }
 
 export function resolveOpTool(op: CAMOperation, tools?: ToolDef[]): CAMOperation {

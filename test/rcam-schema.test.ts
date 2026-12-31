@@ -1423,6 +1423,8 @@ function parametricDoc(): CADDocument {
     groupId: "grp-feat",
     offset: { x: 5, y: 5 },
   });
+  // The toolpath of a cut that feature no longer has.
+  doc.operations.push(camOp({ id: "op-waiting", type: "pocket", entityIds: [], emptiedFrom: "feat1" }));
   return doc;
 }
 

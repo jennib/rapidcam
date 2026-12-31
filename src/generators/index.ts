@@ -23,7 +23,7 @@ import {
 } from "../model/document";
 import type { Bounds, Entity } from "../model/entities";
 import { insertIndexForNewOp } from "../cam/lint";
-import type { CAMOperation, ToolDef } from "../cam/types";
+import { type CAMOperation, regionRefBaseId, type ToolDef } from "../cam/types";
 import {
   adoptBoards,
   boardIsRead,
@@ -39,7 +39,7 @@ import { sheetOf, sheetRects } from "../cam/nest/nestSheets";
 import { uniqueId } from "../model/ids";
 import { evalExpr } from "../core/expr";
 import { varMap } from "../model/variables";
-import { buildSuggestedOps, wholeRegions } from "./suggestOps";
+import { buildSuggestedOps, insertIndexForNewCut, wholeRegions } from "./suggestOps";
 import { drawnOutline, noteAdded } from "./addedShapes";
 import { keepPartPlacements, type LayoutPart, layoutParts } from "./keepPlacement";
 import { nameSketchParts, type PartNamer } from "./partNames";
@@ -67,6 +67,7 @@ import {
 import {
   type Handle,
   type LayerHint,
+  type OpSuggestion,
   type ParamSpec,
   type PartProblem,
   type Pt,
@@ -79,7 +80,7 @@ import {
 import { panel } from "./panel";
 import { boxJoint } from "./boxJoint";
 import { gear } from "./gear";
-import { box } from "./box";
+import { box, drawer } from "./box";
 import { closedBox } from "./closedBox";
 import { clamp } from "./clamp";
 import { kumiko } from "./kumiko";
@@ -166,6 +167,18 @@ export class GeneratorPending extends Error {
   }
 }
 
+/**
+ * Thrown instead of drawing a part whose generator turned these values down
+ * ({@link Sketch.refuse}). The document has not been touched.
+ */
+export class GeneratorRefused extends Error {}
+
+function buildOrRefuse(gen: Generator, sketch: Sketch): Handle[] {
+  const handles = gen.build(sketch);
+  if (sketch.refused) throw new GeneratorRefused(sketch.refused.text);
+  return handles;
+}
+
 /** Await whatever `gen` needs before `build` can answer for `inputs`. */
 export async function prepareGenerator(gen: Generator, inputs: SketchInputs): Promise<void> {
   await gen.prepare?.(inputs);
@@ -202,6 +215,7 @@ export const GENERATORS: Record<string, Generator> = {
   [boltedJoint.id]: boltedJoint,
   [gear.id]: gear,
   [box.id]: box,
+  [drawer.id]: drawer,
   [closedBox.id]: closedBox,
   [clamp.id]: clamp,
   [kumiko.id]: kumiko,
@@ -770,19 +784,23 @@ export function outgrownLayouts(doc: CADDocument): OutgrownLayout[] {
 /**
  * What a feature is missing, or has too weak, as it is drawn now (see
  * {@link PartProblem}). Worked out from the values it was last built with, so it
- * is true of the drawing and not of what a rebuild would make.
+ * is true of the drawing and not of what a rebuild would make. The exception is a
+ * part that could not follow a variable or the stock: that is told by the new values.
  */
 export function featureProblems(doc: CADDocument, feature: FeatureInstance): PartProblem[] {
   const gen = findGenerator(feature.generatorId);
   if (!gen) return [];
-  const s = new Sketch({
-    params: { ...feature.params },
-    flatten: () => [],
-    stock: stockDatum(doc),
-    displayUnit: doc.displayUnit,
-  });
+  const at = (params: Record<string, number>) =>
+    new Sketch({ params, flatten: () => [], stock: stockDatum(doc), displayUnit: doc.displayUnit });
+  const s = at({ ...feature.params });
   try {
     gen.build(s);
+    const wanted = resolveFeatureParams(doc, feature);
+    if (Object.keys(wanted).some((k) => wanted[k] !== feature.params[k])) {
+      const next = at(wanted);
+      gen.build(next);
+      if (next.refused) return [...s.problems, { code: "part-not-rebuilt", params: {} }];
+    }
   } catch (e) {
     // A plugin that has not run for these values yet. It reports no problems anyway.
     if (!(e instanceof GeneratorPending)) throw e;
@@ -835,7 +853,7 @@ export function runGenerator(
     stock: stockDatum(doc),
     displayUnit: doc.displayUnit,
   });
-  const handles = gen.build(sketch);
+  const handles = buildOrRefuse(gen, sketch);
 
   // Generators draw around the origin; put the parts on the stock, clear of what
   // is already there. Parts placed one by one are parts the user moved, as far
@@ -909,11 +927,12 @@ export function runGenerator(
  *
  * And one that comes BACK. A bolt that a thicker board outgrew takes its slots and
  * holes with it, and leaves their toolpaths empty. With a longer bolt they are
- * drawn again, and the empty toolpath of that name takes them: one for each, so
- * that a second joint still waiting for its own finds them.
+ * drawn again, and the empty toolpath of that name takes them: the one this part
+ * emptied (see {@link waitingOp}), so that a second joint still finds its own.
  */
 function followSuggestedOps(
   doc: CADDocument,
+  featureId: string,
   /** The feature's shapes, and what each toolpath cut, before the rebuild. */
   idsLast: ReadonlySet<string>,
   cutLast: ReadonlyMap<CAMOperation, ReadonlySet<string>>,
@@ -926,12 +945,11 @@ function followSuggestedOps(
   for (const s of after.opSuggestions) {
     const old = was.get(s.name);
     if (!old) {
-      // One that cuts by areas alone is not empty (see CAMOperation.regions).
-      const op = doc.operations.find(
-        (o) => o.name === s.name && o.entityIds.length === 0 && !o.regions?.length,
-      );
+      const op = waitingOp(doc, featureId, s.name);
       if (!op) continue;
       op.entityIds = s.targets.map((t) => t.id);
+      op.emptiedFrom = undefined;
+      if (op.type === "pocket") op.regions = wholeRegions(doc, op.entityIds);
       if (typeof s.depth === "number" && op.paramExprs?.depth === undefined) op.depth = s.depth;
       continue;
     }
@@ -947,8 +965,8 @@ function followSuggestedOps(
         Math.abs(op.depth - old.depth) <= 1e-9
       )
         op.depth = s.depth;
-      // Only from one recess to another, or to none. A recess that is new has no
-      // toolpath yet, and starting at its floor would plunge through solid wood.
+      // Only from one recess to another, or to none. A recess that is new may have no
+      // toolpath, and starting at its floor would then plunge through solid wood.
       if (
         old.startDepth !== undefined &&
         op.paramExprs?.startDepth === undefined &&
@@ -964,6 +982,45 @@ function followSuggestedOps(
       }
     }
   }
+}
+
+/**
+ * Whether a toolpath has nothing left to cut: no shapes, and no area whose outline is
+ * still drawn. One that cuts by areas alone is not empty (see CAMOperation.regions).
+ */
+function lostItsShapes(doc: CADDocument, op: CAMOperation): boolean {
+  if (op.entityIds.length > 0) return false;
+  if (!op.regions?.length) return true;
+  const live = new Set(doc.entities.map((e) => e.id));
+  return op.regions.every((r) => r.containingLoops.some((loop) => loop.some((id) => !live.has(regionRefBaseId(id)))));
+}
+
+/**
+ * The empty toolpath of this name that a part's shapes go back to: the one that had them.
+ * Never one another part emptied, which holds the bit and the feeds chosen for that part.
+ * A file from before {@link CAMOperation.emptiedFrom} does not say whose one was, and it
+ * goes to whoever asks first.
+ */
+function waitingOp(doc: CADDocument, featureId: string, name: string): CAMOperation | undefined {
+  const empty = doc.operations.filter((o) => o.name === name && lostItsShapes(doc, o));
+  return empty.find((o) => o.emptiedFrom === featureId) ?? empty.find((o) => o.emptiedFrom === undefined);
+}
+
+/**
+ * The cuts a part would gain by being rebuilt as `after`: those it did not have as
+ * `before`, that no toolpath is waiting for. None for a part that is not cut at all.
+ * One it had already and nobody cuts is one somebody took out.
+ */
+export function newCuts(
+  doc: CADDocument,
+  feature: FeatureInstance,
+  before: Sketch,
+  after: Sketch,
+): OpSuggestion[] {
+  const partIds = new Set(doc.groups.find((g) => g.id === feature.groupId)?.entityIds);
+  if (!doc.operations.some((op) => op.entityIds.some((id) => partIds.has(id)))) return [];
+  const had = new Set(before.opSuggestions.map((s) => s.name));
+  return after.opSuggestions.filter((s) => !had.has(s.name) && !waitingOp(doc, feature.id, s.name));
 }
 
 /**
@@ -1011,6 +1068,8 @@ export function moveWithFeature(doc: CADDocument, feature: FeatureInstance, sket
  * longer produces are removed in one batch; new ones are added.
  *
  * Returns the updated result, or null if the feature or its generator is unknown.
+ * Throws {@link GeneratorRefused}, with the feature as it was, when there is no such
+ * part at the new values.
  */
 export function regenerateFeature(
   doc: CADDocument,
@@ -1021,6 +1080,10 @@ export function regenerateFeature(
     paramExprs?: Record<string, string>;
     /** Names new parts in the reader's language; one already named keeps its name. */
     partName?: PartNamer;
+    /** Also add a toolpath for each cut the part did not have before (see {@link newCuts}). */
+    createOps?: boolean;
+    /** The user's tools, for those. */
+    library?: readonly ToolDef[];
   } = {},
 ): GeneratorResult | null {
   const feature = doc.features.find((f) => f.id === featureId);
@@ -1037,7 +1100,7 @@ export function regenerateFeature(
     stock: stockDatum(doc),
     displayUnit: doc.displayUnit,
   });
-  const handles = gen.build(sketch);
+  const handles = buildOrRefuse(gen, sketch);
   const exprs = opts.paramExprs ?? feature.paramExprs;
   const wasOn = rethickenBoards(doc, feature, sketch, exprs);
   // What the generator suggested LAST time, so an operation still holding that
@@ -1057,6 +1120,9 @@ export function regenerateFeature(
   } catch {
     before = null;
   }
+  // Asked of the drawing as it is, before anything in it is replaced.
+  const brought =
+    opts.createOps && before ? newCuts(doc, feature, before, sketch) : [];
   // Read off before either is put anywhere: where a part went is told by these.
   const drewLast = before?.entities.map(drawnOutline) ?? [];
   const drewNow = sketch.entities.map(drawnOutline);
@@ -1219,10 +1285,21 @@ export function regenerateFeature(
   const nowAt = new Map(sketch.entities.map((e, i) => [e.id, drewNow[i]] as const));
   doc.addedToCheck.push(...added.follow((id) => nowAt.get(id)));
 
+  // An area goes with the shapes that drew it, or the toolpath looks as if it still had some.
+  for (const [op, cut] of cutLast) {
+    if (cut.size === 0 || !lostItsShapes(doc, op)) continue;
+    op.regions = undefined;
+    // The group has its new shapes by now, so whose the old ones were is said here.
+    if ([...cut].some((id) => idsLast.has(id))) op.emptiedFrom = feature.id;
+  }
+
   upsertVariables(doc, sketch);
+  const operations: CAMOperation[] = [];
   if (before) {
     const docId = new Map(drawnIds.map((id, i) => [id, now[i]?.id ?? ""] as const));
-    followSuggestedOps(doc, idsLast, cutLast, before, sketch, docId);
+    followSuggestedOps(doc, feature.id, idsLast, cutLast, before, sketch, docId);
+    operations.push(...buildSuggestedOps(doc, sketch, opts.library, undefined, brought));
+    for (const op of operations) doc.operations.splice(insertIndexForNewCut(doc, sketch, op), 0, op);
   }
   feature.params = effectiveParams(sketch);
   if (again) feature.offset = again.offset;
@@ -1246,7 +1323,7 @@ export function regenerateFeature(
   );
   doc.emitChange();
 
-  return { feature, group, handles, sketch, operations: [], fits: true };
+  return { feature, group, handles, sketch, operations, fits: true };
 }
 
 // ---------------------------------------------------------------------------
@@ -1323,9 +1400,15 @@ export function regenerateStaleFeatures(
   let changed = false;
   for (const f of [...doc.features]) {
     if (!isFeatureStale(doc, f)) continue;
-    const res = regenerateFeature(doc, f.id, resolveFeatureParams(doc, f), opts);
     // Nobody is looking at this part's dialog, which is where its notes are.
-    if (res?.sketch.problems.length) doc.problemsToTell.push(f.id);
+    try {
+      const res = regenerateFeature(doc, f.id, resolveFeatureParams(doc, f), opts);
+      if (res?.sketch.problems.length) doc.problemsToTell.push(f.id);
+    } catch (e) {
+      if (!(e instanceof GeneratorRefused)) throw e;
+      doc.problemsToTell.push(f.id);
+    }
+    // Also when it was refused: what there is to tell is told after a solve.
     changed = true;
   }
   return changed;
@@ -1382,7 +1465,12 @@ export function regenerateStockPlacedFeatures(
 export function reconcileLoadedFeatures(doc: CADDocument): void {
   for (const f of [...doc.features]) {
     if (!isFeatureStale(doc, f)) continue;
-    regenerateFeature(doc, f.id, resolveFeatureParams(doc, f));
+    try {
+      regenerateFeature(doc, f.id, resolveFeatureParams(doc, f));
+    } catch (e) {
+      // It stays as it was saved, and the export check says so (featureProblems).
+      if (!(e instanceof GeneratorRefused)) throw e;
+    }
   }
 }
 

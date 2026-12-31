@@ -11,6 +11,7 @@
  */
 import { test, expect, waitForApp, APP_URL } from "./appFixture";
 import { createHash } from "node:crypto";
+import { DEFAULTS } from "../src/cam/types";
 
 /**
  * Spacing used by every pattern in this file, in mm.
@@ -347,7 +348,7 @@ test("the mirror checkboxes are reachable and change the ghost", async ({ page }
   const dialog = page.locator(".tp-dialog");
   await expect(dialog).toBeVisible();
 
-  const boxes = dialog.locator('input[type="checkbox"]');
+  const boxes = dialog.getByRole("checkbox", {name: /^Mirror alternate/});
   await expect(boxes).toHaveCount(2);
 
   // happy-dom has no layout, so it calls a zero-width control visible. Only a
@@ -362,7 +363,7 @@ test("the mirror checkboxes are reachable and change the ghost", async ({ page }
   // Centre-to-centre explicitly: the spacing below is written as a step, and a
   // new pattern now opens in gap mode where the same number lands the copies a
   // motif-width further out — off-screen, where nothing can change.
-  await dialog.locator("select").selectOption("step");
+  await dialog.locator("select:has(option[value=step])").selectOption("step");
   const fields = dialog.locator("input.dim");
   await fields.nth(0).fill("3");
   await fields.nth(1).fill(String(PITCH));
@@ -572,6 +573,69 @@ async function dragShape(page: any, a: [number, number], b: [number, number]): P
   await page.mouse.move((p.x + q.x) / 2, (p.y + q.y) / 2);
   await page.mouse.move(q.x, q.y);
   await page.mouse.up();
+}
+
+for (const kind of ["Linear", "Circular"]) {
+  test(`${kind} links master changes, respects CAM opt-out and allows suppression`, async ({page}) => {
+    await page.goto(APP_URL);
+    await waitForApp(page);
+    await page.locator(".welcome-backdrop .welcome-card", { hasText: "New Project" }).click();
+    await page.locator("#npd-backdrop .tp-apply-btn").click();
+    await pickTool(page, "Circle");
+    await dragShape(page, [40, 60], [45, 60]);
+    await pickTool(page, "Select");
+    await page.evaluate(defaults => {
+      const doc = (window as any).__app.doc;
+      const circle = doc.entities.find((e:any) => e.type === "circle");
+      doc.operations.push({...defaults, name:"Pilot", type:"drill", id:"pilot", side:"outside", entityIds:[circle.id]});
+      doc.emitChange();
+    }, DEFAULTS);
+    await page.keyboard.press("Control+a");
+    await page.getByRole("button", {name:"Edit", exact:true}).click();
+    await page.locator(".fmenu-item", {hasText: new RegExp(`^${kind} Pattern`)}).click();
+    const dialog = page.locator(".tp-dialog");
+    await dialog.locator("input.dim").nth(1).fill(kind === "Circular" ? "80" : "20");
+    await dialog.locator(".tp-field", {hasText:"Pilot"}).locator("input").uncheck();
+    await dialog.locator(".tp-apply-btn").click();
+    await expect(dialog).toBeHidden();
+    await page.evaluate(() => {
+      const doc = (window as any).__app.doc;
+      doc.entities.find((e:any) => e.id === doc.patterns[0].sourceIds[0]).radius = 6;
+      doc.emitChange();
+    });
+    const pos = await page.evaluate(() => {
+      const doc = (window as any).__app.doc;
+      const pat = doc.patterns[0];
+      const copy = doc.entities.find((e:any) => e.id === pat.instanceIds[0][0]);
+      return { excluded: pat.excludedOpIds, radius: copy.radius, center: copy.center };
+    });
+    expect(pos.excluded).toEqual(["pilot"]);
+    expect(pos.radius).toBe(6);
+    const pt = await toPx(page, [pos.center.x + 6, pos.center.y]);
+    await page.mouse.click(pt.x, pt.y);
+    const link = page.locator(".pattern-link-bar");
+    await expect(link).toContainText("Linked copy");
+    await link.getByRole("button",{name:"Edit Master"}).click();
+    await expect(link).toContainText("New shapes repeat");
+    await pickTool(page, "Circle");
+    await dragShape(page,[40,90],[50,90]);
+    await expect.poll(() => page.evaluate(() => (window as any).__app.doc.patterns[0].sourceIds.length)).toBe(2);
+    await link.getByRole("button",{name:"Done"}).click();
+    await pickTool(page, "Select");
+    const sizes = await page.evaluate(() => {
+      const pat = (window as any).__app.doc.patterns[0];
+      return [pat.sourceIds,...pat.instanceIds].map(row => row.length);
+    });
+    expect(new Set(sizes)).toEqual(new Set([2]));
+    const revised = await page.evaluate(() => {
+      const doc = (window as any).__app.doc;
+      return doc.entities.find((e:any) => e.id === doc.patterns[0].instanceIds[0][0]).center;
+    });
+    const updated = await toPx(page,[revised.x + 6, revised.y]);
+    await page.mouse.click(updated.x, updated.y, {button:"right"});
+    await page.locator(".ctxmenu .fmenu-item", {hasText:"Suppress Instance"}).click();
+    expect(await page.evaluate(() => (window as any).__app.doc.patterns[0].suppressedKeys)).toHaveLength(1);
+  });
 }
 
 test("the panel checkbox is a real control, and confines the ghost", async ({ page }) => {

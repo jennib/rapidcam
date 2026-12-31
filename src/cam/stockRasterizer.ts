@@ -48,7 +48,7 @@ import { halfAngleRad, reliefSpacing } from "./halftone";
 import { inlayFitForOp } from "./inlay";
 import { laserFillGeometry } from "./lasergcode";
 import { chainOpenCurvesIntoLoops, collectClosedLoops } from "./loops";
-import { machinableEntityMap } from "./machinable";
+import { areaIsHidden, islandEntityMap, machinableEntityMap } from "./machinable";
 import {
   leadInGeo,
   offsetPolygon,
@@ -82,6 +82,10 @@ import { pocketParts, roundHoleFits, slotMoves } from "./clearing";
 import { slotLaps, relieveWall, wantsWallLap } from "./pocketLap";
 import { circleOutline, roughAndFinish } from "./profileOffset";
 import { fitLeads, leadNeighbours, orientForCut } from "./leads";
+import { exactFitSlot } from "./clearing";
+import { relieveWall } from "./pocketLap";
+import { roughAndFinish } from "./profileOffset";
+import { fitLeads, hasLead, leadNeighbours, orientForCut } from "./leads";
 import {
   type CAMOperation,
   chamferDepth,
@@ -614,7 +618,7 @@ function rasterizeOpOnce(
   }
 
   if (op.type === "vcarve") {
-    rasVcarve(op, entityMap, data, gridW, gridH, stockT, offX, offY, record);
+    rasVcarve(op, entityMap, doc, data, gridW, gridH, stockT, offX, offY, record);
     return;
   }
 
@@ -624,6 +628,7 @@ function rasterizeOpOnce(
     rasVcarve(
       { ...op, depth: -inlayFitForOp(op).pocketDepth },
       entityMap,
+      doc,
       data,
       gridW,
       gridH,
@@ -675,9 +680,9 @@ function rasterizeOpOnce(
       const { top, floor } = regionFaceSpan(op);
       if (!(op.safeZ > top) || regionFacePasses(top, floor, op.stepdown).length === 0) return;
       if (!(floor < 0)) return;
-      const loops = collectClosedLoops(entityMap.values() as Iterable<Entity>);
+      const loops = collectClosedLoops(doc.entities);
       for (const ref of op.regions ?? []) {
-        const region = resolveRegion(ref, loops);
+        const region = areaIsHidden(doc, ref) ? null : resolveRegion(ref, loops);
         if (!region) continue;
         const plan = faceRegionPlan(region.outer, region.holes, op.diameter / 2, stepoverMM(op), {
           stayInside: op.faceStayInside,
@@ -729,9 +734,9 @@ function rasterizeOpOnce(
   // Region pockets (mirrors gcode.ts): resolve each parametric region from live
   // geometry and pocket it with enclosed loops as islands.
   if (op.type === "pocket" && op.regions && op.regions.length > 0) {
-    const loops = collectClosedLoops(entityMap.values() as Iterable<Entity>);
+    const loops = collectClosedLoops(doc.entities);
     for (const ref of op.regions) {
-      const region = resolveRegion(ref, loops);
+      const region = areaIsHidden(doc, ref) ? null : resolveRegion(ref, loops);
       if (region)
         rasPocketPolygon(region.outer, region.holes, op, data, gridW, gridH, stockT, sweep);
     }
@@ -742,8 +747,9 @@ function rasterizeOpOnce(
   const islandSet = new Set(op.islandIds ?? []);
   const islands: Vec2[][] = [];
   if (op.type === "pocket" && islandSet.size > 0) {
+    const standing = islandEntityMap(doc);
     for (const id of islandSet) {
-      const e = entityMap.get(id) as any;
+      const e = standing.get(id) as any;
       if (!e || e.isConstruction) continue;
       if (e instanceof CircleEntity) {
         const nSegs = circleSegments(e.radius);
@@ -764,7 +770,7 @@ function rasterizeOpOnce(
     }
     // Also chain any open curves in the island set into closed polygons.
     const islandCurveEnts = [...islandSet]
-      .map((id) => entityMap.get(id))
+      .map((id) => standing.get(id))
       .filter((e): e is Entity => !!e && !(e as Entity).isConstruction);
     for (const { verts } of chainOpenCurvesIntoLoops(islandCurveEnts).loops) islands.push(verts);
   }
@@ -1070,6 +1076,7 @@ function rasChamfer(
 function rasVcarve(
   op: CAMOperation,
   entityMap: Map<string, unknown>,
+  doc: CADDocument,
   data: Float32Array,
   gridW: number,
   gridH: number,
@@ -1108,9 +1115,9 @@ function rasVcarve(
 
   // Picked regions take precedence (they carry counters as holes).
   if (op.regions && op.regions.length > 0) {
-    const loops = collectClosedLoops(entityMap.values() as Iterable<Entity>);
+    const loops = collectClosedLoops(doc.entities);
     for (const ref of op.regions) {
-      const region = resolveRegion(ref, loops);
+      const region = areaIsHidden(doc, ref) ? null : resolveRegion(ref, loops);
       if (region) carve({ outer: region.outer, holes: region.holes });
     }
     return;
@@ -2044,6 +2051,14 @@ function rasProfileCircle(
   // shape; tessellate and reuse it rather than re-deriving tab bridging here.
   if (op.tabs?.enabled) {
     rasProfilePolygon(circleOutline(cx, cy, r, op.side, toolR), op, data, gridW, gridH, stockT, sweep);
+  // Leads too, as in the program.
+  if (op.tabs?.enabled || hasLead(op)) {
+    const steps = arcSteps(r, 2 * Math.PI);
+    const verts = Array.from({ length: steps }, (_, i) => {
+      const a = (i / steps) * 2 * Math.PI;
+      return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
+    });
+    rasProfilePolygon(verts, op, data, gridW, gridH, stockT, sweep);
     return;
   }
   sweepCircle(op, data, gridW, gridH, stockT, cx, cy, cutR, sweep);
@@ -2162,6 +2177,7 @@ function rasPocketCircle(
   // removing nothing. (Islands put corners back, so those fall through.)
   const restD = op.restToolDiameter ?? 0;
   if (restD > op.diameter && islands.length === 0 && roundHoleFits(r, restD / 2)) return;
+  if (restD > op.diameter && islands.length === 0 && restD / 2 < r) return;
   if (islands.length > 0) {
     const nSegs = circleSegments(r);
     const verts: Vec2[] = Array.from({ length: nSegs }, (_, i) => {

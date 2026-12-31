@@ -11,17 +11,34 @@ export interface Variable {
   name: string;
   /** Raw input string (e.g. "100", "50mm", "3.5in"). Stored as entered; evaluated via parseLength. */
   expr: string;
-  /** Cached value in internal mm, updated by evaluateAll(). */
+  /** Scalar values are unitless; omitted means the legacy length interpretation. */
+  kind?: "length" | "scalar";
+  /** Cached value in internal mm (length) or as a number (scalar). */
   value: number;
 }
 
-export function makeVariable(name: string, expr: string, displayUnit: Unit): Variable {
+export function makeVariable(
+  name: string,
+  expr: string,
+  displayUnit: Unit,
+  kind: Variable["kind"] = "length",
+): Variable {
   return {
     id: uniqueId("var"),
     name,
     expr,
-    value: parseLength(expr, displayUnit) ?? 0,
+    ...(kind === "scalar" ? { kind } : {}),
+    value: variableValue({ expr, kind }, displayUnit, new Map()) ?? 0,
   };
+}
+
+/** Shared evaluator used by the model and variable editor validation. */
+export function variableValue(
+  v: Pick<Variable, "expr" | "kind">,
+  displayUnit: Unit,
+  vm: VarMap,
+): number | null {
+  return (v.kind === "scalar" ? null : parseLength(v.expr, displayUnit)) ?? evalExpr(v.expr, vm);
 }
 
 /**
@@ -43,6 +60,7 @@ export function makeVariable(name: string, expr: string, displayUnit: Unit): Var
  */
 export function pinVariableUnits(variables: Variable[], authoredUnit: Unit): void {
   for (const v of variables) {
+    if (v.kind === "scalar") continue;
     const asMM = parseLength(v.expr, "mm");
     const asIn = parseLength(v.expr, "in");
     // null → a formula, not a plain length. Equal → already unit-qualified (or
@@ -238,8 +256,7 @@ export function evaluateVariables(
   while (ready.length) {
     const name = ready.shift()!;
     const v = byName.get(name)!;
-    const len = parseLength(v.expr, displayUnit);
-    const val = len ?? evalExpr(v.expr, vm);
+    const val = variableValue(v, displayUnit, vm);
     if (val !== null && Number.isFinite(val)) v.value = val;
     vm.set(name, v.value);
     for (const d of dependents.get(name)!) {
@@ -299,7 +316,9 @@ function flat(key: keyof CAMOperation, clamp: (v: number) => number): OpParamSpe
 /**
  * Spec for a field inside `tabs`/`leadIn`/`leadOut`/`perforate`. An expression
  * targeting one is inert while its parent is absent, and starts applying once
- * the parent exists — it never brings the parent into being.
+ * the parent exists — it never brings the parent into being. It writes a new parent
+ * rather than into the old one, which a copy of the operation may still hold: a board's
+ * tab height was written into the drawing's own toolpath, and into its undo steps.
  */
 function inside(
   parent: "tabs" | "leadIn" | "leadOut" | "perforate",
@@ -313,7 +332,7 @@ function inside(
     read: (op) => obj(op)?.[key],
     write: (op, v) => {
       const o = obj(op);
-      if (o) o[key] = v;
+      if (o) (op as unknown as Record<string, unknown>)[parent] = { ...o, [key]: v };
     },
   };
 }
