@@ -43,12 +43,32 @@ function lineWithDimension(driving = true): string {
   return JSON.stringify(serializeDoc(doc, "dim-edit-refresh"));
 }
 
+test("a second dimension on the same line stays a reference", async ({ page }) => {
+  await openDoc(page, lineWithDimension());
+  await page.evaluate(() => {
+    const { doc } = (window as unknown as { __app: { doc: CADDocument } }).__app;
+    const ref = { ...doc.dimensions[0], id: "second", driving: false, offset: 20 };
+    doc.addDimension(ref);
+    doc.selectDimension(ref.id);
+  });
+  await page.getByRole("button", { name: "Reference", exact: true }).click();
+  expect(
+    await page.evaluate(() =>
+      (window as unknown as { __app: { doc: CADDocument } }).__app.doc.dimensions.map(
+        (d) => d.driving,
+      ),
+    ),
+  ).toEqual([true, false]);
+});
+
 test("a reopened reference measures live geometry until explicitly promoted", async ({ page }) => {
   await openDoc(page, lineWithDimension(false));
   await page.evaluate(() => {
-    const app = (window as unknown as {
-      __app: { doc: CADDocument; openDimEditor(dim: CADDocument["dimensions"][number]): void };
-    }).__app;
+    const app = (
+      window as unknown as {
+        __app: { doc: CADDocument; openDimEditor(dim: CADDocument["dimensions"][number]): void };
+      }
+    ).__app;
     const dim = app.doc.dimensions[0];
     app.doc.selectDimension(dim.id);
     app.openDimEditor(dim);

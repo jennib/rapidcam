@@ -80,6 +80,16 @@ import type { Tool, ToolContext, ToolOverlay, ToolPointerEvent } from "./tool";
 export type Phase = "first" | "second" | "placeLinear" | "placeCircle" | "placeAngle";
 const POINT_PICK_PX = 8;
 
+/** Placement and later edits must agree on which measurements can drive. */
+export function referenceOnlyReason(dim: Dimension, doc: CADDocument): string | null {
+  if (findDrivingDuplicate(dim, doc.dimensions)) return t("toolMsgs.dimAlready");
+  if (refsAnchorBlockBbox(doc, dim.points)) return t("toolMsgs.dimBlockBbox");
+  if (measuresStockOnly(dim)) return t("toolMsgs.dimStockRef");
+  if (dim.points.length === 2 && measuresSingleTextBox(dim, docGeo(doc)))
+    return t("toolMsgs.dimTextRef");
+  return null;
+}
+
 /**
  * Phase-aware status-bar hint. The tool's static TOOL_HINTS entry only covers
  * the start; once the user has picked their points the guidance must change, or
@@ -628,16 +638,10 @@ export class DimensionTool implements Tool {
     // and the failure surfaces later, on some unrelated edit, with no hint
     // that duplicates were the cause. Keep it as a reference annotation and
     // say so, rather than silently building an unsolvable sketch.
-    const dup = findDrivingDuplicate(dim, ctx.doc.dimensions);
-    if (dup) {
+    const reason = referenceOnlyReason(dim, ctx.doc);
+    if (reason) {
       dim.driving = false;
-      ctx.notify(t("toolMsgs.dimAlready"));
-    } else if (refsAnchorBlockBbox(ctx.doc, dim.points)) {
-      // A bbox point (not `origin`) can't drive a block: θ is free, so the
-      // solver would satisfy the dimension by rotating the block. Only `origin`
-      // (the rotation pivot) can drive the block's position without rotating it.
-      dim.driving = false;
-      ctx.notify(t("toolMsgs.dimBlockBbox"));
+      ctx.notify(reason);
     } else if (ctx.currentDof() < 1) {
       // Sketch is fully or already over-constrained — add as reference only.
       dim.driving = false;
@@ -715,19 +719,6 @@ export class DimensionTool implements Tool {
     // of stacking cleanly outward.
     dim.offset = avoidDimensionCollision(dim, ctx.doc.dimensions, geo, ctx.doc.displayUnit);
     dim.value = dimensionMeasure(dim, geo) ?? 0;
-    // A dim across a single text's own box can't drive (the size lives in the
-    // font, not the solver — both anchors translate together). Make it a
-    // reference dimension so editing its value doesn't silently revert.
-    if (measuresSingleTextBox(dim, geo)) {
-      dim.driving = false;
-      ctx.notify(t("toolMsgs.dimTextRef"));
-    } else if (measuresStockOnly(dim)) {
-      // Both anchors are fixed stock points — nothing here is ever a solver
-      // variable, so a driving residual would just be permanently-satisfied
-      // dead weight (and would wrongly count against the sketch's free DOF).
-      dim.driving = false;
-      ctx.notify(t("toolMsgs.dimStockRef"));
-    }
     this.phase = "first";
     this.p1 = null;
     this.p2 = null;
@@ -1152,8 +1143,11 @@ function pickStockEdge(
   };
 }
 
-/** True when a linear dimension measures entirely between two stock points —
- *  both sides fixed, so it can never drive anything (see commitLinear). */
+/** Includes edge-to-edge and point-to-edge stock measurements. */
 function measuresStockOnly(dim: Dimension): boolean {
-  return dim.points.length === 2 && dim.points.every((p) => p.entityId === STOCK_ENTITY_ID);
+  return (
+    dim.points.length + dim.entities.length >= 2 &&
+    dim.points.every((p) => isStockRef(p.entityId)) &&
+    dim.entities.every(isStockRef)
+  );
 }
