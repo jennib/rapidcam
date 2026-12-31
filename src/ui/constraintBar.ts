@@ -340,10 +340,6 @@ export class ConstraintBar {
       return;
     }
 
-    // Seed mover points onto reference targets so starting residual is satisfied
-    // and reference geometry doesn't drift or distort existing dimensions.
-    seedConstraintPoints(this.doc, res.constraints);
-
     // Rank-based check: compute how much the Jacobian rank actually increases.
     // This correctly handles redundant constraints (rank stays the same even
     // though the equation count grows) and over-constraining ones.
@@ -367,6 +363,8 @@ export class ConstraintBar {
     }
 
     this.pushHistory();
+    // Seeding moves real geometry. Refusals and Undo must preserve the original points.
+    seedConstraintPoints(this.doc, res.constraints);
     for (const c of res.constraints) this.doc.addConstraint(c);
     this.doc.clearSelection();
     const solveRes = this.onSolve();

@@ -22,6 +22,7 @@ import { AlignBar } from "../src/ui/alignBar";
 import { ConstraintBar } from "../src/ui/constraintBar";
 import { CADDocument } from "../src/model/document";
 import { CircleEntity, LineEntity, PolylineEntity, RectEntity } from "../src/model/entities";
+import { makeConstraint } from "../src/model/constraints";
 import { solve } from "../src/solver/solver";
 
 function mount(doc: CADDocument) {
@@ -47,6 +48,7 @@ function mount(doc: CADDocument) {
     host,
     button,
     /** Labels of every button currently shown. */
+    undo: () => doc.restore(snapshot),
     offered: () =>
       [...host.querySelectorAll<HTMLButtonElement>(".cbtn")]
         .filter((b) => !b.hidden && !b.disabled)
@@ -186,6 +188,40 @@ describe("the bar refuses out loud", () => {
     lineA = doc.add(new LineEntity({ x: 20, y: 40 }, { x: 120, y: 40 })).id;
     lineB = doc.add(new LineEntity({ x: 30, y: 90 }, { x: 140, y: 110 })).id;
     ui = mount(doc);
+  });
+
+  function selectEndpoints() {
+    doc.selectedPoints = [lineA, lineB].map((entityId) => ({ entityId, key: "a" }));
+    select(doc, [lineA, lineB]);
+  }
+
+  it("undo restores the original endpoint as well as removing coincidence", () => {
+    selectEndpoints();
+    ui.click("Coincident");
+    expect(doc.constraints[0]?.type).toBe("coincident");
+    ui.undo();
+    expect(doc.entities.find((e) => e.id === lineA)?.getPoint("a")).toEqual({ x: 20, y: 40 });
+    expect(doc.constraints).toHaveLength(0);
+  });
+
+  it("a refused join leaves both fixed endpoints where they were", () => {
+    doc.addConstraint(makeConstraint("fixed", { entities: [lineA, lineB] }));
+    selectEndpoints();
+    ui.click("Coincident");
+    expect(doc.constraints).toHaveLength(1);
+    expect(doc.entities.find((e) => e.id === lineA)?.getPoint("a")).toEqual({ x: 20, y: 40 });
+  });
+
+  it("a fixed first endpoint stays put when joined to a free endpoint", () => {
+    doc.addConstraint(makeConstraint("fixed", { entities: [lineA] }));
+    selectEndpoints();
+    ui.click("Coincident");
+    expect(doc.constraints[1]?.type).toBe("coincident");
+    for (const id of [lineA, lineB]) {
+      const p = doc.entities.find((e) => e.id === id)!.getPoint("a");
+      expect(p.x).toBeCloseTo(20, 3);
+      expect(p.y).toBeCloseTo(40, 3);
+    }
   });
 
   it("applies a constraint that fits, and says it did", () => {
