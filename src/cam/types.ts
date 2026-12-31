@@ -247,8 +247,8 @@ export interface CAMOperation {
    */
   side: ProfileSide;
   /**
-   * When the op's geometry belongs to a pattern, the toolpath covers the whole
-   * pattern and follows its count (resolved at toolpath time). Set false to opt
+   * When the op's geometry belongs to a pattern, the toolpath covers copies of
+   * each targeted source entity and follows its count (resolved at toolpath time). Set false to opt
    * out and cut only the literal `entityIds`. Default (undefined) = follow.
    */
   followPattern?: boolean;

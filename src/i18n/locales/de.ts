@@ -699,6 +699,9 @@ export const de: TranslationDictionary = {
     "open": "Offen"
   },
   "variables": {
+    "length": "Länge",
+    "scalar": "Zahl",
+    "kindTip": "Variablentyp: Länge oder einheitenlose Zahl",
     "title": "Variablen",
     "openTip": "Variablen: benannte Maße, die Sie in jeder Bemaßung verwenden können",
     "addVariable": "+ Variable hinzufügen",
@@ -2364,7 +2367,7 @@ export const de: TranslationDictionary = {
     "gougeWarning": "Warnung · Schruppen geht unter die Schlichtfläche",
     "gougeTip": "Das Schruppen räumt bis {rough} {unit} aus, aber der Schlichtarbeitsschritt erreicht nur {finish} {unit} — er würde unter die endgültige Fläche einstechen. Verringern Sie die Tiefe dieses Arbeitsschritts oder erhöhen Sie seine Schlichtzugabe.",
     "followsPattern": "↳ folgt dem Muster · schneidet {n}",
-    "followsPatternTip": "Dieser Werkzeugweg umfasst das ganze Muster und verfolgt seine Anzahl, wenn sie sich ändert.",
+    "followsPatternTip": "Dieser Werkzeugweg umfasst die entsprechenden Kopien der ausgewählten Formen und folgt ihrer Anzahl.",
     "noGeometry": "Warnung · keine Geometrie — schneidet nichts",
     "noGeometryTip": "Dieser Werkzeugweg ist an keine Form gebunden, erzeugt daher keine Bewegung und wird beim Export übersprungen. Wählen Sie die Form(en) aus, die er schneiden soll, und löschen und fügen Sie diesen Werkzeugweg dann neu hinzu (oder verwenden Sie Bearbeiten).",
     "skimsBlank": "plant den Rohling ab",

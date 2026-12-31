@@ -855,7 +855,8 @@
         "id": { "type": "string", "minLength": 1 },
         "name": { "type": "string", "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$", "maxLength": 64, "description": "Valid identifier; referenced by expressions. Capped so a generated document cannot carry an unbounded one into anything that renders it." },
         "expr": { "type": "string", "maxLength": 256, "description": "Raw input string, e.g. \"100\", \"50mm\", \"3.5in\", or a formula referencing other variables like \"width * 0.1\" (evaluated in dependency order). Capped for the same reason as `name`." },
-        "value": { "type": "number", "description": "Cached evaluated value in mm." }
+        "kind": { "enum": ["length", "scalar"], "description": "Optional variable type. Scalar is evaluated as a unitless formula; omitted or length uses the document length unit for bare numeric input." },
+        "value": { "type": "number", "description": "Cached evaluated value in mm for length variables or a unitless number for scalar variables." }
       }
     },
     "scalarBinding": {
@@ -893,6 +894,7 @@
           ]
         },
         "boundaryId": { "type": "string", "minLength": 1, "description": "Optional id of a closed entity the pattern is confined to: copies whose motif does not fit wholly inside it are not generated. Whole copies are dropped, never trimmed, so every instance stays a duplicate of the source. The boundary is not part of the pattern and is never copied." },
+        "instanceKeys": { "type": "array", "items": { "type": "string" }, "description": "Optional structural step keys in instanceIds order; preserve identity when boundary culling changes." },
         "sourceSnapshot": { "type": "number", "description": "FNV-32 hash of source geometry (and of the boundary, when there is one); staleness check. Optional." }
       }
     },
@@ -1082,7 +1084,7 @@
         "type": { "enum": ["profile", "engrave", "drill", "pocket", "chamfer", "vcarve", "inlay", "relief-rough", "score", "face", "tuft-line", "tuft-fill", "drag-knife", "thread"] },
         "entityIds": { "type": "array", "items": { "type": "string" }, "description": "Target geometry ids." },
         "side": { "enum": ["outside", "inside", "on"], "description": "Which side of the contour the cut runs on: \"outside\" and \"inside\" offset the tool centre by its radius so the part or hole keeps the drawn size; \"on\" runs the tool centre ON the line (no offset), so the cut is one tool diameter wide, and follows open lines as well as closed shapes. Required for \"profile\" (and drives laser kerf offset; \"on\" takes none); ignored — and may be omitted — for every other type." },
-        "followPattern": { "type": "boolean", "description": "When the op's geometry belongs to a pattern, the toolpath covers the whole pattern and follows its count. Set false to cut only the literal entityIds. Default (omitted) = follow." },
+        "followPattern": { "type": "boolean", "description": "When the op's geometry belongs to a pattern, the toolpath covers copies of each targeted source entity and follows its count. Set false to cut only the literal entityIds. Default (omitted) = follow." },
         "face": { "enum": ["top", "bottom"], "description": "Double-sided machining: which face of the stock this op cuts. \"bottom\" ops are machined after the stock is flipped, with geometry mirrored about the flip axis. Absent/\"top\" = the first setup, cut as drawn. Ignored unless the document has \"flip\" set." },
         "toolId": { "type": "string", "description": "Optional reference to a tool id in the top-level \"tools\" array. When it resolves, that tool's geometry/feeds override the inline toolType/diameter/vAngle/tipAngle/feedrate/plungeRate/spindleSpeed/safeZ fields below (which remain as a fallback). toolNumber and the cut settings (depth/stepdown/stepover) always stay per-operation." },
         "toolType": { "enum": ["end-mill", "ball-nose", "v-bit", "drill", "tapered-ball-nose", "thread-mill"] },

@@ -11,6 +11,7 @@
  * Spacing fields accept numeric expressions that can reference document variables.
  */
 
+import { regionRefBaseId, type RegionRef } from "../cam/types";
 import type { EntityId, Entity } from "./entities";
 import { uniqueId } from "./ids";
 
@@ -98,6 +99,8 @@ interface PatternDefBase {
   sourceIds: EntityId[];
   /** One sub-array per generated instance (step), each listing that step's entity IDs. */
   instanceIds: EntityId[][];
+  /** Structural step keys, in instanceIds order (optional for older files). */
+  instanceKeys?: string[];
   /**
    * A closed shape the pattern is confined to: copies whose motif does not fit
    * wholly inside it are not generated at all.
@@ -183,16 +186,31 @@ export function makeHexPattern(
   return { id: uniqueId("pat"), kind: "hex", sourceIds, instanceIds, params, sourceSnapshot };
 }
 
+// Older files may lack persisted step keys. Cache their resolved keys without
+// rewriting a well-formed file merely because it was opened. History clones
+// carry the cache as well; a real pattern edit persists the new keys.
+const legacyKeys = new WeakMap<PatternDef, string[]>();
+export const patternKeys = (p: PatternDef): string[] | undefined =>
+  p.instanceKeys ?? legacyKeys.get(p);
+export function rememberPatternKeys(p: PatternDef, keys: string[]): void {
+  if (p.instanceKeys) p.instanceKeys = [...keys];
+  else legacyKeys.set(p, [...keys]);
+}
+
 export function clonePatternDef<T extends PatternDef>(p: T): T {
-  return {
+  const copy = {
     ...p,
     sourceIds: [...p.sourceIds],
     instanceIds: p.instanceIds.map((inst) => [...inst]),
+    ...(p.instanceKeys ? { instanceKeys: [...p.instanceKeys] } : {}),
     params: { ...p.params },
     // The spread copies `kind` verbatim, so the result is the same variant as
     // the input. TypeScript can't see that through a spread of a generic, hence
     // the cast; it is the only thing keeping the variant here.
   } as T;
+  const cached = legacyKeys.get(p);
+  if (cached) legacyKeys.set(copy, [...cached]);
+  return copy;
 }
 
 /**
@@ -226,44 +244,171 @@ export function computeSourceSnapshot(
   return h;
 }
 
-/**
- * Before some of a pattern's copies go: a toolpath that was following it by one of
- * those alone is given the shape they are copies of, or it would cut none of the ones
- * that stay. Not one that cuts by picked areas: that follows no pattern.
+/** One family per source: index i in every instance is a copy of source i. */
+export function patternFamilies(pat: PatternDef): EntityId[][] {
+  return pat.sourceIds.map((source, i) => [
+    source,
+    ...pat.instanceIds.flatMap((row) => (row.length === pat.sourceIds.length ? [row[i]] : [])),
+  ]);
+}
+
+/** Expand only the corresponding copies, never unrelated shapes in the motif. */
+export function expandPatternIds(
+  ids: readonly EntityId[],
+  patterns: readonly PatternDef[],
+): EntityId[] {
+  const result = new Set(ids);
+  const families = patterns.flatMap(patternFamilies);
+  // A pattern may itself be made from another pattern's member. Follow those
+  // links independently of the order in which the definitions were stored.
+  let size: number;
+  do {
+    size = result.size;
+    for (const family of families) {
+      if (family.some((id) => result.has(id))) for (const id of family) result.add(id);
+    }
+  } while (result.size !== size);
+  return [...result];
+}
+
+/** Canonical identity of a picked face, independent of loop ordering. */
+function regionKey(ref: RegionRef): string {
+  return JSON.stringify(ref.containingLoops.map((loop) => JSON.stringify([...loop].sort())).sort());
+}
+
+function regionBase(id: string, known: ReadonlySet<string>): string {
+  return known.has(id) ? id : regionRefBaseId(id);
+}
+
+/** Map all pieces of each loop together, from a single instance to another.
+ * A closed loop that combines patterned and fixed edges cannot safely be
+ * replicated; a separate fixed enclosing loop (e.g. the panel) can stay put.
  */
+function regionMapper(
+  ref: RegionRef,
+  pat: PatternDef,
+  known: ReadonlySet<string>,
+  context: readonly PatternDef[],
+) {
+  const rows = [pat.sourceIds, ...pat.instanceIds.filter((r) => r.length === pat.sourceIds.length)];
+  const members = new Set([...pat.sourceIds, ...pat.instanceIds.flat()]);
+  const loops = ref.containingLoops.map((loop) => loop.map((id) => regionBase(id, known)));
+  const touched = loops.flat().filter((id) => members.has(id));
+  if (
+    !touched.length ||
+    loops.some((loop) => loop.some((id) => members.has(id)) && !loop.every((id) => members.has(id)))
+  )
+    return null;
+  // Independent patterns have no shared structural step. Do not invent a
+  // Cartesian product of their intersections, including on dissolve/shrink.
+  const external = loops.flat().filter((id) => !members.has(id));
+  if (
+    context.some(
+      (p) =>
+        p !== pat &&
+        external.some(
+          (id) => p.sourceIds.includes(id) || p.instanceIds.some((row) => row.includes(id)),
+        ),
+    )
+  )
+    return null;
+  const origin = rows.find((row) => touched.every((id) => row.includes(id)));
+  if (!origin) return null; // picked across distinct instances, not a repeatable face
+  const mapTo = (row: readonly string[]): RegionRef => ({
+    containingLoops: ref.containingLoops.map((loop) =>
+      loop.map((id) => {
+        const base = regionBase(id, known);
+        const i = origin.indexOf(base);
+        return i < 0 ? id : row[i] + id.slice(base.length);
+      }),
+    ),
+  });
+  return { rows, mapTo };
+}
+
+/** Follow homologous picked faces, never independently expand their edges. */
+export function expandPatternRegions(
+  refs: RegionRef[],
+  patterns: readonly PatternDef[],
+  knownIds?: ReadonlySet<string>,
+  context: readonly PatternDef[] = patterns,
+): RegionRef[] {
+  const known = new Set([
+    ...(knownIds ?? []),
+    ...context.flatMap((p) => [...p.sourceIds, ...p.instanceIds.flat()]),
+  ]);
+  const result = new Map(refs.map((ref) => [regionKey(ref), ref]));
+  let added = false;
+  for (const ref of result.values()) {
+    for (const pat of patterns) {
+      const mapped = regionMapper(ref, pat, known, context);
+      if (!mapped) continue;
+      for (const row of mapped.rows) {
+        const copy = mapped.mapTo(row);
+        const key = regionKey(copy);
+        if (!result.has(key)) {
+          result.set(key, copy);
+          added = true;
+        }
+      }
+    }
+  }
+  return added ? [...result.values()] : refs;
+}
+
+type PatternOperation = {
+  entityIds: string[];
+  islandIds?: string[];
+  followPattern?: boolean;
+  regions?: RegionRef[];
+};
+
+/** Preserve each individual target family when its last explicit copy goes. */
 export function keepFollowingPattern(
-  operations: readonly { entityIds: string[]; followPattern?: boolean; regions?: readonly unknown[] }[],
+  operations: readonly PatternOperation[],
   pat: PatternDef,
   going: ReadonlySet<string>,
+  knownIds?: ReadonlySet<string>,
+  context: readonly PatternDef[] = [pat],
 ): void {
-  const members = new Set([...pat.sourceIds, ...pat.instanceIds.flat()]);
   for (const op of operations) {
-    if (op.followPattern === false || op.regions?.length) continue;
-    const held = new Set(op.entityIds.filter((id) => members.has(id)));
-    if (held.size === 0 || ![...held].every((id) => going.has(id))) continue;
-    const sources = new Set<string>();
-    for (const copy of pat.instanceIds) {
-      copy.forEach((id, i) => {
-        if (held.has(id)) sources.add(pat.sourceIds[i] ?? pat.sourceIds[0]);
+    if (op.followPattern === false) continue;
+    if (op.regions?.length) {
+      const known = new Set([...(knownIds ?? []), ...pat.sourceIds, ...pat.instanceIds.flat()]);
+      const refs = op.regions.map((ref) => {
+        if (!ref.containingLoops.flat().some((id) => going.has(regionBase(id, known)))) return ref;
+        return regionMapper(ref, pat, known, context)?.mapTo(pat.sourceIds) ?? ref;
       });
+      op.regions = [...new Map(refs.map((ref) => [regionKey(ref), ref])).values()];
+      continue;
     }
-    op.entityIds = [...op.entityIds, ...sources];
+    const retain = (ids: string[]) => {
+      const result = new Set(ids);
+      for (const family of patternFamilies(pat)) {
+        const held = family.filter((id) => result.has(id));
+        if (held.length && held.every((id) => going.has(id))) result.add(family[0]);
+      }
+      return [...result];
+    };
+    op.entityIds = retain(op.entityIds);
+    if (op.islandIds) op.islandIds = retain(op.islandIds);
   }
 }
 
-/**
- * Before a pattern goes away with its copies left standing: name those copies in
- * every operation that was following it. An operation is given one of them and
- * finds the rest through the pattern (cam/patternExpand.ts), so without this the
- * rest stop being cut, and nothing says so.
- */
+/** Materialize only the targeted families before discarding a pattern. */
 export function keepPatternTargets(
-  operations: readonly { entityIds: string[]; followPattern?: boolean }[],
+  operations: readonly PatternOperation[],
   pat: PatternDef,
+  knownIds?: ReadonlySet<string>,
+  context: readonly PatternDef[] = [pat],
 ): void {
-  const members = [...pat.sourceIds, ...pat.instanceIds.flat()];
   for (const op of operations) {
-    if (op.followPattern === false || !members.some((m) => op.entityIds.includes(m))) continue;
-    op.entityIds = [...new Set([...op.entityIds, ...members])];
+    if (op.followPattern === false) continue;
+    if (op.regions?.length) {
+      op.regions = expandPatternRegions(op.regions, [pat], knownIds, context);
+      continue;
+    }
+    op.entityIds = expandPatternIds(op.entityIds, [pat]);
+    if (op.islandIds) op.islandIds = expandPatternIds(op.islandIds, [pat]);
   }
 }

@@ -2,17 +2,24 @@
  * Phase 2: CAM toolpaths follow patterns.
  *
  * An operation that references any member of a pattern is expanded to cover the
- * whole pattern at toolpath/preview time, so the cut tracks the instance count
+ * corresponding source family at toolpath/preview time, so the cut tracks the instance count
  * as it grows or shrinks.
  */
 
 import { describe, it, expect } from "vitest";
 import { CADDocument } from "../src/model/document";
-import { CircleEntity } from "../src/model/entities";
-import { createLinearPattern, regenerateLinearPattern } from "../src/model/patternEngine";
+import { CircleEntity, PolylineEntity, RectEntity } from "../src/model/entities";
+import {
+  createLinearPattern,
+  regenerateLinearPattern,
+  createCircularPattern,
+  createHexPattern,
+} from "../src/model/patternEngine";
 import { expandOpPatternTargets, opPatternTargetCount } from "../src/cam/patternExpand";
+import { CamHighlighter } from "../src/ui/camBar/camHighlighter";
 import { generateGCode } from "../src/cam/gcode";
 import type { CAMOperation } from "../src/cam/types";
+import { applyFile, serializeDoc } from "../src/io/fileio";
 import type { LinearPatternParams } from "../src/model/patterns";
 
 function lin(countX: number): LinearPatternParams {
@@ -110,5 +117,246 @@ describe("CAM ops follow patterns", () => {
     createLinearPattern(doc, [src.id], lin(3));
     const op = drillOp([lone.id]);
     expect(expandOpPatternTargets(op, doc)).toBe(op); // same reference, untouched
+  });
+});
+
+/** Same mixed-operation motif as the drawer-front/back report. */
+function drawer() {
+  const doc = new CADDocument({ width: 1219.2, height: 2438.4 });
+  doc.stockThickness = 12;
+  const outline = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 519.0998, y: 165.1 }));
+  const groove = doc.add(
+    new PolylineEntity(
+      [
+        { x: 5.08, y: 12.7 },
+        { x: 514.0198, y: 12.7 },
+        { x: 514.0198, y: 19.05 },
+        { x: 5.08, y: 19.05 },
+      ],
+      true,
+    ),
+  );
+  doc.operations = [
+    {
+      ...drillOp([groove.id]),
+      id: "pocket",
+      name: "Groove",
+      type: "pocket",
+      toolType: "end-mill",
+      diameter: 3.175,
+      depth: -6,
+      cornerStyle: "dogbone",
+      pocketStrategy: "offset",
+    },
+    {
+      ...drillOp([outline.id]),
+      id: "profile",
+      name: "Outline",
+      type: "profile",
+      toolType: "end-mill",
+      diameter: 3.175,
+      depth: -13.2,
+      tabs: { enabled: true, count: 4, width: 9.175, height: 3 },
+    },
+  ];
+  return { doc, outline, groove };
+}
+const drawerRow = (countY: number): LinearPatternParams => ({
+  countX: 1,
+  countY,
+  spacingX: 0,
+  spacingY: 177.8,
+});
+
+function expectDrawerTargets(doc: CADDocument) {
+  const pat = doc.patterns[0];
+  const outlines = [pat.sourceIds[0], ...pat.instanceIds.map((row) => row[0])];
+  const grooves = [pat.sourceIds[1], ...pat.instanceIds.map((row) => row[1])];
+  expect(expandOpPatternTargets(doc.operations[0], doc)).toEqual({
+    ...doc.operations[0],
+    entityIds: grooves,
+  });
+  expect(expandOpPatternTargets(doc.operations[1], doc)).toEqual({
+    ...doc.operations[1],
+    entityIds: outlines,
+  });
+  expect(opPatternTargetCount(doc.operations[0], doc)).toBe(grooves.length);
+  // Generated toolpaths must match the manually assigned, non-pattern-following targets.
+  const explicit = doc.operations.map((op, i) => ({
+    ...op,
+    entityIds: i === 0 ? grooves : outlines,
+    followPattern: false,
+  }));
+  expect(generateGCode(doc.operations, doc)).toEqual(generateGCode(explicit, doc));
+}
+
+describe("mixed pocket/profile patterns", () => {
+  it("never cross-assigns the drawer groove and outline, including after count changes and reopening", () => {
+    const { doc, outline, groove } = drawer();
+    const pat = createLinearPattern(doc, [outline.id, groove.id], drawerRow(2));
+    expectDrawerTargets(doc);
+    const before = doc.snapshot();
+    regenerateLinearPattern(doc, pat, drawerRow(4));
+    expectDrawerTargets(doc);
+    const after = doc.snapshot();
+    doc.restore(before);
+    expectDrawerTargets(doc);
+    doc.restore(after);
+    expectDrawerTargets(doc);
+    const loaded = freshDoc();
+    applyFile(loaded, JSON.parse(JSON.stringify(serializeDoc(doc, "drawer"))));
+    expectDrawerTargets(loaded);
+    regenerateLinearPattern(loaded, loaded.patterns[0], drawerRow(2));
+    expectDrawerTargets(loaded);
+  });
+
+  it("highlights the actual groove copies and no outlines", () => {
+    const { doc, outline, groove } = drawer();
+    const pat = createLinearPattern(doc, [outline.id, groove.id], drawerRow(3));
+    new CamHighlighter(doc).highlightOp("pocket");
+    expect(doc.toolpathHighlightIds).toEqual(
+      new Set([groove.id, ...pat.instanceIds.map((r) => r[1])]),
+    );
+  });
+
+  it("preserves both families when only one of two explicit targets disappears", () => {
+    const { doc, outline, groove } = drawer();
+    const pat = createLinearPattern(doc, [outline.id, groove.id], drawerRow(3));
+    doc.operations[0].entityIds = [outline.id, pat.instanceIds[1][1]];
+    regenerateLinearPattern(doc, pat, drawerRow(2));
+    expect(doc.operations[0].entityIds).toEqual([outline.id, groove.id]);
+  });
+
+  it("only materializes corresponding copies when a pattern is removed", () => {
+    const { doc, outline, groove } = drawer();
+    const pat = createLinearPattern(doc, [outline.id, groove.id], drawerRow(3));
+    const copies = pat.instanceIds.map((row) => [...row]);
+    doc.removePattern(pat.id);
+    expect(doc.operations[0].entityIds).toEqual([groove.id, ...copies.map((r) => r[1])]);
+    expect(doc.operations[1].entityIds).toEqual([outline.id, ...copies.map((r) => r[0])]);
+  });
+
+  it("does not shift CAM roles after a member of an instance is deleted", () => {
+    const { doc, outline, groove } = drawer();
+    const pat = createLinearPattern(doc, [outline.id, groove.id], drawerRow(3));
+    const copies = pat.instanceIds.map((row) => [...row]);
+    doc.remove(copies[0][0]);
+    expect(doc.patterns).toHaveLength(0);
+    expect(doc.operations[0].entityIds).toEqual([groove.id, copies[0][1], copies[1][1]]);
+    expect(doc.operations[1].entityIds).toEqual([outline.id, copies[1][0]]);
+  });
+
+  it("expands islands separately from boundaries and honors opt-out", () => {
+    const { doc, outline, groove } = drawer();
+    const pat = createLinearPattern(doc, [outline.id, groove.id], drawerRow(3));
+    const op = { ...doc.operations[0], entityIds: [outline.id], islandIds: [groove.id] };
+    expect(expandOpPatternTargets(op, doc)).toEqual({
+      ...op,
+      entityIds: [outline.id, ...pat.instanceIds.map((r) => r[0])],
+      islandIds: [groove.id, ...pat.instanceIds.map((r) => r[1])],
+    });
+    const literal = { ...op, followPattern: false };
+    expect(expandOpPatternTargets(literal, doc)).toBe(literal);
+  });
+
+  it("uses the same corresponding-source rule for circular and hex patterns", () => {
+    for (const kind of ["circular", "hex"] as const) {
+      const { doc, outline, groove } = drawer();
+      const sources = [outline.id, groove.id];
+      const pat =
+        kind === "circular"
+          ? createCircularPattern(doc, sources, {
+              count: 4,
+              cx: 600,
+              cy: 600,
+              totalAngle: Math.PI * 2,
+            })
+          : createHexPattern(doc, sources, { cols: 2, rows: 2, spacing: 600, orientation: "row" });
+      expect(expandOpPatternTargets(doc.operations[0], doc).entityIds).toEqual([
+        groove.id,
+        ...pat.instanceIds.map((r) => r[1]),
+      ]);
+    }
+  });
+});
+
+describe("picked regions follow corresponding pattern faces", () => {
+  it("repeats the drawer groove as a complete face, including on resize and save/reopen", () => {
+    const { doc, outline, groove } = drawer();
+    const op = doc.operations[0];
+    op.entityIds = [];
+    op.regions = [{ containingLoops: [[outline.id], [groove.id]] }];
+    const pat = createLinearPattern(doc, [outline.id, groove.id], drawerRow(3));
+    const verify = (d: CADDocument) => {
+      const p = d.patterns[0];
+      const refs = [p.sourceIds, ...p.instanceIds].map((row) => ({
+        containingLoops: [[row[0]], [row[1]]],
+      }));
+      const actual = expandOpPatternTargets(d.operations[0], d);
+      expect(actual.regions).toEqual(refs);
+      expect(opPatternTargetCount(d.operations[0], d)).toBe(refs.length);
+      expect(generateGCode(d.operations, d)).toEqual(
+        generateGCode(
+          [{ ...d.operations[0], regions: refs, followPattern: false }, d.operations[1]],
+          d,
+        ),
+      );
+    };
+    verify(doc);
+    regenerateLinearPattern(doc, pat, drawerRow(4));
+    verify(doc);
+    const loaded = freshDoc();
+    applyFile(loaded, JSON.parse(JSON.stringify(serializeDoc(doc, "regions"))));
+    verify(loaded);
+    regenerateLinearPattern(loaded, loaded.patterns[0], drawerRow(2));
+    verify(loaded);
+  });
+
+  it("reanchors a picked copy that is removed by shrinking the pattern", () => {
+    const { doc, outline, groove } = drawer();
+    const pat = createLinearPattern(doc, [outline.id, groove.id], drawerRow(3));
+    const op = doc.operations[0];
+    op.entityIds = [];
+    op.regions = [{ containingLoops: pat.instanceIds[1].map((id) => [id]) }];
+    regenerateLinearPattern(doc, pat, drawerRow(2));
+    expect(op.regions).toEqual([{ containingLoops: [[outline.id], [groove.id]] }]);
+    expect(expandOpPatternTargets(op, doc).regions).toHaveLength(2);
+    doc.removePattern(pat.id);
+    expect(op.regions).toHaveLength(2);
+  });
+
+  it("retains a fixed enclosing panel and honors explicit opt-out", () => {
+    const { doc, outline, groove } = drawer();
+    const panel = doc.add(new RectEntity({ x: -10, y: -10 }, { x: 600, y: 1000 }));
+    const pat = createLinearPattern(doc, [outline.id, groove.id], drawerRow(3));
+    const op = {
+      ...doc.operations[0],
+      entityIds: [],
+      regions: [{ containingLoops: [[panel.id], [groove.id]] }],
+    };
+    expect(expandOpPatternTargets(op, doc).regions).toEqual(
+      [groove.id, ...pat.instanceIds.map((r) => r[1])].map((id) => ({
+        containingLoops: [[panel.id], [id]],
+      })),
+    );
+    const literal = { ...op, followPattern: false };
+    expect(expandOpPatternTargets(literal, doc)).toBe(literal);
+  });
+
+  it("does not invent intersections of separately patterned boundaries or partially patterned loops", () => {
+    const { doc, outline, groove } = drawer();
+    const outerPattern = createLinearPattern(doc, [outline.id], drawerRow(3));
+    createLinearPattern(doc, [groove.id], drawerRow(3));
+    const op = {
+      ...doc.operations[0],
+      entityIds: [],
+      regions: [{ containingLoops: [[outline.id], [groove.id]] }],
+    };
+    expect(expandOpPatternTargets(op, doc)).toBe(op);
+    const partial = { ...op, regions: [{ containingLoops: [[outline.id, groove.id]] }] };
+    expect(expandOpPatternTargets(partial, doc)).toBe(partial);
+    doc.operations = [op];
+    doc.removePattern(outerPattern.id);
+    expect(op.regions).toHaveLength(1);
   });
 });

@@ -693,6 +693,9 @@ export const fr: TranslationDictionary = {
     "open": "Ouvert"
   },
   "variables": {
+    "length": "Longueur",
+    "scalar": "Nombre",
+    "kindTip": "Type de variable : longueur ou nombre sans unité",
     "title": "Variables",
     "openTip": "Variables : des mesures nommées, utilisables dans toute cote",
     "addVariable": "+ Ajouter une variable",
@@ -2357,7 +2360,7 @@ export const fr: TranslationDictionary = {
     "gougeWarning": "Attention · l'ébauche descend sous la surface de finition",
     "gougeTip": "L'ébauche descend à {rough} {unit} mais la finition n'atteint que {finish} {unit} — elle creusera sous la surface finale. Réduisez la profondeur de cette opération ou augmentez sa surépaisseur de finition.",
     "followsPattern": "↳ suit le motif · usine {n}",
-    "followsPatternTip": "Cette trajectoire couvre tout le motif et suit son nombre d'éléments quand il change.",
+    "followsPatternTip": "Cette trajectoire couvre les copies correspondantes des formes sélectionnées et suit leur nombre.",
     "noGeometry": "Attention · aucune géométrie — n'usine rien",
     "noGeometryTip": "Cette trajectoire n'est liée à aucune forme : elle ne produit aucun mouvement et est ignorée à l'export. Sélectionnez la ou les formes à usiner, puis supprimez et rajoutez cette trajectoire (ou utilisez Modifier).",
     "skimsBlank": "surface le brut",

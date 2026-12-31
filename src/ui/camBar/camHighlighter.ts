@@ -3,6 +3,8 @@
  * Resolves closed loops and region fills to highlight active operations in the 2D canvas view.
  */
 import { collectClosedLoops } from "../../cam/loops";
+import { expandOpPatternTargets } from "../../cam/patternExpand";
+import { opTargetEntityIds } from "../../cam/types";
 import { resolveRegion } from "../../cam/regions";
 import type { Vec2 } from "../../core/vec2";
 import type { CADDocument } from "../../model/document";
@@ -19,7 +21,8 @@ export class CamHighlighter {
 
   highlightOp(id: string | null): void {
     this.highlightedOpId = id;
-    const op = id ? (this.doc.operations.find((o) => o.id === id) ?? null) : null;
+    const authored = id ? (this.doc.operations.find((o) => o.id === id) ?? null) : null;
+    const op = authored ? expandOpPatternTargets(authored, this.doc) : null;
     this.doc.toolpathHighlightColor = op ? opColor(this.doc, op.id) : null;
     if (op?.regions?.length) {
       const loops = collectClosedLoops(this.doc.entities);
@@ -34,7 +37,7 @@ export class CamHighlighter {
       this.doc.toolpathHighlightIds = highlight;
       this.doc.regionPickFills = fills;
     } else {
-      this.doc.toolpathHighlightIds = op ? new Set(op.entityIds) : null;
+      this.doc.toolpathHighlightIds = op ? new Set(opTargetEntityIds(op)) : null;
       this.doc.regionPickFills = null;
     }
 

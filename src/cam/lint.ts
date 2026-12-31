@@ -39,6 +39,7 @@ import {
   seversOutline,
   startDepthOf,
 } from "./types";
+import { expandOpPatternTargets } from "./patternExpand";
 import { fixtureHits, LIFT_MARGIN } from "./fixtureLift";
 import type { MachineMotion } from "./timeEstimate";
 import { SPOILBOARD_NO_BED_NOTE, STOCK_EDGE_NOTHING_NOTE } from "./gcode";
@@ -1659,7 +1660,7 @@ function checkReliefEngagement(doc: CADDocument): LintFinding | null {
 function checkHiddenGeometry(doc: CADDocument): LintFinding | null {
   const affected = new Map<string, string[]>();
   for (const op of doc.operations) {
-    const hidden = hiddenOpEntityIds(doc, opTargetEntityIds(op));
+    const hidden = hiddenOpEntityIds(doc, opTargetEntityIds(expandOpPatternTargets(op, doc)));
     if (hidden.length > 0) affected.set(op.name, hidden);
   }
   if (affected.size === 0) return null;
@@ -1688,7 +1689,9 @@ function checkHiddenGeometry(doc: CADDocument): LintFinding | null {
  * has been resized since, so they are no longer that far from its edges.
  */
 function checkOutgrownLayouts(doc: CADDocument): LintFinding[] {
-  const cut = new Set(doc.operations.flatMap(opTargetEntityIds));
+  const cut = new Set(
+    doc.operations.flatMap((op) => opTargetEntityIds(expandOpPatternTargets(op, doc))),
+  );
   return outgrownLayouts(doc).flatMap(({ feature, was, now }) => {
     const group = doc.groups.find((g) => g.id === feature.groupId);
     const ids = group?.entityIds.filter((id) => cut.has(id)) ?? [];
@@ -1781,7 +1784,9 @@ function partProblem({ code, params: p }: PartProblem): Omit<LintFinding, "entit
  * `featureIds`, those parts, cut or not.
  */
 export function partProblems(doc: CADDocument, featureIds?: readonly string[]): LintFinding[] {
-  const cut = new Set(doc.operations.flatMap(opTargetEntityIds));
+  const cut = new Set(
+    doc.operations.flatMap((op) => opTargetEntityIds(expandOpPatternTargets(op, doc))),
+  );
   return doc.features.flatMap((feature) => {
     if (featureIds && !featureIds.includes(feature.id)) return [];
     const all = doc.groups.find((g) => g.id === feature.groupId)?.entityIds ?? [];
@@ -1817,7 +1822,7 @@ function checkMachinedFixture(doc: CADDocument): LintFinding | null {
     // alone let it cut a clamp without this warning — `fixture-collision` still
     // fired, but that one reasons about MOVES, and "you are machining a clamp"
     // is the sentence that matches what is happening.
-    const onFixture = opTargetEntityIds(op).filter((id) => {
+    const onFixture = opTargetEntityIds(expandOpPatternTargets(op, doc)).filter((id) => {
       const e = byId.get(id);
       // A hidden one is already excluded from output and reported by
       // checkHiddenGeometry; warning about it twice would just be noise.

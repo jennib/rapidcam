@@ -826,6 +826,10 @@ rather than quietly refusing a spoilboard nobody has drawn yet.
 references other variables** (`"width * 0.1"`). Variables are evaluated in
 dependency order, so declaration order doesn't matter; a reference cycle (or a
 self-reference) leaves those variables at their last value rather than looping.
+Optional `kind: "scalar"` makes a variable unitless: `expr: "2"` evaluates to
+2 even in an inch document, and is never converted when display units change.
+Use the Number option in the variable editor for counts and ratios. Omitted
+`kind` (or `"length"`) preserves the length interpretation of existing files.
 Bare numbers inside a formula are millimetres (like dimension formulas), and a
 number may carry its own unit: `"width - 3mm"`, `"width - 1/4in"`. That holds
 for every expression in the format, not only a variable's. An app older than
@@ -936,7 +940,9 @@ it does not generate geometry on load.
 - `count*` and `spacing*` are resolved caches; when an `*Expr` is present it is the
   source of truth — re-evaluated against `variables` (counts rounded, clamped to
   ≥1 linear / ≥2 circular) when the pattern is created or regenerated. So a
-  variable can drive how *many* copies exist, not just their spacing. The
+  variable can drive how *many* copies exist, not just their spacing. In an
+  inch document, set the quantity variable to `kind: "scalar"` so a bare
+  expression of `2` evaluates to 2, not 50.8 mm. The
   `instanceIds` snapshot still must match the resolved count; regenerating in the
   app reconciles it.
 - `boundaryId` (optional) names a closed entity — a rectangle or closed polyline
@@ -950,11 +956,20 @@ it does not generate geometry on load.
   reports it instead of generating the copies the boundary was holding back.
 - **CAM follows patterns.** A toolpath whose `entityIds` reference any member of a
   pattern (its source or any instance) is expanded at toolpath/preview time to
-  cover the whole pattern — so a profile/drill assigned to patterned geometry
-  cuts every copy and tracks the count as it grows or shrinks. You only need to
-  assign the op to the master; you don't have to list every copy in `entityIds`.
-  Set the op's `followPattern` to `false` to opt out (cut only the literal
-  `entityIds`).
+  cover only the corresponding copies of each targeted source entity. The
+  first ID in every `instanceIds` row is a copy of the first source, and so on.
+  A profile of a part outline never also profiles its pocket or holes. Each
+  operation tracks its own targets as the pattern grows or shrinks. Set
+  `followPattern` to `false` to cut only the literal `entityIds`.
+  Legacy pocket `islandIds` follow their own corresponding copies. Picked
+  `regions` follow corresponding faces by mapping complete loops from one
+  instance to another; fixed enclosing loops can remain in place. Ambiguous
+  faces that span multiple independently patterned shapes or mix patterned
+  and fixed edges in one loop are not expanded.
+- `instanceKeys` (optional) lists the structural step keys in `instanceIds`
+  order, preserving instance identity even when boundary culling changes.
+  Deleting only part of a multi-entity instance dissolves the pattern while
+  retaining CAM assignments on the surviving geometry.
 - **Instances are owned by the pattern.** Editing a single copy — moving or
   re-layering it — is overwritten the next time the pattern regenerates. Edit the
   source (or the pattern params/variables) instead; the copies follow.

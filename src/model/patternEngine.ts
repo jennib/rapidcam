@@ -33,6 +33,8 @@ import {
   computeSourceSnapshot,
   assertNeverPattern,
   keepFollowingPattern,
+  patternKeys,
+  rememberPatternKeys,
 } from "./patterns";
 
 /**
@@ -165,7 +167,11 @@ export function createLinearPattern(
   const steps = buildSteps(resolveSources(doc, sourceIds), { kind: "linear", params: p }, boundary);
   const instanceIds = steps.map((s) => addCopies(doc, s.copies));
   const snap = computeSourceSnapshot(doc.entities, sourceIds, boundaryId);
-  return doc.addPattern({ ...makeLinearPattern(sourceIds, instanceIds, p, snap), boundaryId });
+  return doc.addPattern({
+    ...makeLinearPattern(sourceIds, instanceIds, p, snap),
+    boundaryId,
+    instanceKeys: steps.map((s) => s.key),
+  });
 }
 
 export function regenerateLinearPattern(
@@ -191,7 +197,11 @@ export function createCircularPattern(
   );
   const instanceIds = steps.map((s) => addCopies(doc, s.copies));
   const snap = computeSourceSnapshot(doc.entities, sourceIds, boundaryId);
-  return doc.addPattern({ ...makeCircularPattern(sourceIds, instanceIds, p, snap), boundaryId });
+  return doc.addPattern({
+    ...makeCircularPattern(sourceIds, instanceIds, p, snap),
+    boundaryId,
+    instanceKeys: steps.map((s) => s.key),
+  });
 }
 
 export function regenerateCircularPattern(
@@ -217,9 +227,15 @@ function regenerate(doc: CADDocument, pat: PatternDef, shape: PatternShape): boo
   // patternsWithMissingBoundary() is how the UI says so out loud.
   if (boundary === "missing") return false;
   const resolved = resolveShape(doc, shape);
-  const instanceIds = reconcile(doc, pat, keyMap(doc, pat), buildSteps(sources, resolved, boundary));
+  const steps = buildSteps(sources, resolved, boundary);
+  const instanceIds = reconcile(doc, pat, keyMap(doc, pat), steps);
   const sourceSnapshot = computeSourceSnapshot(doc.entities, pat.sourceIds, pat.boundaryId);
-  doc.updatePattern(pat.id, { instanceIds, params: resolved.params, sourceSnapshot });
+  doc.updatePattern(pat.id, {
+    instanceIds,
+    instanceKeys: steps.map((s) => s.key),
+    params: resolved.params,
+    sourceSnapshot,
+  });
   return true;
 }
 
@@ -243,7 +259,11 @@ export function createHexPattern(
   const steps = buildSteps(resolveSources(doc, sourceIds), { kind: "hex", params: p }, boundary);
   const instanceIds = steps.map((s) => addCopies(doc, s.copies));
   const snap = computeSourceSnapshot(doc.entities, sourceIds, boundaryId);
-  return doc.addPattern({ ...makeHexPattern(sourceIds, instanceIds, p, snap), boundaryId });
+  return doc.addPattern({
+    ...makeHexPattern(sourceIds, instanceIds, p, snap),
+    boundaryId,
+    instanceKeys: steps.map((s) => s.key),
+  });
 }
 
 export function regenerateHexPattern(
@@ -359,7 +379,12 @@ function expectedStepCount(doc: CADDocument, pat: PatternDef, resolved: PatternS
 export function reconcileLoadedPatterns(doc: CADDocument): void {
   for (const pat of [...doc.patterns]) {
     const mismatch = pat.instanceIds.length !== expectedStepCount(doc, pat, resolveShape(doc, pat));
-    if (!mismatch && !isParamStale(doc, pat)) continue;
+    if (!mismatch && !isParamStale(doc, pat)) {
+      if (!patternKeys(pat) && boundaryPolygonFor(doc, pat) !== "missing") {
+        rememberPatternKeys(pat, patternStepKeys(doc, pat));
+      }
+      continue;
+    }
     regenerateStored(doc, pat);
   }
 }
@@ -507,9 +532,13 @@ function buildSteps(sources: Entity[], shape: PatternShape, boundary: Vec2[] | n
  */
 function keyMap(doc: CADDocument, pat: PatternDef): Map<string, EntityId[]> {
   const map = new Map<string, EntityId[]>();
-  const boundary = boundaryPolygonFor(doc, pat);
-  const sources = resolveSources(doc, pat.sourceIds);
-  const keys = buildSteps(sources, pat, boundary === "missing" ? null : boundary).map((s) => s.key);
+  const keys =
+    patternKeys(pat) ??
+    (() => {
+      const boundary = boundaryPolygonFor(doc, pat);
+      const sources = resolveSources(doc, pat.sourceIds);
+      return buildSteps(sources, pat, boundary === "missing" ? null : boundary).map((s) => s.key);
+    })();
   keys.forEach((key, i) => {
     if (i < pat.instanceIds.length) map.set(key, pat.instanceIds[i]);
   });
@@ -543,11 +572,17 @@ function reconcile(
 
   // Remove any old instance entities whose key no longer exists.
   const removed: EntityId[] = [];
-  for (const ids of oldMap.values()) {
+  for (const ids of pat.instanceIds) {
     for (const id of ids) if (!used.has(id)) removed.push(id);
   }
   if (removed.length) {
-    keepFollowingPattern(doc.operations, pat, new Set(removed));
+    keepFollowingPattern(
+      doc.operations,
+      pat,
+      new Set(removed),
+      new Set(doc.entities.map((e) => e.id)),
+      doc.patterns,
+    );
     doc.batchRemove(removed);
   }
 
@@ -735,6 +770,6 @@ export function turnPattern(
     instanceIds.push(ids);
   }
   const sourceSnapshot = computeSourceSnapshot(doc.entities, pat.sourceIds, pat.boundaryId);
-  doc.updatePattern(pat.id, { params, instanceIds, sourceSnapshot });
+  doc.updatePattern(pat.id, { params, instanceIds, instanceKeys: newKeys, sourceSnapshot });
   return true;
 }

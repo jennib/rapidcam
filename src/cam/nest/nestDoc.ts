@@ -640,8 +640,9 @@ export function applyNest(
   // independently, so it is dissolved, like a constraint that tied them.
   const patternPlans = new Map<string, { pat: PatternDef; keys: string[] }[]>();
   let removedPatterns = 0;
+  const patternContext = [...doc.patterns];
   const dissolve = (pat: PatternDef) => {
-    keepPatternTargets(doc.operations, pat);
+    keepPatternTargets(doc.operations, pat, new Set(doc.entities.map((e) => e.id)), patternContext);
     doc.patterns = doc.patterns.filter((p) => p.id !== pat.id);
     removedPatterns++;
   };

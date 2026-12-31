@@ -676,6 +676,9 @@ export const ja: TranslationDictionary = {
     "open": "開く"
   },
   "variables": {
+    "length": "長さ",
+    "scalar": "数値",
+    "kindTip": "変数の種類：長さまたは単位のない数値",
     "title": "変数",
     "openTip": "変数：名前を付けた寸法です。どの寸法にも使えます",
     "addVariable": "+ 変数を追加",
@@ -2314,7 +2317,7 @@ export const ja: TranslationDictionary = {
     "gougeWarning": "警告 · 荒取りが仕上げ面より深く入ります",
     "gougeTip": "荒取りは {rough} {unit} まで削りますが、仕上げの加工は {finish} {unit} までしか届きません。最終面より深く食い込みます。この加工の深さを浅くするか、仕上げ代を増やしてください。",
     "followsPattern": "↳ パターンに従う · {n} 個を切削",
-    "followsPatternTip": "このツールパスはパターン全体を対象にし、個数が変わるとそれに合わせて追従します。",
+    "followsPatternTip": "このツールパスは選択した形状に対応するコピーを対象にし、その個数に追従します。",
     "noGeometry": "警告 · 形状がありません — 何も切削しません",
     "noGeometryTip": "このツールパスはどの形状とも結び付いていないため、動きが生成されず、書き出しでは飛ばされます。切削する形状を選んでから、このツールパスを削除して追加し直すか（または編集を使って）ください。",
     "skimsBlank": "ブランクを面削り",

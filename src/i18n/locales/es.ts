@@ -701,6 +701,9 @@ export const es: TranslationDictionary = {
     "open": "Abierto"
   },
   "variables": {
+    "length": "Longitud",
+    "scalar": "Número",
+    "kindTip": "Tipo de variable: longitud o número sin unidad",
     "title": "Variables",
     "openTip": "Variables: medidas con nombre que puedes usar en cualquier cota",
     "addVariable": "+ Añadir variable",
@@ -2365,7 +2368,7 @@ export const es: TranslationDictionary = {
     "gougeWarning": "Advertencia · el desbaste profundiza más que la superficie de acabado",
     "gougeTip": "El desbaste llega a {rough} {unit} pero el acabado solo a {finish} {unit} — dañará la superficie final. Reduce la profundidad o aumenta el margen de acabado.",
     "followsPattern": "↳ sigue patrón · corta {n}",
-    "followsPatternTip": "Esta trayectoria abarca el patrón completo y actualiza su cantidad automáticamente.",
+    "followsPatternTip": "Esta trayectoria abarca las copias correspondientes de las formas seleccionadas y actualiza su cantidad.",
     "noGeometry": "Advertencia · sin geometría — no corta nada",
     "noGeometryTip": "Esta trayectoria no está vinculada a ninguna forma, por lo que se omitirá en la exportación. Selecciona las formas a cortar.",
     "skimsBlank": "planea la pieza en bruto",

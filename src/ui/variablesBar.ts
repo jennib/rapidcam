@@ -1,7 +1,12 @@
 import { builtinContext, type CADDocument } from "../model/document";
-import { makeVariable, isValidName, isDuplicateName, varMap } from "../model/variables";
-import { parseLength, tidyNumbers } from "../core/units";
-import { evalExpr } from "../core/expr";
+import {
+  makeVariable,
+  isValidName,
+  isDuplicateName,
+  varMap,
+  variableValue,
+} from "../model/variables";
+import { tidyNumbers } from "../core/units";
 import { confirmDialog } from "./modal";
 import { onLocaleChange, t } from "../i18n";
 
@@ -154,8 +159,11 @@ export class VariablesBar {
 
       // Flag a formula that no longer resolves (e.g. references a deleted variable).
       if (
-        parseLength(v.expr, this.doc.displayUnit) === null &&
-        evalExpr(v.expr, varMap(this.doc.variables, builtinContext(this.doc))) === null
+        variableValue(
+          v,
+          this.doc.displayUnit,
+          varMap(this.doc.variables, builtinContext(this.doc)),
+        ) === null
       ) {
         valInput.style.borderColor = "var(--danger, #e05555)";
         valInput.title = t("variables.formulaError");
@@ -224,6 +232,27 @@ export class VariablesBar {
         e.stopPropagation();
       });
 
+      // Explicit unitless quantities do not follow the drawing's length unit.
+      const kind = document.createElement("select");
+      kind.className = "dim";
+      kind.dataset.vid = v.id;
+      kind.dataset.field = "kind";
+      kind.title = t("variables.kindTip");
+      kind.setAttribute("aria-label", t("variables.kindTip"));
+      kind.style.cssText = "max-width:82px;flex:0 0 auto;";
+      for (const value of ["length", "scalar"] as const) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = t(value === "length" ? "variables.length" : "variables.scalar");
+        kind.appendChild(option);
+      }
+      kind.value = v.kind ?? "length";
+      kind.addEventListener("change", () => {
+        this.pushHistory();
+        this.doc.updateVariable(v.id, { kind: kind.value === "scalar" ? "scalar" : undefined });
+        this.runSolve();
+      });
+
       // Delete button
       const delBtn = document.createElement("button");
       delBtn.className = "btn";
@@ -253,6 +282,7 @@ export class VariablesBar {
       row.appendChild(nameInput);
       row.appendChild(eq);
       row.appendChild(valInput);
+      row.appendChild(kind);
       row.appendChild(delBtn);
       row.appendChild(errEl);
       this.listEl.appendChild(row);

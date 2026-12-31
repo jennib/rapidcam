@@ -17,6 +17,7 @@
  */
 
 import { track } from "./analytics";
+import { expandOpPatternTargets } from "./cam/patternExpand";
 import { getAssociatedOperations } from "./cam/types";
 import { initBundledFonts } from "./core/fontManager";
 import { measure } from "./core/longTasks";
@@ -2130,7 +2131,10 @@ export class App {
       const allTargetIds = [...new Set([...selectedEntities.map((e) => e.id), ...pointEntityIds])];
       const count = allTargetIds.length;
 
-      const ops = getAssociatedOperations(this.doc.operations, allTargetIds);
+      const ops = getAssociatedOperations(
+        this.doc.operations.map((op) => expandOpPatternTargets(op, this.doc)),
+        allTargetIds,
+      );
       if (ops.length > 0) {
         const names = [...new Set(ops.map((o) => o.name))];
         const ok = await confirmDialog({

@@ -811,7 +811,14 @@ import {
 } from "./constraints";
 import { type Dimension, dimensionHitDistance } from "./dimensions";
 import { uniqueId } from "./ids";
-import { clonePatternDef, keepPatternTargets, type PatternDef } from "./patterns";
+import {
+  clonePatternDef,
+  keepFollowingPattern,
+  keepPatternTargets,
+  patternKeys,
+  rememberPatternKeys,
+  type PatternDef,
+} from "./patterns";
 import { cloneFingerJoint, type FingerJointDef } from "./fingerJoint";
 import { upgradeFeatureParams } from "./featureUpgrade";
 import { syncFingerJoints, type JointSyncProblem } from "./fingerJointSync";
@@ -2416,8 +2423,15 @@ export class CADDocument {
     // reference held across a removal — e.g. during pattern regeneration — stays
     // live.
     this.patterns = this.patterns.filter((p) => {
-      if (p.sourceIds.every((id) => ids.has(id))) return true;
-      keepPatternTargets(this.operations, p);
+      // Dropping just one member of a multi-entity row would shift the source
+      // correspondence and make CAM cut the wrong shape. Dissolve that pattern
+      // instead, retaining explicit CAM targets for the remaining geometry.
+      const partial = p.instanceIds.some((row) => {
+        const remaining = row.filter((id) => ids.has(id)).length;
+        return remaining > 0 && remaining !== row.length;
+      });
+      if (!partial && p.sourceIds.every((id) => ids.has(id))) return true;
+      keepPatternTargets(this.operations, p, new Set([...ids, ...p.sourceIds, ...p.instanceIds.flat()]), this.patterns);
       return false;
     });
     // A joint whose SHAPE is gone goes with it, and its partner's edge is plain
@@ -2428,9 +2442,21 @@ export class CADDocument {
       this.syncJoints();
     }
     for (const p of this.patterns) {
-      p.instanceIds = p.instanceIds
-        .map((inst) => inst.filter((id) => ids.has(id)))
-        .filter((inst) => inst.length > 0);
+      const kept = p.instanceIds
+        .map((row, i) => ({ row, i }))
+        .filter(({ row }) => row.some((id) => ids.has(id)));
+      if (kept.length !== p.instanceIds.length) {
+        keepFollowingPattern(
+          this.operations,
+          p,
+          new Set(p.instanceIds.flat().filter((id) => !ids.has(id))),
+          ids,
+          this.patterns,
+        );
+        const keys = patternKeys(p);
+        if (keys) rememberPatternKeys(p, kept.map(({ i }) => keys[i]));
+        p.instanceIds = kept.map(({ row }) => row);
+      }
     }
     // Drop dangling entity refs from CAM operations so a removed entity — e.g. a
     // pattern instance when a count shrinks — leaves the toolpath consistent.
@@ -2503,12 +2529,14 @@ export class CADDocument {
     return p;
   }
   removePattern(id: string): void {
+    const pat = this.patterns.find((p) => p.id === id);
+    if (pat) keepPatternTargets(this.operations, pat, new Set(this.entities.map((e) => e.id)), this.patterns);
     this.patterns = this.patterns.filter((p) => p.id !== id);
     this.emitChange();
   }
   updatePattern(
     id: string,
-    patch: Partial<Pick<PatternDef, "instanceIds" | "params" | "sourceSnapshot">>,
+    patch: Partial<Pick<PatternDef, "instanceIds" | "instanceKeys" | "params" | "sourceSnapshot">>,
   ): void {
     const p = this.patterns.find((x) => x.id === id);
     if (p) Object.assign(p, patch);
@@ -2648,7 +2676,7 @@ export class CADDocument {
     }
     return usages;
   }
-  updateVariable(id: string, patch: Partial<Pick<Variable, "name" | "expr" | "value">>): void {
+  updateVariable(id: string, patch: Partial<Pick<Variable, "name" | "expr" | "value" | "kind">>): void {
     const v = this.variables.find((x) => x.id === id);
     if (!v) return;
     Object.assign(v, patch);

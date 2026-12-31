@@ -218,7 +218,8 @@ function narrowedDocument(
   );
   for (const g of copy.groups) g.entityIds = g.entityIds.filter(present);
   // An operation may be named one hole of a pattern and find this one through it.
-  for (const pat of copy.patterns) keepPatternTargets(copy.operations, pat);
+  const originalIds = new Set(doc.entities.map((e) => e.id));
+  for (const pat of copy.patterns) keepPatternTargets(copy.operations, pat, originalIds, copy.patterns);
   // The program is written by a worker that is sent this copy as a file, and
   // opening a file redraws a generated part or a pattern whose formulas no longer
   // agree with it. Here `stock` and `stock_width` are this piece's, so they never

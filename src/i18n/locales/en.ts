@@ -687,6 +687,9 @@ export const en = {
     "open": "Open"
   },
   "variables": {
+    "length": "Length",
+    "scalar": "Number",
+    "kindTip": "Variable type: length or unitless number",
     "title": "Variables",
     "openTip": "Variables: named sizes you can use in any dimension",
     "addVariable": "+ Add variable",
@@ -2351,7 +2354,7 @@ export const en = {
     "gougeWarning": "Warning · roughing goes below the finish surface",
     "gougeTip": "Roughing clears to {rough} {unit} but the finish op only reaches {finish} {unit} — it will gouge below the final surface. Lower this op's depth or raise its finish allowance.",
     "followsPattern": "↳ follows pattern · cuts {n}",
-    "followsPatternTip": "This toolpath covers the whole pattern and tracks its count as it changes.",
+    "followsPatternTip": "This toolpath covers corresponding copies of its selected shapes and tracks their count.",
     "noGeometry": "Warning · no geometry — cuts nothing",
     "noGeometryTip": "This toolpath isn't bound to any shape, so it produces no motion and is skipped on export. Select the shape(s) it should cut, then delete and re-add this toolpath (or use Edit).",
     "skimsBlank": "skims the blank",

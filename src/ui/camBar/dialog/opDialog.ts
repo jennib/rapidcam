@@ -343,10 +343,8 @@ Pairs with ${info.pairsWith}`
   };
 
   // Follow pattern
-  const touchesPattern = [...state.entityIds].some((id) =>
-    doc.patterns.some((p) => p.sourceIds.includes(id) || p.instanceIds.flat().includes(id)),
-  );
-  if (touchesPattern) {
+  // Geometry may be picked after the dialog opens, including picked regions.
+  if (doc.patterns.length > 0) {
     const followChk = document.createElement("input");
     followChk.type = "checkbox";
     followChk.className = "settings-checkbox";

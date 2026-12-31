@@ -674,6 +674,9 @@ export const zh: TranslationDictionary = {
     "open": "开放"
   },
   "variables": {
+    "length": "长度",
+    "scalar": "数值",
+    "kindTip": "变量类型：长度或无单位数值",
     "title": "变量",
     "openTip": "变量：带名称的尺寸，可用于任何标注",
     "addVariable": "+ 添加变量",
@@ -2312,7 +2315,7 @@ export const zh: TranslationDictionary = {
     "gougeWarning": "警告 · 粗加工低于精加工表面",
     "gougeTip": "粗加工深度达 {rough} {unit}，而精加工仅到 {finish} {unit} — 会过切最终表面。请减小此工序的深度或增大精加工余量。",
     "followsPattern": "↳ 跟随阵列 · 加工 {n} 处",
-    "followsPatternTip": "此刀路覆盖整个阵列，并随阵列数量变化自动更新。",
+    "followsPatternTip": "此刀路覆盖所选形状的对应副本，并随副本数量变化自动更新。",
     "noGeometry": "警告 · 无几何 — 不会加工任何内容",
     "noGeometryTip": "此刀路未绑定任何图形，因此不产生运动，导出时会被跳过。请选中要加工的图形，然后删除并重新添加此刀路（或使用编辑）。",
     "skimsBlank": "铣平坯料",
