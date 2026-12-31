@@ -420,6 +420,13 @@ export function dimensionMeasure(dim: Dimension, geo: Geo): number | null {
   return measure(dim, geo, false);
 }
 
+/** A reference's stored number can predate edits to the measured geometry.
+ * Keep an existing formula available for editing or reactivation. */
+export function dimensionEditValue(dim: Dimension, geo: Geo): number {
+  if (dim.driving || dim.expr) return dim.value;
+  return dimensionMeasure(dim, geo) ?? dim.value;
+}
+
 // A zero gap is an alignment. Keep its sign in the solver so perturbing
 // either side gives opposite errors and the constraint retains its rank.
 function measure(dim: Dimension, geo: Geo, signedGap: boolean): number | null {

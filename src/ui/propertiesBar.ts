@@ -29,6 +29,7 @@ import {
   type Dimension,
   dimensionAccepts,
   dimensionMeasure,
+  dimensionEditValue,
   type DimensionType,
   makeDimension,
 } from "../model/dimensions";
@@ -626,7 +627,7 @@ export class PropertiesBar {
     inp.value =
       !isAngle && dim.expr
         ? dim.expr
-        : formatDimensionValue(dim.type, dim.value, this.doc.displayUnit);
+        : formatDimensionValue(dim.type, dimensionEditValue(dim, docGeo(this.doc)), this.doc.displayUnit);
     // Flag a driving dimension whose formula no longer evaluates (a deleted variable) —
     // it silently keeps its last value otherwise, which would post a wrong toolpath.
     const broken =
@@ -714,8 +715,16 @@ export class PropertiesBar {
     drivingBtn.textContent = dim.driving ? t("properties.driving") : t("properties.reference");
     drivingBtn.title = t("properties.drivingTip");
     drivingBtn.addEventListener("click", () => {
+      if (!dim.driving) {
+        // Use the same rollback path as a typed value if the solve refuses it.
+        const value = dimensionEditValue(dim, docGeo(this.doc));
+        if (!dimensionAccepts(dim.type, value) || !this.commitDimValue(dim, value, dim.expr)) {
+          this.flashInput(inp);
+        }
+        return;
+      }
       this.applyEdit(() => {
-        dim.driving = !dim.driving;
+        dim.driving = false;
       });
     });
 

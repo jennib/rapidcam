@@ -77,6 +77,9 @@ export class DimEditor {
         ? dim.expr
         : formatDimensionValue(dim.type, dim.value, displayUnit);
 
+    const initialText = input.value;
+    const initialValue = dim.value;
+    let edited = false;
     input.style.left = `${screenPos.x - 36}px`;
     input.style.top = `${screenPos.y - 11}px`;
 
@@ -114,8 +117,22 @@ export class DimEditor {
     const solverRefused = (): string =>
       commitFailureReason?.() ?? "That value can't be solved — the sketch may be over-constrained";
 
-    const commit = () => {
+    const commit = (blur = false) => {
       if (this.el !== input) return; // guard against double-commit on blur after close
+      if (!edited && input.value === initialText) {
+        // Clicking away must not turn a reference into a driving dimension.
+        if (blur && !dim.driving) {
+          this.close();
+          return;
+        }
+        // Enter can explicitly promote a reference. Keep the exact measurement
+        // instead of parsing a rounded display string back into the drawing.
+        if (!dim.expr && dimensionAccepts(dim.type, initialValue)) {
+          if (onCommit(initialValue)) this.close();
+          else reject(solverRefused());
+          return;
+        }
+      }
       const raw = tidyNumbers(input.value.trim());
 
       if (dim.type === "angle") {
@@ -179,6 +196,7 @@ export class DimEditor {
 
     // Drop a stale reason as soon as the user starts fixing the input.
     input.addEventListener("input", () => {
+      edited = true;
       input.title = "";
       this.clearError();
     });
@@ -191,7 +209,7 @@ export class DimEditor {
       else if (e.key === "Escape") this.close();
       e.stopPropagation();
     });
-    input.addEventListener("blur", commit);
+    input.addEventListener("blur", () => commit(true));
 
     container.appendChild(input);
     this.el = input;

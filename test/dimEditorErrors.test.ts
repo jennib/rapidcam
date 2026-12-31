@@ -48,6 +48,35 @@ describe("dimension editor error reporting", () => {
     return editor.isOpen;
   }
 
+  test("leaving an untouched reference does not make it driving", () => {
+    const editor = new DimEditor();
+    const commits: number[] = [];
+    editor.open({
+      dim: makeDimension("distance", { value: 25.1234567, offset: 10, driving: false }),
+      container,
+      screenPos: { x: 0, y: 0 },
+      displayUnit: "mm",
+      onCommit: (v) => !!commits.push(v),
+    });
+    container.querySelector("input")!.dispatchEvent(new Event("blur"));
+    expect(editor.isOpen).toBe(false);
+    expect(commits).toEqual([]);
+  });
+
+  test("accepting an untouched dimension preserves precision beyond the displayed digits", () => {
+    const editor = new DimEditor();
+    const commits: number[] = [];
+    editor.open({
+      dim: makeDimension("distance", { value: 25.1234567, offset: 10 }),
+      container,
+      screenPos: { x: 0, y: 0 },
+      displayUnit: "in",
+      onCommit: (v) => !!commits.push(v),
+    });
+    container.querySelector("input")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    expect(commits).toEqual([25.1234567]);
+  });
+
   test("names the variable that does not exist", () => {
     const stillOpen = typeAndCommit("Cup_to_Bottom", () => true);
     expect(errors).toEqual(["Unknown variable: Cup_to_Bottom"]);
