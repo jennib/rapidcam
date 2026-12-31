@@ -358,17 +358,6 @@ export function regenerateStalePatterns(doc: CADDocument): boolean {
 }
 
 /**
- * How many instance steps a pattern should have. Counted through buildSteps so
- * a bounded pattern's culled steps are excluded — counting raw stepSpecs would
- * make every bounded pattern look mismatched on load and regenerate forever.
- */
-function expectedStepCount(doc: CADDocument, pat: PatternDef, resolved: PatternShape): number {
-  const boundary = boundaryPolygonFor(doc, pat);
-  if (boundary === "missing") return pat.instanceIds.length; // never "fix" a broken reference
-  return buildSteps(resolveSources(doc, pat.sourceIds), resolved, boundary).length;
-}
-
-/**
  * Reconcile patterns right after a file loads: if a pattern's stored
  * `instanceIds` don't match the count its (expression-driven) params resolve to —
  * the classic hand- or AI-authored mismatch — regenerate it so the document is
@@ -378,12 +367,24 @@ function expectedStepCount(doc: CADDocument, pat: PatternDef, resolved: PatternS
  */
 export function reconcileLoadedPatterns(doc: CADDocument): void {
   for (const pat of [...doc.patterns]) {
-    const mismatch = pat.instanceIds.length !== expectedStepCount(doc, pat, resolveShape(doc, pat));
-    if (!mismatch && !isParamStale(doc, pat)) {
-      if (!patternKeys(pat) && boundaryPolygonFor(doc, pat) !== "missing") {
-        rememberPatternKeys(pat, patternStepKeys(doc, pat));
-      }
+    const boundary = boundaryPolygonFor(doc, pat);
+    if (boundary === "missing") continue;
+    const steps = buildSteps(resolveSources(doc, pat.sourceIds), resolveShape(doc, pat), boundary);
+    const stale = isParamStale(doc, pat);
+    if (!stale && pat.instanceIds.length === steps.length) {
+      if (!patternKeys(pat)) rememberPatternKeys(pat, steps.map((step) => step.key));
       continue;
+    }
+    // Earlier versions saved manual deletions as a subset of the structural
+    // keys with the original counts. Preserve the drawing instead of adding
+    // cuts. Unkeyed count mismatches still get the usual load-time repair.
+    const keys = pat.instanceKeys;
+    if (!stale && keys && keys.length === pat.instanceIds.length && keys.length < steps.length) {
+      const expected = new Set(steps.map((step) => step.key));
+      if (keys.every((key) => expected.delete(key))) {
+        doc.removePattern(pat.id);
+        continue;
+      }
     }
     regenerateStored(doc, pat);
   }
@@ -583,7 +584,7 @@ function reconcile(
       new Set(doc.entities.map((e) => e.id)),
       doc.patterns,
     );
-    doc.batchRemove(removed);
+    doc.batchRemove(removed, pat);
   }
 
   return instanceIds;

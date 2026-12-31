@@ -968,7 +968,7 @@ it does not generate geometry on load.
   and fixed edges in one loop are not expanded.
 - `instanceKeys` (optional) lists the structural step keys in `instanceIds`
   order, preserving instance identity even when boundary culling changes.
-  Deleting only part of a multi-entity instance dissolves the pattern while
+  Manually deleting all or part of an instance dissolves the pattern while
   retaining CAM assignments on the surviving geometry.
 - **Instances are owned by the pattern.** Editing a single copy — moving or
   re-layering it — is overwritten the next time the pattern regenerates. Edit the

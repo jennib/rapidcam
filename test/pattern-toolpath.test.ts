@@ -18,6 +18,7 @@ import {
 import { expandOpPatternTargets, opPatternTargetCount } from "../src/cam/patternExpand";
 import { CamHighlighter } from "../src/ui/camBar/camHighlighter";
 import { generateGCode } from "../src/cam/gcode";
+import { scanParts } from "../src/cam/nest/nestDoc";
 import type { CAMOperation } from "../src/cam/types";
 import { applyFile, serializeDoc } from "../src/io/fileio";
 import type { LinearPatternParams } from "../src/model/patterns";
@@ -49,6 +50,91 @@ function freshDoc(): CADDocument {
 }
 
 describe("CAM ops follow patterns", () => {
+  it("keeps a deleted drill instance out of the program after save and reopen", () => {
+    const doc = freshDoc();
+    const src = doc.add(new CircleEntity({ x: 10, y: 10 }, 3));
+    const pat = createLinearPattern(doc, [src.id], lin(3));
+    doc.operations.push(drillOp([src.id]));
+    const [middle, last] = pat.instanceIds.flat();
+    doc.entities.find((e) => e.id === middle)!.selected = true;
+    doc.removeSelected();
+    const before = generateGCode(doc.operations, doc);
+    expect(before).not.toContain("X40");
+    expect(before).toContain("X70");
+    const loaded = freshDoc();
+    applyFile(loaded, JSON.parse(JSON.stringify(serializeDoc(doc, "deleted"))));
+    expect(loaded.entities.some((e) => e.id === middle)).toBe(false);
+    expect(loaded.operations[0].entityIds).toEqual([src.id, last]);
+    expect(generateGCode(loaded.operations, loaded)).toEqual(before);
+  });
+
+  it("preserves a keyed gap already saved by an older release", () => {
+    const doc = freshDoc();
+    const src = doc.add(new CircleEntity({ x: 10, y: 10 }, 3));
+    const pat = createLinearPattern(doc, [src.id], lin(3));
+    doc.operations.push(drillOp([src.id]));
+    const [missing] = pat.instanceIds.shift()!;
+    pat.instanceKeys!.shift();
+    doc.remove(missing);
+    const loaded = freshDoc();
+    applyFile(loaded, JSON.parse(JSON.stringify(serializeDoc(doc, "gap"))));
+    expect(loaded.patterns).toHaveLength(0);
+    const program = generateGCode(loaded.operations, loaded);
+    expect(program).not.toContain("X40");
+    expect(program).toContain("X70");
+  });
+
+  it("keeps a drill reached through another pattern when the downstream pattern dissolves", () => {
+    const doc = freshDoc();
+    const src = doc.add(new CircleEntity({ x: 10, y: 10 }, 3));
+    const parent = createLinearPattern(doc, [src.id], lin(2));
+    const child = createLinearPattern(doc, parent.instanceIds[0], { ...lin(2), spacingX: 100 });
+    doc.operations.push(drillOp([src.id]));
+    expect(generateGCode(doc.operations, doc)).toContain("X140");
+    doc.removePattern(child.id);
+    expect(doc.entities.some((e) => e.id === child.instanceIds[0][0])).toBe(true);
+    expect(generateGCode(doc.operations, doc)).toContain("X140");
+  });
+
+  it("keeps linked faces and islands separate without pinning unrelated copies", () => {
+    const doc = freshDoc();
+    const [outer, inner, other] = [9, 3, 1].map((r) => doc.add(new CircleEntity({ x: 10, y: 10 }, r)).id);
+    const parent = createLinearPattern(doc, [outer, inner], lin(2));
+    const child = createLinearPattern(doc, parent.instanceIds[0], { ...lin(2), spacingX: 100 });
+    createLinearPattern(doc, [other], lin(2));
+    const pocket: CAMOperation = { ...drillOp([outer, other]), type: "pocket", islandIds: [inner] };
+    const face: CAMOperation = {
+      ...drillOp([]),
+      id: "face",
+      type: "pocket",
+      regions: [{ containingLoops: [[outer], [inner]] }],
+    };
+    const fixed = { ...drillOp([outer]), id: "fixed", followPattern: false };
+    doc.operations.push(pocket, face, fixed);
+    const before = expandOpPatternTargets(face, doc).regions;
+    doc.removePattern(child.id);
+    expect(expandOpPatternTargets(face, doc).regions).toEqual(before);
+    expect(before).toHaveLength(3);
+    expect(pocket.entityIds).toEqual([outer, other, parent.instanceIds[0][0], child.instanceIds[0][0]]);
+    expect(pocket.islandIds).toEqual([inner, parent.instanceIds[0][1], child.instanceIds[0][1]]);
+    expect(fixed.entityIds).toEqual([outer]);
+  });
+
+  it("recognizes the same two nested parts for inherited and explicit outside profiles", () => {
+    const doc = freshDoc();
+    doc.add(new RectEntity({ x: 5, y: 5 }, { x: 155, y: 95 }));
+    const part = doc.add(new RectEntity({ x: 20, y: 20 }, { x: 40, y: 40 }));
+    const pat = createLinearPattern(doc, [part.id], lin(2));
+    const op: CAMOperation = { ...drillOp([part.id]), type: "profile", toolType: "end-mill" };
+    doc.operations.push(op);
+    expect(scanParts(doc).parts).toHaveLength(2);
+    expect(op.entityIds).toEqual([part.id]);
+    op.followPattern = false;
+    expect(scanParts(doc).parts).toHaveLength(1);
+    op.entityIds.push(...pat.instanceIds.flat());
+    expect(scanParts(doc).parts).toHaveLength(2);
+  });
+
   it("expands an op that references only the pattern source to all instances", () => {
     const doc = freshDoc();
     const src = doc.add(new CircleEntity({ x: 0, y: 0 }, 5));
