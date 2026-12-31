@@ -53,7 +53,10 @@ import {
   clearCentreRegion,
   contourParallelClear,
   cuttableRegion,
-  exactFitSlot,
+  pocketParts,
+  slotMoves,
+  roundHoleFits,
+  shortestRampFor,
 } from "./clearing";
 import { facePlan, faceRegionPlan, type Rect, regionFacePasses, regionFaceSpan } from "./facing";
 import { inlayMarginForOp, inlayParamsForOp, inlayRegions } from "./inlay";
@@ -62,8 +65,8 @@ import { BLADE_LOADED, type BladeState, dragKnifeGcode, dragKnifeOffset } from "
 import { holesOf, threadGcode } from "./threadOp";
 import { generateTuftGCode } from "./tuftgcode";
 import { opLinePaths } from "./linePaths";
-import { clipLaps, pocketLaps } from "./pocketLap";
-import { finishLeavesRough, NO_ROOM_FOR_ALLOWANCE, roughAndFinish } from "./profileOffset";
+import { clipLaps, pocketLaps, wantsWallLap } from "./pocketLap";
+import { circleOutline, finishLeavesRough, NO_ROOM_FOR_ALLOWANCE, roughAndFinish } from "./profileOffset";
 import { openSideSign, profileOpenLinePaths } from "./openOffset";
 import type { TuftMachine } from "./tufting/tuftMachine";
 import { chainLinesIntoPolygons, chainOpenCurvesIntoLoops, collectClosedLoops } from "./loops";
@@ -94,6 +97,7 @@ import {
   restArea,
   restCentreRegions,
   restRegions,
+  restSlots,
 } from "./rest";
 import { finishAllowance } from "./finishAllowance";
 import { jointKeepOut, outlineKeepOut } from "./jointTabs";
@@ -587,13 +591,13 @@ function approachStart(op: CAMOperation, zOff: number): string[] {
   return s < 0 ? [`G0 Z${Z(s + RAMP_CLEAR, zOff)}`] : [];
 }
 
-/**
- * The shortest stretch (mm) worth zig-zagging on. On less the cutter only shivers in one
- * spot: the row at the very tip of a shape is a thousandth of a millimetre long, and
- * ramping on that took hundreds of thousands of moves.
- */
-function shortestRamp(op: CAMOperation): number {
-  return Math.min(1, op.diameter / 4);
+/** The shortest stretch (mm) worth zig-zagging on, or loop worth spiralling round. */
+const shortestRamp = (op: CAMOperation): number => shortestRampFor(op.diameter / 2);
+
+/** The feed for going straight down where a ramp has no room: no faster than it would have sunk. */
+function sinkFeed(op: CAMOperation, fallbackDeg: number): number {
+  const sink = op.feedrate * Math.sin((rampAngleDeg(op, fallbackDeg) * Math.PI) / 180);
+  return Math.min(op.plungeRate, sink);
 }
 
 /**
@@ -623,8 +627,7 @@ function rampPlunge(
   const segLen = Math.hypot(b.x - a.x, b.y - a.y);
   const depth = zStart - zTarget; // positive: how far we still need to descend
   if (segLen < shortestRamp(op) || depth < 1e-9) {
-    const sink = op.feedrate * Math.sin((rampAngleDeg(op, RAMP_ANGLE_DEG) * Math.PI) / 180);
-    const f = depth < 1e-9 ? op.plungeRate : Math.min(op.plungeRate, sink);
+    const f = depth < 1e-9 ? op.plungeRate : sinkFeed(op, RAMP_ANGLE_DEG);
     out.push(`G1 Z${Z(zTarget, zOff)} F${n(f)}`);
     if (segLen >= 1e-6) out.push(`G1 X${X(b.x, ox)} Y${Y(b.y, oy)} F${n(op.feedrate)}`);
     return out;
@@ -718,7 +721,7 @@ function rampAlongLoop(
   const perim = cum[N];
   const depth = zStart - zTarget;
   // A loop too small to ramp along (a hole a hair wider than the bit) is a plunge.
-  if (perim < 0.01 || depth < 1e-9) return null;
+  if (perim < shortestRamp(op) || depth < 1e-9) return null;
 
   // Walk back from loop[0] until the ramp is long enough, collecting the points
   // it passes with how far each still is from the end.
@@ -785,8 +788,8 @@ function helicalLoop(
     perim += L;
   }
   const depth = zStart - z;
-  if (perim < 1e-9 || depth < 1e-9) {
-    out.push(`G1 Z${Z(z, zOff)} F${n(op.plungeRate)}`);
+  if (perim < shortestRamp(op) || depth < 1e-9) {
+    out.push(`G1 Z${Z(z, zOff)} F${n(depth < 1e-9 ? op.plungeRate : sinkFeed(op, HELIX_ANGLE_MAX_DEG))}`);
     for (let i = 1; i <= N; i++)
       out.push(
         `G1 X${X(loop[i % N].x, ox)} Y${Y(loop[i % N].y, oy)}${i === 1 ? ` F${n(op.feedrate)}` : ""}`,
@@ -847,18 +850,50 @@ function pocketPolygon(
   oy: number,
   zOff: number,
 ): string[] {
+  const { body, bodyR, slots } = pocketParts(verts, islands, op.diameter / 2);
+  const bodyOp = slots.length > 0 ? { ...op, diameter: 2 * bodyR } : op;
   const clear = (v: Vec2[], isl: Vec2[][]): string[] => {
     switch (op.pocketStrategy ?? "offset") {
       case "raster":
-        return pocketPolygonRaster(v, isl, op, ox, oy, zOff);
+        return pocketPolygonRaster(v, isl, bodyOp, ox, oy, zOff);
       case "adaptive":
-        return pocketPolygonAdaptive(v, isl, op, ox, oy, zOff);
+        return pocketPolygonAdaptive(v, isl, bodyOp, ox, oy, zOff);
       default:
-        return pocketPolygonOffset(v, isl, op, ox, oy, zOff);
+        return pocketPolygonOffset(v, isl, bodyOp, ox, oy, zOff);
     }
   };
 
   const allowance = finishAllowance(op);
+  const restD = op.restToolDiameter ?? 0;
+  if (restD > 0 && restD <= op.diameter) {
+    return [
+      `; NOTE: rest machining needs a previous tool LARGER than this one ` +
+        `(previous dia ${n(restD)}mm, this dia ${n(op.diameter)}mm) — skipped`,
+    ];
+  }
+
+  // A pocket exactly as wide as the bit, a ¼" dado and a ¼" end mill, has no area once
+  // the walls are inset by a radius, so every strategy below would report it too small.
+  // The bit does fit: cut it down the centre line. Asked of the DRAWN walls whatever the
+  // allowance, because an exact-fit slot has no room to leave a skin, and its single pass
+  // is the wall; a finishing pass goes over it once more at full depth. A rest pass cuts
+  // the ones the bigger tool could not get into.
+  const along = slotMoves(
+    restD > 0 ? restSlots(verts, islands, restD / 2, op.diameter / 2, allowance) : slots,
+  );
+  if (!body) {
+    if (along.length > 0) {
+      const out = [
+        `; exact-fit slot: the dia ${n(op.diameter)}mm tool is the slot's width — one pass down its centre`,
+        ...emitClearingMoves(along, "exact-fit slot", op, ox, oy, zOff),
+      ];
+      if (wantsWallLap(op)) addAll(out, pocketWallFinish(verts, islands, op, ox, oy, zOff));
+      return out;
+    }
+    if (slots.length === 0)
+      return [`; NOTE: pocket too small for ⌀${op.diameter}mm tool — skipped`];
+  }
+
   const lines: string[] = [];
   // Whether some arm of the pocket has room for the bit and not for the allowance
   // too: clearing would pass it by, and the finishing lap would take it at full
@@ -875,14 +910,7 @@ function pocketPolygon(
 
   // Rest machining: replace the pocket with just the parts the earlier, bigger
   // tool could not reach, and clear each of those with the chosen strategy.
-  const restD = op.restToolDiameter ?? 0;
   if (restD > 0) {
-    if (restD <= op.diameter) {
-      return [
-        `; NOTE: rest machining needs a previous tool LARGER than this one ` +
-          `(previous dia ${n(restD)}mm, this dia ${n(op.diameter)}mm) — skipped`,
-      ];
-    }
     const leftover = restRegions(verts, islands, restD / 2, allowance);
     const centres = restCentreRegions(verts, islands, restD / 2, op.diameter / 2, allowance);
     const header =
@@ -914,7 +942,7 @@ function pocketPolygon(
     // Judged on what came out, not on an area threshold: whether a cutter can
     // take a sliver depends on its shape, and a rule of thumb about square
     // millimetres gets both answers wrong at the edges.
-    if (!cut.some((l) => /^G[123]\b/.test(l))) {
+    if (along.length === 0 && !cut.some((l) => /^G[123]\b/.test(l))) {
       return [
         `; NOTE: nothing to rest machine — a dia ${n(restD)}mm tool already reached everything ` +
           `this dia ${n(op.diameter)}mm one could take`,
@@ -944,19 +972,11 @@ function pocketPolygon(
     addAll(lines, clear(verts, islands));
   }
 
-  // A pocket exactly as wide as the bit — a ¼" dado and a ¼" end mill — has no
-  // area once the walls are inset by a radius, so every strategy above reported
-  // it too small. The bit does fit: cut it down the centre line. Tried on the
-  // DRAWN walls whatever the allowance, because an exact-fit slot has no room
-  // to leave a skin, and its single pass is the wall. A rest pass is left out:
-  // there "nothing to cut" means the bigger tool already took it.
-  if (restD <= 0 && !lines.some((l) => /^G[0-3]\b/.test(l))) {
-    const slot = exactFitSlot(verts, islands, op.diameter / 2);
-    if (slot.length > 0)
-      return [
-        `; exact-fit slot: the dia ${n(op.diameter)}mm tool is the slot's width — one pass down its centre`,
-        ...emitClearingMoves(slot, "exact-fit slot", op, ox, oy, zOff),
-      ];
+  if (along.length > 0) {
+    lines.push(
+      `; exact-fit slot: part of the pocket is as wide as the dia ${n(op.diameter)}mm tool — one pass down its centre`,
+    );
+    addAll(lines, emitClearingMoves(along, "exact-fit slot", op, ox, oy, zOff));
   }
 
   // Add a finishing wall lap if clearing actually cut something — a pocket too
@@ -964,7 +984,7 @@ function pocketPolygon(
   // dog-bone request also needs the wall lap (that's where the corner relief is
   // cut), even without an explicit finishing pass.
   const cleared = lines.some((l) => /^G[0-3]\b/.test(l));
-  if ((op.finishPass || op.cornerStyle === "dogbone" || op.cornerStyle === "tbone") && cleared)
+  if (wantsWallLap(op) && cleared)
     addAll(lines, pocketWallFinish(verts, islands, op, ox, oy, zOff));
   return lines;
 }
@@ -1381,7 +1401,7 @@ function pocketPolygonRaster(
       islandKeepouts.length > 0
         ? rasterRowsWithIslands(inset, islandKeepouts, stepover)
         : rasterRows(inset, stepover);
-    if (rows.length === 0 && islandKeepouts.length === 0) continue;
+    // Too narrow for a row to fall in it: the lap round its walls is all of it.
     const laps = clipLaps([inset], islandKeepouts);
     const loops = [...laps.walls, ...laps.round];
 
@@ -1453,7 +1473,9 @@ function helicalBore(
     `G1 Z${Z(zStart, zOff)} F${n(op.plungeRate)}`,
   ];
   const depth = zStart - zTarget;
-  const turns = helixLapCount(2 * Math.PI * rad, depth, op);
+  const small = 2 * Math.PI * rad < shortestRamp(op);
+  if (small) out.push(`G1 Z${Z(zTarget, zOff)} F${n(sinkFeed(op, HELIX_ANGLE_MAX_DEG))}`);
+  const turns = small ? 0 : helixLapCount(2 * Math.PI * rad, depth, op);
   for (let i = 1; i <= turns; i++) {
     const zc = zStart - depth * (i / turns);
     out.push(`G2 X${X(sx, ox)} Y${Y(cy, oy)} I${n(-rad)} J0 Z${Z(zc, zOff)} F${n(op.feedrate)}`);
@@ -1466,6 +1488,8 @@ function helicalBore(
  * One pass round a circular profile: ramp down the wall as a true helical arc (G2
  * with a Z word), only as far round as the angle needs, then one level lap that
  * starts and ends where the ramp did. The round twin of `rampAlongLoop`; the
+ * whole turns of `helicalBore` are for a pocket, where they clear the middle. A circle
+ * too small to ramp round (see `shortestRamp`) is gone straight down into.
  * whole turns of `helicalBore` are for a pocket, where they clear the middle.
  * It runs clockwise unless the op's cut direction asks for the other way.
  */
@@ -1484,6 +1508,14 @@ function rampedCircle(
   const ccw = cutsCCW(op) === true;
   const end = `${ccw ? "G3" : "G2"} X${X(sx, ox)} Y${Y(cy, oy)}`;
   const depth = zStart - zTarget;
+  if (2 * Math.PI * rad < shortestRamp(op) && depth > 1e-9)
+    return [
+      `G0 Z${Z(op.safeZ, zOff)}`,
+      `G0 X${X(sx, ox)} Y${Y(cy, oy)}`,
+      `G0 Z${Z(zStart + RAMP_CLEAR, zOff)}`,
+      `G1 Z${Z(zTarget, zOff)} F${n(sinkFeed(op, HELIX_ANGLE_MAX_DEG))}`,
+      `${end} I${n(-rad)} J0 F${n(op.feedrate)}`,
+    ];
   const turns = Math.max(0, rampLength(depth, op) / (2 * Math.PI * rad));
   // Whole turns come last, so only the first arc is a part turn. One too short to
   // post as an arc of its own is dropped: a G2 whose ends coincide is a full turn.
@@ -1533,6 +1565,7 @@ function pocketCircle(
           `(previous dia ${n(restD)}mm, this dia ${n(op.diameter)}mm) — skipped`,
       ];
     }
+    if (roundHoleFits(r, restD / 2)) {
     // Exactly its size and the bigger tool was skipped too (`cutR <= 0` below).
     if (restD / 2 < r) {
       return [
@@ -1554,12 +1587,13 @@ function pocketCircle(
 
   const toolR = op.diameter / 2;
   const cutR = r - toolR;
-  if (cutR <= 0) return [`; NOTE: pocket circle too small for ⌀${op.diameter}mm tool — skipped`];
+  if (!roundHoleFits(r, toolR))
+    return [`; NOTE: pocket circle too small for ⌀${op.diameter}mm tool — skipped`];
 
   const so = stepoverMM(op);
   const allowance = finishAllowance(op);
   // Rough out to the wall less the allowance; the finishing lap takes the wall.
-  const roughR = allowance > 0 ? Math.max(0.01, cutR - allowance) : cutR;
+  const roughR = allowance > 0 ? Math.max(Math.min(0.01, cutR), cutR - allowance) : cutR;
   // Helix radius small enough that the tool covers the centre (≤ toolR).
   const helixR = Math.min(roughR, toolR * 0.9);
 
@@ -1608,7 +1642,7 @@ function profileCircle(
 ): string[] {
   const toolR = op.diameter / 2;
   const cutR = op.side === "on" ? r : op.side === "outside" ? r + toolR : r - toolR;
-  if (cutR <= 0)
+  if (op.side === "inside" ? !roundHoleFits(r, toolR) : cutR <= 0)
     return [`; WARNING: tool ⌀${op.diameter}mm too large for inside circle r=${r}mm — skipped`];
 
   // A tab has to ride up over one specific arc-length span per pass; the
@@ -1616,6 +1650,9 @@ function profileCircle(
   // way to lift mid-turn, so a tabbed circle posted (and cut) fully free on
   // every pass with tabs "on" in the op summary the whole time. profilePolygon
   // already tab-bridges every other shape correctly — tessellate and reuse it
+  // rather than re-deriving tab bridging for a native arc.
+  if (op.tabs?.enabled) {
+    return profilePolygon(circleOutline(cx, cy, r, op.side, toolR), op, ox, oy, zOff, stockThickness);
   // rather than re-deriving tab bridging for a native arc. The same goes for a
   // lead: a round profile posted without the one it was set to have.
   if (op.tabs?.enabled || hasLead(op)) {
@@ -1630,9 +1667,11 @@ function profileCircle(
   // Roughing leaves `allowance` on the wall; the finishing lap cuts at the true
   // radius. (Spring pass when allowance is 0.)
   const allowance = op.side === "on" ? 0 : finishAllowance(op);
-  let cutRrough = op.side === "outside" ? cutR + allowance : cutR - allowance;
-  if (cutRrough <= 0) cutRrough = cutR; // too small to leave a skin
+  // Not where that leaves no circle to rough round.
+  const tight = op.side === "inside" && allowance > 0 && !roundHoleFits(r - allowance, toolR);
+  const cutRrough = tight ? cutR : op.side === "outside" ? cutR + allowance : cutR - allowance;
 
+  const lines: string[] = tight ? [NO_ROOM_FOR_ALLOWANCE] : [];
   const lines: string[] = [];
   const lap = cutsCCW(op) ? "G3" : "G2";
   const circleAt = (radius: number, z: number): void => {

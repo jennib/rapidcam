@@ -1,13 +1,5 @@
 import type { Vec2 } from "../core/vec2";
-import {
-  inflatePathsD,
-  intersectD,
-  JoinType,
-  EndType,
-  differenceD,
-  unionD,
-  FillRule,
-} from "clipper2-ts";
+import { clipDifference, clipIntersection, clipOffset, clipUnion } from "./clip";
 
 /**
  * Re-start a closed path at the midpoint of its longest edge, so a profile's
@@ -75,15 +67,10 @@ export function signedArea(pts: Vec2[]): number {
  * Positive d expands (outward), negative d shrinks (inward).
  * Returns one or more result polygons — a large inward offset on a concave
  * shape can split into multiple pieces, each of which needs to be cut.
- *
- * `decimals` is what Clipper rounds to, going in and coming out: 0.01 mm unless asked
- * for more. That is as wide as the room a bit has in a notch or relief of its own size,
- * so where the way in matters ({@link profileOffset}) it needs to be finer.
  */
-export function offsetPolygon(pts: Vec2[], d: number, miterLimit = 4, decimals = 2): Vec2[][] {
+export function offsetPolygon(pts: Vec2[], d: number, miterLimit = 4): Vec2[][] {
   if (pts.length < 3) return [];
-  const result = inflatePathsD([pts], d, JoinType.Miter, EndType.Polygon, miterLimit, decimals);
-  return result.map((path) => path.map((pt) => ({ x: pt.x, y: pt.y })));
+  return clipOffset([pts], d, { miterLimit });
 }
 
 /**
@@ -94,8 +81,7 @@ export function offsetPolygon(pts: Vec2[], d: number, miterLimit = 4, decimals =
  */
 export function subtractPolygons(subject: Vec2[], clips: Vec2[][]): Vec2[][] {
   if (clips.length === 0) return [subject];
-  const result = differenceD([subject], clips, FillRule.NonZero);
-  return result.map((path) => path.map((pt) => ({ x: pt.x, y: pt.y })));
+  return clipDifference([subject], clips);
 }
 
 /**
@@ -144,27 +130,16 @@ export function offsetPolygons(
   const closed = paths.filter((p) => p.length >= 3);
   if (closed.length === 0) return [];
   if (d < 0 && collapsesInward(closed, -d)) return [];
-  const join = opts.join === "round" ? JoinType.Round : JoinType.Miter;
   // Round joins NEED an explicit arc tolerance — the library default generates
   // pathologically fine arcs (seconds per offset on a gear outline).
-  const result = inflatePathsD(
-    closed,
-    d,
-    join,
-    EndType.Polygon,
-    opts.miterLimit ?? 4,
-    undefined,
-    opts.arcTolerance,
-  );
-  return result.map((path) => path.map((pt) => ({ x: pt.x, y: pt.y })));
+  return clipOffset(closed, d, opts);
 }
 
 /** Multi-subject variant of {@link subtractPolygons} (NonZero both sides). */
 export function subtractPolygonSets(subject: Vec2[][], clips: Vec2[][]): Vec2[][] {
   if (subject.length === 0) return [];
   if (clips.length === 0) return subject;
-  const result = differenceD(subject, clips, FillRule.NonZero);
-  return result.map((path) => path.map((pt) => ({ x: pt.x, y: pt.y })));
+  return clipDifference(subject, clips);
 }
 
 /**
@@ -176,18 +151,16 @@ export function subtractPolygonSets(subject: Vec2[][], clips: Vec2[][]): Vec2[][
  * An EvenOdd union would too, but it would turn any genuine self-overlap into a
  * hole, which is exactly the artefact this exists to remove.
  */
-export function unionPolygons(paths: Vec2[][]): Vec2[][] {
+export function unionPolygons(paths: Vec2[][], decimals?: number): Vec2[][] {
   const closed = paths.filter((p) => p.length >= 3);
   if (closed.length === 0) return [];
-  const result = unionD(closed, FillRule.NonZero);
-  return result.map((path) => path.map((pt) => ({ x: pt.x, y: pt.y })));
+  return clipUnion(closed, [], decimals);
 }
 
 /** Boolean intersection of two path sets (NonZero). Empty when either is. */
 export function intersectPolygonSets(a: Vec2[][], b: Vec2[][]): Vec2[][] {
   if (a.length === 0 || b.length === 0) return [];
-  const result = intersectD(a, b, FillRule.NonZero);
-  return result.map((path) => path.map((pt) => ({ x: pt.x, y: pt.y })));
+  return clipIntersection(a, b);
 }
 
 /**

@@ -41,17 +41,9 @@
  * it and lint warns. The oracle judges the drawing, so it flags the generator.
  */
 
-import {
-  differenceD,
-  EndType,
-  FillRule,
-  inflatePathsD,
-  intersectD,
-  JoinType,
-  unionD,
-} from "clipper2-ts";
 import { type CADDocument, resolveOrigin } from "../model/document";
 import { EXACT_FIT_EPS } from "./clearing";
+import { clipDifference, clipIntersection, clipOffset, clipUnion } from "./clip";
 import { drillBottom } from "./drillTip";
 import { outlineKeepOut } from "./jointTabs";
 import { nameInProgram } from "./postprocessors/base";
@@ -374,7 +366,6 @@ function samplePoints(m: MoveItem, step: number, emit: (x: number, y: number, z:
 
 // ------------------------------------------------------------------ geometry
 
-const toP = (path: { x: number; y: number }[]): P[] => path.map((p) => ({ x: p.x, y: p.y }));
 const signedArea = (pts: P[]): number => {
   let a = 0;
   for (let i = 0; i < pts.length; i++) {
@@ -398,27 +389,27 @@ const perimeter = (pts: P[]): number => {
 /** Disc-exact offset of a region: round joins are a Minkowski sum with a disc. */
 function grow(s: Polys, d: number): Polys {
   if (s.length === 0) return [];
-  return inflatePathsD(s, d, JoinType.Round, EndType.Polygon).map(toP);
+  return clipOffset(s, d, { join: "round" });
 }
 const shrink = (s: Polys, d: number): Polys => grow(s, -d);
 /** Sharp-cornered offset: where a tool's centre path actually runs. */
 function miterOffset(s: Polys, d: number): Polys {
   if (s.length === 0) return [];
-  return inflatePathsD(s, d, JoinType.Miter, EndType.Polygon, 10).map(toP);
+  return clipOffset(s, d, { miterLimit: 10 });
 }
 function diff(a: Polys, b: Polys): Polys {
   if (a.length === 0) return [];
   if (b.length === 0) return a;
-  return differenceD(a, b, FillRule.NonZero).map(toP);
+  return clipDifference(a, b);
 }
 function intersect(a: Polys, b: Polys): Polys {
   if (a.length === 0 || b.length === 0) return [];
-  return intersectD(a, b, FillRule.NonZero).map(toP);
+  return clipIntersection(a, b);
 }
 function uni(a: Polys, b: Polys): Polys {
   if (a.length === 0) return b;
   if (b.length === 0) return a;
-  return unionD(a, b, FillRule.NonZero).map(toP);
+  return clipUnion(a, b);
 }
 /** Points within d of the boundary of a region (not of its filled interior). */
 function band(s: Polys, d: number): Polys {
@@ -682,7 +673,7 @@ function keptArea(doc: CADDocument, removed: Set<string>): Polys {
   }
   // One union over every ring: clipper does that in a single pass, where adding
   // rings one at a time repeats the work for each shape already added.
-  return rings.length === 0 ? [] : unionD(rings, FillRule.NonZero).map(toP);
+  return rings.length === 0 ? [] : clipUnion(rings);
 }
 
 function pocketIntent(op: CAMOperation, doc: CADDocument, toolR: number): IntentResult {
@@ -765,7 +756,7 @@ function regionIntent(op: CAMOperation, doc: CADDocument, toolR: number): Intent
  */
 function reliefZones(ring: P[], reflex: boolean, reach: number): Polys {
   const discs = reliefCorners(ring, reflex).map((v) => discPoly(v.x, v.y, reach));
-  return discs.length === 0 ? [] : unionD(discs, FillRule.NonZero).map(toP);
+  return discs.length === 0 ? [] : clipUnion(discs);
 }
 
 /** The corners of a counter-clockwise ring that turn inward (`reflex`), or outward. */

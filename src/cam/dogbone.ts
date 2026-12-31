@@ -36,7 +36,7 @@ const MIN_ANGLE = (20 * Math.PI) / 180;
  */
 const MAX_ANGLE = (140 * Math.PI) / 180;
 
-/** Slack (mm) for the outline and its offset not agreeing exactly: offsets are to 0.01 mm. */
+/** Slack (mm) for the outline and its offset not agreeing exactly, as where a curve is drawn in chords. */
 const CORNER_TOL = 0.03;
 
 function distToSegment(p: Vec2, a: Vec2, b: Vec2): number {

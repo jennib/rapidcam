@@ -116,7 +116,7 @@ test("a LINEAR lead-in keeps the ramp — it lies on the contour", () => {
   const firstXY = (g2: string[]) => g2.find((l) => /^G0 X\S+ Y/.test(l));
   expect(firstXY(g)).not.toBe(firstXY(bare));
   // The ramp runs up to the midpoint of the offset top edge, where the lap starts.
-  expect(helixMoves(g)[0]).toMatch(/^G1 X50 Y81\.59 /);
+  expect(helixMoves(g)[0]).toMatch(/^G1 X50 Y81\.588 /);
 
   // The ramp is a cutting move and has to carry the cutting feed, not the plunge
   // rate it descends from.

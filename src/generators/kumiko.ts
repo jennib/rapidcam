@@ -104,9 +104,9 @@ function vertex(u: number, v: number, a: number, o: Pt): Pt {
  * Inset a CONVEX polygon by `d`, exactly: each corner slides along its bisector
  * by d/sin(θ/2). Returns null if the inset collapses or inverts the shape.
  *
- * This exists because Clipper works on a 0.01 mm coordinate grid, and snapping
- * to it leaves otherwise-congruent faces differing by ~0.02 mm — invisible in
- * wood, but it means the lattice is not quite one shape repeated. Interior faces
+ * This exists because Clipper rounds every point to a grid (cam/clip.ts), and
+ * that leaves otherwise-congruent faces differing by a grid step or two —
+ * invisible in wood, but it means the lattice is not quite one shape repeated. Interior faces
  * are convex triangles needing no boolean work, so they are inset analytically
  * and come out exactly congruent; Clipper is left to the border faces, which
  * genuinely need clipping. Fewer calls, too.

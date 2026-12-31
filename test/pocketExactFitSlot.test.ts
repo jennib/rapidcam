@@ -14,7 +14,7 @@
  * cutting it would make the slot wider than drawn.
  */
 import { describe, expect, it } from "vitest";
-import { exactFitSlot } from "../src/cam/clearing";
+import { pocketParts, slotMoves } from "../src/cam/clearing";
 import { generateGCode } from "../src/cam/gcode";
 import { checkOpMachinability, regionReach } from "../src/cam/machinability";
 import { rasterizeStock } from "../src/cam/stockRasterizer";
@@ -22,6 +22,9 @@ import type { CAMOperation } from "../src/cam/types";
 import type { Vec2 } from "../src/core/vec2";
 import { CADDocument } from "../src/model/document";
 import { PolylineEntity, RectEntity } from "../src/model/entities";
+
+/** What the bit cuts along in the parts of a pocket that are its own width. */
+const slotsOf = (outer: Vec2[], holes: Vec2[][], toolR: number) => slotMoves(pocketParts(outer, holes, toolR).slots);
 
 const QUARTER = 6.35; // ¼" in mm
 
@@ -153,7 +156,7 @@ describe("exactFitSlot", () => {
   ];
 
   it("is one open run along a straight slot", () => {
-    const moves = exactFitSlot(rect(0, 0, 50, QUARTER), [], r);
+    const moves = slotsOf(rect(0, 0, 50, QUARTER), [], r);
     expect(moves).toHaveLength(1);
     expect(moves[0].closed).toBe(false);
   });
@@ -171,7 +174,7 @@ describe("exactFitSlot", () => {
       { x: 30 - w / 2, y: w },
       { x: 0, y: w },
     ];
-    const moves = exactFitSlot(T, [], r);
+    const moves = slotsOf(T, [], r);
     expect(moves.length).toBeGreaterThan(0);
     const pts = moves.flatMap((m) => m.loop);
     expect(span(pts.map((p) => p.x))).toBeCloseTo(60 - w, 1);
@@ -179,8 +182,8 @@ describe("exactFitSlot", () => {
   });
 
   it("is nothing when the bit is too big, or when it fits with room to spare", () => {
-    expect(exactFitSlot(rect(0, 0, 50, QUARTER - 0.1), [], r)).toHaveLength(0);
-    expect(exactFitSlot(rect(0, 0, 50, 20), [], r)).toHaveLength(0);
+    expect(slotsOf(rect(0, 0, 50, QUARTER - 0.1), [], r)).toHaveLength(0);
+    expect(slotsOf(rect(0, 0, 50, 20), [], r)).toHaveLength(0);
   });
 });
 

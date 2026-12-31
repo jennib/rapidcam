@@ -5,18 +5,17 @@
  * The emitter (`gcode.ts`) and the 3D preview (`stockRasterizer.ts`) both ask
  * here, so what is shown and what is cut take the same notches.
  */
+import { circleSegments } from "../core/geom";
 import type { Vec2 } from "../core/vec2";
 import { EXACT_FIT_EPS } from "./clearing";
 import { isConcave, offsetPolygon } from "./offset";
+import type { CAMOperation } from "./types";
 
 /**
  * A path that gets this much farther in (mm) went into a notch. In an ordinary square
  * corner, being {@link EXACT_FIT_EPS} nearer both walls takes it 0.014 mm farther.
  */
 const NOTCH_MIN = 0.02;
-
-/** Offsets to 0.1 µm: rounded to 0.01 mm, a way in no wider than that closes or bends. */
-const FINE = 4;
 
 export function perimeter(paths: readonly Vec2[][]): number {
   let sum = 0;
@@ -108,17 +107,16 @@ function goesBeyond(paths: readonly Vec2[][], from: readonly Vec2[][], beyond: n
  * A corner relief the bit's own size is such a notch. Anything that narrows it stops the
  * bit short of the corner, and a 1/8" bit left 0.13 mm of wood in every corner of a joint
  * with 1/16" dog-bones. So its arc is drawn with lines outside it (`arcPoints` in
- * model/entities.ts), and the offsets here are finer than usual.
+ * model/entities.ts), and offsets are rounded far finer than its way in is wide (clip.ts).
  *
  * An outline the cutter cannot get into at all is still empty: a hole exactly the
  * bit's width is Pocket's or a drill's.
  */
 export function profileOffset(ccw: Vec2[], side: "outside" | "inside", toolR: number): Vec2[][] {
   const sign = side === "outside" ? 1 : -1;
-  if (!isConcave(ccw)) return offsetPolygon(ccw, sign * toolR);
-  const plain = offsetPolygon(ccw, sign * toolR, undefined, FINE);
-  if (plain.length === 0 || toolR <= EXACT_FIT_EPS) return plain;
-  const nearer = offsetPolygon(ccw, sign * (toolR - EXACT_FIT_EPS), undefined, FINE);
+  const plain = offsetPolygon(ccw, sign * toolR);
+  if (plain.length === 0 || toolR <= EXACT_FIT_EPS || !isConcave(ccw)) return plain;
+  const nearer = offsetPolygon(ccw, sign * (toolR - EXACT_FIT_EPS));
   // Going round once that much nearer is shorter by a circle of it, or by more. In and
   // out of a notch is twice its depth on top, so a path no longer than this found none.
   const nearerRound = 2 * Math.PI * EXACT_FIT_EPS;
@@ -293,3 +291,20 @@ export function finishLeavesRough(
 /** Said in the program where the allowance was not left. */
 export const NO_ROOM_FOR_ALLOWANCE =
   "; part of this shape is too narrow to leave the finishing allowance in, so it is roughed to size";
+
+/**
+ * A circle as the many-sided outline that is cut in its place when it has tabs, which
+ * have to be ridden over part of the way round. The program and the preview both cut this one.
+ *
+ * Its flats are a few microns inside the circle. For a hole that is taken off what little
+ * room the bit has, and one a hair wider than the bit had none left. So a hole's outline is
+ * drawn that much wider, and the bit's centre goes through the same circle as without tabs.
+ */
+export function circleOutline(cx: number, cy: number, r: number, side: CAMOperation["side"], toolR: number): Vec2[] {
+  const n = circleSegments(r);
+  const drawn = side === "inside" ? r + toolR * (1 / Math.cos(Math.PI / n) - 1) : r;
+  return Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * 2 * Math.PI;
+    return { x: cx + drawn * Math.cos(a), y: cy + drawn * Math.sin(a) };
+  });
+}

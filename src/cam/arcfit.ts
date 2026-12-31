@@ -61,6 +61,13 @@ function sweptAngle(cx: number, cy: number, pts: Vec2[], i: number, j: number): 
 const turnsBack = (a: Vec2, b: Vec2, c: Vec2): boolean =>
   (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y) < 0;
 
+/**
+ * The smallest radius (mm) a program has arcs of. It is written to a thousandth, so the
+ * centre of anything smaller comes out at the start of its own arc, or a thousandth from
+ * it, and a GRBL controller draws arcs out of lines to within 0.002 mm.
+ */
+export const SMALLEST_ARC = 0.002;
+
 export interface ArcFitOpts {
   /**
    * Max deviation (mm) of any spanned vertex/segment-midpoint from the fitted
@@ -98,7 +105,7 @@ export function fitArcs(path: Vec2[], opts: ArcFitOpts = {}): FitMove[] {
       // from one end to the other would never go to the far one.
       if (turnsBack(path[j - 2], path[j - 1], path[j])) break;
       const c = circleFrom3(path[i], path[(i + j) >> 1], path[j]);
-      if (!c || c.r > maxR) break;
+      if (!c || c.r > maxR || c.r < SMALLEST_ARC) break;
       let ok = true;
       for (let k = i; k <= j; k++) {
         if (Math.abs(Math.hypot(path[k].x - c.cx, path[k].y - c.cy) - c.r) > tol) {

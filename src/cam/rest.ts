@@ -23,7 +23,8 @@
  */
 
 import type { Vec2 } from "../core/vec2";
-import { inflatePathsD, differenceD, intersectD, JoinType, EndType, FillRule } from "clipper2-ts";
+import { cuttableRegion, pocketParts, slotMoves } from "./clearing";
+import { clipDifference, clipIntersection, clipOffset } from "./clip";
 import { signedArea } from "./offset";
 import type { RasterImageEntity } from "../model/entities";
 import type { CADDocument } from "../model/document";
@@ -36,7 +37,6 @@ import { clipReliefField } from "./reliefBoundary";
 import { steepSplit } from "./steep";
 import { DEFAULTS, type CAMOperation } from "./types";
 
-const toV = (path: { x: number; y: number }[]): Vec2[] => path.map((p) => ({ x: p.x, y: p.y }));
 const ccwize = (pts: Vec2[]): Vec2[] => (signedArea(pts) >= 0 ? pts : [...pts].reverse());
 
 function inflate(paths: Vec2[][], delta: number): Vec2[][] {
@@ -44,7 +44,7 @@ function inflate(paths: Vec2[][], delta: number): Vec2[][] {
   if (valid.length === 0) return [];
   // Round joins, not miter: this is modelling the sweep of a round cutter, and a
   // mitered corner would claim the tool reached into a sharp point it cannot.
-  return inflatePathsD(valid, delta, JoinType.Round, EndType.Polygon, 4).map(toV);
+  return clipOffset(valid, delta, { join: "round" });
 }
 
 /** One leftover area to clear, as a boundary with its own islands. */
@@ -71,25 +71,60 @@ export function restRegions(
   if (outer.length < 3 || prevToolR <= 0) return [];
 
   const islands = holes.filter((h) => h.length >= 3).map(ccwize);
-  const area = islands.length
-    ? differenceD([ccwize(outer)], islands, FillRule.NonZero).map(toV)
-    : [ccwize(outer)];
+  const area = islands.length ? clipDifference([ccwize(outer)], islands) : [ccwize(outer)];
   if (area.length === 0) return [];
 
-  // Where the previous cutter's centre could go, then what its edge swept.
-  const effectiveR = prevToolR + extraAllowance;
-  const centres = inflate(area, -effectiveR);
-  if (centres.length === 0) {
-    // The earlier tool never fit at all, so nothing was cleared and the whole
-    // pocket is still standing.
-    return regionsFromPaths(area);
-  }
-  const reached = inflate(centres, prevToolR);
-  if (reached.length === 0) return regionsFromPaths(area);
+  // Where the previous cutter's centre went, then what its edge swept. It has to be the same
+  // sum its own program is made from. Worked out in another way, the two differed by a
+  // thousandth where the cutter only just fits, and by millimetres past an island's corner,
+  // which that program goes round in a square: each pass left the wood to the other.
+  // A slot its own width it cut to the walls: there is no room for an allowance in one.
+  const { body, slots } = pocketParts(outer, holes, prevToolR);
+  const centres = body ? cuttableRegion(outer, holes, prevToolR + extraAllowance) : [];
 
-  const rest = differenceD(area, reached, FillRule.NonZero).map(toV);
-  return regionsFromPaths(rest).filter(isWorthCutting);
+  // A hair wider than it was. Along every wall the cutter ran, the two outlines are the
+  // same line but for rounding, and what rounding left there held on to the wood in the
+  // corners: the second pass went all along the wall for it, or not, by chance.
+  const reached = [
+    ...inflate(inflate(centres, prevToolR), REACHED_HAIR),
+    ...sweptAlong(slots, prevToolR + REACHED_HAIR),
+  ];
+  // The earlier tool never fit at all, so nothing was cleared and the whole
+  // pocket is still standing.
+  if (reached.length === 0) return regionsFromPaths(area);
+  return regionsFromPaths(clipDifference(area, reached)).filter(isWorthCutting);
 }
+
+/** What a cutter of radius `r` takes along `slots` (`clearing.ts`, `pocketParts`). */
+const sweptAlong = (slots: Vec2[][], r: number): Vec2[][] =>
+  slots.length === 0
+    ? []
+    : clipOffset(
+        slotMoves(slots).map(({ loop, closed }) => (closed === false ? loop : [...loop, loop[0]])),
+        r,
+        { join: "round", open: true },
+      );
+
+/**
+ * The slots exactly as wide as this cutter. The leftover is not all corners: an arm the
+ * earlier, bigger tool could not get into is one of these when the cutter was chosen to
+ * fit it, and {@link restCentreRegions} has no area there. They are full of wood, unless
+ * the two tools are so nearly the same size that nothing was left at all.
+ */
+export function restSlots(
+  outer: Vec2[],
+  holes: Vec2[][],
+  prevToolR: number,
+  toolR: number,
+  extraAllowance = 0,
+): Vec2[][] {
+  const { slots } = pocketParts(outer, holes, toolR);
+  if (slots.length === 0) return [];
+  return restRegions(outer, holes, prevToolR, extraAllowance).length > 0 ? slots : [];
+}
+
+/** Thicker (mm) than rounding (`clip.ts`), and far thinner than any wood. */
+const REACHED_HAIR = 0.002;
 
 /**
  * Minimum half-thickness of standing stock worth a second pass, mm.
@@ -180,14 +215,13 @@ export function restCentreRegions(
   extraAllowance = 0,
 ): RestRegion[] {
   const rest = restRegions(outer, holes, prevToolR, extraAllowance);
-  if (rest.length === 0 || toolR <= 0) return [];
+  const { body, bodyR } = pocketParts(outer, holes, toolR);
+  if (rest.length === 0 || !body) return [];
 
   const islands = holes.filter((h) => h.length >= 3).map(ccwize);
-  const pocket = islands.length
-    ? differenceD([ccwize(outer)], islands, FillRule.NonZero).map(toV)
-    : [ccwize(outer)];
+  const pocket = islands.length ? clipDifference([ccwize(outer)], islands) : [ccwize(outer)];
   // Where the cutter may legally be at all, for this pocket and this tool.
-  const legal = inflate(pocket, -toolR);
+  const legal = inflate(pocket, -bodyR);
   if (legal.length === 0) return [];
 
   const out: RestRegion[] = [];
@@ -210,7 +244,7 @@ function intersect(a: Vec2[][], b: Vec2[][]): Vec2[][] {
   // tidy and cost 0.16mm: the two differences each round to Clipper's decimal
   // precision, and the error landed OUTSIDE the pocket wall — a gouge, on the
   // one boundary this clip exists to protect.
-  return intersectD(va, vb, FillRule.NonZero).map(toV);
+  return clipIntersection(va, vb);
 }
 
 /** Total area of a set of rest regions, mm² — used to decide if it's worth cutting. */

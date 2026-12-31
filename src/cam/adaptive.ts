@@ -31,7 +31,7 @@
  */
 
 import type { Vec2 } from "../core/vec2";
-import { inflatePathsD, differenceD, unionD, JoinType, EndType, FillRule } from "clipper2-ts";
+import { clipDifference, clipOffset, clipUnion } from "./clip";
 import { signedArea } from "./offset";
 import type { ClearingMove } from "./clearing";
 import { cuttableRegion, concentricRings } from "./clearing";
@@ -58,12 +58,10 @@ const OVERLOAD_TOLERANCE = 1.12;
 /** Vertices used to draw one trochoidal circle. Arc-fitted again on the way out. */
 const TROCHOID_SEGMENTS = 32;
 
-const toV = (path: { x: number; y: number }[]): Vec2[] => path.map((p) => ({ x: p.x, y: p.y }));
-
 function inflate(paths: Vec2[][], delta: number): Vec2[][] {
   const valid = paths.filter((p) => p.length >= 3);
   if (valid.length === 0) return [];
-  return inflatePathsD(valid, delta, JoinType.Miter, EndType.Polygon, 4).map(toV);
+  return clipOffset(valid, delta);
 }
 
 /** Even-odd point-in-polygon. */
@@ -158,7 +156,7 @@ function sweptArea(pts: Vec2[], toolR: number): Vec2[][] {
   if (pts.length === 1) {
     return inflate([circlePoints(pts[0], 0.001, 8)], toolR);
   }
-  return inflatePathsD([pts], toolR, JoinType.Round, EndType.Round, 4).map(toV);
+  return clipOffset([pts], toolR, { join: "round", open: true });
 }
 
 function circlePoints(c: Vec2, r: number, n = TROCHOID_SEGMENTS): Vec2[] {
@@ -214,7 +212,7 @@ export function adaptiveClear(
 
   // Material still standing, in material space (not tool-centre space).
   let material = holes.length
-    ? differenceD([ccw(outer)], holes.map(ccw), FillRule.NonZero).map(toV)
+    ? clipDifference([ccw(outer)], holes.map(ccw))
     : [ccw(outer)];
 
   const limit = nominalEngagementDeg(toolR, stepover) * OVERLOAD_TOLERANCE;
@@ -301,7 +299,7 @@ function subtract(material: Vec2[][], swept: Vec2[][]): Vec2[][] {
   const valid = material.filter((p) => p.length >= 3);
   const cut = swept.filter((p) => p.length >= 3);
   if (valid.length === 0 || cut.length === 0) return material;
-  return differenceD(valid, cut, FillRule.NonZero).map(toV);
+  return clipDifference(valid, cut);
 }
 
 /**
@@ -359,5 +357,5 @@ function trochoidRun(
 export function unionAreas(paths: Vec2[][]): Vec2[][] {
   const valid = paths.filter((p) => p.length >= 3);
   if (valid.length === 0) return [];
-  return unionD(valid, FillRule.NonZero).map(toV);
+  return clipUnion(valid);
 }

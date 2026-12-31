@@ -63,7 +63,7 @@ import { levelDepthEps, makeRasterXf, rasterField, xfPoint } from "./rasterEngra
 import { resolveRegion } from "./regions";
 import { reliefEncodingFor, reliefToolSupported } from "./reliefEncoding";
 import { clipReliefField } from "./reliefBoundary";
-import { reliefRest, restCentreRegions } from "./rest";
+import { reliefRest, restCentreRegions, restSlots } from "./rest";
 import { steepSplit } from "./steep";
 import { jointKeepOut, outlineKeepOut } from "./jointTabs";
 import {
@@ -78,6 +78,10 @@ import {
 } from "./tabs";
 import { textToContours } from "./textOutlines";
 import { ballHeight, coneHeight, taperedBallHeight, toolContactField } from "./toolProfile";
+import { pocketParts, roundHoleFits, slotMoves } from "./clearing";
+import { slotLaps, relieveWall, wantsWallLap } from "./pocketLap";
+import { circleOutline, roughAndFinish } from "./profileOffset";
+import { fitLeads, leadNeighbours, orientForCut } from "./leads";
 import { exactFitSlot } from "./clearing";
 import { relieveWall } from "./pocketLap";
 import { roughAndFinish } from "./profileOffset";
@@ -2039,12 +2043,14 @@ function rasProfileCircle(
 ): void {
   const toolR = op.diameter / 2;
   const cutR = op.side === "on" ? r : op.side === "outside" ? r + toolR : r - toolR;
-  if (cutR <= 0) return;
+  if (op.side === "inside" ? !roundHoleFits(r, toolR) : cutR <= 0) return;
   // A tab needs the tool to ride up over specific arc-length spans, which
   // sweepCircle's single full-turn arc has no way to express — it never
   // consulted op.tabs at all, so a tabbed circle previewed (and cut) as fully
   // free every time. rasProfilePolygon already gets this right for every other
   // shape; tessellate and reuse it rather than re-deriving tab bridging here.
+  if (op.tabs?.enabled) {
+    rasProfilePolygon(circleOutline(cx, cy, r, op.side, toolR), op, data, gridW, gridH, stockT, sweep);
   // Leads too, as in the program.
   if (op.tabs?.enabled || hasLead(op)) {
     const steps = arcSteps(r, 2 * Math.PI);
@@ -2088,6 +2094,27 @@ function rasPocketPolygon(
       ? restCentreRegions(verts, islands, restD / 2, toolR, finishAllowance(op))
       : null;
 
+  // The program cuts the parts exactly as wide as the bit down their centre line
+  // (gcode.ts, `pocketPolygon`), and so does the preview.
+  if (restD > 0 && !restRegions) return;
+  const { body, slots } = pocketParts(verts, islands, toolR);
+  const along = slotMoves(
+    restRegions ? restSlots(verts, islands, restD / 2, toolR, finishAllowance(op)) : slots,
+  );
+  for (const z of depthPasses(op)) {
+    const depth = stockT + z;
+    for (const { loop, closed } of along) {
+      const n = loop.length;
+      const segs = closed === false ? n - 1 : n;
+      for (let i = 0; i < segs; i++) sweep(loop[i], loop[(i + 1) % n], depth);
+    }
+  }
+  if (along.length > 0 && wantsWallLap(op))
+    for (const lap of slotLaps(verts, islands, op))
+      for (let i = 0; i < lap.length; i++)
+        sweep(lap[i], lap[(i + 1) % lap.length], stockT + op.depth);
+  if (!body) return;
+
   const insets = restRegions ? restRegions.map((r) => r.outer) : offsetPolygon(verts, -toolR);
   const islandKeepouts = restRegions
     ? restRegions.flatMap((r) => r.holes) // already in centre space — no growing
@@ -2110,22 +2137,6 @@ function rasPocketPolygon(
   // preview, because it is believed — the same reason the rest-machining case
   // above exists.
   const centre = islandKeepouts.length > 0 ? subtractPolygonSets(insets, islandKeepouts) : insets;
-  if (centre.length === 0) {
-    // The program cuts a pocket exactly as wide as the bit down its centre line
-    // (gcode.ts, `exactFitSlot`), so the preview carves that same pass.
-    if (restRegions) return;
-    const slot = exactFitSlot(verts, islands, toolR);
-    for (const z of depthPasses(op)) {
-      const depth = stockT + z;
-      for (const { loop, closed } of slot) {
-        const n = loop.length;
-        const segs = closed === false ? n - 1 : n;
-        for (let i = 0; i < segs; i++) sweep(loop[i], loop[(i + 1) % n], depth);
-      }
-    }
-    return;
-  }
-
   for (const region of groupContoursIntoRegions(centre)) {
     if (region.outer.length < 2) continue;
     const rows =
@@ -2165,6 +2176,7 @@ function rasPocketCircle(
   // all of it, so a rest pass over one removes nothing and must preview as
   // removing nothing. (Islands put corners back, so those fall through.)
   const restD = op.restToolDiameter ?? 0;
+  if (restD > op.diameter && islands.length === 0 && roundHoleFits(r, restD / 2)) return;
   if (restD > op.diameter && islands.length === 0 && restD / 2 < r) return;
   if (islands.length > 0) {
     const nSegs = circleSegments(r);
@@ -2175,7 +2187,10 @@ function rasPocketCircle(
     rasPocketPolygon(verts, islands, op, data, gridW, gridH, stockT, sweep);
     return;
   }
-  if (r - toolR <= 0) return;
+  if (!roundHoleFits(r, toolR)) return;
+  // The wall, as the arc the program cuts. The polygon below is a few microns inside the
+  // circle, and in a hole hardly wider than the bit there is no room for it at all.
+  sweepCircle(op, data, gridW, gridH, stockT, cx, cy, r - toolR, sweep);
   // Hand rasPocketPolygon the DRAWN boundary (radius r), same as every other
   // caller (RectEntity/PolylineEntity corners, region outers) — it does its own
   // -toolR inset below. Building this circle pre-inset at `r - toolR` (as this
