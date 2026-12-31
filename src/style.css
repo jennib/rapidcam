@@ -1812,6 +1812,27 @@ button.props-section-title:hover {
   min-height: 0;
   background: var(--bg);
 }
+.pattern-link-bar:not([hidden]) {
+  position: absolute;
+  z-index: 3;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 6px 10px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--dimension);
+  border-radius: 6px;
+  box-shadow: 0 3px 10px #0003;
+  font-size: 12px;
+}
+.pattern-link-bar button { white-space: nowrap; }
 #scene {
   display: block;
   width: 100%;

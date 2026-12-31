@@ -968,8 +968,24 @@ it does not generate geometry on load.
   and fixed edges in one loop are not expanded.
 - `instanceKeys` (optional) lists the structural step keys in `instanceIds`
   order, preserving instance identity even when boundary culling changes.
-  Manually deleting all or part of an instance dissolves the pattern while
-  retaining CAM assignments on the surviving geometry.
+  In linear and circular patterns deleting a complete keyed instance suppresses
+  its position. Delete and Cut require a complete linked row. If a lower-level
+  geometry edit removes a member, the surviving shapes in that row retain
+  their CAM assignments as explicit targets. Other rows stay linked.
+- `suppressedKeys` lists positions intentionally skipped until restored.
+  `detachedKeys` reserves positions made independent, so resizing the pattern
+  cannot recreate cuts there. Both arrays use the same addresses as
+  `instanceKeys` (zero-based `row,column` or circular step number as a string).
+  Neither contributes rows to `instanceIds`.
+- `masterGroupId` identifies the whole group selected as a master. Shapes
+  added to the group join the pattern. Edit Master also appends newly drawn
+  shapes to `sourceIds` for ungrouped selections. The edit session ends on
+  file open. `copySnapshot` is the generated copies'
+  geometry checksum. Omit checksums when authoring a new file.
+- `excludedOpIds` lists operation IDs excluded from expansion for this pattern
+  alone. Explicit selections still cut. `machiningOrder` is `operation` by
+  default. `instance` repeats a consecutive set of operations per position.
+  `tool` groups independent cuts using the same tool when possible.
 - **Instances are owned by the pattern.** Editing a single copy — moving or
   re-layering it — is overwritten the next time the pattern regenerates. Edit the
   source (or the pattern params/variables) instead; the copies follow.

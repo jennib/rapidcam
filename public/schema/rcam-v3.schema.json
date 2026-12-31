@@ -894,6 +894,12 @@
           ]
         },
         "boundaryId": { "type": "string", "minLength": 1, "description": "Optional id of a closed entity the pattern is confined to: copies whose motif does not fit wholly inside it are not generated. Whole copies are dropped, never trimmed, so every instance stays a duplicate of the source. The boundary is not part of the pattern and is never copied." },
+        "masterGroupId": { "type": "string" },
+        "copySnapshot": { "type": "number" },
+        "suppressedKeys": { "type": "array", "items": { "type": "string" } },
+        "detachedKeys": { "type": "array", "items": { "type": "string" } },
+        "excludedOpIds": { "type": "array", "items": { "type": "string" } },
+        "machiningOrder": { "enum": ["operation", "instance", "tool"] },
         "instanceKeys": { "type": "array", "items": { "type": "string" }, "description": "Optional structural step keys in instanceIds order; preserve identity when boundary culling changes." },
         "sourceSnapshot": { "type": "number", "description": "FNV-32 hash of source geometry (and of the boundary, when there is one); staleness check. Optional." }
       }

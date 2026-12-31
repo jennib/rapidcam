@@ -11,6 +11,8 @@
  */
 
 import { evalExpr } from "../core/expr";
+import { opTargetEntityIds, regionRefBaseId } from "../cam/types";
+import { expandOpPatternTargets } from "../cam/patternExpand";
 import { rectInsidePolygon } from "../core/polygon";
 import { selectionBounds } from "../core/transform";
 import { formatLength, parseLength } from "../core/units";
@@ -213,6 +215,7 @@ function buildLinearDialog(
   const mirXInp = addCheckbox(body, t("patterns.mirrorCols"), p?.mirrorCols === true);
   const mirYInp = addCheckbox(body, t("patterns.mirrorRows"), p?.mirrorRows === true);
   const bnd = boundaryControls(body, doc, existing);
+  const links = patternControls(body, doc, existing, bnd.sourceIds);
 
   const infoEl = addInfo(body, "");
   const sourceEntities = (): Entity[] =>
@@ -226,6 +229,7 @@ function buildLinearDialog(
   const refresh = () => {
     const cx = resolveCount(cxInp.value, doc, 1);
     const cy = resolveCount(cyInp.value, doc, 1);
+    links.refresh(cx && cy ? cx * cy : 0);
     infoEl.textContent =
       cx === null || cy === null
         ? t("patterns.invalidCount")
@@ -257,6 +261,7 @@ function buildLinearDialog(
             },
           },
           bnd.boundaryId(),
+          links.preview(),
         ),
       ),
       replaced,
@@ -364,10 +369,12 @@ function buildLinearDialog(
 
     if (editing) {
       existing!.boundaryId = bnd.boundaryId();
+      links.apply(existing!);
       regenerateLinearPattern(doc, existing!, params);
     } else {
-      createLinearPattern(doc, bnd.sourceIds(), params, bnd.boundaryId());
+      links.apply(createLinearPattern(doc, bnd.sourceIds(), params, bnd.boundaryId()));
     }
+    doc.emitChange();
     return true;
   });
 
@@ -456,9 +463,11 @@ function buildCircularDialog(
 
   const infoEl = addInfo(body, "");
   const sourceIds = existing ? existing.sourceIds : doc.selected.map((e) => e.id);
+  const links = patternControls(body, doc, existing, () => sourceIds);
   const replaced = new Set(existing ? existing.instanceIds.flat() : []);
   const refresh = () => {
     const n = resolveCount(cntInp.value, doc, 2);
+    links.refresh(n ?? 0);
     const deg = parseFloat(angInp.value);
     const full = Math.abs(deg - 360) < 0.1;
     infoEl.textContent =
@@ -476,10 +485,16 @@ function buildCircularDialog(
     }
     onPreview(
       entityPreviews(
-        previewPatternCopies(doc, sourceIds, {
-          kind: "circular",
-          params: { count: n, cx: ccx, cy: ccy, totalAngle: deg * (Math.PI / 180) },
-        }),
+        previewPatternCopies(
+          doc,
+          sourceIds,
+          {
+            kind: "circular",
+            params: { count: n, cx: ccx, cy: ccy, totalAngle: deg * (Math.PI / 180) },
+          },
+          existing?.boundaryId,
+          links.preview(),
+        ),
       ),
       replaced,
     );
@@ -527,14 +542,18 @@ function buildCircularDialog(
     pushHistory();
 
     if (editing) {
+      links.apply(existing!);
       regenerateCircularPattern(doc, existing!, params);
     } else {
-      createCircularPattern(
-        doc,
-        doc.selected.map((e) => e.id),
-        params,
+      links.apply(
+        createCircularPattern(
+          doc,
+          doc.selected.map((e) => e.id),
+          params,
+        ),
       );
     }
+    doc.emitChange();
     return true;
   });
 
@@ -932,11 +951,133 @@ function addCheckbox(body: HTMLElement, label: string, checked: boolean): HTMLIn
   l.textContent = label;
   const inp = document.createElement("input");
   inp.type = "checkbox";
+  inp.setAttribute("aria-label", label);
   inp.checked = checked;
   g.appendChild(l);
   g.appendChild(inp);
   body.appendChild(g);
   return inp;
+}
+
+/** Draft only. Cancel must not change an operation or restore a suppressed cut. */
+function patternControls(
+  body: HTMLElement,
+  doc: CADDocument,
+  existing: PatternDef | null,
+  sourceIds: () => string[],
+) {
+  const suppressed = new Set(existing?.suppressedKeys);
+  for (const key of suppressed) {
+    const restore = addCheckbox(body, `Restore instance ${key}`, false);
+    restore.addEventListener("input", () => {
+      if (restore.checked) suppressed.delete(key);
+      else suppressed.add(key);
+      body.querySelector("input")?.dispatchEvent(new Event("input"));
+    });
+  }
+  const section = document.createElement("div");
+  section.style.cssText = "border-top:1px solid var(--border);padding-top:8px";
+  body.appendChild(section);
+  const excluded = new Set(existing?.excludedOpIds);
+  let order = existing?.machiningOrder ?? "operation";
+  let selection = "";
+  let summary: HTMLElement | undefined;
+  let activeCount = 0;
+  let total = 0;
+  function summarize() {
+    if (summary)
+      summary.textContent = `${activeCount} linked · ${total} positions before exclusions`;
+  }
+  function refresh(n: number) {
+    total = n;
+    summarize();
+    const ids = new Set([...sourceIds(), ...(existing?.instanceIds.flat() ?? [])]);
+    const key = JSON.stringify([...ids]);
+    if (selection === key) return;
+    selection = key;
+    section.replaceChildren();
+    const relevant = doc.operations.filter((op) =>
+      opTargetEntityIds(expandOpPatternTargets(op, doc)).some((id) => ids.has(id)),
+    );
+    section.hidden = relevant.length === 0;
+    if (!relevant.length) return;
+    const all = addCheckbox(section, "Include associated toolpaths", true);
+    summary = addInfo(section, "");
+    const checks: HTMLInputElement[] = [];
+    const update = () => {
+      const count = checks.filter((c) => c.checked).length;
+      activeCount = count;
+      summarize();
+      all.checked = count === checks.length && count > 0;
+      all.indeterminate = count > 0 && count < checks.length;
+      all.disabled = !checks.length;
+    };
+    for (const op of relevant) {
+      const enabled = op.followPattern !== false;
+      const box = addCheckbox(section, op.name, enabled && !excluded.has(op.id));
+      box.parentElement!.style.paddingLeft = "14px";
+      box.disabled = !enabled;
+      if (!enabled) {
+        addInfo(section, "Enable Follow pattern in this toolpath to include it.");
+        continue;
+      }
+      checks.push(box);
+      box.addEventListener("change", () => {
+        if (box.checked) excluded.delete(op.id);
+        else excluded.add(op.id);
+        update();
+      });
+      const partial = op.regions?.some((r) =>
+        r.containingLoops.some((loop) => {
+          const inside = loop.filter((id) => ids.has(regionRefBaseId(id)));
+          return inside.length && inside.length !== loop.length;
+        }),
+      );
+      if (partial) addInfo(section, "Incomplete boundary. Only complete regions can repeat.");
+      else if ([...op.entityIds, ...(op.islandIds ?? [])].some((id) => !ids.has(id)))
+        addInfo(section, "Only selected shapes repeat. Check the machining boundary in preview.");
+    }
+    all.addEventListener("change", () => {
+      const checked = all.checked;
+      for (const box of checks) {
+        box.checked = checked;
+        box.dispatchEvent(new Event("change"));
+      }
+    });
+    update();
+    if (!checks.length) return;
+    const options: [string, string][] = [
+      ["operation", "By operation"],
+      ["instance", "By instance"],
+    ];
+    if (!doc.isLaser && !doc.isTufting) options.push(["tool", "By tool"]);
+    const select = addSelect(section, "Machining order", options);
+    select.setAttribute("aria-label", "Machining order");
+    select.value = order;
+    const hint = addInfo(section, "");
+    const showOrderHint = () => {
+      hint.textContent =
+        order === "tool"
+          ? "Groups independent drills, pockets and engravings by cutter. Overlapping cuts, rest passes and release cuts keep their order."
+          : order === "instance"
+            ? "Repeats consecutive toolpaths that cut only this pattern, one instance at a time."
+            : "Each toolpath runs across all linked instances.";
+    };
+    select.addEventListener("change", () => {
+      order = select.value as typeof order;
+      showOrderHint();
+    });
+    showOrderHint();
+  }
+  return {
+    refresh,
+    preview: () => (existing ? { ...existing, suppressedKeys: [...suppressed] } : undefined),
+    apply(pat: PatternDef) {
+      pat.excludedOpIds = excluded.size ? [...excluded] : undefined;
+      pat.suppressedKeys = suppressed.size ? [...suppressed] : undefined;
+      pat.machiningOrder = order === "operation" ? undefined : order;
+    },
+  };
 }
 
 function addInfo(body: HTMLElement, text: string): HTMLElement {

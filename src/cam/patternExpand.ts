@@ -1,5 +1,10 @@
 import type { CADDocument } from "../model/document";
-import { expandPatternIds, expandPatternRegions, patternFamilies } from "../model/patterns";
+import {
+  expandPatternIds,
+  expandPatternRegions,
+  followsPattern,
+  patternFamilies,
+} from "../model/patterns";
 import type { CAMOperation } from "./types";
 
 /** Number of corresponding pattern targets (not every entity in the motif). */
@@ -9,9 +14,10 @@ export function opPatternTargetCount(op: CAMOperation, doc: CADDocument): number
     const resolved = expandOpPatternTargets(op, doc);
     return resolved !== op ? (resolved.regions?.length ?? 0) : 0;
   }
-  const ids = new Set(expandPatternIds(op.entityIds, doc.patterns));
+  const patterns = doc.patterns.filter((p) => followsPattern(op, p));
+  const ids = new Set(expandPatternIds(op.entityIds, patterns));
   const members = new Set<string>();
-  for (const pat of doc.patterns) {
+  for (const pat of patterns) {
     for (const family of patternFamilies(pat)) {
       if (family.some((id) => ids.has(id))) for (const id of family) members.add(id);
     }
@@ -22,16 +28,17 @@ export function opPatternTargetCount(op: CAMOperation, doc: CADDocument): number
 /** At toolpath time, follow each authored target's copies, preserving its CAM role. */
 export function expandOpPatternTargets(op: CAMOperation, doc: CADDocument): CAMOperation {
   if (op.followPattern === false || !doc.patterns.length) return op;
+  const patterns = doc.patterns.filter((p) => followsPattern(op, p));
   if (op.regions?.length) {
     const regions = expandPatternRegions(
       op.regions,
-      doc.patterns,
+      patterns,
       new Set(doc.entities.map((e) => e.id)),
     );
     return regions === op.regions ? op : { ...op, regions };
   }
-  const entityIds = expandPatternIds(op.entityIds, doc.patterns);
-  const islandIds = op.islandIds ? expandPatternIds(op.islandIds, doc.patterns) : undefined;
+  const entityIds = expandPatternIds(op.entityIds, patterns);
+  const islandIds = op.islandIds ? expandPatternIds(op.islandIds, patterns) : undefined;
   const same = (a: readonly string[] = [], b: readonly string[] = []) =>
     a.length === b.length && a.every((id, i) => id === b[i]);
   if (same(entityIds, op.entityIds) && same(islandIds, op.islandIds)) return op;

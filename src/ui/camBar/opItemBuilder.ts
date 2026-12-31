@@ -445,6 +445,11 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   const patternN = opPatternTargetCount(op, doc);
   if (patternN > 0 && op.followPattern !== false) {
     tip.push(t("opItem.followsPattern", { n: patternN }));
+    const count = document.createElement("span");
+    count.textContent = `×${patternN}`;
+    count.title = t("opItem.followsPattern", { n: patternN });
+    count.style.cssText = "font-size:11px;color:var(--text-dim);white-space:nowrap";
+    nameEl.after(count);
   }
 
   // Geometry binding

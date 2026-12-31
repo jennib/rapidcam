@@ -115,7 +115,7 @@ export class PointTool implements Tool {
   private place(ctx: ToolContext, x: number, y: number, e: ToolPointerEvent | null): void {
     ctx.pushHistory();
     const ent = new PointEntity({ x, y });
-    ctx.doc.add(ent);
+    ctx.doc.add(ent, true);
     // `key` is "p" — the single DOF this entity has. A typed coordinate has no
     // snap to inherit, so nothing is constrained on that path.
     if (e?.snap) autoJoin(ctx, ent.id, "p", e.snap);

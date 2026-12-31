@@ -813,6 +813,9 @@ import { type Dimension, dimensionHitDistance } from "./dimensions";
 import { uniqueId } from "./ids";
 import {
   clonePatternDef,
+  keepFollowingPattern,
+  computeSourceSnapshot,
+  patternKeys,
   keepPatternTargets,
   type PatternDef,
 } from "./patterns";
@@ -1993,6 +1996,20 @@ export class CADDocument {
   blockDefinitions: BlockDefinition[] = [];
   features: FeatureInstance[] = [];
   patterns: PatternDef[] = [];
+  /** Transient drawing scope. Never save a mode that could add cuts on open. */
+  editingPatternId: string | null = null;
+
+  get editingPattern(): PatternDef | undefined {
+    return this.editingPatternId ? this.patterns.find(p => p.id === this.editingPatternId) : undefined;
+  }
+
+  /** A linked row is one unit. A partial cut/delete must be made independent first. */
+  partialPatternSelection(): boolean {
+    if (!this.patterns.length) return false;
+    const going = new Set(this.selected.filter(e => !e.locked).map(e => e.id));
+    return this.patterns.some(p => p.kind !== "hex" && p.instanceIds.some(row =>
+      row.some(id => going.has(id)) && row.some((id, i) => !going.has(id) && !going.has(p.sourceIds[i]))));
+  }
   /**
    * Finger joints between pairs of edges (see model/fingerJoint.ts). The truth
    * for every jointed edge: shapes only carry a runtime copy, which
@@ -2186,8 +2203,9 @@ export class CADDocument {
     }
   }
 
-  add<T extends Entity>(e: T): T {
+  add<T extends Entity>(e: T, drawn = false): T {
     this.adopt(e);
+    if (drawn) this.joinEditedPattern(e);
     this.entities.push(e);
     this.emitChange();
     return e;
@@ -2205,12 +2223,24 @@ export class CADDocument {
     this.emitChange();
     return e;
   }
+  private joinEditedPattern(e: Entity): void {
+    // Only freshly drawn shapes enter this scope. Imports, paste, generated
+    // copies and construction guides must never silently add machining.
+    const master = this.editingPattern;
+    if (master && !e.isConstruction && !this.layerFor(e).fixture && !master.sourceIds.includes(e.id) &&
+      (!this.editingBlock || this.editingBlock === master.masterGroupId)) {
+      master.sourceIds.push(e.id);
+      const group = this.groups.find(g => g.id === master.masterGroupId);
+      if (group && !group.rigid && !group.entityIds.includes(e.id)) group.entityIds.push(e.id);
+    }
+  }
   /** Add an entity and make it the sole selection (used right after drawing it). */
-  addSelected(e: Entity): Entity {
+  addSelected(e: Entity, drawn = true): Entity {
     for (const ent of this.entities) ent.selected = false;
     this.selectedPoints = [];
     this.selectedSegments = [];
     this.adopt(e);
+    if (drawn) this.joinEditedPattern(e);
     this.entities.push(e);
     e.selected = true;
     this.emitChange();
@@ -2302,6 +2332,7 @@ export class CADDocument {
    * would never have let you click.
    */
   removeSelected(): void {
+    if (this.partialPatternSelection()) return;
     const before = this.entities.length;
     this.entities = this.entities.filter(
       (e) => !e.selected || e.locked || e.id === ORIGIN_ENTITY_ID,
@@ -2331,6 +2362,7 @@ export class CADDocument {
     this.groups = [];
     this.features = [];
     this.patterns = [];
+    this.editingPatternId = null;
     this.fingerJoints = [];
     this.fingerJointProblems = new Map();
     this.layers = [defaultLayer()];
@@ -2385,6 +2417,27 @@ export class CADDocument {
   /** Drop constraints/dimensions/point-selections/patterns that reference removed entities. */
   pruneReferences(regenerating?: PatternDef): void {
     const ids = new Set(this.entities.map((e) => e.id));
+    // Deleting a master feature deletes its column, never a neighbouring
+    // feature. Propagate down chains before pruning constraints and CAM.
+    let removedColumn = false;
+    let changed: boolean;
+    do {
+      changed = false;
+      for (const p of this.patterns) {
+        if (p === regenerating || p.kind === "hex") continue;
+        for (let i = p.sourceIds.length - 1; i >= 0; i--) {
+          if (ids.has(p.sourceIds[i])) continue;
+          p.sourceIds.splice(i, 1);
+          for (const row of p.instanceIds) ids.delete(row.splice(i, 1)[0]);
+          changed = removedColumn = true;
+        }
+      }
+    } while (changed);
+    if (removedColumn) {
+      this.entities = this.entities.filter(e => ids.has(e.id));
+      this.patterns = this.patterns.filter(p => p.sourceIds.length > 0);
+      if (!this.editingPattern) this.editingPatternId = null;
+    }
     // STOCK_ENTITY_ID is never in `this.entities` (see its doc comment) — it's
     // resolved on demand, not removable, so a dimension anchored to it is never
     // "orphaned". Without this, deleting ANY unrelated entity would silently
@@ -2414,11 +2467,36 @@ export class CADDocument {
       this.selectedConstraintId = null;
     if (this.selectedDimensionId && !this.dimensions.find((d) => d.id === this.selectedDimensionId))
       this.selectedDimensionId = null;
-    // Manual deletion breaks the pattern, even for a complete row. Keeping
-    // a shorter table with unchanged counts would recreate deleted cuts on
-    // reload. During regeneration the engine supplies its own replacement rows.
+    // A deleted row is a suppressed step. Never recreate its cuts on reopen.
     this.patterns = this.patterns.filter((p) => {
       if (p === regenerating) return true;
+      const keys = patternKeys(p);
+      if (p.kind !== "hex" && keys && keys.length === p.instanceIds.length) {
+        // Low-level geometry replacement (e.g. trim) can still remove a
+        // single entity. Isolate just that damaged row, never the whole array.
+        const gone = new Set(p.instanceIds.filter(row => row.some(id => !ids.has(id))));
+        if (gone.size) {
+          const detached = new Set<string>();
+          p.instanceIds.forEach((row, i) => {
+            if (!gone.has(row)) return;
+            if (row.some(id => ids.has(id))) {
+              p.detachedKeys ??= [];
+              p.detachedKeys.push(keys[i]);
+              for (const id of row) if (ids.has(id)) detached.add(id);
+            } else {
+              p.suppressedKeys ??= [];
+              p.suppressedKeys.push(keys[i]);
+            }
+          });
+          const removed = new Set([...gone].flat());
+          const known = new Set([...ids, ...removed]);
+          keepFollowingPattern(this.operations, p, removed, known, this.patterns);
+          if (detached.size) keepPatternTargets(this.operations, p, known, this.patterns, detached);
+          p.instanceKeys = keys.filter((_, i) => !gone.has(p.instanceIds[i]));
+          p.instanceIds = p.instanceIds.filter(row => !gone.has(row));
+          p.copySnapshot = computeSourceSnapshot(this.entities, p.instanceIds.flat());
+        }
+      }
       if (p.sourceIds.every((id) => ids.has(id)) && p.instanceIds.every((row) => row.every((id) => ids.has(id)))) {
         return true;
       }
@@ -2497,12 +2575,29 @@ export class CADDocument {
   }
 
   // --- patterns ------------------------------------------------------------
+  /** Use the same baseline for engine-created patterns, direct additions
+   * and files predating linked copies. Never overwrite a saved checksum. */
+  initializePatternLinks(p: PatternDef): void {
+    if (p.kind === "hex") return;
+    p.sourceSnapshot ??= computeSourceSnapshot(this.entities, p.sourceIds, p.boundaryId);
+    p.copySnapshot ??= computeSourceSnapshot(this.entities, p.instanceIds.flat());
+    if (!p.masterGroupId) {
+      const sources = new Set(p.sourceIds);
+      const group = this.groups.find(
+        g => g.entityIds.length === sources.size && g.entityIds.every(id => sources.has(id)),
+      );
+      if (group) p.masterGroupId = group.id;
+    }
+  }
+
   addPattern<T extends PatternDef>(p: T): T {
+    this.initializePatternLinks(p);
     this.patterns.push(p);
     this.emitChange();
     return p;
   }
   removePattern(id: string): void {
+    if (this.editingPatternId === id) this.editingPatternId = null;
     const pat = this.patterns.find((p) => p.id === id);
     if (pat) keepPatternTargets(this.operations, pat, new Set(this.entities.map((e) => e.id)), this.patterns);
     this.patterns = this.patterns.filter((p) => p.id !== id);
@@ -2523,11 +2618,11 @@ export class CADDocument {
    * copy keep resolving across a regen — only genuinely removed instances are
    * pruned (via batchRemove). Does not emit; the caller batches the change.
    */
-  replaceInstanceEntity(id: EntityId, replacement: Entity): void {
+  replaceInstanceEntity(id: EntityId, replacement: Entity, position?: number): void {
     // id is readonly at the type level; this is the one sanctioned place we
     // reuse an id so references to a regenerated instance survive.
     (replacement as { id: EntityId }).id = id;
-    const idx = this.entities.findIndex((e) => e.id === id);
+    const idx = position ?? this.entities.findIndex((e) => e.id === id);
     if (idx === -1) {
       this.entities.push(replacement);
       return;
@@ -2856,7 +2951,12 @@ export class CADDocument {
    */
   isMovable(e: Entity): boolean {
     if (e.locked) return false;
+    if (this.isLinkedCopy(e.id)) return false;
     return !this.constraints.some((c) => c.type === "fixed" && c.entities.includes(e.id));
+  }
+
+  isLinkedCopy(id: EntityId): boolean {
+    return this.patterns.some(p => p.kind !== "hex" && p.instanceIds.some(row => row.includes(id)));
   }
 
   /**
@@ -3195,6 +3295,7 @@ export class CADDocument {
         }))
       : [];
     this.patterns = s.patterns ? s.patterns.map(clonePatternDef) : [];
+    if (!this.editingPattern) this.editingPatternId = null;
     this.fingerJoints = s.fingerJoints ? s.fingerJoints.map(cloneFingerJoint) : [];
     this.operations = s.operations
       ? s.operations.map((op) => ({
