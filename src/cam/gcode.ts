@@ -1566,8 +1566,6 @@ function pocketCircle(
       ];
     }
     if (roundHoleFits(r, restD / 2)) {
-    // Exactly its size and the bigger tool was skipped too (`cutR <= 0` below).
-    if (restD / 2 < r) {
       return [
         `; NOTE: nothing to rest machine — a dia ${n(restD)}mm tool sweeps a round pocket entirely`,
       ];
@@ -1650,18 +1648,10 @@ function profileCircle(
   // way to lift mid-turn, so a tabbed circle posted (and cut) fully free on
   // every pass with tabs "on" in the op summary the whole time. profilePolygon
   // already tab-bridges every other shape correctly — tessellate and reuse it
-  // rather than re-deriving tab bridging for a native arc.
-  if (op.tabs?.enabled) {
-    return profilePolygon(circleOutline(cx, cy, r, op.side, toolR), op, ox, oy, zOff, stockThickness);
   // rather than re-deriving tab bridging for a native arc. The same goes for a
   // lead: a round profile posted without the one it was set to have.
   if (op.tabs?.enabled || hasLead(op)) {
-    const nSegs = circleSegments(r);
-    const verts = Array.from({ length: nSegs }, (_, i) => {
-      const a = (i / nSegs) * 2 * Math.PI;
-      return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
-    });
-    return profilePolygon(verts, op, ox, oy, zOff, stockThickness);
+    return profilePolygon(circleOutline(cx, cy, r, op.side, toolR), op, ox, oy, zOff, stockThickness);
   }
 
   // Roughing leaves `allowance` on the wall; the finishing lap cuts at the true
@@ -1672,7 +1662,6 @@ function profileCircle(
   const cutRrough = tight ? cutR : op.side === "outside" ? cutR + allowance : cutR - allowance;
 
   const lines: string[] = tight ? [NO_ROOM_FOR_ALLOWANCE] : [];
-  const lines: string[] = [];
   const lap = cutsCCW(op) ? "G3" : "G2";
   const circleAt = (radius: number, z: number): void => {
     const sx = cx + radius;

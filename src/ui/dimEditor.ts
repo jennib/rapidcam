@@ -107,7 +107,9 @@ export class DimEditor {
       const bad = validateExpr(raw, vars);
       // e.g. "Unknown variable: Cup_to_Bottom", "Missing closing parenthesis".
       if (bad) return bad;
-      return "Value must be greater than zero"; // parsed fine, so it was <= 0
+      return dimensionAccepts(dim.type, 0)
+        ? "Value cannot be negative"
+        : "Value must be greater than zero";
     };
     const solverRefused = (): string =>
       commitFailureReason?.() ?? "That value can't be solved — the sketch may be over-constrained";

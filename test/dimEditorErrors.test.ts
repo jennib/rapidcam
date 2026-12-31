@@ -112,9 +112,14 @@ describe("dimension editor error reporting", () => {
     expect(errors).toEqual(["The sketch is already fully constrained"]);
   });
 
-  test("a non-positive value says so rather than blaming the syntax", () => {
+  test("a distance may close completely", () => {
     typeAndCommit("0", () => true);
-    expect(errors).toEqual(["Value must be greater than zero"]);
+    expect(errors).toEqual([]);
+  });
+
+  test("a negative distance says so rather than blaming the syntax", () => {
+    typeAndCommit("-1", () => true);
+    expect(errors).toEqual(["Value cannot be negative"]);
   });
 
   test("an empty box asks for a value", () => {

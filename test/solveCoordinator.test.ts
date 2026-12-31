@@ -231,6 +231,22 @@ describe("SolveCoordinator — variables and regeneration", () => {
     expect(calls.renders).toBe(rendersBefore);
   });
 
+  it.each([true,false])("keeps a linked endpoint on its master when the adjoining line is fixed=%s", fixed => {
+    const doc = new CADDocument({width:200,height:200});
+    const master = doc.add(new LineEntity({x:0,y:0},{x:10,y:0}));
+    const pattern = createLinearPattern(doc,[master.id],{countX:2,countY:1,spacingX:30,spacingY:0});
+    const copy = pattern.instanceIds[0][0];
+    const line = doc.add(new LineEntity({x:40,y:0},{x:60,y:0}));
+    doc.addConstraint(makeConstraint("coincident",{points:[{entityId:copy,key:"b"},{entityId:line.id,key:"a"}]}));
+    if (fixed) doc.addConstraint(makeConstraint("fixed",{entities:[line.id]}));
+    const c = new SolveCoordinator(doc, recordingSinks().sinks);
+    master.b.x = 20;
+    c.run();
+    expect((doc.entities.find(e=>e.id===copy) as LineEntity).b.x).toBe(50);
+    expect(line.a.x).toBeCloseTo(fixed ? 40 : 50, 4);
+    expect(c.result?.converged).toBe(!fixed);
+  });
+
   it("a committed master move refreshes copies without a second undo step", () => {
     const doc = new CADDocument({ width: 200, height: 200 });
     const src = doc.add(new LineEntity({ x: 0, y: 0 }, { x: 50, y: 0 }));

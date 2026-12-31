@@ -375,6 +375,13 @@ function solvePass(doc: CADDocument, pins?: PinMap, keep: Keep = {}): SolveResul
     whole.set(id, ent);
     for (const p of ent.dofPoints()) fixed.add(`${id}:${p.key}`);
   }
+  // Linked geometry is determined by its master. Constraints can position
+  // other shapes against it but must never reshape or translate a copy.
+  for (const id of linkedCopies(doc)) {
+    whole.delete(id);
+    const block = blockByEntity.get(id);
+    if (block) fixedBlocks.add(block.id);
+  }
   for (const id of [...(keep.still ?? []), ...whole.keys()])
     if (!keep.sized?.has(id))
       for (const s of byId.get(id)?.dofScalars() ?? []) fixed.add(scalarKey(id, s.key));
@@ -1137,6 +1144,10 @@ function freeScalarKeys(ent: Entity): string[] | null {
   return [];
 }
 
+function linkedCopies(doc: CADDocument): Set<string> {
+  return new Set(doc.patterns.flatMap(p => p.kind === "hex" ? [] : p.instanceIds.flat()));
+}
+
 /**
  * Fix every scalar that nothing drives — see {@link freeScalarKeys}.
  *
@@ -1147,7 +1158,14 @@ function freeScalarKeys(ent: Entity): string[] | null {
  * residual together.
  */
 function fixUndrivenScalars(doc: CADDocument, fixed: Set<string>): void {
+  // Shared with the DOF display and constraint diagnostics.
+  const copies = linkedCopies(doc);
   for (const ent of doc.entities) {
+    if (copies.has(ent.id)) {
+      for (const point of ent.dofPoints()) fixed.add(`${ent.id}:${point.key}`);
+      for (const scalar of ent.dofScalars()) fixed.add(scalarKey(ent.id, scalar.key));
+      continue;
+    }
     const free = freeScalarKeys(ent);
     if (free === null) continue;
     for (const s of ent.dofScalars())

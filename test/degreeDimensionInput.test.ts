@@ -176,9 +176,14 @@ for (const [name, open] of SURFACES) {
       expect(commits.map((c) => c.value)).toEqual([3 * 25.4]);
     });
 
-    test("a length of zero or less is refused", () => {
+    test("a zero distance is accepted", () => {
       const box = open(dimOf("distance", 50), "mm");
       box.type("0");
+      expect(commits.map((c) => c.value)).toEqual([0]);
+    });
+
+    test("a negative distance is refused", () => {
+      const box = open(dimOf("distance", 50), "mm");
       box.type("-5");
       expect(commits).toEqual([]);
     });

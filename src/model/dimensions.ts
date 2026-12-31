@@ -134,12 +134,21 @@ export type DimensionType =
  */
 export const DEGREE_DIMENSION_TYPES: readonly DimensionType[] = ["angle-x", "arc-sweep"];
 
-/**
- * Whether a dimension of this type can hold `value`. A direction can be zero or
- * negative; a size, a sweep and the angle between two lines cannot.
- */
+/** Gaps may close completely. Only a direction may be negative. */
 export function dimensionAccepts(type: DimensionType, value: number): boolean {
-  return type === "angle-x" || value > 0;
+  if (!Number.isFinite(value)) return false;
+  if (type === "angle-x" || value > 0) return true;
+  return (
+    value === 0 &&
+    [
+      "distance",
+      "horizontal",
+      "vertical",
+      "line-distance",
+      "point-line-distance",
+      "circle-gap",
+    ].includes(type)
+  );
 }
 
 export type LinearDimType = "distance" | "horizontal" | "vertical" | "line-distance";
@@ -505,6 +514,12 @@ export function dimensionResiduals(dim: Dimension, geo: Geo): number[] {
   // whole document stopped converging — which the status bar then reported as
   // "Over-constrained / conflicting", blaming geometry that was fine.
   if (m === null || !Number.isFinite(m)) return [];
+  // At coincidence the norm has no unique gradient. Constrain both axes.
+  if (dim.value === 0 && dim.type === "distance") {
+    const p = readPoint(geo, dim.points[0])!;
+    const q = readPoint(geo, dim.points[1])!;
+    return [p.x - q.x, p.y - q.y];
+  }
   // An angle read from atan2 wraps at ±180°, so a raw difference is enormous
   // whenever the line sits near that seam (179° vs -179° reads as 358° of error)
   // and would drive the solver the long way round. Compare on the circle.
