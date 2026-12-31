@@ -813,10 +813,7 @@ import { type Dimension, dimensionHitDistance } from "./dimensions";
 import { uniqueId } from "./ids";
 import {
   clonePatternDef,
-  keepFollowingPattern,
   keepPatternTargets,
-  patternKeys,
-  rememberPatternKeys,
   type PatternDef,
 } from "./patterns";
 import { cloneFingerJoint, type FingerJointDef } from "./fingerJoint";
@@ -2386,7 +2383,7 @@ export class CADDocument {
   }
 
   /** Drop constraints/dimensions/point-selections/patterns that reference removed entities. */
-  pruneReferences(): void {
+  pruneReferences(regenerating?: PatternDef): void {
     const ids = new Set(this.entities.map((e) => e.id));
     // STOCK_ENTITY_ID is never in `this.entities` (see its doc comment) — it's
     // resolved on demand, not removable, so a dimension anchored to it is never
@@ -2417,20 +2414,14 @@ export class CADDocument {
       this.selectedConstraintId = null;
     if (this.selectedDimensionId && !this.dimensions.find((d) => d.id === this.selectedDimensionId))
       this.selectedDimensionId = null;
-    // Remove patterns whose source entities were deleted. Trim instance IDs that
-    // were manually deleted so the definition stays consistent. Mutate the
-    // surviving PatternDef objects in place (rather than replacing them) so a
-    // reference held across a removal — e.g. during pattern regeneration — stays
-    // live.
+    // Manual deletion breaks the pattern, even for a complete row. Keeping
+    // a shorter table with unchanged counts would recreate deleted cuts on
+    // reload. During regeneration the engine supplies its own replacement rows.
     this.patterns = this.patterns.filter((p) => {
-      // Dropping just one member of a multi-entity row would shift the source
-      // correspondence and make CAM cut the wrong shape. Dissolve that pattern
-      // instead, retaining explicit CAM targets for the remaining geometry.
-      const partial = p.instanceIds.some((row) => {
-        const remaining = row.filter((id) => ids.has(id)).length;
-        return remaining > 0 && remaining !== row.length;
-      });
-      if (!partial && p.sourceIds.every((id) => ids.has(id))) return true;
+      if (p === regenerating) return true;
+      if (p.sourceIds.every((id) => ids.has(id)) && p.instanceIds.every((row) => row.every((id) => ids.has(id)))) {
+        return true;
+      }
       keepPatternTargets(this.operations, p, new Set([...ids, ...p.sourceIds, ...p.instanceIds.flat()]), this.patterns);
       return false;
     });
@@ -2440,23 +2431,6 @@ export class CADDocument {
     if (this.fingerJoints.length) {
       this.fingerJoints = this.fingerJoints.filter((j) => ids.has(j.a.entityId) && ids.has(j.b.entityId));
       this.syncJoints();
-    }
-    for (const p of this.patterns) {
-      const kept = p.instanceIds
-        .map((row, i) => ({ row, i }))
-        .filter(({ row }) => row.some((id) => ids.has(id)));
-      if (kept.length !== p.instanceIds.length) {
-        keepFollowingPattern(
-          this.operations,
-          p,
-          new Set(p.instanceIds.flat().filter((id) => !ids.has(id))),
-          ids,
-          this.patterns,
-        );
-        const keys = patternKeys(p);
-        if (keys) rememberPatternKeys(p, kept.map(({ i }) => keys[i]));
-        p.instanceIds = kept.map(({ row }) => row);
-      }
     }
     // Drop dangling entity refs from CAM operations so a removed entity — e.g. a
     // pattern instance when a count shrinks — leaves the toolpath consistent.
@@ -2575,13 +2549,13 @@ export class CADDocument {
    * Remove multiple entities in one pass, call pruneReferences once, then emit.
    * Used by the pattern dialog when replacing old instances with new ones.
    */
-  batchRemove(ids: Iterable<EntityId>): void {
+  batchRemove(ids: Iterable<EntityId>, regenerating?: PatternDef): void {
     const toRemove = new Set(ids);
     toRemove.delete(ORIGIN_ENTITY_ID);
     const before = this.entities.length;
     this.entities = this.entities.filter((e) => !toRemove.has(e.id));
     if (this.entities.length !== before) {
-      this.pruneReferences();
+      this.pruneReferences(regenerating);
       this.emitChange();
     }
   }

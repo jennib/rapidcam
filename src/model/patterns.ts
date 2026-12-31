@@ -395,20 +395,35 @@ export function keepFollowingPattern(
   }
 }
 
-/** Materialize only the targeted families before discarding a pattern. */
+/** Resolve through all links before removing one pattern. Only make its
+ * members explicit so unrelated patterns keep their original selections. */
 export function keepPatternTargets(
   operations: readonly PatternOperation[],
   pat: PatternDef,
   knownIds?: ReadonlySet<string>,
   context: readonly PatternDef[] = [pat],
 ): void {
+  const members = new Set([...pat.sourceIds, ...pat.instanceIds.flat()]);
+  const retain = (ids: string[]) => {
+    const result = new Set(ids);
+    for (const id of expandPatternIds(ids, context)) {
+      if (members.has(id)) result.add(id);
+    }
+    return [...result];
+  };
   for (const op of operations) {
     if (op.followPattern === false) continue;
     if (op.regions?.length) {
-      op.regions = expandPatternRegions(op.regions, [pat], knownIds, context);
+      const original = new Set(op.regions);
+      const known = new Set([...(knownIds ?? []), ...members]);
+      op.regions = expandPatternRegions(op.regions, context, knownIds).filter(
+        (ref) =>
+          original.has(ref) ||
+          ref.containingLoops.some((loop) => loop.some((id) => members.has(regionBase(id, known)))),
+      );
       continue;
     }
-    op.entityIds = expandPatternIds(op.entityIds, [pat]);
-    if (op.islandIds) op.islandIds = expandPatternIds(op.islandIds, [pat]);
+    op.entityIds = retain(op.entityIds);
+    if (op.islandIds) op.islandIds = retain(op.islandIds);
   }
 }
