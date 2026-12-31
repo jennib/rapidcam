@@ -98,12 +98,15 @@ export function buildConstraintsFor(type: ConstraintType, doc: CADDocument): Bui
   }
 
   // A midpoint remains a point for coincidence, but can name its side for line operations.
-  const lineOnly = ["parallel", "perpendicular", "equal", "collinear", "angle", "tangent"].includes(type);
+  const lineOnly = ["parallel", "perpendicular", "equal", "collinear", "angle", "tangent"].includes(
+    type,
+  );
   const pointAndLine = (type === "pointOnLine" || type === "midpoint") && pts.length === 2;
   if (lineOnly || pointAndLine) {
-    const sides = pts.filter((p) =>
-      RECT_EDGE_KEYS.some((key) => key === p.key) &&
-      doc.entities.find((e) => e.id === p.entityId) instanceof RectEntity
+    const sides = pts.filter(
+      (p) =>
+        RECT_EDGE_KEYS.some((key) => key === p.key) &&
+        doc.entities.find((e) => e.id === p.entityId) instanceof RectEntity,
     );
     // With one unambiguous side, the other point is the one to constrain.
     // Never reinterpret a pair of rectangle midpoints based on click order.
@@ -137,8 +140,16 @@ export function buildConstraintsFor(type: ConstraintType, doc: CADDocument): Bui
 
     case "horizontal":
     case "vertical":
-      if (lineRefs.length === 1) return ok([makeConstraint(type, { entities: [lineRefs[0]] })]);
+      // Picking an endpoint also selects its parent line. Explicit points take priority.
       if (pts.length === 2) return ok([makeConstraint(type, { points: [pts[0], pts[1]] })]);
+      // Rectangles are axis-aligned. Turning one side onto the other axis
+      // would satisfy the equation only by collapsing the rectangle.
+      if (
+        lineRefs.length === 1 &&
+        doc.entities.find((e) => e.id === lineRefEntityId(lineRefs[0])) instanceof RectEntity
+      )
+        return err(t("constraintHints.errLineOrPoints"));
+      if (lineRefs.length === 1) return ok([makeConstraint(type, { entities: [lineRefs[0]] })]);
       return err(t("constraintHints.errLineOrPoints"));
 
     case "parallel":
@@ -236,10 +247,17 @@ export function buildConstraintsFor(type: ConstraintType, doc: CADDocument): Bui
       return constraints.length > 0 ? ok(constraints) : err(t("constraintHints.errPoints"));
     }
 
-    case "fixed":
-      return ents.length >= 1
-        ? ok(ents.map((e) => makeConstraint("fixed", { entities: [e.id] })))
-        : err(t("constraintHints.errEntities"));
+    case "fixed": {
+      if (!ents.length) return err(t("constraintHints.errEntities"));
+      const targets = ents.filter(
+        (e) =>
+          !doc.isLinkedCopy(e.id) &&
+          !doc.constraints.some((c) => c.type === "fixed" && c.entities.includes(e.id)),
+      );
+      return targets.length
+        ? ok(targets.map((e) => makeConstraint("fixed", { entities: [e.id] })))
+        : err(t("constraintHints.alreadyImplied"));
+    }
 
     case "center":
       // Not creatable from the Constraints bar — it's emitted by the Center /
@@ -340,28 +358,28 @@ export class ConstraintBar {
       return;
     }
 
-    // Rank-based check: compute how much the Jacobian rank actually increases.
-    // This correctly handles redundant constraints (rank stays the same even
-    // though the equation count grows) and over-constraining ones.
-    const { variables, rankWithout, rankWith } = constraintJacobianRankChange(
-      this.doc,
-      res.constraints,
-    );
-    const rankIncrease = rankWith - rankWithout;
-    const effectiveDof = variables - rankWithout;
-
-    if (rankIncrease === 0) {
-      this.message(t("constraintHints.alreadyImplied"), "error");
-      return;
-    }
-    if (rankIncrease > effectiveDof) {
-      this.message(
-        t("constraintHints.wouldOverConstrain", { dof: effectiveDof, rank: rankIncrease }),
-        "error",
+    // Fix removes variables instead of adding equations. Its rank change is
+    // always zero, even for a completely free shape.
+    if (type !== "fixed") {
+      const { variables, rankWithout, rankWith } = constraintJacobianRankChange(
+        this.doc,
+        res.constraints,
       );
-      return;
-    }
+      const rankIncrease = rankWith - rankWithout;
+      const effectiveDof = variables - rankWithout;
 
+      if (rankIncrease === 0) {
+        this.message(t("constraintHints.alreadyImplied"), "error");
+        return;
+      }
+      if (rankIncrease > effectiveDof) {
+        this.message(
+          t("constraintHints.wouldOverConstrain", { dof: effectiveDof, rank: rankIncrease }),
+          "error",
+        );
+        return;
+      }
+    }
     this.pushHistory();
     // Seeding moves real geometry. Refusals and Undo must preserve the original points.
     seedConstraintPoints(this.doc, res.constraints);
@@ -386,10 +404,7 @@ export class ConstraintBar {
       return;
     }
 
-    this.message(
-      t("constraintHints.added", { type: constraintLabel(type).toLowerCase() }),
-      "ok",
-    );
+    this.message(t("constraintHints.added", { type: constraintLabel(type).toLowerCase() }), "ok");
   }
 
   private refresh(): void {

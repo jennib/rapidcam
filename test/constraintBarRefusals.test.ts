@@ -107,9 +107,19 @@ describe("what the bar offers depends on the selection", () => {
     const h = ui.button("Horizontal");
     expect(h?.textContent).toBe("Horizontal");
     // Not "Select 1 line": the button is only there once that is done.
-    expect(h?.title).toBe("Horizontal — Keeps the line level, or the two points at the same height");
+    expect(h?.title).toBe(
+      "Horizontal — Keeps the line level, or the two points at the same height",
+    );
     for (const b of ui.host.querySelectorAll<HTMLButtonElement>(".cbtn"))
       expect(b.title).not.toMatch(/select \d|constraints\./i);
+  });
+
+  it("does not offer to collapse a rectangle by turning a single side", () => {
+    const rect = doc.add(new RectEntity({ x: 20, y: 30 }, { x: 70, y: 80 }));
+    doc.selectedSegments = [{ entityId: rect.id, index: 0 }];
+    select(doc, [rect.id]);
+    expect(ui.offered()).not.toContain("Vertical");
+    expect(ui.offered()).not.toContain("Horizontal");
   });
 
   it("offers one edge of a polyline what a line can take", () => {
@@ -194,6 +204,41 @@ describe("the bar refuses out loud", () => {
     doc.selectedPoints = [lineA, lineB].map((entityId) => ({ entityId, key: "a" }));
     select(doc, [lineA, lineB]);
   }
+
+  it("Fix locks a free shape and skips already fixed members of a mixed selection", () => {
+    select(doc, [lineA]);
+    ui.click("Fix");
+    expect(doc.isMovable(doc.entities.find((e) => e.id === lineA)!)).toBe(false);
+    select(doc, [lineA, lineB]);
+    ui.click("Fix");
+    expect(doc.constraints.map((c) => [c.type, ...c.entities])).toEqual([
+      ["fixed", lineA],
+      ["fixed", lineB],
+    ]);
+    ui.undo();
+    expect(doc.constraints).toHaveLength(1);
+    expect(doc.isMovable(doc.entities.find((e) => e.id === lineB)!)).toBe(true);
+  });
+
+  it.each(["Horizontal", "Vertical"])(
+    "%s uses both picked points, not the parent line",
+    (label) => {
+      const circle = doc.add(new CircleEntity({ x: 50, y: 95 }, 10));
+      const points = [
+        { entityId: lineB, key: "a" },
+        { entityId: circle.id, key: "c" },
+      ];
+      doc.selectedPoints = [...points];
+      select(doc, [lineB, circle.id]);
+      ui.click(label);
+      expect(doc.constraints[0]?.points).toEqual(points);
+      const axis = label === "Horizontal" ? "y" : "x";
+      expect(doc.entities.find((e) => e.id === lineB)!.getPoint("a")[axis]).toBeCloseTo(
+        circle.getPoint("c")[axis],
+        3,
+      );
+    },
+  );
 
   it("undo restores the original endpoint as well as removing coincidence", () => {
     selectEndpoints();
