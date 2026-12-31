@@ -72,11 +72,10 @@ export function buildConstraintsFor(type: ConstraintType, doc: CADDocument): Bui
   const arcs = ents.filter((e) => e.type === "arc");
   const circular = [...circles, ...arcs];
   const stockPts = doc.selectedPoints.filter((p) => p.entityId === STOCK_ENTITY_ID);
-  const pts = doc.selectedPoints.filter((p) => p.entityId !== STOCK_ENTITY_ID);
+  let pts = doc.selectedPoints.filter((p) => p.entityId !== STOCK_ENTITY_ID);
   const ids = (es: Entity[]) => es.map((e) => e.id);
 
-  // Line-like references for line-type constraints: whole LineEntities PLUS any
-  // selected polyline segments (encoded as `${polylineId}#${index}`) OR stock edges.
+  // Resolve the transient side index to a persistent key before saving a constraint.
   const lineRefs: string[] = [
     ...lines.map((l) => l.id),
     ...doc.selectedSegments.map((s) => {
@@ -99,10 +98,17 @@ export function buildConstraintsFor(type: ConstraintType, doc: CADDocument): Bui
   }
 
   // A midpoint remains a point for coincidence, but can name its side for line operations.
-  if (["parallel", "perpendicular", "equal", "collinear", "angle", "tangent"].includes(type)) {
-    for (const p of pts) {
-      if (!RECT_EDGE_KEYS.some((key) => key === p.key)) continue;
-      if (!(doc.entities.find((e) => e.id === p.entityId) instanceof RectEntity)) continue;
+  const lineOnly = ["parallel", "perpendicular", "equal", "collinear", "angle", "tangent"].includes(type);
+  const pointAndLine = (type === "pointOnLine" || type === "midpoint") && pts.length === 2;
+  if (lineOnly || pointAndLine) {
+    const sides = pts.filter((p) =>
+      RECT_EDGE_KEYS.some((key) => key === p.key) &&
+      doc.entities.find((e) => e.id === p.entityId) instanceof RectEntity
+    );
+    // With one unambiguous side, the other point is the one to constrain.
+    // Never reinterpret a pair of rectangle midpoints based on click order.
+    if (pointAndLine && sides.length === 1) pts = pts.filter((p) => p !== sides[0]);
+    for (const p of sides) {
       const ref = segmentRef(p.entityId, p.key);
       if (!lineRefs.includes(ref)) lineRefs.push(ref);
     }

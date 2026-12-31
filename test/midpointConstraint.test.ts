@@ -1,11 +1,33 @@
 import { describe, it, expect } from "vitest";
 import { CADDocument } from "../src/model/document";
-import { LineEntity, CircleEntity } from "../src/model/entities";
+import { LineEntity, CircleEntity, RectEntity } from "../src/model/entities";
 import { makeConstraint } from "../src/model/constraints";
 import { solve } from "../src/solver/solver";
 import { buildConstraintsFor } from "../src/ui/constraintBar";
 
 describe("midpoint constraint — two-point variant", () => {
+  it.each(["pointOnLine", "midpoint"] as const)(
+    "uses a rectangle midpoint as the side for %s",
+    (type) => {
+      const doc = new CADDocument({ width: 200, height: 200 });
+      const rect = doc.add(new RectEntity({ x: 20, y: 20 }, { x: 100, y: 80 }));
+      const line = doc.add(new LineEntity({ x: 30, y: 35 }, { x: 90, y: 60 }));
+      rect.selected = line.selected = true;
+      doc.addConstraint(makeConstraint("fixed", { entities: [rect.id] }));
+      doc.selectedPoints = [
+        { entityId: rect.id, key: "mid_b" },
+        { entityId: line.id, key: "a" },
+      ];
+      expect(buildConstraintsFor("coincident", doc).ok).toBe(true);
+      const result = buildConstraintsFor(type, doc);
+      if (!result.ok) throw new Error(result.error);
+      doc.addConstraint(result.constraints[0]);
+      expect(solve(doc).converged).toBe(true);
+      expect(line.getPoint("a").y).toBeCloseTo(20, 3);
+      if (type === "midpoint") expect(line.getPoint("a").x).toBeCloseTo(60, 3);
+    },
+  );
+
   it("drives a circle centre to the midpoint of two fixed points", () => {
     const doc = new CADDocument({ width: 200, height: 200 });
     // Two fixed lines standing in for rectangle edges; we use one endpoint of

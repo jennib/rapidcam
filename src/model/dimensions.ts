@@ -3,7 +3,7 @@
  *
  * A dimension is an annotation that measures geometry AND, when `driving`, a
  * constraint that forces that measurement to equal `value`. Driving dimensions
- * contribute one residual (`measure − value`) to the same solver the geometric
+ * contribute residuals to the same solver the geometric
  * constraints use, so editing a dimension's value reflows the sketch.
  *
  * Values are millimetres (radians for "angle"). Linear dimensions are point-to-
@@ -354,7 +354,7 @@ function readLineGeom(geo: Geo, id: EntityId | undefined): { a: Vec2; b: Vec2 } 
 function pointLineGeom(
   dim: Dimension,
   geo: Geo,
-): { point: Vec2; foot: Vec2; beyond: Vec2 | null } | null {
+): { point: Vec2; foot: Vec2; beyond: Vec2 | null; normal: Vec2 } | null {
   const point = readPoint(geo, dim.points[0]);
   const l = readLineGeom(geo, dim.entities[0]);
   if (!point || !l) return null;
@@ -364,7 +364,7 @@ function pointLineGeom(
   const t = dot(sub(point, l.a), d) / l2;
   const foot = add(l.a, scale(d, t));
   const beyond = t < 0 ? l.a : t > 1 ? l.b : null;
-  return { point, foot, beyond };
+  return { point, foot, beyond, normal: perp(normalize(d)) };
 }
 
 /** Compute the vertex and arm directions for an angle between two lines. */
@@ -417,6 +417,12 @@ export function angleArms(dim: Pick<Dimension, "entities">, geo: Geo) {
 
 /** The current measured value of the dimension (mm / rad), or null if unresolved. */
 export function dimensionMeasure(dim: Dimension, geo: Geo): number | null {
+  return measure(dim, geo, false);
+}
+
+// A zero gap is an alignment. Keep its sign in the solver so perturbing
+// either side gives opposite errors and the constraint retains its rank.
+function measure(dim: Dimension, geo: Geo, signedGap: boolean): number | null {
   switch (dim.type) {
     case "distance": {
       const [p, q] = [readPoint(geo, dim.points[0]), readPoint(geo, dim.points[1])];
@@ -424,11 +430,13 @@ export function dimensionMeasure(dim: Dimension, geo: Geo): number | null {
     }
     case "horizontal": {
       const [p, q] = [readPoint(geo, dim.points[0]), readPoint(geo, dim.points[1])];
-      return p && q ? Math.abs(p.x - q.x) : null;
+      if (!p || !q) return null;
+      return signedGap ? p.x - q.x : Math.abs(p.x - q.x);
     }
     case "vertical": {
       const [p, q] = [readPoint(geo, dim.points[0]), readPoint(geo, dim.points[1])];
-      return p && q ? Math.abs(p.y - q.y) : null;
+      if (!p || !q) return null;
+      return signedGap ? p.y - q.y : Math.abs(p.y - q.y);
     }
     case "radius": {
       const g = circularGeom(geo, dim.entities[0]);
@@ -466,7 +474,8 @@ export function dimensionMeasure(dim: Dimension, geo: Geo): number | null {
     }
     case "point-line-distance": {
       const g = pointLineGeom(dim, geo);
-      return g ? dist(g.point, g.foot) : null;
+      if (!g) return null;
+      return signedGap ? dot(sub(g.point, g.foot), g.normal) : dist(g.point, g.foot);
     }
     case "line-distance": {
       const l1 = readLineGeom(geo, dim.entities[0]);
@@ -475,7 +484,8 @@ export function dimensionMeasure(dim: Dimension, geo: Geo): number | null {
       const dir2 = normalize(sub(l2.b, l2.a));
       const normal2 = { x: -dir2.y, y: dir2.x };
       const m1 = mid(l1.a, l1.b);
-      return Math.abs(dot(sub(m1, l2.a), normal2));
+      const gap = dot(sub(m1, l2.a), normal2);
+      return signedGap ? gap : Math.abs(gap);
     }
     case "circle-gap": {
       const g = gapGeom(geo, dim.entities[0], dim.entities[1]);
@@ -506,7 +516,7 @@ function wrapDeg(a: number): number {
 
 export function dimensionResiduals(dim: Dimension, geo: Geo): number[] {
   if (!dim.driving) return [];
-  const m = dimensionMeasure(dim, geo);
+  const m = measure(dim, geo, dim.value === 0);
   // Anything but a real number means "this dimension cannot be measured", and
   // the only safe thing is to leave it out of the system. It used to test
   // `m === null` alone, so an `undefined` from an unrecognised type slipped
@@ -1093,7 +1103,7 @@ export function dimensionLayout(
     const g = pointLineGeom(dim, geo);
     if (!g) return null;
     const span = len(sub(g.foot, g.point));
-    const u = span > 1e-9 ? scale(sub(g.foot, g.point), 1 / span) : { x: 1, y: 0 };
+    const u = span > 1e-9 ? scale(sub(g.foot, g.point), 1 / span) : g.normal;
     const label = withExpr(dim, formatLengthWithUnit(displayVal, unit), showExpr);
     const textRes = linearTextPos(g.point, g.foot, u, label, pxPerMm);
     const { arrows, stubs } = spanArrows(g.point, g.foot, u, pxPerMm);
@@ -1113,6 +1123,8 @@ export function dimensionLayout(
   // linear
   let p: Vec2 | null = null;
   let q: Vec2 | null = null;
+  // A closed gap has no span to derive the arrow direction from.
+  let closedDirection = dim.type === "vertical" ? { x: 0, y: 1 } : { x: 1, y: 0 };
 
   if (dim.type === "line-distance") {
     const l1 = readLineGeom(geo, dim.entities[0]);
@@ -1120,6 +1132,7 @@ export function dimensionLayout(
     if (!l1 || !l2) return null;
     const ref = add(l1.a, scale(sub(l1.b, l1.a), dim.anchors?.[0] ?? 0.5));
     ({ p, q } = resolveLineDistanceCrossing(ref, l1, l2));
+    if (dist(l2.a, l2.b) > 1e-9) closedDirection = perp(normalize(sub(l2.b, l2.a)));
   } else {
     p = readPoint(geo, dim.points[0]);
     q = readPoint(geo, dim.points[1]);
@@ -1155,7 +1168,7 @@ export function dimensionLayout(
     // dim has nowhere to go but between the two lines. Sliding it ALONG
     // the lines is `anchors` — see resolveLineDistanceCrossing.
     const span = len(sub(q, p));
-    const u = span > 1e-9 ? scale(sub(q, p), 1 / span) : { x: 1, y: 0 };
+    const u = span > 1e-9 ? scale(sub(q, p), 1 / span) : closedDirection;
     const gapLabel = withExpr(dim, formatLengthWithUnit(displayVal, unit), showExpr);
     const textRes = linearTextPos(p, q, u, gapLabel, pxPerMm);
     const gapArrows = spanArrows(p, q, u, pxPerMm);
@@ -1190,7 +1203,7 @@ export function dimensionLayout(
   }
 
   const along = len(sub(q2, p2));
-  const dir = along > 1e-9 ? scale(sub(q2, p2), 1 / along) : { x: 1, y: 0 };
+  const dir = along > 1e-9 ? scale(sub(q2, p2), 1 / along) : closedDirection;
   const linLabel = withExpr(dim, formatLengthWithUnit(displayVal, unit), showExpr);
   const textRes = linearTextPos(p2, q2, dir, linLabel, pxPerMm);
   const { arrows: linArrows, stubs } = spanArrows(p2, q2, dir, pxPerMm);
