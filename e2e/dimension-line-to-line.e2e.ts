@@ -84,6 +84,67 @@ async function origin(page: Page) {
   });
 }
 
+test("a driving line gap accepts zero", async ({ page }) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  await newProject(page);
+  const { x, y } = await origin(page);
+  for (const h of [90, 180]) await drawLine(page, [x + 40, y + h], [x + 220, y + h]);
+  await page.locator('button.tool-btn[data-tip^="Dimension"]').click();
+  for (const h of [90, 180, 135]) {
+    const p = await toPx(page, [x + 70, y + h]);
+    await page.mouse.move(p.x, p.y);
+    await page.mouse.click(p.x, p.y);
+  }
+  const input = page.locator("input.dim-edit");
+  await input.fill("0");
+  await input.press("Enter");
+  await expect(input).toBeHidden();
+  expect(await dims(page)).toMatchObject([{ type: "line-distance", value: 0 }]);
+  const gap = await page.evaluate(() => {
+    type Shape = { type: string; bounds(): { min: { y: number }; max: { y: number } } };
+    const { doc } = (window as unknown as { __app: { doc: { entities: Shape[] } } }).__app;
+    const [first, second] = doc.entities.filter((e) => e.type === "line").map((e) => e.bounds());
+    return Math.abs(first.min.y + first.max.y - second.min.y - second.max.y) / 2;
+  });
+  expect(gap).toBeLessThan(0.001);
+});
+
+test("Ctrl-click two rectangle sides to constrain their lengths", async ({ page }) => {
+  await page.goto(APP_URL);
+  await waitForApp(page);
+  await newProject(page);
+  const { x, y } = await origin(page);
+  await page.locator('button.tool-btn[data-tip^="Rectangle"]').click();
+  const a = await toPx(page, [x + 40, y + 40]);
+  const b = await toPx(page, [x + 220, y + 180]);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 8 });
+  await page.mouse.up();
+  await page.keyboard.press("Escape");
+  await page.locator('button.tool-btn[data-tip^="Select"]').click();
+  await page.keyboard.down("Control");
+  for (const [dx, dy] of [
+    [85, 40],
+    [220, 75],
+  ]) {
+    const p = await toPx(page, [x + dx, y + dy]);
+    await page.mouse.click(p.x, p.y);
+  }
+  await page.keyboard.up("Control");
+  await page.locator(".cbtn").filter({ hasText: "Equal" }).click({ timeout: 3000 });
+  const sides = await page.evaluate(() => {
+    const { doc } = (
+      window as unknown as {
+        __app: { doc: { constraints: { type: string; entities: string[] }[] } };
+      }
+    ).__app;
+    return doc.constraints.find((c) => c.type === "equal")?.entities.map((id) => id.split("#")[1]);
+  });
+  expect(sides).toEqual(["mid_b", "mid_r"]);
+});
+
 test("line to line: the dimension starts where the line was clicked", async ({ page }) => {
   await page.goto(APP_URL);
   await waitForApp(page);

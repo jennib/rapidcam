@@ -81,10 +81,6 @@ import { ballHeight, coneHeight, taperedBallHeight, toolContactField } from "./t
 import { pocketParts, roundHoleFits, slotMoves } from "./clearing";
 import { slotLaps, relieveWall, wantsWallLap } from "./pocketLap";
 import { circleOutline, roughAndFinish } from "./profileOffset";
-import { fitLeads, leadNeighbours, orientForCut } from "./leads";
-import { exactFitSlot } from "./clearing";
-import { relieveWall } from "./pocketLap";
-import { roughAndFinish } from "./profileOffset";
 import { fitLeads, hasLead, leadNeighbours, orientForCut } from "./leads";
 import {
   type CAMOperation,
@@ -2049,16 +2045,9 @@ function rasProfileCircle(
   // consulted op.tabs at all, so a tabbed circle previewed (and cut) as fully
   // free every time. rasProfilePolygon already gets this right for every other
   // shape; tessellate and reuse it rather than re-deriving tab bridging here.
-  if (op.tabs?.enabled) {
-    rasProfilePolygon(circleOutline(cx, cy, r, op.side, toolR), op, data, gridW, gridH, stockT, sweep);
   // Leads too, as in the program.
   if (op.tabs?.enabled || hasLead(op)) {
-    const steps = arcSteps(r, 2 * Math.PI);
-    const verts = Array.from({ length: steps }, (_, i) => {
-      const a = (i / steps) * 2 * Math.PI;
-      return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
-    });
-    rasProfilePolygon(verts, op, data, gridW, gridH, stockT, sweep);
+    rasProfilePolygon(circleOutline(cx, cy, r, op.side, toolR), op, data, gridW, gridH, stockT, sweep);
     return;
   }
   sweepCircle(op, data, gridW, gridH, stockT, cx, cy, cutR, sweep);
@@ -2177,7 +2166,6 @@ function rasPocketCircle(
   // removing nothing. (Islands put corners back, so those fall through.)
   const restD = op.restToolDiameter ?? 0;
   if (restD > op.diameter && islands.length === 0 && roundHoleFits(r, restD / 2)) return;
-  if (restD > op.diameter && islands.length === 0 && restD / 2 < r) return;
   if (islands.length > 0) {
     const nSegs = circleSegments(r);
     const verts: Vec2[] = Array.from({ length: nSegs }, (_, i) => {

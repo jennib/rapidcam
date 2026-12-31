@@ -56,6 +56,7 @@ import {
   type Entity,
   type LineEntity,
   PolylineEntity,
+  RectEntity,
   type SnapPoint,
   TextEntity,
 } from "../model/entities";
@@ -185,7 +186,7 @@ export class SelectTool implements Tool {
       let bestRef: PointRef | null = null;
       let bestD = Infinity;
       for (const ent of ctx.doc.entities) {
-        if (ctx.doc.selectionGroupOf(ent.id)) continue;
+        if (!ctx.doc.layerFor(ent).visible || ctx.doc.selectionGroupOf(ent.id)) continue;
         for (const p of ent.pickablePoints()) {
           const d = dist(e.screen, ctx.view.worldToScreen(p.pos));
           if (d < 14 && d < bestD) {
@@ -207,9 +208,9 @@ export class SelectTool implements Tool {
         ctx.doc.togglePoint(bestRef);
         return;
       }
-      // No vertex hit: try a polyline segment so it can be used like a line in
+      // No vertex hit: try a straight side so it can be used like a line in
       // line-type constraints (parallel/perpendicular/equal/…).
-      const seg = this.pickPolylineSegment(e, ctx);
+      const seg = this.pickSegment(e, ctx);
       if (seg) {
         const ent = ctx.doc.entities.find((x) => x.id === seg.entityId)!;
         if (!ent.selected) ent.selected = true;
@@ -1290,17 +1291,19 @@ export class SelectTool implements Tool {
     ctx.doc.emitChange();
   }
 
-  /** Nearest polyline segment under the cursor (within 8px on screen), or null. */
-  private pickPolylineSegment(e: ToolPointerEvent, ctx: ToolContext): SegmentRef | null {
+  /** Nearest rectangle or polyline side within 8px on screen. */
+  private pickSegment(e: ToolPointerEvent, ctx: ToolContext): SegmentRef | null {
     let best: SegmentRef | null = null;
     let bestPx = Infinity;
     for (const ent of ctx.doc.entities) {
-      if (!(ent instanceof PolylineEntity) || ctx.doc.selectionGroupOf(ent.id)) continue;
-      const n = ent.points.length;
-      const segCount = ent.closed ? n : n - 1;
+      if (!(ent instanceof PolylineEntity || ent instanceof RectEntity)) continue;
+      if (!ctx.doc.layerFor(ent).visible || ctx.doc.selectionGroupOf(ent.id)) continue;
+      const points = ent instanceof RectEntity ? ent.corners() : ent.points;
+      const n = points.length;
+      const segCount = ent instanceof RectEntity || ent.closed ? n : n - 1;
       for (let i = 0; i < segCount; i++) {
-        const a = ent.points[i],
-          b = ent.points[(i + 1) % n];
+        const a = points[i],
+          b = points[(i + 1) % n];
         const px = distToSegment(e.worldRaw, a, b) * ctx.view.scale;
         if (px < 8 && px < bestPx) {
           bestPx = px;

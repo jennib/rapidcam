@@ -75,9 +75,10 @@ describe("parseDimAssignment", () => {
     expect(parseDimAssignment(raw, "mm", vars)).toMatchObject({ ok: false });
   });
 
-  test("refuses an empty, zero, negative or unresolvable value", () => {
+  test("allows a zero distance but refuses invalid sizes and expressions", () => {
     expect(parseDimAssignment("length=", "mm", vars)).toMatchObject({ ok: false });
-    expect(parseDimAssignment("length=0", "mm", vars)).toMatchObject({ ok: false });
+    expect(parseDimAssignment("gap=0", "mm", vars)).toMatchObject({ ok: true, value: 0 });
+    expect(parseDimAssignment("length=0", "mm", vars, "radius")).toMatchObject({ ok: false });
     expect(parseDimAssignment("length=-5", "mm", vars)).toMatchObject({ ok: false });
     expect(parseDimAssignment("length=nope", "mm", vars)).toMatchObject({
       ok: false,

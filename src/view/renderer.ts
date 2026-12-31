@@ -17,7 +17,9 @@ import {
   type CircleEntity,
   type EllipseEntity,
   type PolyBezierEntity,
-  type RectEntity,
+  RectEntity,
+  RECT_EDGE_KEYS,
+  edgeEndsOf,
   type PointEntity,
   PolylineEntity,
   type ArcEntity,
@@ -1629,14 +1631,15 @@ export class Renderer {
     ctx.lineWidth = 2.5;
     for (const ref of doc.selectedSegments) {
       const ent = byId.get(ref.entityId);
-      if (!(ent instanceof PolylineEntity)) continue;
+      if (!(ent instanceof PolylineEntity || ent instanceof RectEntity)) continue;
       const layer = doc.layerFor(ent);
       if (!layer.visible) continue;
 
-      const count = ent.segmentCount();
+      const count = ent instanceof RectEntity ? 4 : ent.segmentCount();
       if (ref.index < 0 || ref.index >= count) continue;
 
-      const [a, b] = ent.segment(ref.index);
+      const edge = ent instanceof RectEntity ? edgeEndsOf(ent, RECT_EDGE_KEYS[ref.index]) : null;
+      const [a, b] = ent instanceof PolylineEntity ? ent.segment(ref.index) : [edge!.a, edge!.b];
       const sa = view.worldToScreen(a);
       const sb = view.worldToScreen(b);
 

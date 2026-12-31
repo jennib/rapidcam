@@ -29,7 +29,14 @@ import {
   tangentContactOutsideArcSweep,
 } from "../model/constraints";
 import { type CADDocument, STOCK_ENTITY_ID } from "../model/document";
-import { type CircleEntity, type Entity, type LineEntity, PolylineEntity } from "../model/entities";
+import {
+  type CircleEntity,
+  type Entity,
+  type LineEntity,
+  PolylineEntity,
+  RectEntity,
+  RECT_EDGE_KEYS,
+} from "../model/entities";
 import { constraintJacobianRankChange, type SolveResult } from "../solver/solver";
 import { CONSTRAINT_ICONS } from "./constraintIcons";
 import { constraintLabel } from "./modelLabels";
@@ -76,6 +83,7 @@ export function buildConstraintsFor(type: ConstraintType, doc: CADDocument): Bui
       // Encode the segment by its START vertex's stable id, so the constraint
       // survives later edits that renumber vertices.
       const poly = doc.entities.find((e) => e.id === s.entityId);
+      if (poly instanceof RectEntity) return segmentRef(poly.id, RECT_EDGE_KEYS[s.index]);
       const startId = poly instanceof PolylineEntity ? poly.vertexIds[s.index] : String(s.index);
       return segmentRef(s.entityId, startId);
     }),
@@ -88,6 +96,16 @@ export function buildConstraintsFor(type: ConstraintType, doc: CADDocument): Bui
       lineRefs.push(`${STOCK_ENTITY_ID}#right`);
     else if (sp.key === "mid_t") lineRefs.push(`${STOCK_ENTITY_ID}#top`);
     else if (sp.key === "mid_b") lineRefs.push(`${STOCK_ENTITY_ID}#bottom`);
+  }
+
+  // A midpoint remains a point for coincidence, but can name its side for line operations.
+  if (["parallel", "perpendicular", "equal", "collinear", "angle", "tangent"].includes(type)) {
+    for (const p of pts) {
+      if (!RECT_EDGE_KEYS.some((key) => key === p.key)) continue;
+      if (!(doc.entities.find((e) => e.id === p.entityId) instanceof RectEntity)) continue;
+      const ref = segmentRef(p.entityId, p.key);
+      if (!lineRefs.includes(ref)) lineRefs.push(ref);
+    }
   }
 
   const ok = (constraints: Constraint[]): BuildResult => ({ ok: true, constraints });
