@@ -802,6 +802,7 @@ export function annotationVisible(doc: CADDocument, geo: Geo, item: Dimension | 
 import type { ScalarBinding } from "./bindings";
 import {
   blockSubtreeEntityIds,
+  dofRootOf,
   reachableDefinitionIds,
   repairBlockTree,
   selectionBlockOf,
@@ -2818,6 +2819,15 @@ export class CADDocument {
   get selected(): Entity[] {
     return this.entities.filter((e) => e.selected);
   }
+
+  /** Compute protection once per selection, including for large linked patterns. */
+  get movableSelection(): Entity[] {
+    const selected = this.selected;
+    if (!selected.length) return selected;
+    const pinned = this.immovableIds();
+    return selected.filter((e) => !pinned.has(e.id));
+  }
+
   clearSelection(): void {
     let changed =
       this.selectedPoints.length > 0 ||
@@ -2961,9 +2971,37 @@ export class CADDocument {
    * a later regenerate rebuilds it where the user put it.
    */
   isMovable(e: Entity): boolean {
-    if (e.locked) return false;
+    if (e.locked || e.id === ORIGIN_ENTITY_ID) return false;
+    const group = this.groupOf(e.id);
+    if (group && dofRootOf(this, group)) return !this.immovableIds().has(e.id);
     if (this.isLinkedCopy(e.id)) return false;
     return !this.constraints.some((c) => c.type === "fixed" && c.entities.includes(e.id));
+  }
+
+  private immovableIds(): Set<EntityId> {
+    const pinned = new Set<EntityId>([ORIGIN_ENTITY_ID]);
+    for (const e of this.entities) if (e.locked) pinned.add(e.id);
+    for (const c of this.constraints) {
+      if (c.type === "fixed") for (const id of c.entities) pinned.add(id);
+    }
+    for (const p of this.patterns) {
+      if (p.kind === "hex") continue;
+      for (const row of p.instanceIds) for (const id of row) pinned.add(id);
+    }
+    // Match the solver's rigid body: moving even a sibling directly would
+    // redefine the frozen pose before the solver gets a chance to enforce Fix.
+    if (pinned.size > 1 && this.groups.length) {
+      const roots = new Set<GroupDef>();
+      for (const group of this.groups) {
+        if (!group.entityIds.some((id) => pinned.has(id))) continue;
+        const root = dofRootOf(this, group);
+        if (root) roots.add(root);
+      }
+      for (const root of roots) {
+        for (const id of blockSubtreeEntityIds(this, root)) pinned.add(id);
+      }
+    }
+    return pinned;
   }
 
   isLinkedCopy(id: EntityId): boolean {
@@ -2993,6 +3031,7 @@ export class CADDocument {
    * another entity, and immovable geometry is skipped outright.
    */
   carriedBy(moving: Entity[]): Entity[] {
+    const pinned = this.immovableIds();
     const seen = new Set(moving.map((e) => e.id));
     const queue = moving.map((e) => e.id);
     const out: Entity[] = [];
@@ -3006,7 +3045,7 @@ export class CADDocument {
           if (seen.has(other)) continue;
           seen.add(other);
           const ent = this.entities.find((x) => x.id === other);
-          if (!ent || !this.isMovable(ent)) continue;
+          if (!ent || pinned.has(ent.id)) continue;
           out.push(ent);
           queue.push(other);
         }

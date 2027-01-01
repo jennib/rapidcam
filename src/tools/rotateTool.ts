@@ -31,7 +31,7 @@ export class RotateTool implements Tool {
   private currentTransformBox: TransformBox | null = null;
 
   private updateTransformBox(ctx: ToolContext): void {
-    const sel = ctx.doc.selected;
+    const sel = ctx.doc.movableSelection;
     if (sel.length === 0) {
       this.currentTransformBox = null;
       return;
@@ -191,11 +191,11 @@ export class RotateTool implements Tool {
       const angle = dragRotation(startAngle, { x: cx, y: cy }, e.worldRaw, e.shiftKey);
       ctx.setHint(rotationReadout(angle, e.shiftKey));
 
-      const block =
-        singleBlockOf(ctx.doc.selected, ctx.doc) ?? editingBlockOf(ctx.doc.selected, ctx.doc);
+      const moving = ctx.doc.movableSelection;
+      const block = singleBlockOf(moving, ctx.doc) ?? editingBlockOf(moving, ctx.doc);
       if (block) rotateBlock(block, ctx.doc, cx, cy, angle);
       else
-        applyRotate(ctx.doc.selected, cx, cy, angle, (oldE, newE) => {
+        applyRotate(moving, cx, cy, angle, (oldE, newE) => {
           const idx = ctx.doc.entities.findIndex((x) => x.id === oldE.id);
           if (idx >= 0) ctx.doc.entities[idx] = newE;
         });

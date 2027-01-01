@@ -10,6 +10,7 @@
 import { angleInArc, distToSegment } from "../core/geom";
 import type { Unit } from "../core/units";
 import { cross, dist, normalize, sub, type Vec2 } from "../core/vec2";
+import { findBinding } from "../model/bindings";
 import { type Geo, type PointRef, SEGMENT_SEP } from "../model/constraints";
 import {
   avoidDimensionCollision,
@@ -82,11 +83,16 @@ const POINT_PICK_PX = 8;
 
 /** Placement and later edits must agree on which measurements can drive. */
 export function referenceOnlyReason(dim: Dimension, doc: CADDocument): string | null {
-  if (findDrivingDuplicate(dim, doc.dimensions)) return t("toolMsgs.dimAlready");
+  const geo = docGeo(doc);
+  if (findDrivingDuplicate(dim, doc.dimensions, geo)) return t("toolMsgs.dimAlready");
+  if (
+    (dim.type === "radius" || dim.type === "diameter") &&
+    findBinding(doc.bindings, dim.entities[0], "r")
+  )
+    return t("toolMsgs.dimAlready");
   if (refsAnchorBlockBbox(doc, dim.points)) return t("toolMsgs.dimBlockBbox");
   if (measuresStockOnly(dim)) return t("toolMsgs.dimStockRef");
-  if (dim.points.length === 2 && measuresSingleTextBox(dim, docGeo(doc)))
-    return t("toolMsgs.dimTextRef");
+  if (dim.points.length === 2 && measuresSingleTextBox(dim, geo)) return t("toolMsgs.dimTextRef");
   return null;
 }
 

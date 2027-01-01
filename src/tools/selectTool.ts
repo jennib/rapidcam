@@ -257,9 +257,8 @@ export class SelectTool implements Tool {
     //    rotate handle sits off the box entirely and is never shadowed.
     let hitPoint: PointRef | null = null;
     let hitDist = Infinity;
-    for (const ent of ctx.doc.entities) {
-      if (!ent.selected || !ctx.doc.isPickable(ent) || ent.locked || ctx.doc.isLinkedCopy(ent.id))
-        continue;
+    for (const ent of ctx.doc.movableSelection) {
+      if (!ctx.doc.isPickable(ent)) continue;
       if (ctx.doc.selectionGroupOf(ent.id)) continue;
       // `dragOnlyPoints` are grabbable but not solver DOFs — a bezier chain's
       // handles. Drop the second list and a polybezier's curve can only be
@@ -459,7 +458,7 @@ export class SelectTool implements Tool {
     //    selection (Illustrator convention — closed shapes stay grabbable off
     //    their stroke), a plain click still clears it like empty space would.
     if (ctx.doc.selected.length > 0 && !e.shiftKey) {
-      const b = selectionBounds(ctx.doc.selected);
+      const b = selectionBounds(ctx.doc.movableSelection);
       if (
         b &&
         e.worldRaw.x >= b.min.x &&
@@ -515,7 +514,7 @@ export class SelectTool implements Tool {
       this.mode === "maybeDragEntity" &&
       dist(e.screen, this.downScreen) > DRAG_THRESHOLD_PX
     ) {
-      if (ctx.currentDof() <= 0) {
+      if (ctx.currentDof() <= 0 || ctx.doc.movableSelection.length === 0) {
         ctx.notify(t("appMsgs.cantMoveFullyConstrained"));
         this.mode = "idle";
         return;
@@ -523,7 +522,7 @@ export class SelectTool implements Tool {
       ctx.pushHistory();
       this.mode = "dragEntity";
       this.dragSnapshot = ctx.doc.snapshot();
-      this.originalBounds = selectionBounds(ctx.doc.selected);
+      this.originalBounds = selectionBounds(ctx.doc.movableSelection);
       // Capture the selection's snap points (in the snapshot frame the drag
       // re-applies deltas to) so the move can click onto other geometry.
       this.dragExclude = new Set(ctx.doc.selected.map((s) => s.id));
@@ -602,9 +601,7 @@ export class SelectTool implements Tool {
         if (ent) {
           const origPos = ent.getPoint(this.dragPoint!.key);
           const d = sub(e.world, origPos);
-          for (const se of ctx.doc.selected) {
-            if (ctx.doc.isMovable(se)) se.translate(d);
-          }
+          for (const se of ctx.doc.movableSelection) se.translate(d);
 
           if (e.snap && e.snap.entityId !== ent.id) {
             const targetEnt = ctx.doc.entities.find((x) => x.id === e.snap!.entityId);
@@ -630,7 +627,7 @@ export class SelectTool implements Tool {
                 const startAngle = Math.atan2(dragDir.y, dragDir.x);
                 const targetAngle = Math.atan2(targetDir.y, targetDir.x) + Math.PI; // point away
 
-                const unfixedSelected = ctx.doc.selected.filter((x) => ctx.doc.isMovable(x));
+                const unfixedSelected = ctx.doc.movableSelection;
                 applyRotate(
                   unfixedSelected,
                   e.world.x,
@@ -700,12 +697,11 @@ export class SelectTool implements Tool {
         const angle = dragRotation(startAngle, { x: cx, y: cy }, e.worldRaw, e.shiftKey);
         ctx.setHint(rotationReadout(angle, e.shiftKey));
 
-        const block =
-          singleBlockOf(ctx.doc.selected, ctx.doc) ?? editingBlockOf(ctx.doc.selected, ctx.doc);
+        const moving = ctx.doc.movableSelection;
+        const block = singleBlockOf(moving, ctx.doc) ?? editingBlockOf(moving, ctx.doc);
         if (block) rotateBlock(block, ctx.doc, cx, cy, angle);
         else {
-          const unfixedSelected = ctx.doc.selected.filter((x) => ctx.doc.isMovable(x));
-          applyRotate(unfixedSelected, cx, cy, angle, (oldE, newE) => {
+          applyRotate(moving, cx, cy, angle, (oldE, newE) => {
             const idx = ctx.doc.entities.findIndex((x) => x.id === oldE.id);
             if (idx >= 0) ctx.doc.entities[idx] = newE;
           });
@@ -776,7 +772,8 @@ export class SelectTool implements Tool {
                   : null,
         );
         if (d.x !== 0 || d.y !== 0) {
-          const block = singleBlockOf(ctx.doc.selected, ctx.doc);
+          const moving = ctx.doc.movableSelection;
+          const block = singleBlockOf(moving, ctx.doc);
           if (block) {
             translateBlock(block, ctx.doc, d);
             // Pin the members so a cross-boundary constraint RESISTS the drag
@@ -784,7 +781,6 @@ export class SelectTool implements Tool {
             // rotating it — the same soft-pin rule as a loose-entity drag.
             ctx.solve(pinsForSelected(ctx.doc));
           } else {
-            const moving = ctx.doc.selected.filter((ent) => ctx.doc.isMovable(ent));
             for (const ent of moving) ent.translate(d);
             // Keep a generated feature's own offset in step, so a parameter edit
             // afterwards rebuilds it where it was dragged to.
@@ -880,7 +876,7 @@ export class SelectTool implements Tool {
       }
 
       if (Math.abs(sx) > 0.001 || Math.abs(sy) > 0.001) {
-        const unfixedSelected = ctx.doc.selected.filter((x) => ctx.doc.isMovable(x));
+        const unfixedSelected = ctx.doc.movableSelection;
         // The transform reports which entities could only take a uniform scale,
         // so this no longer re-scans the selection to work it out. Still capped
         // at one notice per drag: it is the same fact every pointer move.
@@ -904,7 +900,7 @@ export class SelectTool implements Tool {
       const angle = dragRotation(Math.PI / 2, { x: cx, y: cy }, e.worldRaw, e.shiftKey);
       ctx.setHint(rotationReadout(angle, e.shiftKey));
 
-      const unfixedSelected = ctx.doc.selected.filter((x) => ctx.doc.isMovable(x));
+      const unfixedSelected = ctx.doc.movableSelection;
       applyRotate(unfixedSelected, cx, cy, angle, (oldE, newE) => {
         const idx = ctx.doc.entities.findIndex((x) => x.id === oldE.id);
         if (idx >= 0) ctx.doc.entities[idx] = newE;
@@ -1358,12 +1354,7 @@ export class SelectTool implements Tool {
 /** The selection's transform box + handle layout. Shared by SelectTool (hit
  *  tests + overlay) and the app's cursor feedback, so they can't disagree. */
 export function computeTransformBox(doc: CADDocument, view: Viewport): TransformBox | null {
-  const selected = doc.selected;
-  if (!selected.length) return null;
-  if (doc.patterns.length) {
-    const copies = new Set(doc.patterns.flatMap(p => p.kind === "hex" ? [] : p.instanceIds.flat()));
-    if (selected.every(e => copies.has(e.id))) return null;
-  }
+  const selected = doc.movableSelection;
   const bounds = selectionBounds(selected);
   if (!bounds) return null;
 
@@ -1394,8 +1385,7 @@ export function computeTransformBox(doc: CADDocument, view: Viewport): Transform
  */
 export function selectionSnapPositions(doc: CADDocument, cap = 40): Vec2[] {
   const out: Vec2[] = [];
-  for (const s of doc.selected) {
-    if (!doc.isMovable(s)) continue; // won't move
+  for (const s of doc.movableSelection) {
     for (const sp of s.snapPoints()) {
       out.push(clone(sp.pos));
       if (out.length >= cap) return out;

@@ -131,12 +131,12 @@ export function planFitToStock(b: Bounds, stock: StockRect, margin: number): Fit
  */
 export function moveSelectionBy(doc: CADDocument, d: Vec2): void {
   if (d.x === 0 && d.y === 0) return;
-  const block = singleBlockOf(doc.selected, doc);
+  const moving = doc.movableSelection;
+  const block = singleBlockOf(moving, doc);
   if (block) {
     translateBlock(block, doc, d);
     return;
   }
-  const moving = doc.selected.filter((e) => doc.isMovable(e));
   for (const e of moving) e.translate(d);
   noteFeatureTranslation(doc, moving, d);
   for (const e of carriedAlong(doc, moving)) e.translate(d);
@@ -151,7 +151,7 @@ const EPS = 1e-9;
  * that undoes nothing reads as a broken Undo.
  */
 export function planAlignSelectionToStock(doc: CADDocument, mode: StockAlign): Vec2 | null {
-  const b = selectionBounds(doc.selected);
+  const b = selectionBounds(doc.movableSelection);
   if (!b) return null;
   const d = stockAlignDelta(b, stockBox(doc), mode);
   return Math.abs(d.x) < EPS && Math.abs(d.y) < EPS ? null : d;
@@ -159,13 +159,13 @@ export function planAlignSelectionToStock(doc: CADDocument, mode: StockAlign): V
 
 /** Plan for the current selection, or null when there is nothing to fit. */
 export function planFitSelectionToStock(doc: CADDocument, margin: number): FitPlan | null {
-  const b = selectionBounds(doc.selected);
+  const b = selectionBounds(doc.movableSelection);
   return b ? planFitToStock(b, stockBox(doc), margin) : null;
 }
 
 /** Apply a {@link planFitSelectionToStock} plan. */
 export function applyFitPlan(doc: CADDocument, plan: FitPlan): void {
-  applyScale(doc.selected, plan.bounds.min.x, plan.bounds.min.y, plan.scale, plan.scale);
+  applyScale(doc.movableSelection, plan.bounds.min.x, plan.bounds.min.y, plan.scale, plan.scale);
   moveSelectionBy(doc, plan.d);
 }
 

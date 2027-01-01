@@ -35,6 +35,7 @@ import {
   LineEntity,
   ArcEntity,
   PolylineEntity,
+  RectEntity,
   BezierEntity,
   baseAnchorKey,
   bezierPointAt,
@@ -1325,11 +1326,54 @@ export function detachedDimensions(dims: readonly Dimension[], geo: Geo): Dimens
  * them can drive it — a second is redundant, and a third asking for a
  * different value is a contradiction the solver cannot resolve.
  */
-export function dimensionSubjectKey(dim: {
+type DimensionSubject = {
   type?: string;
   entities?: readonly string[];
   points?: readonly { entityId?: string; key?: string }[];
-}): string {
+};
+
+/** The panel uses opposite corners, while a click on a side uses adjacent
+ * corners. Both measure the same size of an axis-aligned rectangle. */
+function rectangleSpan(dim: DimensionSubject, geo: Geo): string | null {
+  let axis = dim.type;
+  let points = dim.points;
+  if (axis === "line-distance" || axis === "point-line-distance") {
+    // Parallel sides and a corner measured to the opposite side use segment
+    // references. The first side determines the perpendicular axis.
+    const edges = dim.entities?.map((ref) => {
+      const [entityId, key] = ref.split("#");
+      return { entityId, key };
+    });
+    if (!edges?.length) return null;
+    const side = baseAnchorKey(edges[0].key ?? "");
+    if (side === "mid_l" || side === "mid_r") axis = "horizontal";
+    else if (side === "mid_b" || side === "mid_t") axis = "vertical";
+    else return null;
+    points = [...edges, ...(points ?? [])];
+  }
+  if (axis !== "horizontal" && axis !== "vertical") return null;
+  if (points?.length !== 2) return null;
+  const [a, b] = points;
+  if (!a.entityId || a.entityId !== b.entityId || !(geo(a.entityId) instanceof RectEntity))
+    return null;
+  const [low, high] =
+    axis === "horizontal"
+      ? [
+          ["bl", "tl", "mid_l"],
+          ["br", "tr", "mid_r"],
+        ]
+      : [
+          ["bl", "br", "mid_b"],
+          ["tl", "tr", "mid_t"],
+        ];
+  const keys = points.map((p) => baseAnchorKey(p.key ?? ""));
+  if (!keys.some((k) => low.includes(k)) || !keys.some((k) => high.includes(k))) return null;
+  return axis + "|rect|" + a.entityId;
+}
+
+export function dimensionSubjectKey(dim: DimensionSubject, geo?: Geo): string {
+  const span = geo && rectangleSpan(dim, geo);
+  if (span) return span;
   const ents = [...(dim.entities ?? [])].sort().join(",");
   // Sliding a witness along a straight edge is cosmetic. On a circle or
   // Bézier the angle or curve parameter identifies the measured point.
@@ -1357,9 +1401,12 @@ export function dimensionSubjectKey(dim: {
 export function findDrivingDuplicate(
   dim: Dimension,
   existing: readonly Dimension[],
+  geo?: Geo,
 ): Dimension | null {
-  const k = dimensionSubjectKey(dim);
-  return existing.find((d) => d.driving && d.id !== dim.id && dimensionSubjectKey(d) === k) ?? null;
+  const k = dimensionSubjectKey(dim, geo);
+  return (
+    existing.find((d) => d.driving && d.id !== dim.id && dimensionSubjectKey(d, geo) === k) ?? null
+  );
 }
 
 /**

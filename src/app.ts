@@ -1391,8 +1391,8 @@ export class App {
     // a selected line's endpoints are its bbox corners — so testing them in
     // opposite orders would show a resize cursor over a press that drags a point.
     // A cursor that names the wrong action is worse than no cursor at all.
-    for (const ent of this.doc.entities) {
-      if (!ent.selected || ent.locked || this.doc.selectionGroupOf(ent.id)) continue;
+    for (const ent of this.doc.movableSelection) {
+      if (!this.doc.isPickable(ent) || this.doc.selectionGroupOf(ent.id)) continue;
       // `dragOnlyPoints` included for the same reason the order matters: a
       // polybezier's handles are grabbable but are not DOFs, so leaving them
       // out gives NO affordance at all over a press that drags a handle —
@@ -2272,19 +2272,19 @@ export class App {
    *  so constrained geometry follows, exactly like an entity-body drag. */
   private nudgeSelected(dx: number, dy: number, firstPress: boolean): void {
     if (this.doc.selected.length === 0) return;
-    if (this.currentDof() <= 0) {
+    const moving = this.doc.movableSelection;
+    if (this.currentDof() <= 0 || !moving.length) {
       this.statusBar.flash(t("appMsgs.cantMoveFullyConstrained"));
       return;
     }
     if (firstPress) this.project.pushHistory();
     const before = selectionSnapPositions(this.doc);
-    const block = singleBlockOf(this.doc.selected, this.doc);
+    const block = singleBlockOf(moving, this.doc);
     if (block) {
       translateBlock(block, this.doc, { x: dx, y: dy });
       this.runSolve(pinsForSelected(this.doc));
     } else {
       const pins: PinMap = new Map();
-      const moving = this.doc.selected.filter((e) => this.doc.isMovable(e));
       for (const e of moving) e.translate({ x: dx, y: dy });
       // A nudge is a drag by another name here too: record it in the feature's
       // offset so a later regenerate does not undo it.
