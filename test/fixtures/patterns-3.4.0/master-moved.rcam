@@ -1,0 +1,111 @@
+{
+  "version": 3,
+  "name": "master-moved",
+  "canvas": {
+    "width": 500,
+    "height": 500
+  },
+  "displayUnit": "mm",
+  "stockThickness": 12,
+  "origin": {
+    "x": "left",
+    "y": "front",
+    "z": "top"
+  },
+  "groups": [],
+  "layers": [
+    {
+      "id": "layer-0",
+      "name": "Default",
+      "color": "#cdd2da",
+      "visible": true,
+      "locked": false
+    }
+  ],
+  "activeLayerId": "layer-0",
+  "entities": [
+    {
+      "type": "circle",
+      "center": {
+        "x": 20,
+        "y": 45
+      },
+      "radius": 3,
+      "id": "ent-myd6pbge-lr6yj0",
+      "isConstruction": false,
+      "layerId": "layer-0"
+    },
+    {
+      "type": "circle",
+      "center": {
+        "x": 80,
+        "y": 20
+      },
+      "radius": 3,
+      "id": "ent-myd6pbge-c0q6hz",
+      "isConstruction": false,
+      "layerId": "layer-0"
+    },
+    {
+      "type": "circle",
+      "center": {
+        "x": 140,
+        "y": 20
+      },
+      "radius": 3,
+      "id": "ent-myd6pbge-o0kjn9",
+      "isConstruction": false,
+      "layerId": "layer-0"
+    }
+  ],
+  "constraints": [],
+  "dimensions": [],
+  "variables": [],
+  "bindings": [],
+  "patterns": [
+    {
+      "id": "pat-myd6pbge-xhjxel",
+      "kind": "linear",
+      "sourceIds": [
+        "ent-myd6pbge-lr6yj0"
+      ],
+      "instanceIds": [
+        [
+          "ent-myd6pbge-c0q6hz"
+        ],
+        [
+          "ent-myd6pbge-o0kjn9"
+        ]
+      ],
+      "params": {
+        "countX": 3,
+        "countY": 1,
+        "spacingX": 60,
+        "spacingY": 60
+      },
+      "sourceSnapshot": -1624350857
+    }
+  ],
+  "operations": [
+    {
+      "id": "op1",
+      "name": "T",
+      "type": "drill",
+      "entityIds": [
+        "ent-myd6pbge-lr6yj0"
+      ],
+      "side": "outside",
+      "toolType": "drill",
+      "toolNumber": 1,
+      "diameter": 3,
+      "feedrate": 800,
+      "plungeRate": 250,
+      "spindleSpeed": 18000,
+      "safeZ": 5,
+      "depth": -5,
+      "stepdown": 5,
+      "stepover": 0.4
+    }
+  ],
+  "tools": []
+}

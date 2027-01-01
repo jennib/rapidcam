@@ -1,0 +1,147 @@
+{
+  "version": 3,
+  "name": "one-of-two-holes",
+  "canvas": {
+    "width": 500,
+    "height": 500
+  },
+  "displayUnit": "mm",
+  "stockThickness": 12,
+  "origin": {
+    "x": "left",
+    "y": "front",
+    "z": "top"
+  },
+  "groups": [],
+  "layers": [
+    {
+      "id": "layer-0",
+      "name": "Default",
+      "color": "#cdd2da",
+      "visible": true,
+      "locked": false
+    }
+  ],
+  "activeLayerId": "layer-0",
+  "entities": [
+    {
+      "type": "circle",
+      "center": {
+        "x": 20,
+        "y": 20
+      },
+      "radius": 3,
+      "id": "ent-myd6pbfx-sulf7l",
+      "isConstruction": false,
+      "layerId": "layer-0"
+    },
+    {
+      "type": "circle",
+      "center": {
+        "x": 40,
+        "y": 20
+      },
+      "radius": 3,
+      "id": "ent-myd6pbfx-ojj4a7",
+      "isConstruction": false,
+      "layerId": "layer-0"
+    },
+    {
+      "type": "circle",
+      "center": {
+        "x": 80,
+        "y": 20
+      },
+      "radius": 3,
+      "id": "ent-myd6pbfz-6c79tw",
+      "isConstruction": false,
+      "layerId": "layer-0"
+    },
+    {
+      "type": "circle",
+      "center": {
+        "x": 100,
+        "y": 20
+      },
+      "radius": 3,
+      "id": "ent-myd6pbfz-h5mwt7",
+      "isConstruction": false,
+      "layerId": "layer-0"
+    },
+    {
+      "type": "circle",
+      "center": {
+        "x": 140,
+        "y": 20
+      },
+      "radius": 3,
+      "id": "ent-myd6pbfz-k5ylxd",
+      "isConstruction": false,
+      "layerId": "layer-0"
+    },
+    {
+      "type": "circle",
+      "center": {
+        "x": 160,
+        "y": 20
+      },
+      "radius": 3,
+      "id": "ent-myd6pbfz-hoka6t",
+      "isConstruction": false,
+      "layerId": "layer-0"
+    }
+  ],
+  "constraints": [],
+  "dimensions": [],
+  "variables": [],
+  "bindings": [],
+  "patterns": [
+    {
+      "id": "pat-myd6pbfz-y08536",
+      "kind": "linear",
+      "sourceIds": [
+        "ent-myd6pbfx-sulf7l",
+        "ent-myd6pbfx-ojj4a7"
+      ],
+      "instanceIds": [
+        [
+          "ent-myd6pbfz-6c79tw",
+          "ent-myd6pbfz-h5mwt7"
+        ],
+        [
+          "ent-myd6pbfz-k5ylxd",
+          "ent-myd6pbfz-hoka6t"
+        ]
+      ],
+      "params": {
+        "countX": 3,
+        "countY": 1,
+        "spacingX": 60,
+        "spacingY": 60
+      },
+      "sourceSnapshot": 1241530653
+    }
+  ],
+  "operations": [
+    {
+      "id": "op1",
+      "name": "T",
+      "type": "drill",
+      "entityIds": [
+        "ent-myd6pbfx-sulf7l"
+      ],
+      "side": "outside",
+      "toolType": "drill",
+      "toolNumber": 1,
+      "diameter": 3,
+      "feedrate": 800,
+      "plungeRate": 250,
+      "spindleSpeed": 18000,
+      "safeZ": 5,
+      "depth": -5,
+      "stepdown": 5,
+      "stepover": 0.4
+    }
+  ],
+  "tools": []
+}

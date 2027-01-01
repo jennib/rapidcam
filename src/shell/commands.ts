@@ -426,7 +426,7 @@ export const EDIT_COMMANDS: EditCommand[] = [
     why: () => t("commandMsgs.selectToCut"),
     run: (ctx) => {
       if (ctx.doc.partialPatternSelection()) {
-        ctx.flash("Select a whole linked copy, or use Make Independent before cutting part of it.");
+        ctx.flash(t("patterns.cutPartOfCopy"));
         return;
       }
       ctx.clipboard.cut();

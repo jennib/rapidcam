@@ -19,6 +19,7 @@ import type { Vec2 } from "../core/vec2";
 import { PolylineEntity, RectEntity } from "./entities";
 import { varMap } from "./variables";
 import { evalExpr } from "../core/expr";
+import { type CAMOperation, regionRefBaseId } from "../cam/types";
 import {
   type PatternDef,
   type LinearPatternDef,
@@ -33,6 +34,7 @@ import {
   computeSourceSnapshot,
   assertNeverPattern,
   keepFollowingPattern,
+  patternFamilies,
   patternKeys,
   rememberPatternKeys,
 } from "./patterns";
@@ -312,6 +314,46 @@ export function regenerateAllStalePatterns(doc: CADDocument, staleIds: Set<strin
 }
 
 /**
+ * Up to 3.4.0 a toolpath on ANY shape of a pattern cut EVERY shape of it, and a picked
+ * area followed no pattern. Now each follows the copies of just what it names. So that a
+ * finished design still cuts the same, the toolpaths of such a file are made to name what
+ * they cut then:
+ * - a shape the toolpath did not name is named, unless it has a toolpath of its own. That
+ *   exception is the fault the rule was changed for: a groove's pocket also cleared the
+ *   part's whole outline, and the outline's profile ran round the groove.
+ * - a toolpath with picked areas in a pattern does not follow it.
+ */
+function keepOlderTargets(doc: CADDocument): void {
+  const ops = doc.operations;
+  const named = ops.map((op) => new Set([...op.entityIds, ...(op.islandIds ?? [])]));
+  const follows = (op: CAMOperation) => op.followPattern !== false && !op.regions?.length;
+  const additions = ops.map((op, at) => {
+    const add = new Set<EntityId>();
+    if (!follows(op)) return add;
+    const reached = new Set(op.entityIds);
+    for (const pat of doc.patterns) {
+      const members = [...pat.sourceIds, ...pat.instanceIds.flat()];
+      if (!members.some((id) => reached.has(id))) continue;
+      for (const id of members) reached.add(id);
+      for (const family of patternFamilies(pat)) {
+        const spokenFor = ops.some(
+          (other, i) => (i === at || follows(other)) && family.some((id) => named[i].has(id)),
+        );
+        if (!spokenFor) add.add(family[0]);
+      }
+    }
+    return add;
+  });
+  const members = new Set(doc.patterns.flatMap((p) => [...p.sourceIds, ...p.instanceIds.flat()]));
+  ops.forEach((op, i) => {
+    op.entityIds.push(...additions[i]);
+    const loops = op.regions?.flatMap((r) => r.containingLoops.flat()) ?? [];
+    if (loops.some((id) => members.has(id) || members.has(regionRefBaseId(id))))
+      op.followPattern = false;
+  });
+}
+
+/**
  * True if a pattern's expression-driven params resolve to something other than
  * its cached values — i.e. a referenced variable changed. Patterns with no
  * `*Expr` are never param-stale (resolved === cached).
@@ -365,12 +407,34 @@ export function patternNeedsSync(doc: CADDocument, pat: PatternDef): boolean {
   );
 }
 
+/**
+ * A pattern from before copies followed their master by themselves, whose master was
+ * moved and whose copies were left where they stood. They stay there, as that version
+ * left them, until the pattern is regenerated: moving them on open, or at the next edit
+ * of anything, would change what a finished design cuts. Such a pattern is the only one
+ * with no `copySnapshot`, and regenerating gives it one. A shape added to the master
+ * ends it, for the copies have to get that shape too.
+ */
+export function keepsOlderPlaces(pat: PatternDef): boolean {
+  return (
+    pat.kind !== "hex" &&
+    pat.copySnapshot === undefined &&
+    pat.instanceIds.every((row) => row.length === pat.sourceIds.length)
+  );
+}
+
+/** Whether a linked pattern has to be regenerated before it is cut as it is set. */
+export function linkedPatternNeedsSync(doc: CADDocument, pat: PatternDef): boolean {
+  return pat.kind !== "hex" && !keepsOlderPlaces(pat) && patternNeedsSync(doc, pat);
+}
+
 export function regenerateStalePatterns(doc: CADDocument, linkedOnly = false): boolean {
   let changed = false;
   // A downstream pattern may appear before its parent in imported files.
   const pending = new Set(doc.patterns);
   function visit(pat: PatternDef) {
-    if (!pending.delete(pat) || (linkedOnly && pat.kind === "hex")) return;
+    if (!pending.delete(pat)) return;
+    if (linkedOnly && (pat.kind === "hex" || keepsOlderPlaces(pat))) return;
     for (const parent of pending) {
       if (
         parent.instanceIds.some((row) =>
@@ -425,17 +489,20 @@ export function addMasterShapes(doc: CADDocument, pat: PatternDef, ids: string[]
  * here (geometry loads as-saved), preserving any deliberately positioned copies.
  */
 export function reconcileLoadedPatterns(doc: CADDocument): void {
+  // Patterns saved since 3.4.0 carry at least one of these two. A file is saved whole,
+  // so one pattern that does speaks for all of them.
+  const older = !doc.patterns.some((p) => p.instanceKeys || p.copySnapshot !== undefined);
+  if (older) keepOlderTargets(doc);
   for (const pat of [...doc.patterns]) {
-    // Upgrade the old DOF-only checksum only if it matches. Loading a file
-    // should not reset intentionally positioned copies or hide stale sources.
-    if (pat.copySnapshot === undefined) {
-      if (
-        pat.sourceSnapshot === undefined ||
+    // Upgrade the old DOF-only checksum only if it matches. If it does not, the
+    // master was moved and the copies were not: see keepsOlderPlaces.
+    if (
+      pat.copySnapshot === undefined &&
+      (pat.sourceSnapshot === undefined ||
         pat.sourceSnapshot ===
-          computeSourceSnapshot(doc.entities, pat.sourceIds, pat.boundaryId, true)
-      ) {
-        pat.sourceSnapshot = computeSourceSnapshot(doc.entities, pat.sourceIds, pat.boundaryId);
-      }
+          computeSourceSnapshot(doc.entities, pat.sourceIds, pat.boundaryId, true))
+    ) {
+      pat.sourceSnapshot = computeSourceSnapshot(doc.entities, pat.sourceIds, pat.boundaryId);
       doc.initializePatternLinks(pat);
     }
     const boundary = boundaryPolygonFor(doc, pat);
@@ -448,11 +515,13 @@ export function reconcileLoadedPatterns(doc: CADDocument): void {
     );
     const stale = isParamStale(doc, pat);
     if (!stale && pat.instanceIds.length === steps.length) {
-      if (!patternKeys(pat))
-        rememberPatternKeys(
-          pat,
-          steps.map((step) => step.key),
-        );
+      const keys = steps.map((step) => step.key);
+      if (!patternKeys(pat)) {
+        // Saved where nothing else would say that the targets have been read (see
+        // `older` above), or the next open would add to them again.
+        if (pat.copySnapshot === undefined) pat.instanceKeys = keys;
+        else rememberPatternKeys(pat, keys);
+      }
       continue;
     }
     // Earlier versions saved manual deletions as a subset of the structural
@@ -872,8 +941,12 @@ export function turnPattern(
     if (!ids) return false;
     instanceIds.push(ids);
   }
-  const sourceSnapshot = computeSourceSnapshot(doc.entities, pat.sourceIds, pat.boundaryId);
-  if (pat.kind !== "hex")
+  // Turning the sheet moves master and copies alike: neither is brought up to date.
+  const older = keepsOlderPlaces(pat);
+  const sourceSnapshot = older
+    ? pat.sourceSnapshot
+    : computeSourceSnapshot(doc.entities, pat.sourceIds, pat.boundaryId);
+  if (pat.kind !== "hex" && !older)
     pat.copySnapshot = computeSourceSnapshot(doc.entities, instanceIds.flat());
   if (swapKey) {
     pat.detachedKeys = turned.detachedKeys;

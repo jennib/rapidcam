@@ -1,6 +1,11 @@
 import type { CADDocument } from "../model/document";
 import { uniqueId } from "../model/ids";
-import { boundaryPolygonFor, patternNeedsSync, patternStepKeys } from "../model/patternEngine";
+import {
+  boundaryPolygonFor,
+  keepsOlderPlaces,
+  linkedPatternNeedsSync,
+  patternStepKeys,
+} from "../model/patternEngine";
 import {
   computeSourceSnapshot,
   followsPattern,
@@ -36,7 +41,12 @@ function rowOperation(op: CAMOperation, ids: Set<string>): CAMOperation {
 }
 
 /** Keep the detached geometry and a separately editable copy of its machining. */
-export function detachInstance(doc: CADDocument, pat: PatternDef, index: number): void {
+export function detachInstance(
+  doc: CADDocument,
+  pat: PatternDef,
+  index: number,
+  independentName = (name: string) => `${name} (independent)`,
+): void {
   const keys = patternStepKeys(doc, pat);
   const key = keys[index];
   if (key === undefined) return;
@@ -67,31 +77,36 @@ export function detachInstance(doc: CADDocument, pat: PatternDef, index: number)
       );
     const copy = cloneOperation(local);
     copy.id = uniqueId("op");
-    copy.name += " (independent)";
+    copy.name = independentName(copy.name);
     return [op, copy];
   });
   pat.detachedKeys = [...(pat.detachedKeys ?? []), key];
   pat.instanceKeys = keys.filter((k) => k !== key);
   pat.instanceIds.splice(index, 1);
-  pat.copySnapshot = computeSourceSnapshot(doc.entities, pat.instanceIds.flat());
+  if (pat.copySnapshot !== undefined)
+    pat.copySnapshot = computeSourceSnapshot(doc.entities, pat.instanceIds.flat());
   doc.emitChange();
 }
 
-export function checkPatternExport(ops: CAMOperation[], doc: CADDocument): void {
-  if (!doc.patterns.length) return;
+/** Whether any of `ops` cuts a pattern whose copies are not where its settings put them. */
+export function patternsOutOfDate(ops: readonly CAMOperation[], doc: CADDocument): boolean {
+  if (!doc.patterns.length) return false;
   const used = new Set(ops.flatMap((op) => opTargetEntityIds(expandOpPatternTargets(op, doc))));
-  for (const pat of doc.patterns) {
-    if (
-      pat.kind === "hex" ||
-      ![...pat.sourceIds, ...pat.instanceIds.flat()].some((id) => used.has(id))
-    )
-      continue;
-    if (boundaryPolygonFor(doc, pat) === "missing" || patternNeedsSync(doc, pat)) {
-      throw new Error(
-        "Pattern geometry is out of date. Repair the boundary or regenerate the pattern before exporting.",
-      );
-    }
-  }
+  return doc.patterns.some(
+    (pat) =>
+      pat.kind !== "hex" &&
+      !keepsOlderPlaces(pat) &&
+      [...pat.sourceIds, ...pat.instanceIds.flat()].some((id) => used.has(id)) &&
+      (boundaryPolygonFor(doc, pat) === "missing" || linkedPatternNeedsSync(doc, pat)),
+  );
+}
+
+/** The app says this in its own words before it gets here: see requireExportGates. */
+export function checkPatternExport(ops: CAMOperation[], doc: CADDocument): void {
+  if (patternsOutOfDate(ops, doc))
+    throw new Error(
+      "Pattern geometry is out of date. Repair the boundary or regenerate the pattern before exporting.",
+    );
 }
 
 // A shared tool number alone is not enough to identify a cutter. Never

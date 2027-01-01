@@ -35,6 +35,9 @@ import {
   TextEntity,
 } from "../src/model/entities";
 import { bezierNode } from "../src/model/polyBezier";
+import { createLinearPattern, suppressInstance } from "../src/model/patternEngine";
+import { makeVariable } from "../src/model/variables";
+import { detachInstance } from "../src/cam/patternPlan";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, "..");
@@ -453,6 +456,48 @@ describe("rcam v3 schema", () => {
     const ok = validate(doc);
     if (!ok) throw new Error(JSON.stringify(validate.errors, null, 2));
     expect(ok).toBe(true);
+  });
+
+  it("accepts linked patterns as the app saves them, with every option set", () => {
+    const doc = new CADDocument({ width: 500, height: 500 });
+    const a = doc.add(new CircleEntity({ x: 20, y: 20 }, 3));
+    const b = doc.add(new CircleEntity({ x: 30, y: 20 }, 3));
+    doc.groups.push({ id: "g", name: "Part", entityIds: [a.id, b.id] });
+    doc.variables.push(makeVariable("n", "4", "mm", "scalar"));
+    const pat = createLinearPattern(doc, [a.id, b.id], {
+      countX: 4,
+      countY: 1,
+      spacingX: 40,
+      spacingY: 40,
+      countXExpr: "n",
+    });
+    suppressInstance(doc, pat, 0);
+    detachInstance(doc, pat, 0);
+    pat.excludedOpIds = ["op-1"];
+    pat.machiningOrder = "tool";
+    const file = JSON.parse(JSON.stringify(serializeDoc(doc, "linked"))) as any;
+    // Each field is there, or accepting the file would say nothing about it.
+    expect(Object.keys(file.patterns[0])).toEqual(
+      expect.arrayContaining([
+        "instanceKeys",
+        "suppressedKeys",
+        "detachedKeys",
+        "masterGroupId",
+        "copySnapshot",
+        "excludedOpIds",
+        "machiningOrder",
+      ]),
+    );
+    expect(file.variables[0].kind).toBe("scalar");
+    // `validate` is a type guard, and would narrow `file` to unknown.
+    const valid = (): boolean => validate(file);
+    if (!valid()) throw new Error(JSON.stringify(validate.errors, null, 2));
+    // Controls: the fields are checked, not waved through.
+    file.patterns[0].machiningOrder = "colour";
+    expect(valid()).toBe(false);
+    file.patterns[0].machiningOrder = "tool";
+    file.variables[0].kind = "angle";
+    expect(valid()).toBe(false);
   });
 
   // Control for the hex case above: if the new $def were unreachable — a typo in

@@ -515,7 +515,7 @@ export class SelectTool implements Tool {
       dist(e.screen, this.downScreen) > DRAG_THRESHOLD_PX
     ) {
       if (ctx.currentDof() <= 0 || ctx.doc.movableSelection.length === 0) {
-        ctx.notify(t("appMsgs.cantMoveFullyConstrained"));
+        ctx.notify(cantMoveReason(ctx.doc));
         this.mode = "idle";
         return;
       }
@@ -1349,6 +1349,12 @@ export class SelectTool implements Tool {
   private getTransformBox(ctx: ToolContext): TransformBox | null {
     return computeTransformBox(ctx.doc, ctx.view);
   }
+}
+
+/** Why the selection stays where it is. A linked copy has no constraint to remove. */
+export function cantMoveReason(doc: CADDocument): string {
+  const held = doc.movableSelection.length === 0 && doc.selected.some((e) => doc.isLinkedCopy(e.id));
+  return t(held ? "patterns.copyFollowsMaster" : "appMsgs.cantMoveFullyConstrained");
 }
 
 /** The selection's transform box + handle layout. Shared by SelectTool (hit

@@ -16,7 +16,9 @@
  * export screen change it later.
  */
 import { laserPostOptions } from "../cam/laserposts";
+import { patternsOutOfDate } from "../cam/patternPlan";
 import { isPluginPost, millControllers } from "../cam/postprocessors/controllers";
+import type { CAMOperation } from "../cam/types";
 import {
   getHasToolChanger,
   getPostFor,
@@ -28,6 +30,7 @@ import {
 import { t } from "../i18n";
 import type { CADDocument } from "../model/document";
 import { requireSafetyAgreement } from "./disclaimerDialog";
+import { showError } from "./errorNotice";
 import { registerModal } from "./modal";
 
 /** Which stored controller a document's program is written with; null for a tufting gun, which has none. */
@@ -45,9 +48,17 @@ export function machineSetupNeeded(doc: CADDocument): boolean {
 /**
  * Both first-export gates, in order: the safety notice, then the machine question.
  * Every path a program leaves the app by calls this, so neither can be skipped by
- * taking a different button.
+ * taking a different button. For the same reason a pattern that cannot be cut as it is
+ * set is reported here: the program builder refuses it, and nothing shows its error.
  */
-export async function requireExportGates(doc: CADDocument): Promise<boolean> {
+export async function requireExportGates(
+  doc: CADDocument,
+  ops: readonly CAMOperation[] = doc.operations,
+): Promise<boolean> {
+  if (patternsOutOfDate(ops, doc)) {
+    showError(t("patterns.outOfDate"));
+    return false;
+  }
   if (!(await requireSafetyAgreement())) return false;
   return requireMachineSetup(doc);
 }

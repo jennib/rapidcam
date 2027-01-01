@@ -966,6 +966,12 @@ it does not generate geometry on load.
   instance to another; fixed enclosing loops can remain in place. Ambiguous
   faces that span multiple independently patterned shapes or mix patterned
   and fixed edges in one loop are not expanded.
+  **Up to RapidCAM 3.4.0** a toolpath on any shape of a pattern cut every shape
+  of it, and picked `regions` followed no pattern. A file in which no pattern
+  has `instanceKeys` or `copySnapshot` is read as one of those: a shape that no
+  toolpath names stays with each toolpath on its pattern, and a toolpath with
+  `regions` in a pattern gets `followPattern: false`. When you write a file
+  yourself, give the patterns `instanceKeys` to have it read by the rule above.
 - `instanceKeys` (optional) lists the structural step keys in `instanceIds`
   order, preserving instance identity even when boundary culling changes.
   In linear and circular patterns deleting a complete keyed instance suppresses
@@ -981,7 +987,10 @@ it does not generate geometry on load.
   added to the group join the pattern. Edit Master also appends newly drawn
   shapes to `sourceIds` for ungrouped selections. The edit session ends on
   file open. `copySnapshot` is the generated copies'
-  geometry checksum. Omit checksums when authoring a new file.
+  geometry checksum. Omit checksums when authoring a new file. A linear or
+  circular pattern whose `sourceSnapshot` does not match and that has no
+  `copySnapshot` comes from an older version, where the master was moved and the
+  copies were not: they stay where they are until the pattern is regenerated.
 - `excludedOpIds` lists operation IDs excluded from expansion for this pattern
   alone. Explicit selections still cut. `machiningOrder` is `operation` by
   default. `instance` repeats a consecutive set of operations per position.

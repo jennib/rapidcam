@@ -1,0 +1,184 @@
+{
+  "version": 3,
+  "name": "outline-and-pocket",
+  "canvas": {
+    "width": 500,
+    "height": 500
+  },
+  "displayUnit": "mm",
+  "stockThickness": 12,
+  "origin": {
+    "x": "left",
+    "y": "front",
+    "z": "top"
+  },
+  "groups": [],
+  "layers": [
+    {
+      "id": "layer-0",
+      "name": "Default",
+      "color": "#cdd2da",
+      "visible": true,
+      "locked": false
+    }
+  ],
+  "activeLayerId": "layer-0",
+  "entities": [
+    {
+      "type": "rectangle",
+      "p0": {
+        "x": 5,
+        "y": 5
+      },
+      "p1": {
+        "x": 45,
+        "y": 45
+      },
+      "id": "ent-myd6pbg7-2j0usx",
+      "isConstruction": false,
+      "layerId": "layer-0"
+    },
+    {
+      "type": "rectangle",
+      "p0": {
+        "x": 15,
+        "y": 15
+      },
+      "p1": {
+        "x": 30,
+        "y": 30
+      },
+      "id": "ent-myd6pbg7-cdbewh",
+      "isConstruction": false,
+      "layerId": "layer-0"
+    },
+    {
+      "type": "rectangle",
+      "p0": {
+        "x": 65,
+        "y": 5
+      },
+      "p1": {
+        "x": 105,
+        "y": 45
+      },
+      "id": "ent-myd6pbg7-60mf4m",
+      "isConstruction": false,
+      "layerId": "layer-0"
+    },
+    {
+      "type": "rectangle",
+      "p0": {
+        "x": 75,
+        "y": 15
+      },
+      "p1": {
+        "x": 90,
+        "y": 30
+      },
+      "id": "ent-myd6pbg7-bxs9gm",
+      "isConstruction": false,
+      "layerId": "layer-0"
+    },
+    {
+      "type": "rectangle",
+      "p0": {
+        "x": 125,
+        "y": 5
+      },
+      "p1": {
+        "x": 165,
+        "y": 45
+      },
+      "id": "ent-myd6pbg7-rjcvue",
+      "isConstruction": false,
+      "layerId": "layer-0"
+    },
+    {
+      "type": "rectangle",
+      "p0": {
+        "x": 135,
+        "y": 15
+      },
+      "p1": {
+        "x": 150,
+        "y": 30
+      },
+      "id": "ent-myd6pbg7-5fgzv6",
+      "isConstruction": false,
+      "layerId": "layer-0"
+    }
+  ],
+  "constraints": [],
+  "dimensions": [],
+  "variables": [],
+  "bindings": [],
+  "patterns": [
+    {
+      "id": "pat-myd6pbg7-4jeiek",
+      "kind": "linear",
+      "sourceIds": [
+        "ent-myd6pbg7-2j0usx",
+        "ent-myd6pbg7-cdbewh"
+      ],
+      "instanceIds": [
+        [
+          "ent-myd6pbg7-60mf4m",
+          "ent-myd6pbg7-bxs9gm"
+        ],
+        [
+          "ent-myd6pbg7-rjcvue",
+          "ent-myd6pbg7-5fgzv6"
+        ]
+      ],
+      "params": {
+        "countX": 3,
+        "countY": 1,
+        "spacingX": 60,
+        "spacingY": 60
+      },
+      "sourceSnapshot": 61319277
+    }
+  ],
+  "operations": [
+    {
+      "id": "pocket",
+      "name": "T",
+      "type": "pocket",
+      "entityIds": [
+        "ent-myd6pbg7-cdbewh"
+      ],
+      "side": "outside",
+      "toolType": "end-mill",
+      "toolNumber": 1,
+      "diameter": 3,
+      "feedrate": 800,
+      "plungeRate": 250,
+      "spindleSpeed": 18000,
+      "safeZ": 5,
+      "depth": -5,
+      "stepdown": 5,
+      "stepover": 0.4
+    },
+    {
+      "id": "outline",
+      "name": "T",
+      "type": "profile",
+      "entityIds": [
+        "ent-myd6pbg7-2j0usx"
+      ],
+      "side": "outside",
+      "toolType": "end-mill",
+      "toolNumber": 1,
+      "diameter": 3,
+      "feedrate": 800,
+      "plungeRate": 250,
+      "spindleSpeed": 18000,
+      "safeZ": 5,
+      "depth": -5,
+      "stepdown": 5,
+      "stepover": 0.4
+    }
+  ],
+  "tools": []
+}
