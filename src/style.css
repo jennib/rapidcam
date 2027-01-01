@@ -1953,11 +1953,11 @@ button.props-section-title:hover {
   border-radius: 5px;
 }
 .cuts-banana {
-  padding: 3px 7px;
+  padding: 2px 7px;
+  font-size: 16px;
 }
 .cuts-banana.active {
   background: var(--accent-dim);
-  color: #fff;
 }
 .cuts-play:disabled {
   opacity: 0.6;
@@ -1966,10 +1966,6 @@ button.props-section-title:hover {
 .cuts-play svg {
   width: 13px;
   height: 13px;
-}
-.cuts-banana svg {
-  width: 20px;
-  height: 20px;
 }
 .cuts-player {
   flex: 1 1 360px;

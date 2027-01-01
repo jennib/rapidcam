@@ -42,7 +42,6 @@ import { MIN_PITCH, type Viewport } from "../view/viewport";
 import { sheetName } from "./boardNames";
 import { CutsPlayer, type Program } from "./cutsPlayer";
 import { lintMessage } from "./lintMessages";
-import { STATE_ICONS } from "./stateIcons";
 import { toast } from "./toast";
 
 /** After the last change, before the cuts are worked out again. */
@@ -861,7 +860,7 @@ export class CutsView {
 
     this.bananaBtn.type = "button";
     this.bananaBtn.className = "cuts-play cuts-banana";
-    this.bananaBtn.innerHTML = STATE_ICONS.banana;
+    this.bananaBtn.textContent = "🍌"; // allowed by name in test/noEmojiIcons.test.ts
     this.bananaBtn.addEventListener("click", () => {
       this.toggleBanana();
       this.bananaBtn.blur(); // the editor's keys are off while a control has the focus
