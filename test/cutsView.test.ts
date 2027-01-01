@@ -183,6 +183,17 @@ describe("the banana for scale", () => {
     expect(cuts.turned).toBe(true); // the view stays where the user is looking from
   });
 
+  it("does not stay lit when the banana went out of sight with the material", () => {
+    const { cuts } = open();
+    button().click();
+    cuts.toTop(); // the slider is at 0: the material was only in for the turn
+    expect(cuts.shown).toBe(false);
+    expect(pressed()).toBe("false");
+    button().click(); // one press brings it back, not two
+    expect(pressed()).toBe("true");
+    expect(cuts.turned).toBe(true);
+  });
+
   it("is not in the design, and does not go along to the next one", () => {
     const { doc, cuts, saved } = open();
     const file = () => JSON.stringify(serializeDoc(doc, "", { embedImages: false }));
