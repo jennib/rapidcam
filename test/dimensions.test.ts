@@ -32,6 +32,26 @@ const geoOf = (doc: CADDocument): Geo => {
 };
 const pr = (e: LineEntity, k: "a" | "b") => ({ entityId: e.id, key: k });
 
+test.each(["horizontal", "vertical", "line-distance", "point-line-distance"] as const)(
+  "a closed %s gap still removes one degree of freedom",
+  (type) => {
+    const doc = new CADDocument({ width: 300, height: 200 });
+    const l = doc.add(new LineEntity({ x: 0, y: 0 }, { x: 20, y: 0 })) as LineEntity;
+    const r = doc.add(new LineEntity({ x: 0, y: 0 }, { x: 30, y: 0 })) as LineEntity;
+    const points = type === "line-distance" ? [] : [pr(l, "a")];
+    if (type === "horizontal" || type === "vertical") points.push(pr(r, "a"));
+    const entities =
+      type === "line-distance" ? [l.id, r.id] : type === "point-line-distance" ? [r.id] : [];
+    const dim = makeDimension(type, { points, entities, value: 0, offset: 0 });
+    doc.addDimension(dim);
+    const result = solve(doc);
+    expect(result.dof).toBe(result.variables - 1);
+    const layout = dimensionLayout(dim, geoOf(doc), "mm", 4);
+    const axis = type === "horizontal" ? "x" : "y";
+    expect(Math.abs(layout!.arrows[0].dir[axis])).toBeCloseTo(1);
+  },
+);
+
 // 1) Driving distance sets line length -------------------------------------
 {
   const doc = new CADDocument({ width: 300, height: 200 });

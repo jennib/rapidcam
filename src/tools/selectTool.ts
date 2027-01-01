@@ -1229,7 +1229,6 @@ export class SelectTool implements Tool {
     const constraints = constraintsForSnap(ctx, ref.entityId, ref.key, snap);
     if (constraints.length === 0) return;
 
-    seedConstraintPoints(ctx.doc, constraints);
     const { variables, rankWithout, rankWith } = constraintJacobianRankChange(ctx.doc, constraints);
     const rankIncrease = rankWith - rankWithout;
     if (rankIncrease === 0) return; // already held there; nothing to add
@@ -1238,6 +1237,7 @@ export class SelectTool implements Tool {
       return;
     }
 
+    seedConstraintPoints(ctx.doc, constraints);
     for (const c of constraints) ctx.doc.addConstraint(c);
     ctx.notify(
       constraints.length === 1

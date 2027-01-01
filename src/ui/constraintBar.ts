@@ -72,11 +72,10 @@ export function buildConstraintsFor(type: ConstraintType, doc: CADDocument): Bui
   const arcs = ents.filter((e) => e.type === "arc");
   const circular = [...circles, ...arcs];
   const stockPts = doc.selectedPoints.filter((p) => p.entityId === STOCK_ENTITY_ID);
-  const pts = doc.selectedPoints.filter((p) => p.entityId !== STOCK_ENTITY_ID);
+  let pts = doc.selectedPoints.filter((p) => p.entityId !== STOCK_ENTITY_ID);
   const ids = (es: Entity[]) => es.map((e) => e.id);
 
-  // Line-like references for line-type constraints: whole LineEntities PLUS any
-  // selected polyline segments (encoded as `${polylineId}#${index}`) OR stock edges.
+  // Resolve the transient side index to a persistent key before saving a constraint.
   const lineRefs: string[] = [
     ...lines.map((l) => l.id),
     ...doc.selectedSegments.map((s) => {
@@ -99,10 +98,20 @@ export function buildConstraintsFor(type: ConstraintType, doc: CADDocument): Bui
   }
 
   // A midpoint remains a point for coincidence, but can name its side for line operations.
-  if (["parallel", "perpendicular", "equal", "collinear", "angle", "tangent"].includes(type)) {
-    for (const p of pts) {
-      if (!RECT_EDGE_KEYS.some((key) => key === p.key)) continue;
-      if (!(doc.entities.find((e) => e.id === p.entityId) instanceof RectEntity)) continue;
+  const lineOnly = ["parallel", "perpendicular", "equal", "collinear", "angle", "tangent"].includes(
+    type,
+  );
+  const pointAndLine = (type === "pointOnLine" || type === "midpoint") && pts.length === 2;
+  if (lineOnly || pointAndLine) {
+    const sides = pts.filter(
+      (p) =>
+        RECT_EDGE_KEYS.some((key) => key === p.key) &&
+        doc.entities.find((e) => e.id === p.entityId) instanceof RectEntity,
+    );
+    // With one unambiguous side, the other point is the one to constrain.
+    // Never reinterpret a pair of rectangle midpoints based on click order.
+    if (pointAndLine && sides.length === 1) pts = pts.filter((p) => p !== sides[0]);
+    for (const p of sides) {
       const ref = segmentRef(p.entityId, p.key);
       if (!lineRefs.includes(ref)) lineRefs.push(ref);
     }
@@ -131,8 +140,16 @@ export function buildConstraintsFor(type: ConstraintType, doc: CADDocument): Bui
 
     case "horizontal":
     case "vertical":
-      if (lineRefs.length === 1) return ok([makeConstraint(type, { entities: [lineRefs[0]] })]);
+      // Picking an endpoint also selects its parent line. Explicit points take priority.
       if (pts.length === 2) return ok([makeConstraint(type, { points: [pts[0], pts[1]] })]);
+      // Rectangles are axis-aligned. Turning one side onto the other axis
+      // would satisfy the equation only by collapsing the rectangle.
+      if (
+        lineRefs.length === 1 &&
+        doc.entities.find((e) => e.id === lineRefEntityId(lineRefs[0])) instanceof RectEntity
+      )
+        return err(t("constraintHints.errLineOrPoints"));
+      if (lineRefs.length === 1) return ok([makeConstraint(type, { entities: [lineRefs[0]] })]);
       return err(t("constraintHints.errLineOrPoints"));
 
     case "parallel":
@@ -170,9 +187,22 @@ export function buildConstraintsFor(type: ConstraintType, doc: CADDocument): Bui
     }
 
     case "pointOnArc":
-      return pts.length === 1 && arcs.length === 1
-        ? ok([makeConstraint("pointOnArc", { points: [pts[0]], entities: [arcs[0].id] })])
-        : err(t("constraintHints.errPointOnArc"));
+    case "pointOnCircle": {
+      // The picked point also selects its owner. Constraining a centre to
+      // its own circumference would shrink the radius to zero.
+      const targets = (type === "pointOnArc" ? arcs : circles).filter(
+        (e) => e.id !== pts[0]?.entityId,
+      );
+      return pts.length === 1 && targets.length === 1
+        ? ok([makeConstraint(type, { points: [pts[0]], entities: [targets[0].id] })])
+        : err(
+            t(
+              type === "pointOnArc"
+                ? "constraintHints.errPointOnArc"
+                : "constraintHints.errPointOnCircle",
+            ),
+          );
+    }
 
     case "midpoint": {
       const targetLines =
@@ -183,25 +213,23 @@ export function buildConstraintsFor(type: ConstraintType, doc: CADDocument): Bui
         return ok([makeConstraint("midpoint", { points: [pts[0]], entities: [targetLines[0]] })]);
       // Two-point variant: the first selected point becomes the midpoint of
       // the other two (e.g. circle centre + two opposite rectangle corners).
-      if (pts.length === 3 && ents.length === 0)
+      if (pts.length === 3 && ents.every((e) => pts.some((p) => p.entityId === e.id)))
         return ok([makeConstraint("midpoint", { points: [pts[0], pts[1], pts[2]] })]);
       return err(t("constraintHints.errMidpoint"));
     }
 
-    case "symmetric":
-      return pts.length === 2 && lineRefs.length === 1
-        ? ok([makeConstraint("symmetric", { points: [pts[0], pts[1]], entities: [lineRefs[0]] })])
+    case "symmetric": {
+      // A line selected through an endpoint is not a separately picked axis.
+      const axes = lineRefs.filter((ref) => !pts.some((p) => p.entityId === ref));
+      return pts.length === 2 && axes.length === 1
+        ? ok([makeConstraint("symmetric", { points: [pts[0], pts[1]], entities: axes })])
         : err(t("constraintHints.errSymmetric"));
+    }
 
     case "collinear":
       return lineRefs.length === 2
         ? ok([makeConstraint("collinear", { entities: lineRefs })])
         : err(t("constraintHints.errTwoLines"));
-
-    case "pointOnCircle":
-      return pts.length === 1 && circles.length === 1
-        ? ok([makeConstraint("pointOnCircle", { points: [pts[0]], entities: [circles[0].id] })])
-        : err(t("constraintHints.errPointOnCircle"));
 
     case "angle": {
       if (lineRefs.length !== 2) return err(t("constraintHints.errTwoLines"));
@@ -230,10 +258,17 @@ export function buildConstraintsFor(type: ConstraintType, doc: CADDocument): Bui
       return constraints.length > 0 ? ok(constraints) : err(t("constraintHints.errPoints"));
     }
 
-    case "fixed":
-      return ents.length >= 1
-        ? ok(ents.map((e) => makeConstraint("fixed", { entities: [e.id] })))
-        : err(t("constraintHints.errEntities"));
+    case "fixed": {
+      if (!ents.length) return err(t("constraintHints.errEntities"));
+      const targets = ents.filter(
+        (e) =>
+          !doc.isLinkedCopy(e.id) &&
+          !doc.constraints.some((c) => c.type === "fixed" && c.entities.includes(e.id)),
+      );
+      return targets.length
+        ? ok(targets.map((e) => makeConstraint("fixed", { entities: [e.id] })))
+        : err(t("constraintHints.alreadyImplied"));
+    }
 
     case "center":
       // Not creatable from the Constraints bar — it's emitted by the Center /
@@ -334,33 +369,31 @@ export class ConstraintBar {
       return;
     }
 
-    // Seed mover points onto reference targets so starting residual is satisfied
-    // and reference geometry doesn't drift or distort existing dimensions.
-    seedConstraintPoints(this.doc, res.constraints);
-
-    // Rank-based check: compute how much the Jacobian rank actually increases.
-    // This correctly handles redundant constraints (rank stays the same even
-    // though the equation count grows) and over-constraining ones.
-    const { variables, rankWithout, rankWith } = constraintJacobianRankChange(
-      this.doc,
-      res.constraints,
-    );
-    const rankIncrease = rankWith - rankWithout;
-    const effectiveDof = variables - rankWithout;
-
-    if (rankIncrease === 0) {
-      this.message(t("constraintHints.alreadyImplied"), "error");
-      return;
-    }
-    if (rankIncrease > effectiveDof) {
-      this.message(
-        t("constraintHints.wouldOverConstrain", { dof: effectiveDof, rank: rankIncrease }),
-        "error",
+    // Fix removes variables instead of adding equations. Its rank change is
+    // always zero, even for a completely free shape.
+    if (type !== "fixed") {
+      const { variables, rankWithout, rankWith } = constraintJacobianRankChange(
+        this.doc,
+        res.constraints,
       );
-      return;
-    }
+      const rankIncrease = rankWith - rankWithout;
+      const effectiveDof = variables - rankWithout;
 
+      if (rankIncrease === 0) {
+        this.message(t("constraintHints.alreadyImplied"), "error");
+        return;
+      }
+      if (rankIncrease > effectiveDof) {
+        this.message(
+          t("constraintHints.wouldOverConstrain", { dof: effectiveDof, rank: rankIncrease }),
+          "error",
+        );
+        return;
+      }
+    }
     this.pushHistory();
+    // Seeding moves real geometry. Refusals and Undo must preserve the original points.
+    seedConstraintPoints(this.doc, res.constraints);
     for (const c of res.constraints) this.doc.addConstraint(c);
     this.doc.clearSelection();
     const solveRes = this.onSolve();
@@ -382,10 +415,7 @@ export class ConstraintBar {
       return;
     }
 
-    this.message(
-      t("constraintHints.added", { type: constraintLabel(type).toLowerCase() }),
-      "ok",
-    );
+    this.message(t("constraintHints.added", { type: constraintLabel(type).toLowerCase() }), "ok");
   }
 
   private refresh(): void {

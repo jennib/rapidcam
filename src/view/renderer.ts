@@ -18,8 +18,6 @@ import {
   type EllipseEntity,
   type PolyBezierEntity,
   RectEntity,
-  RECT_EDGE_KEYS,
-  edgeEndsOf,
   type PointEntity,
   PolylineEntity,
   type ArcEntity,
@@ -1638,8 +1636,14 @@ export class Renderer {
       const count = ent instanceof RectEntity ? 4 : ent.segmentCount();
       if (ref.index < 0 || ref.index >= count) continue;
 
-      const edge = ent instanceof RectEntity ? edgeEndsOf(ent, RECT_EDGE_KEYS[ref.index]) : null;
-      const [a, b] = ent instanceof PolylineEntity ? ent.segment(ref.index) : [edge!.a, edge!.b];
+      let a: Vec2, b: Vec2;
+      if (ent instanceof RectEntity) {
+        const corners = ent.corners();
+        a = corners[ref.index];
+        b = corners[(ref.index + 1) % corners.length];
+      } else {
+        [a, b] = ent.segment(ref.index);
+      }
       const sa = view.worldToScreen(a);
       const sb = view.worldToScreen(b);
 

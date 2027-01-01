@@ -719,6 +719,9 @@ export function seedConstraintPoints(doc: CADDocument, constraints: Constraint[]
   const geo: Geo = (id) => byId.get(id);
 
   for (const c of constraints) {
+    // A seed bypasses the solver, so never use a fixed or linked point as the mover.
+    const mover = c.points[0] && byId.get(c.points[0].entityId);
+    if (!mover || !doc.isMovable(mover)) continue;
     if (c.type === "pointOnLine" && c.points.length > 0 && c.entities.length > 0) {
       const p = readPoint(geo, c.points[0]);
       const l = lineGeom(geo, c.entities[0]);
@@ -728,8 +731,7 @@ export function seedConstraintPoints(doc: CADDocument, constraints: Constraint[]
         if (lenSq > 1e-12) {
           const t = Math.max(0, Math.min(1, dot(sub(p, l.a), dir) / lenSq));
           const proj = add(l.a, scale(dir, t));
-          const ent = byId.get(c.points[0].entityId);
-          if (ent) ent.setPoint(c.points[0].key, proj);
+          mover.setPoint(c.points[0].key, proj);
         }
       }
     } else if (c.type === "midpoint") {
@@ -737,23 +739,20 @@ export function seedConstraintPoints(doc: CADDocument, constraints: Constraint[]
         const l = lineGeom(geo, c.entities[0]);
         if (l) {
           const m = mid(l.a, l.b);
-          const ent = byId.get(c.points[0].entityId);
-          if (ent) ent.setPoint(c.points[0].key, m);
+          mover.setPoint(c.points[0].key, m);
         }
       } else if (c.points.length === 3) {
         const p1 = readPoint(geo, c.points[1]);
         const p2 = readPoint(geo, c.points[2]);
         if (p1 && p2) {
           const m = mid(p1, p2);
-          const ent = byId.get(c.points[0].entityId);
-          if (ent) ent.setPoint(c.points[0].key, m);
+          mover.setPoint(c.points[0].key, m);
         }
       }
     } else if (c.type === "coincident" && c.points.length === 2) {
       const p2 = readPoint(geo, c.points[1]);
       if (p2) {
-        const ent = byId.get(c.points[0].entityId);
-        if (ent) ent.setPoint(c.points[0].key, p2);
+        mover.setPoint(c.points[0].key, p2);
       }
     } else if (c.type === "pointOnCircle" && c.points.length > 0 && c.entities.length > 0) {
       const p = readPoint(geo, c.points[0]);
@@ -763,8 +762,7 @@ export function seedConstraintPoints(doc: CADDocument, constraints: Constraint[]
         const d = len(v);
         const dir = d > 1e-9 ? scale(v, 1 / d) : { x: 1, y: 0 };
         const proj = add(circ.center, scale(dir, circ.radius));
-        const ent = byId.get(c.points[0].entityId);
-        if (ent) ent.setPoint(c.points[0].key, proj);
+        mover.setPoint(c.points[0].key, proj);
       }
     }
   }

@@ -26,7 +26,7 @@ import { serializeDoc } from "../src/io/fileio";
  */
 
 /** One horizontal line with a driving 100mm dimension on it. */
-function lineWithDimension(): string {
+function lineWithDimension(driving = true): string {
   const doc = new CADDocument({ width: 300, height: 200 }, "mm");
   const line = doc.add(new LineEntity({ x: 50, y: 60 }, { x: 150, y: 60 })) as LineEntity;
   doc.addDimension(
@@ -35,12 +35,56 @@ function lineWithDimension(): string {
         { entityId: line.id, key: "a" },
         { entityId: line.id, key: "b" },
       ],
-      value: 100,
+      driving,
+      value: driving ? 100 : 75,
       offset: -20,
     }),
   );
   return JSON.stringify(serializeDoc(doc, "dim-edit-refresh"));
 }
+
+test("a second dimension on the same line stays a reference", async ({ page }) => {
+  await openDoc(page, lineWithDimension());
+  await page.evaluate(() => {
+    const { doc } = (window as unknown as { __app: { doc: CADDocument } }).__app;
+    const ref = { ...doc.dimensions[0], id: "second", driving: false, offset: 20 };
+    doc.addDimension(ref);
+    doc.selectDimension(ref.id);
+  });
+  await page.getByRole("button", { name: "Reference", exact: true }).click();
+  expect(
+    await page.evaluate(() =>
+      (window as unknown as { __app: { doc: CADDocument } }).__app.doc.dimensions.map(
+        (d) => d.driving,
+      ),
+    ),
+  ).toEqual([true, false]);
+});
+
+test("a reopened reference measures live geometry until explicitly promoted", async ({ page }) => {
+  await openDoc(page, lineWithDimension(false));
+  await page.evaluate(() => {
+    const app = (
+      window as unknown as {
+        __app: { doc: CADDocument; openDimEditor(dim: CADDocument["dimensions"][number]): void };
+      }
+    ).__app;
+    const dim = app.doc.dimensions[0];
+    app.doc.selectDimension(dim.id);
+    app.openDimEditor(dim);
+  });
+  const editor = page.locator("input.dim-edit");
+  await expect(editor).toHaveValue("100.00");
+  const valueBox = page.locator("[data-dim-value]");
+  await expect(valueBox).toHaveValue("100.00");
+  await valueBox.click();
+  await expect(editor).toHaveCount(0);
+  const reference = page.getByRole("button", { name: "Reference", exact: true });
+  await expect(reference).toBeVisible();
+  await reference.click();
+  await expect(page.getByRole("button", { name: "Driving", exact: true })).toBeVisible();
+  await expect(valueBox).toHaveValue("100.00");
+});
 
 test("editing a dimension on the canvas updates the properties panel too", async ({ page }) => {
   await openDoc(page, lineWithDimension());

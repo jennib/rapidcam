@@ -60,6 +60,7 @@ import type { Geo } from "./model/constraints";
 import {
   type Dimension,
   dimensionHitDistance,
+  dimensionEditValue,
   dimensionLayout,
   findConflictingConstraint,
 } from "./model/dimensions";
@@ -122,6 +123,7 @@ import { jointReasonText } from "./ui/lintMessages";
 import { DesignTreePanel, describeEntity } from "./ui/designTree";
 import type { NewDimVariable } from "./ui/dimAssignment";
 import { DimEditor } from "./ui/dimEditor";
+import { referenceOnlyReason } from "./tools/dimensionTool";
 import { showError } from "./ui/errorNotice";
 import { localizedOpenFileText } from "./ui/fileText";
 import { openGeneratorDialog } from "./ui/generatorDialog";
@@ -1692,7 +1694,7 @@ export class App {
     if (!layout) return;
 
     this.dimEditor.open({
-      dim,
+      dim: { ...dim, value: dimensionEditValue(dim, geo) },
       container: this.canvas.parentElement!,
       screenPos: this.view.worldOnScreen(layout.textPos),
       displayUnit: this.doc.displayUnit,
@@ -1718,6 +1720,15 @@ export class App {
     // stays open holding its original reference, so on the retry `dimArg` may be
     // an orphan no longer in the document — mutating that would silently no-op.
     const dim = this.doc.dimensions.find((d) => d.id === dimArg.id) ?? dimArg;
+    // An unchanged Enter should not consume an undo step or clear Redo.
+    if (!newVariable && dim.driving && dim.value === v && dim.expr === expr) return true;
+    if (!dim.driving) {
+      this.dimCommitFailure = referenceOnlyReason(dim, this.doc);
+      if (this.dimCommitFailure) {
+        this.statusBar.flash(this.dimCommitFailure);
+        return false;
+      }
+    }
 
     // Arc-length cannot exceed full circumference.
     if (dim.type === "arclength") {

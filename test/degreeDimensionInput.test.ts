@@ -101,6 +101,17 @@ function propertiesValue(dim: Dimension, displayUnit: Unit) {
 const dimOf = (type: DimensionType, value: number, expr?: string) =>
   makeDimension(type, { value, offset: 10, expr });
 
+test("a reference follows the live angle when shown and promoted to driving", () => {
+  // The line in propertiesValue is horizontal now, but used to be tilted.
+  const dim = makeDimension("angle-x", { value: 25, offset: 10, driving: false });
+  const box = propertiesValue(dim, "mm");
+  expect(box.input.value).toBe("0.00°");
+  const toggle = [...host.querySelectorAll("button")].find((b) => b.textContent === "Reference");
+  expect(toggle).toBeDefined();
+  toggle!.click();
+  expect(commits.map((c) => c.value)).toEqual([0]);
+});
+
 const SURFACES = [
   ["canvas editor", canvasEditor],
   ["Properties", propertiesValue],

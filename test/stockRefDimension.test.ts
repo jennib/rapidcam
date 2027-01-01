@@ -16,6 +16,7 @@ import { CADDocument, STOCK_ENTITY_ID, stockRefPoint } from "../src/model/docume
 import { CircleEntity, LineEntity } from "../src/model/entities";
 import { makeDimension } from "../src/model/dimensions";
 import { solve } from "../src/solver/solver";
+import { referenceOnlyReason } from "../src/tools/dimensionTool";
 
 // New Project's default: a 200×150 stock centred on a 300×250 sheet (see
 // projectManager.ts) — the exact scenario the field report hit.
@@ -24,6 +25,26 @@ function newProjectDoc(): CADDocument {
   doc.stockRect = { x: 50, y: 50, width: 200, height: 150 };
   return doc;
 }
+
+test("only stock-to-stock gaps are reference-only, including edge references", () => {
+  const doc = newProjectDoc();
+  const line = doc.add(new LineEntity({ x: 80, y: 60 }, { x: 80, y: 100 }));
+  const edge = STOCK_ENTITY_ID + "#mid_l";
+  const gap = makeDimension("line-distance", {
+    entities: [edge, STOCK_ENTITY_ID + "#mid_r"],
+    value: 200,
+    offset: 0,
+  });
+  expect(referenceOnlyReason(gap, doc)).toBeTruthy();
+  const pointGap = makeDimension("point-line-distance", {
+    points: [{ entityId: STOCK_ENTITY_ID, key: "tr" }],
+    entities: [edge],
+    value: 200,
+    offset: 0,
+  });
+  expect(referenceOnlyReason(pointGap, doc)).toBeTruthy();
+  expect(referenceOnlyReason({ ...gap, entities: [edge, line.id] }, doc)).toBeNull();
+});
 
 test("stockRefPoint: positioned stockRect gives corners/midpoints relative to ITS origin, not canvas (0,0)", () => {
   const doc = newProjectDoc();
