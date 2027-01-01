@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Measurements are easier to read.** The Measure tool shows the distance large, in white on a solid dark label, with the X, Y and angle on a line below it. The values that Offset, Fillet, Chamfer and the other tools show while you draw are bigger and clearer too.
 - **A toolpath on a patterned shape cuts the copies of that shape only.** It used to cut every shape in the pattern, so a groove's pocket also cleared the whole outline of the part. A toolpath with picked areas now repeats on every copy, unless you turn off Follow pattern.
 - **Designs you already have keep cutting what they did.** A shape that no other toolpath cuts stays with the toolpath that used to cut it, and picked areas stay where you picked them. Copies that you left behind when you moved their master stay where they are until you regenerate the pattern. Between 30 December and this update, rapidcam.app did not do this. If you exported G-code there from an older design with a pattern, please check it.
 

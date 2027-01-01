@@ -42,6 +42,10 @@ export const COLORS = {
   // under-defined geometry so a ghost never reads as a real under-defined shape.
   preview: "#a06bff",
   previewPoint: "#ffd24a",
+  // The live value beside the cursor (Measure, Offset, Fillet...). It sits on
+  // whatever is drawn there, wood included, so it is white on a solid plate.
+  previewText: "#ffffff",
+  previewTextBg: "#14151a",
 
   // Compare With (two-version diff). Green/red follow the added/removed
   // convention every diff tool shares; amber is a class AutoCAD's DWG Compare

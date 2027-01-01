@@ -23,8 +23,11 @@ export type PreviewShape =
   | { kind: "point"; pos: Vec2 }
   /** The badge of a constraint that what is being drawn will get, beside `pos`. */
   | { kind: "constraint"; pos: Vec2; constraint: ConstraintType }
-  /** Screen-space hint label anchored to a world position (px offset applied after projection). */
-  | { kind: "text"; pos: Vec2; text: string; dx?: number; dy?: number };
+  /**
+   * Screen-space hint label anchored to a world position (px offset applied after projection).
+   * With a `detail`, `text` is the headline and the detail is a second, smaller line.
+   */
+  | { kind: "text"; pos: Vec2; text: string; detail?: string; dx?: number; dy?: number };
 
 export interface TransformHandle {
   type: "scale" | "rotate" | "scale-arrow";
