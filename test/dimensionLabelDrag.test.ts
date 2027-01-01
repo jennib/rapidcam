@@ -18,7 +18,8 @@ import { describe, it, expect } from "vitest";
 import { CADDocument, docGeo } from "../src/model/document";
 import { LineEntity } from "../src/model/entities";
 import { dimensionLayout, makeDimension } from "../src/model/dimensions";
-import { SelectTool } from "../src/tools/selectTool";
+import { pickConstraintAt, SelectTool } from "../src/tools/selectTool";
+import { makeConstraint } from "../src/model/constraints";
 import type { ToolContext, ToolPointerEvent } from "../src/tools/tool";
 import { SnapEngine } from "../src/input/snapping";
 import { solve } from "../src/solver/solver";
@@ -84,7 +85,7 @@ function setup() {
   });
   doc.dimensions.push(dim);
   const history = { pushes: 0 };
-  return { doc, dim, ctx: makeCtx(doc, history), history };
+  return { doc, dim, line, ctx: makeCtx(doc, history), history };
 }
 
 const labelPos = (doc: CADDocument, dim: ReturnType<typeof makeDimension>) =>
@@ -102,6 +103,76 @@ function dragFrom(tool: SelectTool, ctx: ToolContext, from: Vec2, dy: number, st
   tool.onPointerUp(ev({ x: from.x, y: from.y + dy }), ctx);
   return from;
 }
+
+describe("annotation selection", () => {
+  it("Ctrl-picking a line endpoint releases the previous dimension", () => {
+    const { doc, dim, line, ctx } = setup();
+    doc.selectDimension(dim.id);
+    new SelectTool().onPointerDown({ ...ev(line.b), ctrlKey: true }, ctx);
+    expect(doc.selectedPoints).toEqual([{ entityId: line.id, key: "b" }]);
+    expect(doc.selectedDimensionId).toBeNull();
+  });
+
+  it("Ctrl-picking ignores hidden entities and locked layers", () => {
+    const { doc, line, ctx } = setup();
+    line.translate({ x: 0, y: 30 }); // Keep the endpoint clear of the stock's bottom midpoint.
+    const tool = new SelectTool();
+    const pick = () => tool.onPointerDown({ ...ev(line.b), ctrlKey: true }, ctx);
+    line.visible = false;
+    pick();
+    expect(doc.selectedPoints).toEqual([]);
+    line.visible = true;
+    doc.layerFor(line).locked = true;
+    pick();
+    expect(doc.selectedPoints).toEqual([]);
+    doc.layerFor(line).locked = false;
+    line.locked = true; // A locked individual shape is still a valid reference.
+    pick();
+    expect(doc.selectedPoints).toEqual([{ entityId: line.id, key: "b" }]);
+  });
+
+  it("a label click replaces a previously selected constraint", () => {
+    const { doc, dim, line, ctx } = setup();
+    const c = doc.addConstraint(makeConstraint("horizontal", { entities: [line.id] }));
+    doc.selectConstraint(c.id);
+    new SelectTool().onPointerDown(ev(labelPos(doc, dim)), ctx);
+    expect(doc.selectedDimensionId).toBe(dim.id);
+    expect(doc.selectedConstraintId).toBeNull();
+  });
+
+  it("a badge click replaces a previously selected dimension", () => {
+    const { doc, dim, line, ctx } = setup();
+    const c = doc.addConstraint(makeConstraint("horizontal", { entities: [line.id] }));
+    doc.selectDimension(dim.id);
+    new SelectTool().onPointerDown(ev({ x: 51, y: 1 }), ctx);
+    expect(doc.selectedConstraintId).toBe(c.id);
+    expect(doc.selectedDimensionId).toBeNull();
+  });
+
+  it.each(["formula", "layer", "entity", "view"])(
+    "cannot grab a dimension hidden by %s",
+    (source) => {
+      const { doc, dim, line, ctx } = setup();
+      const pos = labelPos(doc, dim);
+      if (source === "formula") dim.hidden = true;
+      if (source === "entity") line.visible = false;
+      if (source === "layer") doc.layers[0].visible = false;
+      if (source === "view") Object.assign(ctx, { dimensionsVisible: () => false });
+      new SelectTool().onPointerDown(ev(pos), ctx);
+      expect(doc.selectedDimensionId).toBeNull();
+      if (source !== "view") expect(doc.dimensionAt(pos, 1, SCALE)).toBeNull();
+    },
+  );
+
+  it("a hidden shape cannot displace another shape's constraint badge", () => {
+    const { doc, ctx, line: hidden } = setup();
+    hidden.visible = false;
+    const visible = doc.add(new LineEntity({ x: 0, y: 0 }, { x: 100, y: 0 }));
+    doc.addConstraint(makeConstraint("horizontal", { entities: [hidden.id] }));
+    const c = doc.addConstraint(makeConstraint("horizontal", { entities: [visible.id] }));
+    expect(pickConstraintAt(doc, ctx.view, toScreen({ x: 51, y: 1 }))?.id).toBe(c.id);
+  });
+});
 
 describe("a dimension's two grips", () => {
   it("dragging the LABEL moves the label and leaves the dimension line put", () => {

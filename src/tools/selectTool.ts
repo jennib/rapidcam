@@ -45,6 +45,7 @@ import {
 import {
   type CADDocument,
   type DocSnapshot,
+  annotationVisible,
   docGeo,
   ORIGIN_ENTITY_ID,
   STOCK_ENTITY_ID,
@@ -177,6 +178,11 @@ export class SelectTool implements Tool {
     this.downScreen = e.screen;
     this.dragStartWorld = e.worldRaw;
 
+    // A new geometry selection must not leave Delete targeting an old annotation.
+    if ((e.ctrlKey || e.shiftKey) && (ctx.doc.selectedDimensionId || ctx.doc.selectedConstraintId)) {
+      ctx.doc.clearSelection();
+    }
+
     // 0) Ctrl+click: point selection for constraint application.
     //    Works on any entity (selected or not) — adds the entity to selection
     //    and toggles the point in doc.selectedPoints.
@@ -186,7 +192,7 @@ export class SelectTool implements Tool {
       let bestRef: PointRef | null = null;
       let bestD = Infinity;
       for (const ent of ctx.doc.entities) {
-        if (!ctx.doc.layerFor(ent).visible || ctx.doc.selectionGroupOf(ent.id)) continue;
+        if (!ctx.doc.isPickable(ent) || ctx.doc.selectionGroupOf(ent.id)) continue;
         for (const p of ent.pickablePoints()) {
           const d = dist(e.screen, ctx.view.worldToScreen(p.pos));
           if (d < 14 && d < bestD) {
@@ -252,7 +258,8 @@ export class SelectTool implements Tool {
     let hitPoint: PointRef | null = null;
     let hitDist = Infinity;
     for (const ent of ctx.doc.entities) {
-      if (!ent.selected || ent.locked || ctx.doc.isLinkedCopy(ent.id)) continue;
+      if (!ent.selected || !ctx.doc.isPickable(ent) || ent.locked || ctx.doc.isLinkedCopy(ent.id))
+        continue;
       if (ctx.doc.selectionGroupOf(ent.id)) continue;
       // `dragOnlyPoints` are grabbable but not solver DOFs — a bezier chain's
       // handles. Drop the second list and a polybezier's curve can only be
@@ -333,8 +340,7 @@ export class SelectTool implements Tool {
     // Constraints & Dimensions
     const hitConstraint = pickConstraintAt(ctx.doc, ctx.view, e.screen);
     if (hitConstraint) {
-      ctx.doc.selectedConstraintId = hitConstraint.id;
-      ctx.doc.emitChange();
+      ctx.doc.selectConstraint(hitConstraint.id);
       return;
     }
 
@@ -344,7 +350,9 @@ export class SelectTool implements Tool {
     let dimDist = Infinity;
 
     // Dimensions are not drawn once the view is turned (Renderer.notes), so nor are they in the way.
-    for (const dim of ctx.view.facing === 0 ? [] : ctx.doc.dimensions) {
+    const showDims = ctx.view.facing !== 0 && ctx.dimensionsVisible?.() !== false;
+    for (const dim of showDims ? ctx.doc.dimensions : []) {
+      if (!annotationVisible(ctx.doc, geo, dim)) continue;
       const layout = dimensionLayout(dim, geo, ctx.doc.displayUnit, ctx.view.scale);
       if (!layout) continue;
       const labelScreenDist = dist(e.screen, ctx.view.worldToScreen(layout.textPos));
@@ -359,8 +367,7 @@ export class SelectTool implements Tool {
     }
 
     if (hitLabelDim) {
-      ctx.doc.selectedDimensionId = hitLabelDim.id;
-      ctx.doc.emitChange();
+      ctx.doc.selectDimension(hitLabelDim.id);
       this.dragDimId = hitLabelDim.id;
       this.dragStartWorld = e.worldRaw;
       this.mode = "maybeDragDimLabel";
@@ -371,6 +378,7 @@ export class SelectTool implements Tool {
     // 2) Entity bodies. Gather every entity under the cursor (nearest first) so
     //    that repeated clicks on the same spot can cycle through a stack.
     const candidateHits = ctx.doc.entities
+      .filter((ent) => ctx.doc.isPickable(ent))
       .map((ent) => ({ id: ent.id, px: ent.distanceTo(e.worldRaw) * ctx.view.scale }))
       .filter((c) => c.px < 10)
       .sort((a, b) => a.px - b.px);
@@ -380,8 +388,7 @@ export class SelectTool implements Tool {
     // entity bodies are no longer shadowed by a looser dimension tolerance.
     const bestEntityPx = candidateHits.length > 0 ? candidateHits[0].px : Infinity;
     if (hitDim && dimDist < bestEntityPx) {
-      ctx.doc.selectedDimensionId = hitDim.id;
-      ctx.doc.emitChange();
+      ctx.doc.selectDimension(hitDim.id);
       // The second grip. A dimension is two things that move independently —
       // the annotation's position (this) and the text's position within it (the
       // label grip above) — so each is grabbed where you see it, the way
@@ -1297,7 +1304,7 @@ export class SelectTool implements Tool {
     let bestPx = Infinity;
     for (const ent of ctx.doc.entities) {
       if (!(ent instanceof PolylineEntity || ent instanceof RectEntity)) continue;
-      if (!ctx.doc.layerFor(ent).visible || ctx.doc.selectionGroupOf(ent.id)) continue;
+      if (!ctx.doc.isPickable(ent) || ctx.doc.selectionGroupOf(ent.id)) continue;
       const points = ent instanceof RectEntity ? ent.corners() : ent.points;
       const n = points.length;
       const segCount = ent instanceof RectEntity || ent.closed ? n : n - 1;
@@ -1493,11 +1500,11 @@ export function pickConstraintAt(
   screen: Vec2,
 ): Constraint | null {
   if (view.facing === 0) return null; // the badges are not drawn: Renderer.notes
-  const byId = new Map(doc.entities.map((e) => [e.id, e]));
-  const geo = (id: string) => byId.get(id);
+  const geo = docGeo(doc);
   const stack = new Map<string, number>();
 
   for (const c of doc.constraints) {
+    if (!annotationVisible(doc, geo, c)) continue;
     const anchors = constraintAnchors(c, geo);
     for (const anchor of anchors) {
       const s = view.worldToScreen(anchor);

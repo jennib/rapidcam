@@ -172,8 +172,7 @@ export class DimensionTool implements Tool {
 
     switch (this.phase) {
       case "first": {
-        // Pick a DOF point (line endpoints, circle center, rect bl/tr corners),
-        // falling back to the two virtual rect corners (br, tl) not in dofPoints.
+        // pickablePoints includes all four rectangle corners.
         const pick = pickPointAt(ctx.doc, e.worldRaw, tol);
         if (pick) {
           this.p1 = pick;
@@ -182,7 +181,10 @@ export class DimensionTool implements Tool {
         }
 
         // Grab an existing dimension to reposition it (offset/anchors only — no re-solve).
-        const existing = ctx.doc.dimensionAt(e.worldRaw, ctx.view.toWorldLen(8), ctx.view.scale);
+        const existing =
+          ctx.dimensionsVisible?.() === false
+            ? null
+            : ctx.doc.dimensionAt(e.worldRaw, ctx.view.toWorldLen(8), ctx.view.scale);
         if (existing) {
           ctx.pushHistory();
           this.dragDim = existing;
@@ -986,35 +988,15 @@ function drawnAt(doc: CADDocument, p: Vec2, tol: number): Entity | null {
 
 /** The point at the pointer. One of the stock's only where it, too, is the nearer. */
 function pickPointAt(doc: CADDocument, p: Vec2, tol: number): Pick | null {
-  const corner = pickVirtualRectCorner(doc.entities, p, tol);
-  const pick = doc.pickPoint(p, tol) ?? corner;
+  const pick = doc.pickPoint(p, tol);
   if (!pick || !isStockRef(pick.ref.entityId)) return pick;
   const hit = doc.hitTest(p, tol);
   if (!hit || dist(pick.pos, p) < hit.distanceTo(p) - SAME_SPOT) return pick;
-  return doc.pickPoint(p, tol, false) ?? corner;
+  return doc.pickPoint(p, tol, false);
 }
 
 /** Two things this close, in mm, are in the same place. */
 const SAME_SPOT = 1e-6;
-
-/** Pick the br or tl corner of any rectangle — these aren't DOF points so pickPoint misses them. */
-function pickVirtualRectCorner(entities: Entity[], p: Vec2, tol: number): Pick | null {
-  let best: Pick | null = null;
-  let bestD = tol;
-  for (const ent of entities) {
-    if (ent.type !== "rectangle") continue;
-    const r = ent as RectEntity;
-    for (const key of ["br", "tl"] as const) {
-      const pos = r.getPoint(key);
-      const d = dist(pos, p);
-      if (d < bestD) {
-        bestD = d;
-        best = { ref: { entityId: r.id, key }, pos };
-      }
-    }
-  }
-  return best;
-}
 
 function getEdgeEnds(doc: CADDocument, midRef: Pick): { a: Vec2; b: Vec2 } | null {
   const id = midRef.ref.entityId;

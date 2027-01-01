@@ -122,6 +122,22 @@ describe("what the bar offers depends on the selection", () => {
     expect(ui.offered()).not.toContain("Horizontal");
   });
 
+  it("undo restores the sides used by Equal and redo clears them", () => {
+    const rect = doc.add(new RectEntity({ x: 10, y: 10 }, { x: 90, y: 60 }));
+    const sides = [0, 1].map((index) => ({ entityId: rect.id, index }));
+    doc.selectedSegments = [...sides];
+    select(doc, [rect.id]);
+    ui.click("Equal");
+    expect(doc.constraints[0]?.type).toBe("equal");
+    const applied = doc.snapshot();
+    doc.toggleSegment({ entityId: rect.id, index: 2 });
+    ui.undo();
+    expect(doc.selectedSegments).toEqual(sides);
+    expect(ui.offered()).toContain("Equal");
+    doc.restore(applied);
+    expect(doc.selectedSegments).toEqual([]);
+  });
+
   it("offers one edge of a polyline what a line can take", () => {
     const poly = doc.add(
       new PolylineEntity(

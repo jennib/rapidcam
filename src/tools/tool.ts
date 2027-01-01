@@ -23,6 +23,8 @@ export interface ToolContext {
   pushHistory(): void;
   /** Open the inline dimension value editor for the given dimension. */
   openDimEditor(dim: Dimension): void;
+  /** Whether existing dimensions can be picked in the current view. */
+  dimensionsVisible?(): boolean;
   /** Returns variables − equations from the last non-drag solve (≥ 0 means free DOFs remain; 0 = fully constrained). */
   currentDof(): number;
   /** Show a transient status-bar message — use whenever an interaction is

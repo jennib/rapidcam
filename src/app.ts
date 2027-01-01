@@ -64,7 +64,14 @@ import {
   dimensionLayout,
   findConflictingConstraint,
 } from "./model/dimensions";
-import { type Board, builtinContext, CADDocument, docGeo, ORIGIN_ENTITY_ID } from "./model/document";
+import {
+  type Board,
+  annotationVisible,
+  builtinContext,
+  CADDocument,
+  docGeo,
+  ORIGIN_ENTITY_ID,
+} from "./model/document";
 import type { Bounds, Entity, EntityId } from "./model/entities";
 import { makeVariable, varMap } from "./model/variables";
 import { type AppCommandContext, type ChordHit, chordForEvent } from "./shell/appCommands";
@@ -393,6 +400,7 @@ export class App {
           this.dismissSelectOther();
           this.tools.activate(id);
         },
+        dimensionsVisible: () => this.dimensionsVisible(),
         openDimEditor: (dim) => setTimeout(() => this.openDimEditor(dim), 0),
         openTypeToDraw: (worldPos, fields, handlers) => {
           this.typeToDrawGen++;
@@ -604,6 +612,10 @@ export class App {
         hasSelection: () => this.doc.selected.length > 0,
         onToggleDimensions: () => {
           this.renderer.showDimensions = !this.renderer.showDimensions;
+          if (!this.renderer.showDimensions) {
+            this.currentHoverDimension = null;
+            if (this.doc.selectedDimensionId) this.doc.selectDimension(null);
+          }
           this.requestRender();
         },
         areDimensionsVisible: () => this.renderer.showDimensions,
@@ -1353,6 +1365,10 @@ export class App {
 
   // --- cursor feedback ------------------------------------------------------
 
+  private dimensionsVisible(): boolean {
+    return this.renderer.showDimensions && this.renderer.notes > 0;
+  }
+
   private updateCursor(): void {
     this.canvas.style.cursor = this.computeCursor();
   }
@@ -1396,7 +1412,8 @@ export class App {
     }
 
     const geo: Geo = docGeo(this.doc);
-    for (const dim of this.doc.dimensions) {
+    for (const dim of this.dimensionsVisible() ? this.doc.dimensions : []) {
+      if (!annotationVisible(this.doc, geo, dim)) continue;
       const layout = dimensionLayout(dim, geo, this.doc.displayUnit, this.view.scale);
       if (layout) {
         const labelScreenDist = dist(screen, this.view.worldToScreen(layout.textPos));
@@ -1548,9 +1565,10 @@ export class App {
         : null;
 
     let hitHoverDimId: string | null = null;
-    if (this.tools.active.id === "select" && this.view.facing > 0) {
+    if (this.tools.active.id === "select" && this.view.facing > 0 && this.dimensionsVisible()) {
       const geo: Geo = docGeo(this.doc);
       for (const dim of this.doc.dimensions) {
+        if (!annotationVisible(this.doc, geo, dim)) continue;
         const d =
           dimensionHitDistance(dim, geo, e.worldRaw, this.doc.displayUnit, this.view.scale) *
           this.view.scale;
@@ -1650,7 +1668,7 @@ export class App {
     const world = this.view.screenToWorld(screen);
     // Editing a dimension's value works in any tool, as long as it is there to be seen.
     const dim =
-      this.renderer.notes > 0
+      this.dimensionsVisible()
         ? this.doc.dimensionAt(world, this.view.toWorldLen(8), this.view.scale)
         : null;
     if (dim) {

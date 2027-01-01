@@ -787,7 +787,16 @@ export function refVisible(doc: CADDocument, geo: Geo, id: EntityId): boolean {
   if (id === ORIGIN_ENTITY_ID || isStockRef(id) || isBlockRef(doc, lineRefEntityId(id)))
     return true;
   const e = geo(lineRefEntityId(id));
-  return e ? doc.layerFor(e).visible : false;
+  return e ? e.visible && doc.layerFor(e).visible : false;
+}
+
+/** Rendering and picking must agree about every reference, including side IDs. */
+export function annotationVisible(doc: CADDocument, geo: Geo, item: Dimension | Constraint): boolean {
+  if ("hidden" in item && item.hidden) return false;
+  return (
+    item.entities.every((id) => refVisible(doc, geo, id)) &&
+    item.points.every((p) => refVisible(doc, geo, p.entityId))
+  );
 }
 
 import type { ScalarBinding } from "./bindings";
@@ -1561,6 +1570,8 @@ export interface DocSnapshot {
   fingerJoints?: FingerJointDef[];
   isConstructionMode: boolean;
   selectedPoints: PointRef[];
+  /** Transient side selection, absent from saved designs and older snapshots. */
+  selectedSegments?: SegmentRef[];
   selectedConstraintId: string | null;
   selectedDimensionId: string | null;
   /** Blocks currently being edited (unfrozen), outermost first. Empty when not
@@ -2029,7 +2040,7 @@ export class CADDocument {
 
   /** Individually selected point DOFs (in addition to whole-entity selection). */
   selectedPoints: PointRef[] = [];
-  /** Selected polyline segments (treated as lines for line-type constraints). */
+  /** Selected rectangle and polyline sides for line-type constraints. */
   selectedSegments: SegmentRef[] = [];
   /** Selected constraint ID, or null. */
   selectedConstraintId: string | null = null;
@@ -2795,7 +2806,7 @@ export class CADDocument {
   dimensionAt(p: Vec2, tol: number, pxPerMm?: number): Dimension | null {
     const geo = this.geo();
     for (let i = this.dimensions.length - 1; i >= 0; i--) {
-      if (this.dimensions[i].hidden) continue; // headless — nothing drawn to click
+      if (!annotationVisible(this, geo, this.dimensions[i])) continue;
       if (dimensionHitDistance(this.dimensions[i], geo, p, this.displayUnit, pxPerMm) <= tol) {
         return this.dimensions[i];
       }
@@ -3119,6 +3130,7 @@ export class CADDocument {
       bindings: this.bindings.map((b) => ({ ...b })),
       isConstructionMode: this.isConstructionMode,
       selectedPoints: this.selectedPoints.map((p) => ({ ...p })),
+      selectedSegments: this.selectedSegments.map((s) => ({ ...s })),
       selectedConstraintId: this.selectedConstraintId,
       selectedDimensionId: this.selectedDimensionId,
       editingBlockPath: [...this.editingBlockPath],
@@ -3243,6 +3255,7 @@ export class CADDocument {
 
     this.isConstructionMode = s.isConstructionMode;
     this.selectedPoints = s.selectedPoints.map((p) => ({ ...p }));
+    this.selectedSegments = (s.selectedSegments ?? []).map((segment) => ({ ...segment }));
     this.selectedConstraintId = s.selectedConstraintId ?? null;
     this.selectedDimensionId = s.selectedDimensionId ?? null;
     // `editingBlockId` is the pre-Phase-3 shape; an undo snapshot taken before

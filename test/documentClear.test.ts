@@ -115,6 +115,7 @@ test("clear() returns every field snapshot() captures to a fresh document's valu
   doc.bindings.push({ id: "b1", entityId: rect.id, scalarKey: "w", expr: "w" } as any);
   doc.isConstructionMode = true;
   doc.selectedPoints = [{ entityId: rect.id, pointIndex: 0 } as any];
+  doc.selectedSegments = [{ entityId: rect.id, index: 1 }];
   doc.selectedConstraintId = "c1";
   doc.selectedDimensionId = "d1";
   doc.editingBlockPath = ["g1"];
