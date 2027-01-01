@@ -77,6 +77,25 @@ describe("the variables bar", () => {
   // that expect a commit have to yield first.
   const tick = () => new Promise((r) => setTimeout(r, 0));
 
+  it("shows current field contents and sizes the value to its expression", () => {
+    const name = rowFor("w")!;
+    const value = rowFor("50")!;
+    expect(name.title).toBe("w");
+    expect(value.title).toBe("50");
+    expect(name.style.flexGrow).toBe("1");
+    expect(value.style.flexGrow).toBe("0");
+    const initialWidth = parseFloat(value.style.width);
+    value.value = "h * 2 + 100";
+    value.dispatchEvent(new Event("input"));
+    expect(value.title).toBe(value.value);
+    expect(parseFloat(value.style.width)).toBeGreaterThan(initialWidth);
+    name.value = "";
+    name.dispatchEvent(new Event("input"));
+    expect(name.title).toBe("Variable name");
+    name.dispatchEvent(new Event("blur"));
+    expect(name.title).toBe("w");
+  });
+
   it("renames a variable when the new name is fine", async () => {
     // The positive control: if the guards below rejected everything, the two
     // refusal tests would pass with the feature completely broken.
