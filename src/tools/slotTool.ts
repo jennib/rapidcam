@@ -5,7 +5,7 @@ import {
   extractAlignmentTargets,
   resolvePointAlignment,
 } from "../core/alignmentGuides";
-import { parseLength } from "../core/units";
+import { typedLength } from "../core/inchFormula";
 import { add, dist, dot, normalize, perp, scale, sub, type Vec2 } from "../core/vec2";
 import { t } from "../i18n";
 import { makeConstraint } from "../model/constraints";
@@ -170,7 +170,7 @@ export class SlotTool implements Tool {
   }
 
   private commitByWidth(raw: string, ctx: ToolContext): boolean {
-    const w = parseLength(raw, ctx.doc.displayUnit);
+    const w = typedLength(raw, ctx.doc.displayUnit);
     if (!w || w <= 0) return false;
     this.createSlot(this.c1!, this.c2!, w / 2, ctx);
     return true;

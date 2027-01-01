@@ -8,7 +8,7 @@
  */
 
 import { evalExpr, type VarMap } from "../core/expr";
-import { dashedInches, withUnit } from "../core/inchFormula";
+import { dashedInches, shownFormula, typedFormula } from "../core/inchFormula";
 import {
   formatAngle,
   formatLength,
@@ -37,7 +37,7 @@ export function formatDimensionFormula(
   vars: VarMap,
   scalars: ReadonlySet<string>,
 ): string {
-  return sumsInInches(type, displayUnit) ? withUnit(expr, "mm", vars, scalars) : expr;
+  return sumsInInches(type, displayUnit) ? shownFormula(expr, "in", { vars, scalars }) : expr;
 }
 
 /** The value as it is offered for editing: `45.00°`, or a length in the drawing's unit. */
@@ -93,6 +93,6 @@ export function readDimension(
   const typed = inches ? dashedInches(raw) : raw;
   const value = parseDimensionValue(type, typed, displayUnit);
   if (value !== null || type === "angle") return { value, text: typed, formula: false };
-  const text = inches ? withUnit(typed, "in", vars, scalars) : typed;
+  const text = inches ? typedFormula(typed, "in", { vars, scalars }) : typed;
   return { value: evalExpr(text, vars), text, formula: true };
 }

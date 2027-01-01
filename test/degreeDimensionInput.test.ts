@@ -227,7 +227,7 @@ describe("a variable made by name = value in a degree dimension", () => {
 
         const variables = [
           makeVariable("tilt", "30mm", unit),
-          makeVariable(made.name, made.expr, unit),
+          makeVariable(made.name, made.expr, unit, made.kind),
         ];
         const dim = dimOf("angle-x", 1, "lean");
         evaluateAll(variables, [dim], unit);

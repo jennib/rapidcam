@@ -1771,7 +1771,12 @@ export class App {
     // emitChange at the bottom fire.
     if (newVariable) {
       this.doc.variables.push({
-        ...makeVariable(newVariable.name, newVariable.expr, this.doc.displayUnit),
+        ...makeVariable(
+          newVariable.name,
+          newVariable.expr,
+          this.doc.displayUnit,
+          newVariable.kind,
+        ),
         value: v,
       });
     }

@@ -15,7 +15,8 @@
 
 import { TAU } from "../core/geom";
 import type { Unit } from "../core/units";
-import { formatLengthWithUnit, parseLength } from "../core/units";
+import { typedLength } from "../core/inchFormula";
+import { formatLengthWithUnit } from "../core/units";
 import { dist, type Vec2 } from "../core/vec2";
 import { t, tPlural } from "../i18n";
 import type { CADDocument } from "../model/document";
@@ -302,7 +303,7 @@ export class FilletTool implements Tool {
         [{ placeholder: t("toolMsgs.filletRadius", { unit: ctx.doc.displayUnit }) }],
         {
           onCommit: (raws) => {
-            const r = parseLength((raws[0] ?? "").trim(), ctx.doc.displayUnit);
+            const r = typedLength((raws[0] ?? "").trim(), ctx.doc.displayUnit);
             if (r === null || r < 0) return false;
             const v = check(corner, r);
             if (!v.ok) {

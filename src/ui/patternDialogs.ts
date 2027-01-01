@@ -6,19 +6,20 @@
  * lets you update them.  Re-applying deletes the previous copies and regenerates
  * them from the current state of the source geometry.
  *
- * Spacing fields accept plain numbers (mm) OR expressions referencing
- * document variables (e.g. "pitch", "pitch * 2").
+ * Spacing fields accept a length in the document's unit, like every other length
+ * box, OR a formula over document variables (e.g. "pitch", "pitch * 2").
  */
 
 import { evalExpr } from "../core/expr";
+import { shownFormula, typedFormula, typedLength } from "../core/inchFormula";
 import { opTargetEntityIds, regionRefBaseId } from "../cam/types";
 import { expandOpPatternTargets } from "../cam/patternExpand";
 import { rectInsidePolygon } from "../core/polygon";
 import { selectionBounds } from "../core/transform";
-import { formatLength, parseLength } from "../core/units";
+import { formatLength, fromMM } from "../core/units";
 import type { Vec2 } from "../core/vec2";
 import { t } from "../i18n";
-import { builtinContext, type CADDocument, resolveOrigin } from "../model/document";
+import { type CADDocument, formulaNames, resolveOrigin } from "../model/document";
 import { CircleEntity, type Entity, type EntityId } from "../model/entities";
 import {
   closedOutline,
@@ -39,7 +40,6 @@ import type {
   LinearPatternParams,
   PatternDef,
 } from "../model/patterns";
-import { varMap } from "../model/variables";
 import { inPart } from "../tools/placeInPart";
 import { entityPreviews } from "../view/entityPreview";
 import type { PreviewShape } from "../view/overlay";
@@ -129,11 +129,11 @@ function buildLinearDialog(
     p?.countXExpr ?? String(p?.countX ?? 3),
     t("patterns.countPlaceholder"),
   );
-  const sxInp = addTextField(
+  const sx = addSpacingField(
     body,
     t("patterns.gapX"),
-    p?.spacingXExpr ?? String(p?.spacingX ?? 0),
-    t("patterns.mmPlaceholder"),
+    { mm: p?.spacingX ?? 0, expr: p?.spacingXExpr },
+    doc,
   );
   const cyInp = addTextField(
     body,
@@ -141,11 +141,11 @@ function buildLinearDialog(
     p?.countYExpr ?? String(p?.countY ?? 1),
     t("patterns.countPlaceholder"),
   );
-  const syInp = addTextField(
+  const sy = addSpacingField(
     body,
     t("patterns.gapY"),
-    p?.spacingYExpr ?? String(p?.spacingY ?? 0),
-    t("patterns.mmPlaceholder"),
+    { mm: p?.spacingY ?? 0, expr: p?.spacingYExpr },
+    doc,
   );
 
   const modeInp = addSelect(body, t("patterns.spacingIs"), [
@@ -162,10 +162,8 @@ function buildLinearDialog(
   // own — reading "Gap X 0" tells you what it does; "Spacing X 0" would not.
   const relabelSpacing = () => {
     const gap = modeInp.value === "gap";
-    const lx = sxInp.parentElement?.querySelector("label");
-    const ly = syInp.parentElement?.querySelector("label");
-    if (lx) lx.textContent = gap ? t("patterns.gapX") : t("patterns.spacingX");
-    if (ly) ly.textContent = gap ? t("patterns.gapY") : t("patterns.spacingY");
+    sx.relabel(gap ? t("patterns.gapX") : t("patterns.spacingX"));
+    sy.relabel(gap ? t("patterns.gapY") : t("patterns.spacingY"));
   };
   relabelSpacing();
   modeInp.addEventListener("change", relabelSpacing);
@@ -175,16 +173,16 @@ function buildLinearDialog(
   // in gap terms it is simply zero.
   const seamless = addButton(body, t("patterns.matchItemSize"), () => {
     if (modeInp.value === "gap") {
-      sxInp.value = "0";
-      syInp.value = "0";
+      sx.set(0);
+      sy.set(0);
     } else {
       const b = selectionBounds(sourceEntities());
       if (!b) {
         toast(t("patterns.nothingToMeasure"));
         return;
       }
-      sxInp.value = trimNumber(b.max.x - b.min.x);
-      syInp.value = trimNumber(b.max.y - b.min.y);
+      sx.set(b.max.x - b.min.x);
+      sy.set(b.max.y - b.min.y);
     }
     refresh();
   });
@@ -235,11 +233,11 @@ function buildLinearDialog(
         ? t("patterns.invalidCount")
         : t("patterns.gridInfo", { n: cx * cy, cx, cy });
     if (!onPreview) return;
-    const sx = resolveSpacing(sxInp.value, doc);
-    const sy = resolveSpacing(syInp.value, doc);
+    const gapX = sx.read()?.mm ?? null;
+    const gapY = sy.read()?.mm ?? null;
     // A half-typed field clears the ghost rather than leaving the last good
     // layout up, which would read as a preview of what is now on screen.
-    if (cx === null || cy === null || sx === null || sy === null) {
+    if (cx === null || cy === null || gapX === null || gapY === null) {
       onPreview(null);
       return;
     }
@@ -253,8 +251,8 @@ function buildLinearDialog(
             params: {
               countX: cx,
               countY: cy,
-              spacingX: sx,
-              spacingY: sy,
+              spacingX: gapX,
+              spacingY: gapY,
               mirrorCols: mirXInp.checked,
               mirrorRows: mirYInp.checked,
               spacingMode: modeInp.value === "gap" ? "gap" : "step",
@@ -287,10 +285,10 @@ function buildLinearDialog(
       // resolved here too — otherwise the grid you sweep out and the grid you
       // get would disagree, which is the one thing the preview must never do.
       const gap = modeInp.value === "gap";
-      const sx = resolveSpacing(sxInp.value, doc) ?? 0;
-      const sy = resolveSpacing(syInp.value, doc) ?? 0;
-      const stepX = gap ? w + sx : sx;
-      const stepY = gap ? h + sy : sy;
+      const gapX = sx.read()?.mm ?? 0;
+      const gapY = sy.read()?.mm ?? 0;
+      const stepX = gap ? w + gapX : gapX;
+      const stepY = gap ? h + gapY : gapY;
       cxInp.value = String(countAcross(world.x - b.min.x, w, stepX));
       cyInp.value = String(countAcross(world.y - b.min.y, h, stepY));
       refresh();
@@ -301,7 +299,7 @@ function buildLinearDialog(
     };
   }
 
-  for (const inp of [cxInp, sxInp, cyInp, syInp, mirXInp, mirYInp, ...bnd.inputs])
+  for (const inp of [cxInp, sx.inp, cyInp, sy.inp, mirXInp, mirYInp, ...bnd.inputs])
     inp.addEventListener("input", refresh);
   modeInp.addEventListener("change", refresh);
   refresh();
@@ -309,16 +307,18 @@ function buildLinearDialog(
   addFooter(dialog, backdrop, editing ? t("patterns.reapply") : t("patterns.create"), () => {
     const countX = resolveCount(cxInp.value, doc, 1);
     const countY = resolveCount(cyInp.value, doc, 1);
-    const spacingX = resolveSpacing(sxInp.value, doc);
-    const spacingY = resolveSpacing(syInp.value, doc);
+    const readX = sx.read();
+    const readY = sy.read();
     if (countX === null || countY === null) {
       toast(t("patterns.invalidCountName"));
       return false;
     }
-    if (spacingX === null || spacingY === null) {
+    if (readX === null || readY === null) {
       toast(t("patterns.invalidSpacing"));
       return false;
     }
+    const spacingX = readX.mm;
+    const spacingY = readY.mm;
     // A step of zero puts every copy exactly on the original. The drawing looks
     // unchanged — three circles at 30,30 read as one — while the toolpath cuts
     // the same contour once per copy: repeated plunges into the same hole.
@@ -361,8 +361,8 @@ function buildLinearDialog(
       spacingMode: modeInp.value === "gap" ? "gap" : "step",
       countXExpr: isPlainNumber(cxInp.value) ? undefined : cxInp.value.trim(),
       countYExpr: isPlainNumber(cyInp.value) ? undefined : cyInp.value.trim(),
-      spacingXExpr: isPlainNumber(sxInp.value) ? undefined : sxInp.value.trim(),
-      spacingYExpr: isPlainNumber(syInp.value) ? undefined : syInp.value.trim(),
+      spacingXExpr: readX.expr,
+      spacingYExpr: readY.expr,
     };
 
     pushHistory();
@@ -451,7 +451,7 @@ function buildCircularDialog(
   );
   /** Field text (WCS, display unit) -> the world mm the pattern stores. */
   const readCentre = (text: string, offset: number): number | null => {
-    const v = parseLength(text, cu);
+    const v = typedLength(text, cu);
     return v === null ? null : v + offset;
   };
   const angInp = addTextField(
@@ -611,11 +611,11 @@ function buildHexDialog(
   );
   // One pitch, not two: the across-stagger spacing is spacing*sqrt(3)/2, and
   // exposing it separately would let you type a lattice that is not hexagonal.
-  const spInp = addTextField(
+  const pitch = addSpacingField(
     body,
     t("patterns.spacing"),
-    p?.spacingExpr ?? String(p?.spacing ?? 20),
-    t("patterns.mmPlaceholder"),
+    { mm: p?.spacing ?? 20, expr: p?.spacingExpr },
+    doc,
   );
   const orientInp = addSelect(body, t("patterns.stagger"), [
     ["row", t("patterns.rows")],
@@ -629,7 +629,7 @@ function buildHexDialog(
   const refresh = () => {
     const cols = resolveCount(colsInp.value, doc, 1);
     const rows = resolveCount(rowsInp.value, doc, 1);
-    const spacing = resolveSpacing(spInp.value, doc);
+    const spacing = pitch.read()?.mm ?? null;
     infoEl.textContent =
       cols === null || rows === null
         ? t("patterns.invalidCount")
@@ -659,7 +659,7 @@ function buildHexDialog(
       replaced,
     );
   };
-  for (const inp of [colsInp, rowsInp, spInp, ...bnd.inputs])
+  for (const inp of [colsInp, rowsInp, pitch.inp, ...bnd.inputs])
     inp.addEventListener("input", refresh);
   orientInp.addEventListener("change", refresh);
   refresh();
@@ -667,15 +667,16 @@ function buildHexDialog(
   addFooter(dialog, backdrop, editing ? t("patterns.reapply") : t("patterns.create"), () => {
     const cols = resolveCount(colsInp.value, doc, 1);
     const rows = resolveCount(rowsInp.value, doc, 1);
-    const spacing = resolveSpacing(spInp.value, doc);
+    const read = pitch.read();
     if (cols === null || rows === null) {
       toast(t("patterns.invalidCountName"));
       return false;
     }
-    if (spacing === null) {
+    if (read === null) {
       toast(t("patterns.invalidSpacing"));
       return false;
     }
+    const spacing = read.mm;
     // Same refusal as the linear dialog: zero pitch stacks every copy on the
     // original, invisible on screen and cut once per copy on the machine.
     if (cols * rows > 1 && spacing === 0) {
@@ -694,7 +695,7 @@ function buildHexDialog(
       orientation: orientInp.value === "column" ? "column" : "row",
       colsExpr: isPlainNumber(colsInp.value) ? undefined : colsInp.value.trim(),
       rowsExpr: isPlainNumber(rowsInp.value) ? undefined : rowsInp.value.trim(),
-      spacingExpr: isPlainNumber(spInp.value) ? undefined : spInp.value.trim(),
+      spacingExpr: read.expr,
     };
 
     pushHistory();
@@ -751,21 +752,64 @@ function findPatternInSelection<K extends PatternDef["kind"]>(
   return null;
 }
 
-/** Resolve a spacing field value: try variable expression first, then plain float. */
-function resolveSpacing(raw: string, doc: CADDocument): number | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const vm = varMap(doc.variables, builtinContext(doc));
-  const exprVal = evalExpr(trimmed, vm);
-  if (exprVal !== null && Number.isFinite(exprVal)) return exprVal;
-  const num = parseFloat(trimmed);
-  return Number.isFinite(num) ? num : null;
-}
-
 /** Resolve a count field value to a whole number ≥ min (expression or literal). */
 function resolveCount(raw: string, doc: CADDocument, min: number): number | null {
-  const n = resolveSpacing(raw, doc);
-  return n === null ? null : Math.max(min, Math.round(n));
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const n = evalExpr(trimmed, formulaNames(doc).vars) ?? parseFloat(trimmed);
+  return Number.isFinite(n) ? Math.max(min, Math.round(n)) : null;
+}
+
+/** A spacing as the pattern stores it: mm, and the formula that gives it if there is one. */
+interface Spacing {
+  mm: number;
+  expr?: string;
+}
+
+interface SpacingField {
+  inp: HTMLInputElement;
+  /** Null when the text is neither a length nor a formula. */
+  read(): Spacing | null;
+  set(mm: number): void;
+  relabel(label: string): void;
+}
+
+/** A spacing box in the document's unit, which its label names. */
+function addSpacingField(
+  body: HTMLElement,
+  label: string,
+  start: Spacing,
+  doc: CADDocument,
+): SpacingField {
+  const unit = doc.displayUnit;
+  const named = (text: string) => `${text} (${unit})`;
+  const text = ({ mm, expr }: Spacing) =>
+    expr === undefined ? trimNumber(fromMM(mm, unit)) : shownFormula(expr, unit, formulaNames(doc));
+  // What the box was given, so text nobody touched reads back as exactly that and
+  // not as what the display rounds it to.
+  let given = { text: text(start), spacing: start };
+  const inp = addTextField(body, named(label), given.text, t("patterns.lengthPlaceholder", { unit }));
+  return {
+    inp,
+    read() {
+      const raw = inp.value.trim();
+      if (raw === given.text) return given.spacing;
+      const mm = typedLength(raw, unit);
+      if (mm !== null) return { mm };
+      const names = formulaNames(doc);
+      const expr = typedFormula(raw, unit, names);
+      const value = evalExpr(expr, names.vars);
+      return value === null ? null : { mm: value, expr };
+    },
+    set(mm) {
+      given = { text: text({ mm }), spacing: { mm } };
+      inp.value = given.text;
+    },
+    relabel(next) {
+      const l = inp.parentElement?.querySelector("label");
+      if (l) l.textContent = named(next);
+    },
+  };
 }
 
 function isPlainNumber(s: string): boolean {

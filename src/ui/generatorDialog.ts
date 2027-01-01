@@ -17,8 +17,14 @@
  */
 
 import { evalExpr } from "../core/expr";
+import {
+  type FormulaNames,
+  shownFormula,
+  typedFormula,
+  typedLength,
+} from "../core/inchFormula";
 import { measure } from "../core/longTasks";
-import { formatLength, formatLengthWithUnit, parseLength, type Unit } from "../core/units";
+import { formatLength, formatLengthWithUnit, type Unit } from "../core/units";
 import {
   type Generator,
   insertPlacement,
@@ -43,8 +49,12 @@ import {
   type TextFlattener,
 } from "../generators/sketch";
 import { t } from "../i18n";
-import { builtinContext, type CADDocument, type FeatureInstance } from "../model/document";
-import { varMap } from "../model/variables";
+import {
+  builtinContext,
+  type CADDocument,
+  type FeatureInstance,
+  formulaNames,
+} from "../model/document";
 import type { PreviewShape } from "../view/overlay";
 import { choiceLabel, generatorName, noteText, paramLabel, partNameText } from "./generatorLabels";
 import { StorageKeys } from "../core/storageKeys";
@@ -207,13 +217,10 @@ function exprValueHint(
  * when the text is a formula rather than a measurement. Returns null when the
  * text is neither.
  *
- * A LENGTH field tries `parseLength` FIRST — the same order dimEditor.ts uses,
- * and for the same reason: a bare "24" in an inch project means 609.6 mm, not
- * 24 mm. It also buys the suffix and fraction forms free, so `10mm` and `1/2"`
- * work in either document. Anything parseLength can't read falls through to the
- * expression evaluator, where bare numbers are already internal mm and are NOT
- * converted — that asymmetry is the repo-wide convention for parametric fields
- * (camBar's `paramRow` states it outright), not a local invention.
+ * A LENGTH field tries a length on its own FIRST: a bare "24" in an inch project
+ * means 609.6 mm, not 24 mm, and `10mm` and `1/2"` work in either document.
+ * Anything else is a formula. Typed in an inch project its plain numbers are inches
+ * too, and are stored saying so, since a bare one in a stored formula is mm.
  *
  * Both the live re-probe and Apply go through here, so a value previewed on the
  * canvas and the value committed cannot disagree.
@@ -221,7 +228,7 @@ function exprValueHint(
 function readParam(
   spec: ParamSpec,
   text: string,
-  vm: Map<string, number>,
+  names: FormulaNames,
   unit: Unit,
   seed?: Seed,
 ): { mm: number; expr?: string } | null {
@@ -229,19 +236,26 @@ function readParam(
   // rounded display text. See {@link Seed}.
   if (seed && text === seed.text) return { mm: seed.mm, expr: seed.expr };
   if (spec.unit === "len") {
-    const len = parseLength(text, unit);
+    const len = typedLength(text, unit);
     if (len !== null) return { mm: len };
   } else if (isPlainNumber(text)) {
     return { mm: parseFloat(text) };
   }
-  const v = evalExpr(text, vm);
-  return v !== null && Number.isFinite(v) ? { mm: v, expr: text } : null;
+  const expr = spec.unit === "len" ? typedFormula(text, unit, names) : text;
+  const v = evalExpr(expr, names.vars);
+  return v !== null && Number.isFinite(v) ? { mm: v, expr } : null;
 }
 
-/** A field's seed text: an expression verbatim, else the value in `unit`. */
-function seedText(spec: ParamSpec, mm: number, expr: string | undefined, unit: Unit): string {
-  if (expr !== undefined) return expr;
-  return spec.unit === "len" ? formatLength(mm, unit) : String(mm);
+/** A field's seed text: its formula if it has one, else the value in the document's unit. */
+function seedText(
+  spec: ParamSpec,
+  mm: number,
+  expr: string | undefined,
+  doc: CADDocument,
+): string {
+  if (spec.unit !== "len") return expr ?? String(mm);
+  if (expr === undefined) return formatLength(mm, doc.displayUnit);
+  return shownFormula(expr, doc.displayUnit, formulaNames(doc));
 }
 
 /**
@@ -393,7 +407,7 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
     const stored = editing !== null && spec.name in editing.params;
     const expr = stored ? editing.paramExprs?.[spec.name] : bound?.expr;
     const mm = bound ? bound.mm : spec.value;
-    const text = seedText(spec, mm, expr, doc.displayUnit);
+    const text = seedText(spec, mm, expr, doc);
     // Nobody has chosen this value, the user or the project: it is only what the
     // generator starts at, and may start elsewhere once another field changes.
     // Nor has anyone chosen a looked-up size that is still the one looked up.
@@ -440,7 +454,7 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
     const input = inputs.get(spec.name)!;
     const seed = seeds.get(spec.name)!;
     if (isUntouchedDefault(spec.name)) {
-      const text = seedText(spec, spec.value, undefined, doc.displayUnit);
+      const text = seedText(spec, spec.value, undefined, doc);
       seeds.set(spec.name, { ...seed, text, mm: spec.value });
       if (input.value !== text) input.value = text;
     }
@@ -537,7 +551,7 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
     if (!kerfInput) return 0;
     const text = kerfInput.value.trim();
     if (text === kerfSeed.text) return kerfSeed.mm; // not its own rounded display text
-    const mm = parseLength(text, doc.displayUnit);
+    const mm = typedLength(text, doc.displayUnit);
     return mm !== null && mm >= 0 ? mm : null;
   };
   const laserCut = (p: Sketch): LaserCut => ({
@@ -553,12 +567,12 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
    * An untouched default is left out, so the generator answers for it.
    */
   const currentParams = (): Record<string, number> => {
-    const vm = varMap(doc.variables, builtinContext(doc));
+    const names = formulaNames(doc);
     const out: Record<string, number> = {};
     for (const spec of specs) {
       if (isUntouchedDefault(spec.name)) continue;
       const text = inputs.get(spec.name)!.value.trim();
-      const read = readParam(spec, text, vm, doc.displayUnit, seeds.get(spec.name));
+      const read = readParam(spec, text, names, doc.displayUnit, seeds.get(spec.name));
       out[spec.name] = read ? read.mm : spec.def;
       const hint = valueHints.get(spec.name);
       if (hint) {
@@ -698,7 +712,7 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
       reprobeTimer = undefined;
       reprobe();
     }
-    const vm = varMap(doc.variables, builtinContext(doc));
+    const names = formulaNames(doc);
     const params: Record<string, number> = {};
     const paramExprs: Record<string, string> = {};
     for (const spec of specs) {
@@ -708,7 +722,7 @@ function openReadyDialog(opts: GeneratorDialogOptions): void {
         continue;
       }
       const inp = inputs.get(spec.name)!;
-      const read = readParam(spec, inp.value.trim(), vm, doc.displayUnit, seeds.get(spec.name));
+      const read = readParam(spec, inp.value.trim(), names, doc.displayUnit, seeds.get(spec.name));
       if (read === null) {
         flashInvalid(inp);
         inp.focus();

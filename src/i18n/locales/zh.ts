@@ -2084,7 +2084,7 @@ export const zh: TranslationDictionary = {
     "editCircularTitle": "编辑环形阵列",
     "editHexTitle": "编辑六边形阵列",
     "countPlaceholder": "（数量或变量）",
-    "mmPlaceholder": "（mm 或变量）",
+    "lengthPlaceholder": "（{unit} 或变量）",
     "spacingIs": "间距为",
     "centreToCentre": "中心到中心",
     "gapBetween": "副本之间的间隙",

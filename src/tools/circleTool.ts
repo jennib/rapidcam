@@ -18,7 +18,7 @@ import {
   extractAlignmentTargets,
   resolvePointAlignment,
 } from "../core/alignmentGuides";
-import { parseLength } from "../core/units";
+import { typedLength } from "../core/inchFormula";
 import { dist, type Vec2 } from "../core/vec2";
 import { t } from "../i18n";
 import { CircleEntity, type SnapPoint } from "../model/entities";
@@ -163,7 +163,7 @@ export class CircleTool implements Tool {
 
   /** Parse the diameter field; blank or unusable is null (= follow the cursor). */
   private readDia(raws: string[], ctx: ToolContext): number | null {
-    const d = parseLength((raws[0] ?? "").trim(), ctx.doc.displayUnit);
+    const d = typedLength((raws[0] ?? "").trim(), ctx.doc.displayUnit);
     return d !== null && d > 1e-6 ? d : null;
   }
 

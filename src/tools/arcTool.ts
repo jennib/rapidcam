@@ -5,7 +5,7 @@ import {
   extractAlignmentTargets,
   resolvePointAlignment,
 } from "../core/alignmentGuides";
-import { parseLength } from "../core/units";
+import { typedLength } from "../core/inchFormula";
 import { dist, type Vec2 } from "../core/vec2";
 import { t } from "../i18n";
 import { makeConstraint } from "../model/constraints";
@@ -175,7 +175,7 @@ export class ArcTool implements Tool {
   }
 
   private commitByLength(raw: string, ctx: ToolContext): boolean {
-    const len = parseLength(raw, ctx.doc.displayUnit);
+    const len = typedLength(raw, ctx.doc.displayUnit);
     if (!len || len <= 0 || this.radius < 1e-6) return false;
     const spanRad = len / this.radius;
     if (spanRad < 1e-4 || spanRad > 2 * Math.PI) return false;

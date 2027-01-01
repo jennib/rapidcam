@@ -386,6 +386,14 @@ export function builtinContext(doc: CADDocument): StockContext {
   };
 }
 
+/** What a formula in `doc` can name, for a box that takes one. */
+export function formulaNames(doc: CADDocument): FormulaNames {
+  return {
+    vars: varMap(doc.variables, builtinContext(doc)),
+    scalars: scalarNames(doc.variables),
+  };
+}
+
 import type { ToolpathSegment } from "../cam/gcodePath";
 import type { MaterialId } from "../cam/materials";
 import { type CAMOperation, cloneOperation, type LaserRecipe, type ToolDef } from "../cam/types";
@@ -832,7 +840,8 @@ import {
 import { cloneFingerJoint, type FingerJointDef } from "./fingerJoint";
 import { upgradeFeatureParams } from "./featureUpgrade";
 import { syncFingerJoints, type JointSyncProblem } from "./fingerJointSync";
-import type { StockContext, Variable } from "./variables";
+import type { FormulaNames } from "../core/inchFormula";
+import { scalarNames, type StockContext, type Variable, varMap } from "./variables";
 
 /** Constraint types that tie one entity's POSITION to another's — see carriedBy. */
 const POSITION_COUPLING = new Set<ConstraintType>([

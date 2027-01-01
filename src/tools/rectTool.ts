@@ -35,7 +35,7 @@ import {
   extractAlignmentTargets,
   resolvePointAlignment,
 } from "../core/alignmentGuides";
-import { parseLength } from "../core/units";
+import { typedLength } from "../core/inchFormula";
 import type { Vec2 } from "../core/vec2";
 import { t } from "../i18n";
 import { RectEntity } from "../model/entities";
@@ -88,8 +88,8 @@ export class RectTool implements Tool {
           onCommit: (raws) => this.commitByText(raws, ctx),
           onCancel: () => this.cancel(ctx),
           onChange: (raws) => {
-            const w = parseLength(raws[0].trim(), ctx.doc.displayUnit);
-            const h = parseLength(raws[1].trim(), ctx.doc.displayUnit);
+            const w = typedLength(raws[0].trim(), ctx.doc.displayUnit);
+            const h = typedLength(raws[1].trim(), ctx.doc.displayUnit);
             this.typedW = w != null && w > 0 ? w : null;
             this.typedH = h != null && h > 0 ? h : null;
             ctx.requestRender();
@@ -227,8 +227,8 @@ export class RectTool implements Tool {
 
     if (!wStr || !hStr) return false;
 
-    const w = parseLength(wStr, ctx.doc.displayUnit);
-    const h = parseLength(hStr, ctx.doc.displayUnit);
+    const w = typedLength(wStr, ctx.doc.displayUnit);
+    const h = typedLength(hStr, ctx.doc.displayUnit);
 
     if (w == null || h == null || w <= 1e-6 || h <= 1e-6) return false;
 

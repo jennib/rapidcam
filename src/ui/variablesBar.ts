@@ -1,4 +1,4 @@
-import { builtinContext, type CADDocument } from "../model/document";
+import { builtinContext, type CADDocument, formulaNames } from "../model/document";
 import {
   makeVariable,
   isValidName,
@@ -6,7 +6,8 @@ import {
   varMap,
   variableValue,
 } from "../model/variables";
-import { tidyNumbers } from "../core/units";
+import { dashedInches, shownFormula, typedFormula, typedLength } from "../core/inchFormula";
+import { parseLength, tidyNumbers } from "../core/units";
 import { confirmDialog } from "./modal";
 import { onLocaleChange, t } from "../i18n";
 
@@ -144,7 +145,11 @@ export class VariablesBar {
       // Value/expression input
       const valInput = document.createElement("input");
       valInput.className = "dim";
-      valInput.value = v.expr;
+      // A plain number follows the drawing's unit; only a formula's are millimetres.
+      const unit = this.doc.displayUnit;
+      const isFormula = v.kind !== "scalar" && parseLength(v.expr, unit) === null;
+      const shown = isFormula ? shownFormula(v.expr, unit, formulaNames(this.doc)) : v.expr;
+      valInput.value = shown;
       valInput.dataset.vid = v.id;
       valInput.dataset.field = "val";
       valInput.style.cssText =
@@ -177,7 +182,7 @@ export class VariablesBar {
         // Leave room for the caret. The name takes all remaining space.
         valInput.style.width = `${valInput.value.length + 1}ch`;
         valInput.title = valInput.value || t("variables.valTip");
-        if (formulaError && valInput.value === v.expr) {
+        if (formulaError && valInput.value === shown) {
           valInput.title += `\n${t("variables.formulaError")}`;
         }
       };
@@ -232,8 +237,15 @@ export class VariablesBar {
 
       // Commit value change on blur/enter
       const commitVal = () => {
-        const newExpr = tidyNumbers(valInput.value.trim());
-        if (newExpr === v.expr) return;
+        const typed = tidyNumbers(valInput.value.trim());
+        // Against what was SHOWN: an older formula typed without its mm is inches now.
+        if (typed === shown) return;
+        let newExpr = typed;
+        if (v.kind !== "scalar") {
+          const dashed = unit === "in" ? dashedInches(typed) : typed;
+          const plain = typedLength(typed, unit) !== null;
+          newExpr = plain ? dashed : typedFormula(typed, unit, formulaNames(this.doc));
+        }
         setTimeout(() => {
           this.pushHistory();
           this.doc.updateVariable(v.id, { expr: newExpr });

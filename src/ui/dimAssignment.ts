@@ -15,24 +15,17 @@ import { isInDegrees, readDimension } from "./dimensionValue";
 export interface NewDimVariable {
   name: string;
   /**
-   * Raw input, stored as typed: a bare number stays in the display unit. The
-   * exceptions are a number of degrees, see {@link degreesAsVariable}, and a sum
-   * in an inch drawing, which gets its inches written in.
+   * Raw input, stored as typed: a bare number stays in the display unit. A sum in
+   * an inch drawing is the exception, and gets its inches written in.
    */
   expr: string;
+  /** Degrees are not a length: 30 of them in an inch drawing would be worth 762. */
+  kind?: "scalar";
 }
 
 export type DimAssignment =
   | ({ ok: true; value: number } & NewDimVariable)
   | { ok: false; error: string };
-
-/**
- * A number of degrees, written so the variable is worth that number. A variable
- * has no angle kind: a bare 30 in an inch drawing is 30 inches, so 762. In
- * brackets it is a formula, whose numbers are taken as they stand.
- */
-const degreesAsVariable = (degrees: number, displayUnit: Unit): string =>
-  displayUnit === "mm" ? `${degrees}` : `(${degrees})`;
 
 /**
  * Read `raw` as an assignment to a dimension of type `type`. Returns null when it
@@ -61,11 +54,11 @@ export function parseDimAssignment(
   if (!expr) return { ok: false, error: t("appMsgs.dimVarNoValue") };
 
   const { value, text, formula } = readDimension(type, expr, displayUnit, vars, scalars);
-  const degrees = !formula && value !== null && isInDegrees(type);
-  expr = degrees ? degreesAsVariable(value, displayUnit) : text;
+  const degrees = isInDegrees(type);
+  expr = degrees && !formula && value !== null ? `${value}` : text;
   if (value === null) {
     return { ok: false, error: validateExpr(expr, vars) ?? t("appMsgs.dimVarNoValue") };
   }
   if (!dimensionAccepts(type, value)) return { ok: false, error: t("appMsgs.dimVarNotPositive") };
-  return { ok: true, name, expr, value };
+  return { ok: true, name, expr, value, ...(degrees ? { kind: "scalar" as const } : {}) };
 }
