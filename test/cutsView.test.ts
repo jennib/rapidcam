@@ -25,6 +25,7 @@ vi.mock("../src/cam/cutsLayer", async (original) => ({
       only: null,
       bar: null,
       banana: null,
+      amount: 1,
       draw() {},
       setSheet() {},
       patch() {},
@@ -171,27 +172,74 @@ describe("the banana for scale", () => {
   const button = () => document.querySelector<HTMLButtonElement>(".cuts-banana")!;
   const pressed = () => button().getAttribute("aria-pressed");
 
-  it("turns the view to show it, and is taken away by a second press", async () => {
-    const { cuts } = open();
+  it("lies in the drawing with the slider at 0, and is taken away by a second press", () => {
+    const { cuts, at } = open();
     expect(pressed()).toBe("false");
+    expect(cuts.paint("select").under).toBeNull(); // control: nothing is under the drawing
     button().click();
     expect(pressed()).toBe("true");
-    expect(cuts.turned).toBe(true);
-    await drawn(cuts); // the material came up with it, though the slider was at 0
+    expect(at()).toBe(0);
+    expect(cuts.turned).toBe(false); // the view moves when the user moves it
+    expect(cuts.paint("select").under).toMatchObject({ amount: 0, drawing: 1 });
+    expect(cuts.paint("select").under?.banana?.length).toBeGreaterThan(20);
     button().click();
     expect(pressed()).toBe("false");
-    expect(cuts.turned).toBe(true); // the view stays where the user is looking from
+    expect(cuts.paint("select").under).toBeNull();
   });
 
-  it("does not stay lit when the banana went out of sight with the material", () => {
+  it("stays when the view is turned and comes back", () => {
     const { cuts } = open();
     button().click();
-    cuts.toTop(); // the slider is at 0: the material was only in for the turn
-    expect(cuts.shown).toBe(false);
-    expect(pressed()).toBe("false");
-    button().click(); // one press brings it back, not two
+    cuts.toggleTurn();
     expect(pressed()).toBe("true");
-    expect(cuts.turned).toBe(true);
+    cuts.toTop();
+    expect(cuts.shown).toBe(false); // control: the material has gone again
+    expect(pressed()).toBe("true");
+    expect(cuts.paint("select").under?.banana).toBeDefined();
+  });
+
+  it("is where it is moved to, from straight above, at an angle and turned over", () => {
+    const doc = plate();
+    doc.flip = defaultFlipSettings(doc);
+    doc.operations[1].face = "bottom";
+    const { cuts, view } = open(doc);
+    button().click();
+    const sides = document.querySelectorAll<HTMLButtonElement>(".cuts-sides button");
+    for (const look of [
+      () => {},
+      () => cuts.toggleTurn(),
+      () => sides[1].click(),
+    ]) {
+      look();
+      const spots = cuts.paint("select").under!.banana!;
+      const spot = spots[spots.length >> 1]; // its thickest part
+      expect(cuts.bananaAt(spot)).toBe(true);
+      // As a drag does it: by what the pointer went over on the drawing.
+      const to = { x: spot.x + 150, y: spot.y - 90 };
+      const [a, b] = [spot, to].map((p) => view.screenToWorld(view.screenToPlane(p)));
+      cuts.moveBanana(b.x - a.x, b.y - a.y);
+      const now = cuts.paint("select").under!.banana![spots.length >> 1];
+      expect(now.x).toBeCloseTo(to.x, 6);
+      expect(now.y).toBeCloseTo(to.y, 6);
+      expect(cuts.bananaAt(to)).toBe(true);
+      cuts.moveBanana(a.x - b.x, a.y - b.y);
+    }
+    expect(view.over).not.toBeNull(); // control: it was turned over
+  });
+
+  it("is not there to take hold of when it is taken away, or on a bar", () => {
+    const { cuts, doc } = open();
+    button().click();
+    const [spot] = cuts.paint("select").under!.banana!.slice(20);
+    expect(cuts.bananaAt(spot)).toBe(true);
+    button().click();
+    expect(cuts.bananaAt(spot)).toBe(false);
+    button().click();
+    expect(cuts.bananaAt(spot)).toBe(true);
+    doc.machineKind = "mill-rotary";
+    doc.emitChange();
+    expect(cuts.bananaAt(spot)).toBe(false);
+    expect(cuts.paint("select").under?.banana).toBeUndefined();
   });
 
   it("is not in the design, and does not go along to the next one", () => {

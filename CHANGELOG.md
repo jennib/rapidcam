@@ -16,7 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Copies in a linear or circular pattern follow their master.** Change the master and every copy changes with it. Right-click a copy to edit the master, to make that copy independent, or to leave it out. You can also choose which toolpaths repeat, and whether the pattern is cut by toolpath, by copy or by tool.
 - **Variables can be plain numbers.** Set a variable to Number when it is a count or a ratio, so that 2 stays 2 in a drawing in inches.
 - **Constraints can use the sides of a rectangle, and a gap can be zero.**
-- **A banana for scale.** The 🍌 button under the drawing lays a life-size 3D banana on the material, 180 mm (about 7 in) long. Press it again to take it away. It is only there to look at: it is not saved in the design and is never cut.
+- **A banana for scale.** The 🍌 button under the drawing lays a life-size 3D banana on the material, 180 mm (about 7 in) long. Drag it to where you want it. It stays solid wherever the Show cuts slider is, so you can see it in the drawing too. Press the button again to take it away. It is only there to look at: it is not saved in the design and is never cut.
 
 ### Changed
 

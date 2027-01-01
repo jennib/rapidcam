@@ -3968,7 +3968,7 @@ export const de: TranslationDictionary = {
     "sideB": "Seite B",
     "sideBTip": "Die Unterseite, gewendet wie auf der Maschine",
     "banana": "Banane als Größenvergleich",
-    "bananaTip": "Eine Banane als Größenvergleich auf das Material legen. Sie ist 180 mm (etwa 7 Zoll) lang und nur zum Ansehen da: Sie wird nie gefräst.",
+    "bananaTip": "Eine Banane als Größenvergleich auf das Material legen. Sie ist 180 mm (etwa 7 Zoll) lang. Zum Verschieben ziehen. Sie ist nur zum Ansehen da: Sie wird nie gefräst.",
     "play": "Simulieren",
     "playTip": "Dem Werkzeug beim Schneiden zusehen, zehnmal so schnell wie auf der Maschine",
     "pause": "Pause",

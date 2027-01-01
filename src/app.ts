@@ -265,6 +265,8 @@ export class App {
    *  like pattern instances. State and cascade live in {@link Clipboard}. */
   private clipboard: Clipboard;
 
+  /** Where the banana for scale was last dragged to, mm, or null when it is not held. */
+  private bananaHeld: Vec2 | null = null;
   /** Last pointer position on the canvas (CSS px), for cursor feedback. */
   private lastScreen: Vec2 | null = null;
   /** True between pointerdown and pointerup on the canvas. */
@@ -1378,7 +1380,7 @@ export class App {
    *  resize/rotate over transform handles, pointer over grabbable points,
    *  move/grabbing over entity bodies, grab(bing) for panning. */
   private computeCursor(): string {
-    if (this.panning || this.turning?.moved) return "grabbing";
+    if (this.panning || this.turning?.moved || this.bananaHeld) return "grabbing";
     if (this.spaceDown || this.cuts.rolled) return "grab";
     if (this.tools.active.id !== "select") return "crosshair";
     if (this.pointerActive && this.pressCursor) {
@@ -1386,7 +1388,14 @@ export class App {
     }
     const screen = this.lastScreen;
     if (!screen) return "default";
+    const grip = this.gripCursor(screen);
+    if (grip) return grip;
+    if (this.overBanana(screen)) return "grab";
+    return this.currentHover ? "move" : "default";
+  }
 
+  /** The cursor for a point, handle or label that is there to be dragged, or null. */
+  private gripCursor(screen: Vec2): string | null {
     // DOF points before transform handles, in the SAME order SelectTool hit-tests
     // them (see its onPointerDown). The two sit on top of each other constantly —
     // a selected line's endpoints are its bbox corners — so testing them in
@@ -1421,9 +1430,23 @@ export class App {
         if (labelScreenDist < 12) return "move";
       }
     }
+    return null;
+  }
 
-    if (this.currentHover) return "move";
-    return "default";
+  /**
+   * Whether a press here takes hold of the banana. Lines are drawn over it, so they are
+   * picked first, as far as they can be seen: at the top of the Show cuts slider only what
+   * is selected is. A picture is under it.
+   */
+  private overBanana(screen: Vec2): boolean {
+    if (this.tools.active.id !== "select" || this.doc.regionPickHandler) return false;
+    if (!this.cuts.bananaAt(this.view.planeToScreen(screen))) return false;
+    const lines = this.renderer.under?.drawing !== 0;
+    if (lines && (this.currentHoverDimension || pickConstraintAt(this.doc, this.view, screen)))
+      return false;
+    return !this.doc
+      .hitTestAll(this.view.screenToWorld(screen), this.view.toWorldLen(HOVER_TOLERANCE_PX))
+      .some((e) => e.type !== "image" && (lines || e.selected));
   }
 
   // --- pointer -------------------------------------------------------------
@@ -1478,6 +1501,15 @@ export class App {
     if (ev.button === 0 && this.doc.regionPickHandler) {
       if (this.doc.regionPickHandler(this.view.screenToWorld(screen))) {
         this.requestRender();
+        return;
+      }
+    }
+    // Shift and Ctrl add to the selection, and the banana is never in that.
+    if (ev.button === 0 && !ev.shiftKey && !ev.ctrlKey) {
+      if (!this.gripCursor(screen) && this.overBanana(screen)) {
+        this.bananaHeld = this.view.screenToWorld(screen);
+        this.canvas.setPointerCapture(ev.pointerId);
+        this.updateCursor();
         return;
       }
     }
@@ -1546,6 +1578,13 @@ export class App {
       this.panLast = { x: ev.clientX, y: ev.clientY };
       this.statusBar.setCursor(this.view.screenToWorld(screen));
       this.requestRender();
+      return;
+    }
+    if (this.bananaHeld) {
+      const to = this.view.screenToWorld(screen);
+      this.cuts.moveBanana(to.x - this.bananaHeld.x, to.y - this.bananaHeld.y);
+      this.bananaHeld = to;
+      this.statusBar.setCursor(to);
       return;
     }
     if (this.cuts.rolled) return;
@@ -1624,6 +1663,12 @@ export class App {
       this.updateCursor();
       return;
     }
+    if (this.bananaHeld) {
+      this.bananaHeld = null;
+      this.canvas.releasePointerCapture(ev.pointerId);
+      this.updateCursor();
+      return;
+    }
     const screen = this.screenOf(ev);
     this.tools.pointerUp(this.toolEvent(ev, screen));
     this.canvas.releasePointerCapture(ev.pointerId);
@@ -1653,6 +1698,7 @@ export class App {
     if (this.turning?.moved) this.cuts.endTurn();
     this.turning = null;
     this.panning = false;
+    this.bananaHeld = null;
     this.pointerActive = false;
     this.pressCursor = null;
     this.designTree.setSuspended(false);

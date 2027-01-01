@@ -3955,7 +3955,7 @@ export const en = {
     "sideB": "Side B",
     "sideBTip": "The bottom face, turned over as it is on the machine",
     "banana": "Banana for scale",
-    "bananaTip": "Lay a banana on the material to show its scale. It is 180 mm (about 7 in) long, and only there to look at: it is never cut.",
+    "bananaTip": "Lay a banana on the material to show its scale. It is 180 mm (about 7 in) long. Drag it to move it. It is only there to look at: it is never cut.",
     "play": "Simulate",
     "playTip": "Watch the tool cut this, ten times as fast as the machine",
     "pause": "Pause",

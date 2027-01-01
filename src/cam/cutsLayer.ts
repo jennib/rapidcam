@@ -88,7 +88,9 @@ export class CutsLayer {
   private cutter: { sheet: number; at: ToolAt; outline: [number, number][] } | null = null;
   /** Null for flat stock. */
   bar: Bar | null = null;
-  /** Where a banana lies on flat stock, for scale. Null for none. */
+  /** How strongly the material is drawn, 0 to 1. */
+  amount = 1;
+  /** Where a banana lies, for scale. Null for none. It is solid, however faint the material is. */
   banana: Vec2 | null = null;
   /** Show this sheet alone: a job turned over has its two faces in the same place. */
   only: number | null = null;
@@ -230,7 +232,8 @@ export class CutsLayer {
   /** Draw what `view` shows. Cheap to call every frame: an unchanged picture is left alone. */
   draw(view: Viewport): void {
     const gl = this.gl;
-    if (this.lost || !this.ready) return;
+    const material = this.ready && this.amount > 0;
+    if (this.lost || !(material || this.banana)) return;
     const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
     const w = Math.max(1, Math.round(view.width * dpr));
     const h = Math.max(1, Math.round(view.height * dpr));
@@ -244,7 +247,7 @@ export class CutsLayer {
     const key = [dpr, width, height, scale, tx, ty, yaw, pitch, slide.x, slide.y, ...over];
     const bar = this.bar ? [this.bar.radius, this.bar.wraps] : [];
     const fruit = this.banana ? [this.banana.x, this.banana.y] : [];
-    const drawn = [...key, ...bar, rolled, this.only, this.version, "|", ...fruit].join();
+    const drawn = [...key, ...bar, rolled, this.amount, this.only, this.version, "|", ...fruit].join();
     if (drawn === this.drawn) return;
     this.drawn = drawn;
     if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -264,8 +267,12 @@ export class CutsLayer {
       Math.sin(pitch),
     ];
     const frame = { view: face, turn, depth: this.depthRange(turn), over, rolled };
+    // See-through as a whole: what is nearer replaces what it hides, and is then thinned.
+    gl.enable(gl.BLEND);
+    gl.blendColor(0, 0, 0, this.amount);
+    gl.blendFunc(gl.CONSTANT_ALPHA, gl.ZERO);
     this.sheets.forEach((s, i) => {
-      if (!s || (this.only !== null && this.only !== i)) return;
+      if (!material || !s || (this.only !== null && this.only !== i)) return;
       const mesh = rolled
         ? wholeMesh(s, 1 / (s.cellMM * scale * dpr))
         : meshInView(face, s, dpr, squash < 1);
@@ -280,15 +287,14 @@ export class CutsLayer {
       if (face.turned) this.drawSides(s, frame, mesh.step);
       if (this.cutter?.sheet === i) this.drawTool(s, frame, this.cutter.at, this.cutter.outline);
     });
-    // Any sheet will do to place it by: the top of every one is the drawing's plane.
-    const s = this.only === null ? this.sheets.find(Boolean) : this.sheets[this.only];
-    if (s && this.banana && !this.bar) this.drawBanana(s, frame, this.banana);
+    gl.disable(gl.BLEND);
+    if (this.banana) this.drawBanana(frame, this.banana);
   }
 
-  private drawBanana(s: Sheet, frame: Frame, at: Vec2): void {
+  private drawBanana(frame: Frame, at: Vec2): void {
     const gl = this.gl;
     this.peel ??= this.loadBanana();
-    this.use(this.fruit, s, frame);
+    this.use(this.fruit, null, frame);
     this.set(this.fruit, "uAt", at.x, at.y);
     gl.bindVertexArray(this.peel.vao);
     // Its shadow first. It darkens the material and nothing beside it. Only the skin that
@@ -359,7 +365,7 @@ export class CutsLayer {
             hi = Math.max(hi, d);
           }
     };
-    if (this.banana && !this.bar) {
+    if (this.banana) {
       const { x, y } = this.banana;
       const r = BANANA_LENGTH / 2 + BANANA_THICKNESS; // with its shadow
       reach([x - r, x + r], [y - r, y + r], [0, BANANA_THICKNESS]);
@@ -377,25 +383,28 @@ export class CutsLayer {
     return [(lo + hi) / 2, 1.9 / Math.max(1e-3, hi - lo)];
   }
 
-  private use(p: WebGLProgram, s: Sheet, { view, turn, depth, over, rolled }: Frame): void {
+  /** `s`: the sheet it is part of. Null for what lies on the drawing's plane, sheet or no sheet. */
+  private use(p: WebGLProgram, s: Sheet | null, { view, turn, depth, over, rolled }: Frame): void {
     const gl = this.gl;
     gl.useProgram(p);
-    this.set(p, "uRect", s.rect.x, s.rect.y, s.rect.width, s.rect.height);
-    this.set(p, "uCells", s.cellsW, s.cellsH);
-    this.set(p, "uCell", s.cellMM);
-    this.set(p, "uStockT", s.stockT);
     this.set(p, "uView", view.scale, view.tx, view.ty);
     this.set(p, "uCanvas", view.width, view.height);
     this.set(p, "uSlide", view.slide.x, view.slide.y);
     this.set(p, "uTurn", ...turn);
     this.set(p, "uDepth", ...depth);
     this.set(p, "uOver", ...over);
+    this.set(p, "uRoll", 0, 0, 0, 0);
+    this.set(p, "uStockT", s?.stockT ?? 0);
+    if (!s) return;
+    this.set(p, "uRect", s.rect.x, s.rect.y, s.rect.width, s.rect.height);
+    this.set(p, "uCells", s.cellsW, s.cellsH);
+    this.set(p, "uCell", s.cellMM);
     const { bar } = this;
     if (bar) {
       const x = bar.wraps === "x";
       const middle = x ? s.rect.x + s.rect.width / 2 : s.rect.y + s.rect.height / 2;
       this.set(p, "uRoll", rolled / bar.radius, rolled * bar.radius, middle, x ? 1 : 0);
-    } else this.set(p, "uRoll", 0, 0, 0, 0);
+    }
     gl.uniform1i(this.at(p, "uHeightMap"), 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, s.cut);
