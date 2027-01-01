@@ -12,6 +12,7 @@ import { expect, openDoc, showCuts, test } from "./appFixture";
 
 const PLATE = readFileSync("examples/mounting-plate-cam.rcam", "utf8");
 const TWO_SIDED = readFileSync("examples/flip-spacer-block.rcam", "utf8");
+const PICTURE = readFileSync("examples/relief-medallion.rcam", "utf8");
 const ROUND = readFileSync("examples/rotary-spiral-dowel.rcam", "utf8");
 
 /** One at a time: each works out a whole job, and two at once starve this machine. */
@@ -231,6 +232,105 @@ test("a two-sided job is turned over with its buttons", async ({ page }) => {
   await page.waitForTimeout(700);
   const back = await at(page, 5, 5);
   expect(Math.hypot(back.x - corner.x, back.y - corner.y)).toBeLessThan(1);
+});
+
+test("the banana shows in the drawing, and is dragged with the Select tool", async ({ page }) => {
+  await openDoc(page, PLATE);
+  const middle = await at(page, 85, 65);
+  const bare = await light(page, middle);
+  await page.locator(".cuts-banana").click();
+  await expect(slider(page)).toHaveValue("0");
+  expect((await state(page)).turned).toBe(false);
+  // Where it is now: the page says so by what the cursor would do.
+  const cursor = () => page.locator("#scene").evaluate((c) => (c as HTMLElement).style.cursor);
+  const grabbable = async () => {
+    for (let y = -40; y <= 200; y += 5)
+      for (const x of [85, 75, 95]) {
+        const p = await at(page, x, y);
+        await page.mouse.move(p.x, p.y);
+        if ((await cursor()) === "grab") return p;
+      }
+    throw new Error("the banana is nowhere");
+  };
+  const held = await grabbable();
+  const lit = await light(page, held);
+  expect(lit - bare, "yellow on a dark drawing").toBeGreaterThan(50);
+
+  const before = await state(page);
+  const to = { x: held.x + 30, y: held.y + 150 };
+  await drag(page, held, to, "left");
+  expect(await cursor()).toBe("grab"); // it came along
+  await expect.poll(async () => Math.abs((await light(page, to)) - lit)).toBeLessThan(12);
+  expect(await light(page, held), "and left").toBeLessThan(lit - 30);
+  expect(await state(page)).toEqual(before); // nothing selected, nothing drawn
+
+  // Turned, with the material faint.
+  await page.locator(".cuts-turn").click();
+  await expect.poll(async () => (await state(page)).turned).toBe(true);
+  await page.waitForTimeout(500); // the turn is animated
+  await showCuts(page, 10);
+  const there = await grabbable();
+  const then = { x: there.x - 80, y: there.y + 60 };
+  await drag(page, there, then, "left");
+  expect(await cursor()).toBe("grab");
+  expect((await state(page)).selected).toEqual([]);
+});
+
+test("a line over the banana is picked, not the banana", async ({ page }) => {
+  await openDoc(page, PLATE);
+  await page.locator(".cuts-banana").click();
+  // The rim of a hole under it: whichever of the plate's circles the banana covers.
+  const rim = await page.evaluate(() => {
+    const { __app: app } = window as unknown as {
+      __app: {
+        doc: { entities: { type: string; center: Spot; radius: number }[] };
+        cuts: { bananaAt: (p: Spot) => boolean };
+        view: { worldOnScreen: (p: Spot) => Spot };
+      };
+    };
+    const r = document.querySelector("#scene")!.getBoundingClientRect();
+    for (const e of app.doc.entities) {
+      if (e.type !== "circle") continue;
+      for (let a = 0; a < 6.28; a += 0.2) {
+        const s = app.view.worldOnScreen({
+          x: e.center.x + e.radius * Math.cos(a),
+          y: e.center.y + e.radius * Math.sin(a),
+        });
+        if (app.cuts.bananaAt(s)) return { x: s.x + r.left, y: s.y + r.top };
+      }
+    }
+    return null;
+  });
+  expect(rim, "control: it covers part of a circle").not.toBeNull();
+  await page.mouse.click(rim!.x, rim!.y);
+  expect((await state(page)).selected).toEqual(["circle"]);
+});
+
+test("the banana lies on a picture, not under it", async ({ page }) => {
+  await openDoc(page, PICTURE);
+  /** How solid the drawing is over the middle of the banana's thickest part, 0 to 255. */
+  const over = (spot?: Spot) =>
+    page.evaluate((given) => {
+      const { __app: app } = window as unknown as {
+        __app: { renderer: { under: { banana?: Spot[] } | null } };
+      };
+      const discs = app.renderer.under?.banana ?? [];
+      const p = given ?? discs[discs.length >> 1];
+      if (!p) return { x: 0, y: 0, solid: -1 }; // not painted yet
+      const c = document.querySelector("#scene") as HTMLCanvasElement;
+      const k = c.width / c.getBoundingClientRect().width;
+      const { data } = c.getContext("2d")!.getImageData(p.x * k, p.y * k, 1, 1);
+      return { x: p.x, y: p.y, solid: data[3] };
+    }, spot);
+  await page.locator(".cuts-banana").click();
+  await expect.poll(async () => (await over()).solid).toBe(0);
+  const spot = await over();
+  const box = (await page.locator("#scene").boundingBox())!;
+  const held = { x: box.x + spot.x, y: box.y + spot.y };
+  await drag(page, held, { x: held.x + 20, y: held.y + 160 }, "left");
+  expect((await over()).y - spot.y, "it was moved").toBeCloseTo(160, 0);
+  expect((await state(page)).selected, "and not the picture").toEqual([]);
+  expect((await over(spot)).solid, "control: there is a picture there").toBeGreaterThan(200);
 });
 
 test("round stock rolls up into the bar, and the flat drawing goes out", async ({ page }) => {

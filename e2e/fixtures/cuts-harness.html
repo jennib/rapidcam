@@ -78,6 +78,7 @@
     window.__draw = (o) => {
       const { width = 100, height = 80, thick = 10, cell = 0.25, cut = "none", laser = false } = o;
       const { yaw = 0, pitch = Math.PI / 2, bar = null, banana = null, points = [] } = o;
+      const { amount = 1 } = o;
       if (!layer || o.fresh) {
         layer = CutsLayer.create(() => restored++);
         if (!layer) return { error: "no WebGL 2" };
@@ -87,6 +88,7 @@
         wraps: bar,
       };
       layer.banana = banana;
+      layer.amount = amount;
       const rect = { x: 0, y: 0, width, height };
       layer.setSheet(0, map({ width, height, thick, cell, cut, laser }), rect);
       const view = new Viewport();

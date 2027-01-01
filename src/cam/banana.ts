@@ -76,11 +76,18 @@ function skinAt(t: number, ridge: number): V3 {
 /** How much of a ridge there is at `a` round the skin, 0 to 1. A banana has five. */
 const ridgeAt = (a: number): number => ((1 + Math.cos(5 * a)) / 2) ** 3;
 
+/** How thick it is between the ridges, as a share of what it is on them. */
+const FLATS = 0.94;
+
 /** A point of the skin, `t` along it and `a` round it. */
 function pointAt(t: number, a: number): V3 {
+  return pointIn(t, a, radiusAt(t) * (FLATS + (1 - FLATS) * ridgeAt(a)));
+}
+
+/** A point `r` from the line through its middle. */
+function pointIn(t: number, a: number, r: number): V3 {
   const bow = BANANA_LENGTH / (2 * Math.sin(BEND / 2)); // the radius it is bent to
   const at = (t - 0.5) * BEND;
-  const r = radiusAt(t) * (0.94 + 0.06 * ridgeAt(a));
   const out = bow + r * Math.cos(a);
   return [
     out * Math.sin(at),
@@ -106,11 +113,26 @@ function normalAt(t: number, a: number): V3 {
   return [n[0] / l, n[1] / l, n[2] / l];
 }
 
+/** How far along it there is a ring of points: more at the ends, where the outline changes fastest. */
+const RINGS = Array.from(
+  { length: ALONG + 1 },
+  (_, i) => (1 - Math.cos((Math.PI * i) / ALONG)) / 2,
+);
+
+/**
+ * It as a row of balls, mm, about the point on the material it lies on. A ball looks the
+ * same from everywhere, so together they are its outline from any angle.
+ */
+export function bananaBalls(): { x: number; y: number; z: number; r: number }[] {
+  return RINGS.map((t) => {
+    const [x, y, z] = pointIn(t, 0, 0);
+    return { x, y, z, r: radiusAt(t) * FLATS };
+  });
+}
+
 /** Its triangles, BANANA_STRIDE floats to a vertex, about the point on the material it lies on. */
 export function bananaMesh(): Float32Array {
-  // More of them at the ends, where the outline changes fastest.
-  const ts = Array.from({ length: ALONG + 1 }, (_, i) => (1 - Math.cos((Math.PI * i) / ALONG)) / 2);
-  const ring = ts.map((t) =>
+  const ring = RINGS.map((t) =>
     Array.from({ length: AROUND + 1 }, (_, j) => {
       const a = (2 * Math.PI * j) / AROUND;
       return [...pointAt(t, a), ...normalAt(t, a), ...skinAt(t, ridgeAt(a))];

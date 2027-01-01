@@ -19,6 +19,7 @@ interface Board {
   laser?: boolean;
   bar?: "x" | "y";
   banana?: Spot;
+  amount?: number;
   yaw?: number;
   pitch?: number;
   points?: { x: number; y: number }[];
@@ -174,6 +175,32 @@ test("the banana for scale is life-size, and lies where it was put", async ({ pa
   const after = await difference(page, { ...board, banana, ...TURNED }, { ...board, ...TURNED });
   expect(after.n).toBeGreaterThan(1000);
   expect((await draw(page, { ...board, points })).light).toEqual(plain.light);
+});
+
+test("the slider fades the material and not the banana on it", async ({ page }) => {
+  const board: Board = { width: 400, height: 300, cell: 1, banana: { x: 200, y: 150 } };
+  const on = { x: 200, y: 132 };
+  const beside = { x: 200, y: 200 };
+  for (const view of [{}, TURNED]) {
+    const seen = (amount: number) =>
+      page.evaluate(
+        ({ o, spots }) => {
+          const w = window as unknown as Harness;
+          const { at, failures } = w.__draw({ ...o, points: spots });
+          return { px: at.map(w.__at), failures };
+        },
+        { o: { ...board, ...view, amount }, spots: [on, beside] },
+      );
+    const full = await seen(1);
+    expect(full.px[1][3], "control: solid material").toBeGreaterThan(250);
+    for (const amount of [0.25, 0]) {
+      const { px, failures } = await seen(amount);
+      expect(failures).toEqual([]);
+      const changed = px[0].map((v, k) => Math.abs(v - full.px[0][k]));
+      expect(Math.max(...changed), "the banana").toBeLessThan(3);
+      expect(Math.abs(px[1][3] - 255 * amount), "the material").toBeLessThan(3);
+    }
+  }
 });
 
 test("a laser burns dark where a cutter shows fresh wood", async ({ page }) => {

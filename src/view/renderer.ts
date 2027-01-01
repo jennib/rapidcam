@@ -160,6 +160,13 @@ export function drawingOver(amount: number): number {
   return Math.min(1, Math.max(0, (1 - amount) / (1 - LINES_AND_CUTS)));
 }
 
+/** A round patch of the canvas, px. */
+export interface Disc {
+  x: number;
+  y: number;
+  r: number;
+}
+
 export class Renderer {
   private ctx: CanvasRenderingContext2D;
   private dpr = 1;
@@ -210,9 +217,11 @@ export class Renderer {
   /**
    * The material is drawn on a canvas under this one (ui/cutsView.ts). `amount` is
    * how strongly, 0 to 1, and `drawing` how strongly the drawing is drawn over it.
-   * Null = nothing is under it, and the background is painted here.
+   * Null = nothing is under it, and the background is painted here. `banana` is what the
+   * banana covers of the canvas: it lies on the material, so the fills that stand in for
+   * that, and pictures, must not be laid over it.
    */
-  under: { amount: number; drawing: number } | null = null;
+  under: { amount: number; drawing: number; banana?: Disc[] } | null = null;
   /**
    * How strongly the grid and what is written on the drawing are drawn, 0 to 1. They
    * go as the view is turned: squashed or upside down, they cannot be read.
@@ -289,6 +298,7 @@ export class Renderer {
   ): void {
     this.drawGrid(doc, view);
     this.drawWorkArea(doc, view);
+    this.uncoverBanana();
     // Under the geometry: the wrap is context for what's drawn, never a mark on it.
     if (this.showRotaryWrap) this.drawRotaryWrap(doc, view);
     this.drawOrigin(doc, view);
@@ -468,6 +478,25 @@ export class Renderer {
       if (sx - half < cornerRight + LABEL_GAP || sx + half > view.width - LABEL_INSET) continue;
       ctx.fillText(label, sx, bottomY);
     }
+  }
+
+  /** Clear what has been drawn where the banana is, so that it shows from under this canvas. */
+  private uncoverBanana(): void {
+    const discs = this.under?.banana;
+    if (!discs) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); // it is where it is seen, not on the plane
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#000";
+    ctx.beginPath();
+    for (const { x, y, r } of discs) {
+      ctx.moveTo(x + r, y);
+      ctx.arc(x, y, r, 0, 2 * Math.PI);
+    }
+    ctx.fill();
+    ctx.restore();
   }
 
   // --- work area -----------------------------------------------------------
@@ -1299,6 +1328,12 @@ export class Renderer {
           // A picture covers the relief carved from it, so it gives way like the fills.
           ctx.globalAlpha *= 1 - (this.under?.amount ?? 0);
           ctx.drawImage(cv, 0, 0, iw, ih);
+          if (this.under?.banana) {
+            ctx.beginPath();
+            ctx.rect(0, 0, iw, ih);
+            ctx.clip();
+            this.uncoverBanana();
+          }
           ctx.restore();
         }
         // Outline the placement rect (dashed when the pixels aren't loaded).

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { BANANA_LENGTH, BANANA_STRIDE, BANANA_THICKNESS, bananaMesh } from "../src/cam/banana";
+import {
+  BANANA_LENGTH,
+  BANANA_STRIDE,
+  BANANA_THICKNESS,
+  bananaBalls,
+  bananaMesh,
+} from "../src/cam/banana";
 
 /** People will judge sizes by it, so it has to be the size it says it is. */
 describe("the banana for scale", () => {
@@ -38,5 +44,27 @@ describe("the banana for scale", () => {
     expect(bottom.length).toBeGreaterThan(0);
     expect(top.every(([, n]) => n > 0.5)).toBe(true);
     expect(bottom.every(([, n]) => n < -0.5)).toBe(true);
+  });
+
+  it("has the same outline as its row of balls, from above and from an angle", () => {
+    // Where it is taken hold of, and where the drawing makes way for it.
+    for (const pitch of [Math.PI / 2, 0.73, 0.2]) {
+      const flat = (px: number, py: number, pz: number) => [
+        px,
+        py * Math.sin(pitch) + pz * Math.cos(pitch),
+      ];
+      const balls = bananaBalls().map((b) => ({ at: flat(b.x, b.y, b.z), r: b.r }));
+      const skin = x.map((_, i) => flat(x[i], y[i], z[i]));
+      const outside = skin.map(([u, v]) =>
+        Math.min(...balls.map(({ at, r }) => Math.hypot(u - at[0], v - at[1]) - r)),
+      );
+      expect(Math.max(...outside), "mm the skin is outside them").toBeLessThan(1.5);
+      for (const k of [0, 1]) {
+        const far = (way: number) =>
+          Math.max(...skin.map((q) => way * q[k])) -
+          Math.max(...balls.map(({ at, r }) => way * at[k] + r));
+        for (const way of [1, -1]) expect(Math.abs(far(way))).toBeLessThan(1.5);
+      }
+    }
   });
 });

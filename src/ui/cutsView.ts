@@ -16,12 +16,16 @@
  *   would show outlines on nothing, so the material comes in with the turn, slider
  *   and all, and goes out again on the way back.
  *
+ * A banana can be laid on it for scale. It is not part of the material: the slider leaves
+ * it alone, and the Select tool moves it.
+ *
  * Round stock is drawn unrolled, and rolls up into the bar as the view turns. Nothing
  * flat fits on that, so the drawing goes out meanwhile and there is no picking on it.
  * Tufting has no material to cut, so it has none of this.
  */
 
 import { captureError } from "../analytics";
+import { bananaBalls } from "../cam/banana";
 import { type Bar, CutsLayer } from "../cam/cutsLayer";
 import { buildSideA, buildSideB, isTwoSided } from "../cam/flip";
 import { defaultRotarySettings } from "../cam/klein";
@@ -37,7 +41,7 @@ import { serializeDoc } from "../io/fileio";
 import { type CADDocument, stockBox, type StockRect } from "../model/document";
 import type { Bounds } from "../model/entities";
 import { axisTriad } from "../view/axisTriad";
-import { drawingOver, LINES_AND_CUTS, type Renderer } from "../view/renderer";
+import { type Disc, drawingOver, LINES_AND_CUTS, type Renderer } from "../view/renderer";
 import { MIN_PITCH, type Viewport } from "../view/viewport";
 import { sheetName } from "./boardNames";
 import { CutsPlayer, type Program } from "./cutsPlayer";
@@ -351,16 +355,16 @@ export class CutsView {
     const amount = this.amount;
     if (this.layer) {
       this.layer.only = hasTwoSides(this.on.doc) ? this.sideUp() : null;
-      this.layer.banana = this.bananaOnFace();
+      this.layer.banana = this.bananaSeen ? this.bananaOnFace() : null;
     }
     const ready = this.shown && amount > 0 && !!this.layer?.ready;
+    const banana = this.bananaDiscs();
+    const under = ready || banana.length > 0;
     this.on.canvas.style.opacity = this.on.doc.isRotary ? String(view.facing) : "";
     if (this.layer) {
-      this.layer.canvas.hidden = !ready;
-      if (ready) {
-        this.layer.canvas.style.opacity = String(amount);
-        this.layer.draw(view);
-      }
+      this.layer.canvas.hidden = !under;
+      this.layer.amount = ready ? amount : 0;
+      if (under) this.layer.draw(view);
     }
     this.drawHandle();
     if (this.lifted || this.on.doc.isRotary) this.refreshControl();
@@ -368,18 +372,24 @@ export class CutsView {
     // whichever way the view is turned.
     const looking = LOOKING_TOOLS.has(tool);
     return {
-      under: ready ? { amount, drawing: looking ? drawingOver(amount) : 1 } : null,
+      under: under
+        ? {
+            amount: ready ? amount : 0,
+            drawing: ready && looking ? drawingOver(amount) : 1,
+            ...(banana.length > 0 && { banana }),
+          }
+        : null,
       notes: looking ? view.facing : 1,
       drawn: !this.on.doc.isRotary || view.facing > 0,
     };
   }
 
-  /** It lies on the material, and is out of sight with it. */
+  /** It would roll off a bar. */
   private get bananaSeen(): boolean {
-    return this.banana !== null && this.shown;
+    return this.banana !== null && this.available && !this.on.doc.isRotary;
   }
 
-  /** Put a banana in the middle of the view, seen from an angle, or take it away. */
+  /** Put a banana in the middle of the view, or take it away. */
   toggleBanana(): void {
     if (this.bananaSeen) {
       this.banana = null;
@@ -390,12 +400,33 @@ export class CutsView {
       }
       this.finishTurn();
       this.banana = this.middle();
-      // From straight above it is a yellow patch.
-      if (this.turned) this.lift();
-      else this.toggleTurn();
     }
     this.refreshControl();
     this.on.requestRender();
+  }
+
+  /** Whether the banana is at this place on the canvas. */
+  bananaAt(p: Vec2): boolean {
+    return this.bananaDiscs().some((d) => Math.hypot(p.x - d.x, p.y - d.y) <= Math.max(d.r, 5));
+  }
+
+  /** Move the banana this far over the material, mm. */
+  moveBanana(dx: number, dy: number): void {
+    if (!this.banana) return;
+    this.banana = { x: this.banana.x + dx, y: this.banana.y + dy };
+    this.on.requestRender();
+  }
+
+  /** What the banana covers of the canvas, px. */
+  private bananaDiscs(): Disc[] {
+    const at = this.bananaSeen ? this.bananaOnFace() : null;
+    if (!at) return [];
+    const view = this.on.view.ofFace();
+    const rise = view.turned ? Math.cos(view.pitch) * view.scale : 0;
+    return bananaBalls().map((b) => {
+      const { x, y } = view.worldOnScreen({ x: at.x + b.x, y: at.y + b.y });
+      return { x, y: y - b.z * rise, r: b.r * view.scale };
+    });
   }
 
   /** Where the banana is on the face that is up: side B has its own left and right. */
@@ -1019,7 +1050,6 @@ export class CutsView {
       b.classList.toggle("active", k === up);
       b.setAttribute("aria-pressed", String(k === up));
     }
-    // It would roll off a bar.
     this.bananaBtn.hidden = doc.isRotary;
     this.bananaBtn.classList.toggle("active", this.bananaSeen);
     this.bananaBtn.setAttribute("aria-pressed", String(this.bananaSeen));
