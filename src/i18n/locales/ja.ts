@@ -2086,7 +2086,7 @@ export const ja: TranslationDictionary = {
     "editCircularTitle": "円形パターンを編集",
     "editHexTitle": "六角形パターンを編集",
     "countPlaceholder": "（個数または変数）",
-    "mmPlaceholder": "（mm または変数）",
+    "lengthPlaceholder": "（{unit} または変数）",
     "spacingIs": "間隔の指定",
     "centreToCentre": "中心間距離",
     "gapBetween": "コピー同士の隙間",

@@ -46,7 +46,8 @@ import {
   extractAlignmentTargets,
   resolvePointAlignment,
 } from "../core/alignmentGuides";
-import { parseAngle, parseLength } from "../core/units";
+import { typedLength } from "../core/inchFormula";
+import { parseAngle } from "../core/units";
 import { dist, distSq, type Vec2 } from "../core/vec2";
 import { t } from "../i18n";
 import { snapAngleSteps } from "../input/snapping";
@@ -323,7 +324,7 @@ export class PenTool implements Tool {
 
   /** Parse both fields; a blank or bad field is null (= follow the cursor). */
   private readTyped(raws: string[], ctx: ToolContext): void {
-    const len = parseLength((raws[0] ?? "").trim(), ctx.doc.displayUnit);
+    const len = typedLength((raws[0] ?? "").trim(), ctx.doc.displayUnit);
     const ang = parseAngle((raws[1] ?? "").trim());
     this.typedLen = len !== null && len > 1e-6 ? len : null;
     this.typedAngle = ang;

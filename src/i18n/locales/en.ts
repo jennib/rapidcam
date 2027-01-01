@@ -2116,7 +2116,7 @@ export const en = {
     "editCircularTitle": "Edit Circular Pattern",
     "editHexTitle": "Edit Hexagonal Pattern",
     "countPlaceholder": "(count or variable)",
-    "mmPlaceholder": "(mm or variable)",
+    "lengthPlaceholder": "({unit} or variable)",
     "spacingIs": "Spacing is",
     "centreToCentre": "Centre to centre",
     "gapBetween": "Gap between copies",

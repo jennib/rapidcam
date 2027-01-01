@@ -2129,7 +2129,7 @@ export const de: TranslationDictionary = {
     "editCircularTitle": "Kreismuster bearbeiten",
     "editHexTitle": "Sechseckmuster bearbeiten",
     "countPlaceholder": "(Anzahl oder Variable)",
-    "mmPlaceholder": "(mm oder Variable)",
+    "lengthPlaceholder": "({unit} oder Variable)",
     "spacingIs": "Abstand ist",
     "centreToCentre": "Mitte zu Mitte",
     "gapBetween": "Lücke zwischen den Kopien",

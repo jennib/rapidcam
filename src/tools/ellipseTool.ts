@@ -25,7 +25,7 @@ import {
   extractAlignmentTargets,
   resolvePointAlignment,
 } from "../core/alignmentGuides";
-import { parseLength } from "../core/units";
+import { typedLength } from "../core/inchFormula";
 import type { Vec2 } from "../core/vec2";
 import { t } from "../i18n";
 import { EllipseEntity, type SnapPoint } from "../model/entities";
@@ -199,7 +199,7 @@ export class EllipseTool implements Tool {
 
   /** Parse one diameter field; blank or unusable is null (= follow the cursor). */
   private readDia(raw: string | undefined, ctx: ToolContext): number | null {
-    const d = parseLength((raw ?? "").trim(), ctx.doc.displayUnit);
+    const d = typedLength((raw ?? "").trim(), ctx.doc.displayUnit);
     return d !== null && d > MIN_AXIS_MM ? d : null;
   }
 

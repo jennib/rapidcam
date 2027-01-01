@@ -2130,7 +2130,7 @@ export const es: TranslationDictionary = {
     "editCircularTitle": "Editar patrón circular",
     "editHexTitle": "Editar patrón hexagonal",
     "countPlaceholder": "(cantidad o variable)",
-    "mmPlaceholder": "(mm o variable)",
+    "lengthPlaceholder": "({unit} o variable)",
     "spacingIs": "El espaciado es",
     "centreToCentre": "De centro a centro",
     "gapBetween": "Distancia entre copias",

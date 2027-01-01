@@ -38,7 +38,7 @@ import {
   extractAlignmentTargets,
   resolvePointAlignment,
 } from "../core/alignmentGuides";
-import { parseLength } from "../core/units";
+import { typedLength } from "../core/inchFormula";
 import { dist, distSq, type Vec2 } from "../core/vec2";
 import { t } from "../i18n";
 import { PolyBezierEntity, type SnapPoint } from "../model/entities";
@@ -247,8 +247,8 @@ export class SplineTool implements Tool {
   }
 
   private readTyped(raws: string[], ctx: ToolContext): void {
-    const x = parseLength((raws[0] ?? "").trim(), ctx.doc.displayUnit);
-    const y = parseLength((raws[1] ?? "").trim(), ctx.doc.displayUnit);
+    const x = typedLength((raws[0] ?? "").trim(), ctx.doc.displayUnit);
+    const y = typedLength((raws[1] ?? "").trim(), ctx.doc.displayUnit);
     this.typedX = x;
     this.typedY = y;
   }

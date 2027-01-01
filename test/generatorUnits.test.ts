@@ -157,9 +157,9 @@ test("a unit suffix overrides the document unit, fractions included", () => {
   expect(feature.params.bar).toBeCloseTo(3.175, 6);
 });
 
-test("an expression stays internal mm and is stored as a formula", () => {
-  // The repo-wide convention (camBar paramRow, dimEditor, variables): a bare
-  // number is display units, but bare numbers INSIDE a formula are already mm.
+test("a formula is stored as one, and dividing by a number leaves it a number", () => {
+  // A plain number in a sum is inches here, but the 2 is not a length
+  // (test/lengthBoxSums.test.ts has the sums).
   const doc = inchDoc();
   doc.stockThickness = 18;
   const dialog = openDialog(doc, "kumiko-asanoha");

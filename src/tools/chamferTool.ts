@@ -11,7 +11,8 @@
  */
 
 import type { Unit } from "../core/units";
-import { formatLengthWithUnit, parseLength } from "../core/units";
+import { typedLength } from "../core/inchFormula";
+import { formatLengthWithUnit } from "../core/units";
 import { dist, type Vec2 } from "../core/vec2";
 import { t } from "../i18n";
 import type { CADDocument } from "../model/document";
@@ -210,7 +211,7 @@ export class ChamferTool implements Tool {
         [{ placeholder: t("toolMsgs.chamferDistance", { unit: ctx.doc.displayUnit }) }],
         {
           onCommit: (raws) => {
-            const d = parseLength((raws[0] ?? "").trim(), ctx.doc.displayUnit);
+            const d = typedLength((raws[0] ?? "").trim(), ctx.doc.displayUnit);
             if (d === null || d < 0) return false;
             const v = check(corner, d);
             if (!v.ok) {

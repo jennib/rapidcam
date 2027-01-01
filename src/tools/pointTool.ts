@@ -1,4 +1,4 @@
-import { parseLength } from "../core/units";
+import { typedLength } from "../core/inchFormula";
 import { PointEntity } from "../model/entities";
 import { ICONS } from "./icons";
 import { autoJoin } from "./lineTool";
@@ -83,8 +83,8 @@ export class PointTool implements Tool {
       [{ placeholder: `X (${u})` }, { placeholder: `Y (${u})` }],
       {
         onCommit: (raws) => {
-          const x = parseLength((raws[0] ?? "").trim(), u);
-          const y = parseLength((raws[1] ?? "").trim(), u);
+          const x = typedLength((raws[0] ?? "").trim(), u);
+          const y = typedLength((raws[1] ?? "").trim(), u);
           if (x === null || y === null) return false;
           this.place(ctx, x, y, null);
         },

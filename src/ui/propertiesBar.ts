@@ -4,7 +4,8 @@ import { listFonts } from "../core/fontManager";
 import { regularPolygonPoints } from "../core/geom";
 import { getImageEntry } from "../core/imageManager";
 import { selectionBounds } from "../core/transform";
-import { formatLength, parseLength } from "../core/units";
+import { typedLength } from "../core/inchFormula";
+import { formatLength } from "../core/units";
 import {
   addFontFromUrl,
   type FontCatalogue,
@@ -37,9 +38,10 @@ import {
 import {
   builtinContext,
   type CADDocument,
-  type DocSnapshot,
-  type GroupDef,
   docGeo,
+  type DocSnapshot,
+  formulaNames,
+  type GroupDef,
   ORIGIN_ENTITY_ID,
 } from "../model/document";
 import {
@@ -664,8 +666,9 @@ export class PropertiesBar {
           refuse(assignment.error);
           return;
         }
-        const { name, expr, value } = assignment;
-        if (!this.commitDimValue(dim, value, name, { name, expr })) this.flashInput(inp);
+        const { name, expr, value, kind } = assignment;
+        const variable = { name, expr, ...(kind ? { kind } : {}) };
+        if (!this.commitDimValue(dim, value, name, variable)) this.flashInput(inp);
         return;
       }
       const read = readDimension(dim.type, raw, this.doc.displayUnit, vars(), scalars());
@@ -1073,7 +1076,12 @@ export class PropertiesBar {
     inp.style.flex = "1";
     inp.disabled = !!owner && !this.doc.isMovable(owner);
     if (placeholder && !binding) inp.placeholder = placeholder;
-    inp.value = binding ? binding.expr : placeholder ? "" : fmtLit(currentValue);
+    const names = () => formulaNames(this.doc);
+    inp.value = binding
+      ? len.showFormula(binding.expr, names())
+      : placeholder
+        ? ""
+        : fmtLit(currentValue);
     inp.title = t("properties.formulaInputTip");
     this.attachVarAutocomplete(inp, row);
     // A binding whose formula no longer evaluates (e.g. a referenced variable was
@@ -1084,7 +1092,11 @@ export class PropertiesBar {
     if (broken) inp.style.borderColor = "var(--danger, #e05555)";
     const reset = () => {
       const b = findBinding(this.doc.bindings, entityId, scalarKey);
-      inp.value = b ? b.expr : placeholder ? "" : fmtLit(currentValue);
+      inp.value = b
+        ? len.showFormula(b.expr, names())
+        : placeholder
+          ? ""
+          : fmtLit(currentValue);
     };
 
     const badge = this.fxBadge({
@@ -1111,8 +1123,8 @@ export class PropertiesBar {
       }
       // Literal vs formula. For a length field parseLength also accepts inch
       // fractions/suffixes ("1/2", "0.5in") and converts to internal mm; a plain
-      // number is read in the document's unit. Anything else is a formula (which
-      // always evaluates in mm, since variables are stored in mm).
+      // number is read in the document's unit. Anything else is a formula, stored
+      // with its inches written in where a plain number in it was one.
       const lit = len.isLength ? len.read(raw) : /^-?\d*\.?\d+$/.test(raw) ? parseFloat(raw) : null;
       if (lit !== null) {
         // literal → clear binding + set value
@@ -1135,7 +1147,8 @@ export class PropertiesBar {
         }
         return;
       }
-      const ev = evalExpr(raw, varMap(this.doc.variables, builtinContext(this.doc)));
+      const formula = len.readFormula(raw, names());
+      const ev = evalExpr(formula, names().vars);
       if (ev === null) {
         this.flashInput(inp);
         reset();
@@ -1143,16 +1156,16 @@ export class PropertiesBar {
       }
       this.applyEdit(() => {
         // formula → create/update the binding
-        if (existing) existing.expr = raw;
+        if (existing) existing.expr = formula;
         else
           this.doc.bindings.push({
             id: uniqueId("bind"),
             entityId,
             scalarKey,
-            expr: raw,
+            expr: formula,
             ...(scale !== 1 ? { scale } : {}),
           });
-        onAfterCommit?.(ev, raw);
+        onAfterCommit?.(ev, formula);
       });
     });
 
@@ -1239,7 +1252,10 @@ export class PropertiesBar {
     inp.type = "text";
     inp.style.flex = "1";
     inp.disabled = !!owner && !this.doc.isMovable(owner);
-    inp.value = dim?.expr ?? fmtLit(currentValue);
+    const names = () => formulaNames(this.doc);
+    const showExpr = (expr: string | undefined) =>
+      expr === undefined ? fmtLit(currentValue) : len.showFormula(expr, names());
+    inp.value = showExpr(dim?.expr);
     inp.title = t("properties.formulaInputTip");
     this.attachVarAutocomplete(inp, row);
     const broken =
@@ -1247,8 +1263,7 @@ export class PropertiesBar {
       evalExpr(dim.expr, varMap(this.doc.variables, builtinContext(this.doc))) === null;
     if (broken) inp.style.borderColor = "var(--danger, #e05555)";
     const reset = () => {
-      const d = findDim();
-      inp.value = d?.expr ?? fmtLit(currentValue);
+      inp.value = showExpr(findDim()?.expr);
     };
 
     // Only a formula-driven dim is "bound"; a plain-literal driving dimension has no formula.
@@ -1278,7 +1293,7 @@ export class PropertiesBar {
         return;
       }
       // Literal (length → document's unit, incl. inch fractions/suffixes) vs a
-      // formula (always evaluated in internal mm).
+      // formula (stored with its units written in, see core/inchFormula.ts).
       const lit = len.isLength ? len.read(raw) : /^-?\d*\.?\d+$/.test(raw) ? parseFloat(raw) : null;
       if (lit !== null) {
         // `lit` is in the DISPLAY unit and frame; dimensions store internal
@@ -1348,14 +1363,15 @@ export class PropertiesBar {
         }
         return;
       }
-      if (evalExpr(raw, varMap(this.doc.variables, builtinContext(this.doc))) === null) {
+      const formula = len.readFormula(raw, names());
+      if (evalExpr(formula, names().vars) === null) {
         this.flashInput(inp);
         reset();
         return;
       }
       this.applyEdit(() => {
         // formula → drive the existing dim, or a new hidden one
-        if (existing) existing.expr = raw;
+        if (existing) existing.expr = formula;
         else
           this.doc.dimensions.push(
             makeDimension(dimType, {
@@ -1363,7 +1379,7 @@ export class PropertiesBar {
               value: currentValue,
               offset: 0,
               driving: true,
-              expr: raw,
+              expr: formula,
               hidden: true,
             }),
           );
@@ -1932,7 +1948,7 @@ export class PropertiesBar {
       t("properties.heightUnit", { unit: du }),
       commonSize === null ? null : formatLength(commonSize, du, 3),
       (raw) => {
-        const mm = parseLength(raw, du);
+        const mm = typedLength(raw, du);
         return mm !== null && mm >= 0.5 ? mm : null;
       },
       (t, mm) => t.setScalar("size", mm),
@@ -1985,10 +2001,10 @@ export class PropertiesBar {
 
   private partEdgeRow(sec: HTMLElement, at: InPart, edge: PartEdge): void {
     const len = lengthCodec(this.doc.displayUnit, "mm");
-    const vars = varMap(this.doc.variables, builtinContext(this.doc));
+    const names = formulaNames(this.doc);
     const expr = dimensionFrom(this.doc, at, edge)?.expr;
-    const broken = !!expr && evalExpr(expr, vars) === null;
-    const shown = expr ?? len.show(distanceFrom(at, edge));
+    const broken = !!expr && evalExpr(expr, names.vars) === null;
+    const shown = expr ? len.showFormula(expr, names) : len.show(distanceFrom(at, edge));
 
     const row = document.createElement("div");
     row.className = "props-row props-field";
@@ -2022,7 +2038,8 @@ export class PropertiesBar {
         return;
       }
       const literal = len.read(raw);
-      const value = literal ?? evalExpr(raw, vars);
+      const formula = len.readFormula(raw, names);
+      const value = literal ?? evalExpr(formula, names.vars);
       // A dimension has no side: it can't keep a shape hanging out over the edge.
       if (value === null || (literal === null && value < 0)) {
         refuse();
@@ -2034,7 +2051,7 @@ export class PropertiesBar {
         refuse();
         return;
       }
-      const attempts = placeAttempts(this.doc, at, edge, value, byFormula ? raw : undefined);
+      const attempts = placeAttempts(this.doc, at, edge, value, byFormula ? formula : undefined);
       if (!this.applyHeldEdit(attempts, "placeConflicts")) refuse();
     });
 

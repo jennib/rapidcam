@@ -1,10 +1,16 @@
 /**
  * Shared DOM builders, layout helpers, and unit formatting for the Add/Edit Toolpath dialog.
  */
-import { builtinContext, type CADDocument, type LayerDef } from "../../../model/document";
+import {
+  builtinContext,
+  type CADDocument,
+  formulaNames,
+  type LayerDef,
+} from "../../../model/document";
 import { StorageKeys } from "../../../core/storageKeys";
 import { formatLength, formatFeed, toMM, parseLength, type Unit } from "../../../core/units";
 import { evalExpr } from "../../../core/expr";
+import { shownFormula, typedFormula, typedLength } from "../../../core/inchFormula";
 import { clampOpParam, varMap } from "../../../model/variables";
 import { ContextMenu } from "../../contextMenu";
 import { varPickerEntries } from "../../propertiesBar";
@@ -304,10 +310,14 @@ export function paramRow(
     }
   };
 
+  // A feed is a length a minute, so its unit works as a length's does.
+  const showExpr = (expr: string): string =>
+    unitConv ? shownFormula(expr, getUnit(), formulaNames(doc)) : expr;
+
   const syncView = () => {
     const expr = state.paramExprs[paramKey];
     if (expr !== undefined) {
-      inp.value = expr;
+      inp.value = showExpr(expr);
     } else {
       inp.value = toView(get());
     }
@@ -332,7 +342,7 @@ export function paramRow(
       commitNumber(exprOrVal);
     } else {
       const trimmed = exprOrVal.trim();
-      const len = unitConv === "len" ? parseLength(trimmed, getUnit()) : null;
+      const len = unitConv ? typedLength(trimmed, getUnit()) : null;
       if (len !== null) {
         delete state.paramExprs[paramKey];
         commitNumber(len);
@@ -341,8 +351,10 @@ export function paramRow(
         const raw = toModel(parseFloat(trimmed));
         commitNumber(raw);
       } else {
-        state.paramExprs[paramKey] = trimmed;
-        const ev = evalExpr(trimmed, varMap(doc.variables, builtinContext(doc)));
+        const names = formulaNames(doc);
+        const formula = unitConv ? typedFormula(trimmed, getUnit(), names) : trimmed;
+        state.paramExprs[paramKey] = formula;
+        const ev = evalExpr(formula, names.vars);
         if (ev !== null) commitNumber(ev);
       }
     }
@@ -372,6 +384,9 @@ export function paramRow(
       syncView();
       return;
     }
+    // Enter on a formula nobody touched: stored as it was, not as it is shown.
+    const expr = state.paramExprs[paramKey];
+    if (expr !== undefined && raw === showExpr(expr)) return;
     setValue(raw);
   };
 

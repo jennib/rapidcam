@@ -167,8 +167,8 @@ export class DimEditor {
           reject(assignment.error);
           return;
         }
-        const { name, expr, value } = assignment;
-        if (!onCommit(value, name, { name, expr })) {
+        const { name, expr, value, kind } = assignment;
+        if (!onCommit(value, name, { name, expr, ...(kind ? { kind } : {}) })) {
           reject(solverRefused());
           return;
         }

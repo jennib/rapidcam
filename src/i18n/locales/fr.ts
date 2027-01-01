@@ -2122,7 +2122,7 @@ export const fr: TranslationDictionary = {
     "editCircularTitle": "Modifier la répétition circulaire",
     "editHexTitle": "Modifier la répétition hexagonale",
     "countPlaceholder": "(nombre ou variable)",
-    "mmPlaceholder": "(mm ou variable)",
+    "lengthPlaceholder": "({unit} ou variable)",
     "spacingIs": "L'espacement est",
     "centreToCentre": "D'axe en axe",
     "gapBetween": "Écart entre les copies",

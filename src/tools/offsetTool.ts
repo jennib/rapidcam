@@ -7,7 +7,8 @@
 import { closedChainFrom, type RegionLoop } from "../cam/loops";
 import { offsetPolygon } from "../cam/offset";
 import { distToSegment } from "../core/geom";
-import { formatLengthWithUnit, parseLength } from "../core/units";
+import { typedLength } from "../core/inchFormula";
+import { formatLengthWithUnit } from "../core/units";
 import { dist, type Vec2 } from "../core/vec2";
 import {
   ArcEntity,
@@ -762,7 +763,7 @@ export function commitChainOffset(chain: RegionLoop, d: number, ctx: ToolContext
  * app has had to be fixed for more than once.
  */
 function readDistance(raws: string[], ctx: ToolContext): number | null {
-  const v = parseLength((raws[0] ?? "").trim(), ctx.doc.displayUnit);
+  const v = typedLength((raws[0] ?? "").trim(), ctx.doc.displayUnit);
   return v !== null && Number.isFinite(v) && v > 0 ? v : null;
 }
 

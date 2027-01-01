@@ -9,7 +9,7 @@ import {
   resolvePointAlignment,
 } from "../core/alignmentGuides";
 import { regularPolygonPoints } from "../core/geom";
-import { parseLength } from "../core/units";
+import { typedLength } from "../core/inchFormula";
 import { dist, sub, type Vec2, angle as vecAngle } from "../core/vec2";
 import { t } from "../i18n";
 import { PolylineEntity } from "../model/entities";
@@ -186,7 +186,7 @@ export class PolygonTool implements Tool {
       this.sides = n;
     }
 
-    const d = parseLength(diaStr, ctx.doc.displayUnit);
+    const d = typedLength(diaStr, ctx.doc.displayUnit);
     if (!d || d <= 0) return false;
     const r = d / 2 / Math.cos(Math.PI / this.sides);
 

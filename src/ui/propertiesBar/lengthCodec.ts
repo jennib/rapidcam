@@ -7,7 +7,13 @@
  * reaching back into `PropertiesBar`.
  */
 
-import { formatLength, parseLength, type Unit } from "../../core/units";
+import {
+  type FormulaNames,
+  shownFormula,
+  typedFormula,
+  typedLength,
+} from "../../core/inchFormula";
+import { formatLength, type Unit } from "../../core/units";
 
 export interface LengthCodec {
   isLength: boolean;
@@ -17,6 +23,10 @@ export interface LengthCodec {
   show(mm: number): string;
   /** Display text -> internal mm, or null when unreadable. Only when `isLength`. */
   read(raw: string): number | null;
+  /** A stored formula -> what the field shows. Not a length: unchanged. */
+  showFormula(expr: string, names: FormulaNames): string;
+  /** A typed formula -> what to store. Not a length: unchanged. */
+  readFormula(raw: string, names: FormulaNames): string;
 }
 
 /**
@@ -61,6 +71,8 @@ export function lengthCodec(
     isLength,
     label: isLength ? displayUnit : unit,
     show: (mm) => formatLength(mm, displayUnit, decimals),
-    read: (raw) => parseLength(raw, displayUnit),
+    read: (raw) => typedLength(raw, displayUnit),
+    showFormula: (expr, names) => (isLength ? shownFormula(expr, displayUnit, names) : expr),
+    readFormula: (raw, names) => (isLength ? typedFormula(raw, displayUnit, names) : raw),
   };
 }

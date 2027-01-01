@@ -20,8 +20,8 @@ import { CADDocument } from "../src/model/document";
 import { RectEntity } from "../src/model/entities";
 import { serializeDoc } from "../src/io/fileio";
 
-function makeDoc(): string {
-  const doc = new CADDocument({ width: 300, height: 200 }, "mm");
+function makeDoc(unit: "mm" | "in" = "mm"): string {
+  const doc = new CADDocument({ width: 300, height: 200 }, unit);
   doc.stockThickness = 12;
   doc.add(new RectEntity({ x: 20, y: 20 }, { x: 120, y: 90 }));
   return JSON.stringify(serializeDoc(doc, "cam-parametric"));
@@ -111,4 +111,27 @@ test("a CAM field clamps identically whether typed or driven, and tracks the sto
 
   expect((await lastOp(page)).depth, "depth should follow the stock it is bound to").toBe(-25);
   expect(errors, "console errors during the run").toEqual([]);
+});
+
+test("in an inch drawing a depth typed as a sum is cut that many inches deep", async ({ page }) => {
+  await openDoc(page, makeDoc("in"));
+  await page.evaluate(() => {
+    const doc = (
+      window as unknown as { __app: { project: { doc: { entities: { selected: boolean }[] } } } }
+    ).__app.project.doc;
+    for (const e of doc.entities) e.selected = true;
+  });
+  await page.locator(".rtab", { hasText: "Toolpaths" }).click();
+  await page.locator("button.cam-add-btn", { hasText: "+ Add Toolpath" }).click();
+  const dialog = page.locator(".tp-dialog");
+  const depth = dialog.locator(FINISH_FIELD, { hasText: /^Depth \(in\)/ }).locator("input");
+  await depth.fill("-(1/8 + 1/16)");
+  await depth.dispatchEvent("change");
+  await expect(depth).toHaveValue("-(1/8in + 1/16in)");
+  await dialog.locator("button.tp-apply-btn").click();
+  await expect(dialog).toHaveCount(0);
+
+  const op = await lastOp(page);
+  expect(op.depth).toBeCloseTo(-4.7625, 6); // 3/16 in. As millimetres it was 0.1875.
+  expect(op.paramExprs?.depth).toBe("-(1/8in + 1/16in)");
 });

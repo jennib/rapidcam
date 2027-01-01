@@ -1,5 +1,5 @@
 /**
- * What a plain number means in a sum typed into a dimension of an inch drawing.
+ * What a plain number means in a sum typed into a length box of an inch drawing.
  *
  * A stored formula's bare numbers are millimetres whatever the drawing is in, and
  * that cannot change under designs already saved. So the sum is written down with
@@ -13,7 +13,13 @@
  */
 
 import { evalExpr, unitNumbers, type VarMap } from "./expr";
-import { tidyNumbers, type Unit } from "./units";
+import { parseLength, tidyNumbers, type Unit } from "./units";
+
+/** What a formula can name: every value, and which of them are plain numbers. */
+export interface FormulaNames {
+  vars: VarMap;
+  scalars: ReadonlySet<string>;
+}
 
 const DASHED =
   /(^|[(+-])(\s*)(\d+)-(\d+)\/(\d+)(?=\s*(?:in(?:ch(?:es)?)?(?!\w)|"|″|'')?\s*(?:$|[)+-]))/gi;
@@ -280,4 +286,26 @@ export function withUnit(
     at = e.to;
   }
   return out + src.slice(at);
+}
+
+/**
+ * A length typed on its own, in mm; null when it is not one. Only for text as it is
+ * typed: a stored `23-5/16` is a formula in millimetres, and {@link parseLength}
+ * leaves it one.
+ */
+export function typedLength(raw: string, unit: Unit): number | null {
+  return parseLength(unit === "in" ? dashedInches(raw) : raw, unit);
+}
+
+/** The formula to store for what was typed into a length box that reads in `unit`. */
+export function typedFormula(raw: string, unit: Unit, { vars, scalars }: FormulaNames): string {
+  return unit === "in" ? withUnit(dashedInches(raw), "in", vars, scalars) : raw;
+}
+
+/**
+ * A stored formula as a length box that reads in `unit` shows it. In inches its bare
+ * numbers get the millimetres they are: typed back in, they would be inches.
+ */
+export function shownFormula(expr: string, unit: Unit, { vars, scalars }: FormulaNames): string {
+  return unit === "in" ? withUnit(expr, "mm", vars, scalars) : expr;
 }
