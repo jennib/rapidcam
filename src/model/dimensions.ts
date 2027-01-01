@@ -1325,18 +1325,24 @@ export function detachedDimensions(dims: readonly Dimension[], geo: Geo): Dimens
  * them can drive it — a second is redundant, and a third asking for a
  * different value is a contradiction the solver cannot resolve.
  */
-export function dimensionSubjectKey(dim: Dimension): string {
-  const ents = [...dim.entities].sort().join(",");
-  // Normalised to the bare edge key: WHERE along an edge a dimension witnesses
-  // it is presentation, not subject. Two dims measuring the same edge-to-edge
-  // distance from different points along it are still the same measurement, and
-  // letting both drive is exactly the unsolvable-sketch case this key exists to
-  // catch. Mirrored in io/aiCheck.ts, which sees raw JSON rather than Dimensions.
-  const pts = dim.points
-    .map((p) => `${p.entityId}:${baseAnchorKey(p.key)}`)
+export function dimensionSubjectKey(dim: {
+  type?: string;
+  entities?: readonly string[];
+  points?: readonly { entityId?: string; key?: string }[];
+}): string {
+  const ents = [...(dim.entities ?? [])].sort().join(",");
+  // Sliding a witness along a straight edge is cosmetic. On a circle or
+  // Bézier the angle or curve parameter identifies the measured point.
+  const pts = (dim.points ?? [])
+    .map((p) => {
+      const key = p.key ?? "";
+      return `${p.entityId}:${isEdgeAnchorKey(key) ? baseAnchorKey(key) : key}`;
+    })
     .sort()
     .join(",");
-  return `${dim.type}|${ents}|${pts}`;
+  // Diameter and radius both drive the circle's or arc's single radius.
+  const type = dim.type === "diameter" ? "radius" : dim.type;
+  return `${type}|${ents}|${pts}`;
 }
 
 /**

@@ -28,7 +28,8 @@ import {
   ORIGIN_ENTITY_ID,
   STOCK_ENTITY_ID,
 } from "../model/document";
-import { baseAnchorKey, RasterImageEntity } from "../model/entities";
+import { dimensionSubjectKey } from "../model/dimensions";
+import { RasterImageEntity } from "../model/entities";
 import { varMap } from "../model/variables";
 import { solve } from "../solver/solver";
 import { applyFile, normalizeRcam, type RcamFile } from "./fileio";
@@ -245,12 +246,7 @@ function refIssues(file: RcamFile): AiIssue[] {
     points?: { entityId?: string; key?: string }[];
   }[]) {
     if (d.driving === false) continue;
-    const ents = [...(d.entities ?? [])].sort().join(",");
-    const pts = (d.points ?? [])
-      .map((p) => `${p.entityId}:${baseAnchorKey(p.key ?? "")}`)
-      .sort()
-      .join(",");
-    const k = `${d.type}|${ents}|${pts}`;
+    const k = dimensionSubjectKey(d);
     bySubject.set(k, [...(bySubject.get(k) ?? []), d.id ?? "?"]);
   }
   for (const ids of bySubject.values()) {

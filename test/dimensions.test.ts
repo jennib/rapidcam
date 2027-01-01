@@ -4,7 +4,7 @@
  */
 
 import { CADDocument } from "../src/model/document";
-import { LineEntity, CircleEntity } from "../src/model/entities";
+import { BezierEntity, LineEntity, CircleEntity } from "../src/model/entities";
 import {
   makeDimension,
   dimensionMeasure,
@@ -31,6 +31,37 @@ const geoOf = (doc: CADDocument): Geo => {
   return (id) => m.get(id);
 };
 const pr = (e: LineEntity, k: "a" | "b") => ({ entityId: e.id, key: k });
+
+test("radius and diameter cannot both drive the same circle", () => {
+  const radius = makeDimension("radius", { entities: ["circle"], value: 5, offset: 4 });
+  const diameter = makeDimension("diameter", { entities: ["circle"], value: 10, offset: 4 });
+  expect(findDrivingDuplicate(radius, [diameter])).toBe(diameter);
+  expect(findDrivingDuplicate(diameter, [radius])).toBe(radius);
+});
+
+test.each([
+  [new CircleEntity({ x: 30, y: 30 }, 10), "edge@0", "edge@3.141592653589793"],
+  [
+    new BezierEntity({ x: 10, y: 10 }, { x: 20, y: 40 }, { x: 30, y: 40 }, { x: 40, y: 10 }),
+    "curve@0.25",
+    "curve@0.75",
+  ],
+] as const)("different positions on a %s can measure different distances", (entity, a, b) => {
+  const doc = new CADDocument({ width: 100, height: 100 });
+  const line = doc.add(new LineEntity({ x: 0, y: 0 }, { x: 0, y: 50 }));
+  doc.add(entity);
+  const gap = (key: string) =>
+    makeDimension("point-line-distance", {
+      entities: [line.id],
+      points: [{ entityId: entity.id, key }],
+      value: 0,
+      offset: 0,
+    });
+  const first = gap(a);
+  expect(dimensionMeasure(first, geoOf(doc))).not.toBe(dimensionMeasure(gap(b), geoOf(doc)));
+  expect(findDrivingDuplicate(gap(b), [first])).toBeNull();
+  expect(findDrivingDuplicate(gap(a), [first])).toBe(first);
+});
 
 test.each(["horizontal", "vertical", "line-distance", "point-line-distance"] as const)(
   "a closed %s gap still removes one degree of freedom",
