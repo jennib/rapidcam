@@ -117,8 +117,13 @@ export class VariablesBar {
       nameInput.value = v.name;
       nameInput.dataset.vid = v.id;
       nameInput.dataset.field = "name";
-      nameInput.style.cssText = "width:72px;flex:0 0 72px;font-family:var(--mono);";
-      nameInput.title = t("variables.nameTip");
+      nameInput.style.cssText = "flex:1 0 48px;min-width:0;font-family:var(--mono);";
+      nameInput.setAttribute("aria-label", t("variables.nameTip"));
+      const syncName = () => {
+        nameInput.title = nameInput.value || t("variables.nameTip");
+      };
+      syncName();
+      nameInput.addEventListener("input", syncName);
 
       let selectNameOnMouseUp = false;
       nameInput.addEventListener("focus", () => {
@@ -142,8 +147,9 @@ export class VariablesBar {
       valInput.value = v.expr;
       valInput.dataset.vid = v.id;
       valInput.dataset.field = "val";
-      valInput.style.cssText = "flex:1;min-width:0;font-family:var(--mono);";
-      valInput.title = t("variables.valTip");
+      valInput.style.cssText =
+        "flex:0 1 auto;min-width:3ch;box-sizing:content-box;font-family:var(--mono);";
+      valInput.setAttribute("aria-label", t("variables.valTip"));
 
       let selectValOnMouseUp = false;
       valInput.addEventListener("focus", () => {
@@ -158,16 +164,25 @@ export class VariablesBar {
       });
 
       // Flag a formula that no longer resolves (e.g. references a deleted variable).
-      if (
+      const formulaError =
         variableValue(
           v,
           this.doc.displayUnit,
           varMap(this.doc.variables, builtinContext(this.doc)),
-        ) === null
-      ) {
+        ) === null;
+      if (formulaError) {
         valInput.style.borderColor = "var(--danger, #e05555)";
-        valInput.title = t("variables.formulaError");
       }
+      const syncValue = () => {
+        // Leave room for the caret. The name takes all remaining space.
+        valInput.style.width = `${valInput.value.length + 1}ch`;
+        valInput.title = valInput.value || t("variables.valTip");
+        if (formulaError && valInput.value === v.expr) {
+          valInput.title += `\n${t("variables.formulaError")}`;
+        }
+      };
+      syncValue();
+      valInput.addEventListener("input", syncValue);
 
       // Error label
       const errEl = document.createElement("span");
@@ -189,11 +204,13 @@ export class VariablesBar {
         if (!isValidName(newName)) {
           showErr("Invalid name");
           nameInput.value = v.name;
+          syncName();
           return;
         }
         if (isDuplicateName(newName, this.doc.variables, v.id)) {
           showErr("Duplicate");
           nameInput.value = v.name;
+          syncName();
           return;
         }
 
