@@ -13,10 +13,15 @@
 
 import { tidyNumbers, type Unit } from "../core/units";
 import { type Dimension, dimensionAccepts } from "../model/dimensions";
-import { evalExpr, validateExpr, type VarMap } from "../core/expr";
+import { validateExpr, type VarMap } from "../core/expr";
 import { t } from "../i18n";
 import { type NewDimVariable, parseDimAssignment } from "./dimAssignment";
-import { formatDimensionValue, parseDimensionValue } from "./dimensionValue";
+import {
+  formatDimensionFormula,
+  formatDimensionValue,
+  parseDimensionValue,
+  readDimension,
+} from "./dimensionValue";
 
 /** Return true to close the editor; false to flash red and keep it open. */
 export type CommitFn = (value: number, expr?: string, newVariable?: NewDimVariable) => boolean;
@@ -27,6 +32,8 @@ interface OpenOptions {
   screenPos: { x: number; y: number };
   displayUnit: Unit;
   vars?: VarMap;
+  /** The names in `vars` that are plain numbers, from `scalarNames`. */
+  scalars?: ReadonlySet<string>;
   onCommit: CommitFn;
   /**
    * Say WHY a commit was refused. Four unrelated failures — an unparseable
@@ -62,6 +69,7 @@ export class DimEditor {
       screenPos,
       displayUnit,
       vars = new Map(),
+      scalars = new Set(),
       onCommit,
       onError,
       commitFailureReason,
@@ -74,7 +82,7 @@ export class DimEditor {
     // Show expression string when re-editing a formula-driven dimension
     input.value =
       dim.type !== "angle" && dim.expr
-        ? dim.expr
+        ? formatDimensionFormula(dim.type, dim.expr, displayUnit, vars, scalars)
         : formatDimensionValue(dim.type, dim.value, displayUnit);
 
     const initialText = input.value;
@@ -153,7 +161,7 @@ export class DimEditor {
         return;
       }
 
-      const assignment = parseDimAssignment(raw, displayUnit, vars, dim.type);
+      const assignment = parseDimAssignment(raw, displayUnit, vars, dim.type, scalars);
       if (assignment) {
         if (!assignment.ok) {
           reject(assignment.error);
@@ -168,26 +176,14 @@ export class DimEditor {
         return;
       }
 
-      // Try a plain number first — converts display-unit lengths correctly
-      // (e.g. "24" in an inches project → 609.6 mm, not 24 mm).
-      const typed = parseDimensionValue(dim.type, raw, displayUnit);
-      if (typed !== null && dimensionAccepts(dim.type, typed)) {
-        if (!onCommit(typed, undefined)) {
-          reject(solverRefused());
-          return;
-        }
-        this.close();
+      const { value, text, formula } = readDimension(dim.type, raw, displayUnit, vars, scalars);
+      if (value === null || !dimensionAccepts(dim.type, value)) {
+        reject(explain(text));
         return;
       }
-
-      // Fall back to expression evaluator for variable references / arithmetic
-      // (e.g. "width * 2"). Variable values are already in internal mm units.
-      const exprVal = evalExpr(raw, vars);
-      if (exprVal === null || !dimensionAccepts(dim.type, exprVal)) {
-        reject(explain(raw));
-        return;
-      }
-      if (!onCommit(exprVal, raw)) {
+      // A formula nobody touched is stored as it was, not as it was shown.
+      const untouched = !edited && input.value === initialText ? dim.expr : undefined;
+      if (!onCommit(value, formula ? (untouched ?? text) : undefined)) {
         reject(solverRefused());
         return;
       }

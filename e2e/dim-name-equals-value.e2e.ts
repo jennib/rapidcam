@@ -162,6 +162,27 @@ test("in an inch document the number means inches", async ({ page }) => {
   });
 });
 
+test("in an inch document a sum is inches, and opens again as it was stored", async ({ page }) => {
+  await openDoc(page, triangle("in"));
+  const id = await openCaEditor(page);
+  const input = page.locator("input.dim-edit");
+  await input.fill("1-5/8 + 1/2"); // 53.975 mm. Read as millimetres it is under 1.
+  await input.press("Enter");
+  await expect(input).toHaveCount(0);
+  const stored = { value: 53.975, expr: "1 5/8in + 1/2in", vars: [] };
+  expect(await state(page, id)).toEqual(stored);
+
+  await page.evaluate((dimId) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const app = (window as any).__app;
+    app.openDimEditor(app.project.doc.dimensions.find((d: { id: string }) => d.id === dimId));
+  }, id);
+  await expect(input).toHaveValue("1 5/8in + 1/2in");
+  await input.press("Enter");
+  await expect(input).toHaveCount(0);
+  expect(await state(page, id)).toEqual(stored);
+});
+
 test("an existing name is refused and the variable keeps its value", async ({ page }) => {
   await openDoc(page, triangle());
   const id = await openCaEditor(page);

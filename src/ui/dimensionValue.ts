@@ -7,6 +7,8 @@
  * was stored as 762.
  */
 
+import { evalExpr, type VarMap } from "../core/expr";
+import { dashedInches, withUnit } from "../core/inchFormula";
 import {
   formatAngle,
   formatLength,
@@ -19,6 +21,24 @@ import { DEGREE_DIMENSION_TYPES, type DimensionType } from "../model/dimensions"
 
 /** Whether a dimension of this type holds degrees, whatever unit the drawing is in. */
 export const isInDegrees = (type: DimensionType): boolean => DEGREE_DIMENSION_TYPES.includes(type);
+
+/** Whether plain numbers in a sum typed for this dimension are inches. */
+const sumsInInches = (type: DimensionType, displayUnit: Unit): boolean =>
+  displayUnit === "in" && type !== "angle" && !isInDegrees(type);
+
+/**
+ * A dimension's formula as it is offered for editing. In an inch drawing its bare
+ * numbers are shown with the millimetres they are: typed back in, they would be inches.
+ */
+export function formatDimensionFormula(
+  type: DimensionType,
+  expr: string,
+  displayUnit: Unit,
+  vars: VarMap,
+  scalars: ReadonlySet<string>,
+): string {
+  return sumsInInches(type, displayUnit) ? withUnit(expr, "mm", vars, scalars) : expr;
+}
 
 /** The value as it is offered for editing: `45.00°`, or a length in the drawing's unit. */
 export function formatDimensionValue(
@@ -53,4 +73,26 @@ export function parseDimensionValue(
     return radians === null ? null : (radians * 180) / Math.PI;
   }
   return parseNumberOrFraction(s.replace(/\s*(?:°|deg)$/, ""));
+}
+
+/**
+ * Read what was typed for a dimension, a number or a formula. `value` is null when it
+ * is neither. `text` is what to store when it is a `formula`, or to check for a mistake.
+ *
+ * In an inch drawing the numbers in a sum are inches, written into `text` as such:
+ * bare ones in a stored formula are millimetres.
+ */
+export function readDimension(
+  type: DimensionType,
+  raw: string,
+  displayUnit: Unit,
+  vars: VarMap,
+  scalars: ReadonlySet<string>,
+): { value: number | null; text: string; formula: boolean } {
+  const inches = sumsInInches(type, displayUnit);
+  const typed = inches ? dashedInches(raw) : raw;
+  const value = parseDimensionValue(type, typed, displayUnit);
+  if (value !== null || type === "angle") return { value, text: typed, formula: false };
+  const text = inches ? withUnit(typed, "in", vars, scalars) : typed;
+  return { value: evalExpr(text, vars), text, formula: true };
 }

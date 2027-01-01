@@ -175,6 +175,22 @@ export function varMap(variables: Variable[], ctx?: number | StockContext): Map<
   return m;
 }
 
+/** The built-in names that are plain numbers. Every other one is a length. */
+const SCALAR_KEYWORDS: readonly string[] = [
+  ...["pi", "PI", "e", "E"],
+  ...["counter", "count", "serial", "serial_number", "serialNumber", "seq"],
+];
+
+/** The names in {@link varMap} that stand for a plain number rather than a length. */
+export function scalarNames(variables: readonly Variable[]): Set<string> {
+  const names = new Set(SCALAR_KEYWORDS);
+  for (const v of variables) {
+    if (v.kind === "scalar") names.add(v.name);
+    else names.delete(v.name);
+  }
+  return names;
+}
+
 /** Identifiers in `expr` that name a variable in `names`. */
 function referencedVars(expr: string, names: Set<string>): string[] {
   const out: string[] = [];

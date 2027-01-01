@@ -62,7 +62,7 @@ import {
 } from "../model/entities";
 import { uniqueId } from "../model/ids";
 import { cornerNode, smoothNode } from "../model/polyBezier";
-import { type Variable, varMap, wcsCoordOffset } from "../model/variables";
+import { scalarNames, type Variable, varMap, wcsCoordOffset } from "../model/variables";
 import { type SolveResult, solveConverged } from "../solver/solver";
 import {
   dimensionFrom,
@@ -78,7 +78,7 @@ import {
 import type { PreviewShape } from "../view/overlay";
 import { ContextMenu, type ContextMenuEntry } from "./contextMenu";
 import { type NewDimVariable, parseDimAssignment } from "./dimAssignment";
-import { formatDimensionValue, parseDimensionValue } from "./dimensionValue";
+import { formatDimensionFormula, formatDimensionValue, readDimension } from "./dimensionValue";
 import { dimLabel } from "./dimensionLabels";
 import { openGeneratorDialog } from "./generatorDialog";
 import { featureGeneratorName } from "./generatorLabels";
@@ -625,9 +625,11 @@ export class PropertiesBar {
     const inp = document.createElement("input");
     inp.type = "text";
     inp.style.flex = "1";
+    const vars = () => varMap(this.doc.variables, builtinContext(this.doc));
+    const scalars = () => scalarNames(this.doc.variables);
     inp.value =
       !isAngle && dim.expr
-        ? dim.expr
+        ? formatDimensionFormula(dim.type, dim.expr, this.doc.displayUnit, vars(), scalars())
         : formatDimensionValue(dim.type, dimensionEditValue(dim, docGeo(this.doc)), this.doc.displayUnit);
     // Flag a driving dimension whose formula no longer evaluates (a deleted variable) —
     // it silently keeps its last value otherwise, which would post a wrong toolpath.
@@ -656,12 +658,7 @@ export class PropertiesBar {
       }
       const assignment = isAngle
         ? null
-        : parseDimAssignment(
-            raw,
-            this.doc.displayUnit,
-            varMap(this.doc.variables, builtinContext(this.doc)),
-            dim.type,
-          );
+        : parseDimAssignment(raw, this.doc.displayUnit, vars(), dim.type, scalars());
       if (assignment) {
         if (!assignment.ok) {
           refuse(assignment.error);
@@ -671,17 +668,13 @@ export class PropertiesBar {
         if (!this.commitDimValue(dim, value, name, { name, expr })) this.flashInput(inp);
         return;
       }
-      let v = parseDimensionValue(dim.type, raw, this.doc.displayUnit);
-      let expr: string | undefined;
-      if (v === null && !isAngle) {
-        v = evalExpr(raw, varMap(this.doc.variables, builtinContext(this.doc)));
-        if (v !== null) expr = raw;
-      }
-      if (v === null || !dimensionAccepts(dim.type, v)) {
+      const read = readDimension(dim.type, raw, this.doc.displayUnit, vars(), scalars());
+      if (read.value === null || !dimensionAccepts(dim.type, read.value)) {
         this.flashInput(inp);
         return;
       }
-      if (!this.commitDimValue(dim, v, expr)) this.flashInput(inp);
+      const expr = read.formula ? read.text : undefined;
+      if (!this.commitDimValue(dim, read.value, expr)) this.flashInput(inp);
     });
     row.appendChild(lbl);
     row.appendChild(inp);
