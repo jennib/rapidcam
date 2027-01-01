@@ -57,6 +57,11 @@ export const STATE_ICONS = {
   unlock: wrap(
     '<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>',
   ),
+  /** A banana, for scale: the bend, its stem, and one ridge along it. */
+  banana: wrap(
+    '<path d="M17 3.2l2.6.5c1.6 7-2.6 15.8-12.4 17-2 .2-3.9-.4-4.7-1.7 6.8-1 12.6-5 14.8-12z"/>' +
+      '<path d="M18.4 8.8c-1.7 5-5.4 8.3-10.4 9.7"/>',
+  ),
   /** Delete. Lid, handle, tapered body — the conventional bin, replacing 🗑. */
   bin: wrap(
     '<path d="M4 7h16"/><path d="M10 4h4a1 1 0 0 1 1 1v2H9V5a1 1 0 0 1 1-1z"/>' +

@@ -42,6 +42,7 @@ import { MIN_PITCH, type Viewport } from "../view/viewport";
 import { sheetName } from "./boardNames";
 import { CutsPlayer, type Program } from "./cutsPlayer";
 import { lintMessage } from "./lintMessages";
+import { STATE_ICONS } from "./stateIcons";
 import { toast } from "./toast";
 
 /** After the last change, before the cuts are worked out again. */
@@ -200,6 +201,8 @@ export class CutsView {
   private lowered = false;
   /** How many shapes there were, or null while a design is being opened. */
   private shapes: number | null = null;
+  /** Where a banana lies for scale. Only to look at: it is not in the file or the program. */
+  private banana: Vec2 | null = null;
   /** The note put away last. It stays away until it says something else. */
   private dismissed = "";
 
@@ -209,6 +212,7 @@ export class CutsView {
   private readonly slider = document.createElement("input");
   private readonly value = document.createElement("output");
   private readonly sides = document.createElement("span");
+  private readonly bananaBtn = document.createElement("button");
   private readonly note = document.createElement("div");
 
   constructor(private readonly on: CutsViewHost) {
@@ -346,7 +350,10 @@ export class CutsView {
   paint(tool: string): Pick<Renderer, "under" | "notes"> & { drawn: boolean } {
     const { view } = this.on;
     const amount = this.amount;
-    if (this.layer) this.layer.only = hasTwoSides(this.on.doc) ? this.sideUp() : null;
+    if (this.layer) {
+      this.layer.only = hasTwoSides(this.on.doc) ? this.sideUp() : null;
+      this.layer.banana = this.bananaOnFace();
+    }
     const ready = this.shown && amount > 0 && !!this.layer?.ready;
     this.on.canvas.style.opacity = this.on.doc.isRotary ? String(view.facing) : "";
     if (this.layer) {
@@ -366,6 +373,35 @@ export class CutsView {
       notes: looking ? view.facing : 1,
       drawn: !this.on.doc.isRotary || view.facing > 0,
     };
+  }
+
+  /** Put a banana in the middle of the view, seen from an angle, or take it away. */
+  toggleBanana(): void {
+    if (this.banana) {
+      this.banana = null;
+    } else {
+      if (!this.ensureLayer()) {
+        toast(t("cuts.noWebgl2"));
+        return;
+      }
+      this.finishTurn();
+      this.banana = this.middle();
+      // From straight above it is a yellow patch.
+      if (this.turned) this.lift();
+      else this.toggleTurn();
+    }
+    this.refreshControl();
+    this.on.requestRender();
+  }
+
+  /** Where the banana is on the face that is up: side B has its own left and right. */
+  private bananaOnFace(): Vec2 | null {
+    const { banana, on } = this;
+    const { over } = on.view;
+    if (!banana || !over || !this.sideUp()) return banana;
+    return over.axis === "h"
+      ? { x: 2 * over.at - banana.x, y: banana.y }
+      : { x: banana.x, y: 2 * over.at - banana.y };
   }
 
   /** The face to show: they change over when the part is on its edge. */
@@ -671,6 +707,7 @@ export class CutsView {
   /** Another document is open. Its drawing must never be seen over the last one's cuts. */
   forget(): void {
     this.lowered = false;
+    this.banana = null;
     // Its shapes are not new ones. It is opened in one go, right after this.
     this.shapes = null;
     window.setTimeout(() => {
@@ -822,10 +859,25 @@ export class CutsView {
       this.sides.append(b);
     }
 
+    this.bananaBtn.type = "button";
+    this.bananaBtn.className = "cuts-play cuts-banana";
+    this.bananaBtn.innerHTML = STATE_ICONS.banana;
+    this.bananaBtn.addEventListener("click", () => {
+      this.toggleBanana();
+      this.bananaBtn.blur(); // the editor's keys are off while a control has the focus
+    });
+
     this.note.className = "cuts-note";
     this.on.host.appendChild(this.note);
     // Under the drawing, not over it.
-    this.el.append(this.turnBtn, field, this.sides, this.player.button, this.player.row);
+    this.el.append(
+      this.turnBtn,
+      field,
+      this.sides,
+      this.bananaBtn,
+      this.player.button,
+      this.player.row,
+    );
     this.on.host.after(this.el);
   }
 
@@ -942,6 +994,8 @@ export class CutsView {
       b.textContent = t(`cuts.side${side}`);
       b.title = t(`cuts.side${side}Tip`);
     }
+    this.bananaBtn.title = t("cuts.bananaTip");
+    this.bananaBtn.setAttribute("aria-label", t("cuts.banana"));
     this.player.relabel();
     delete this.note.dataset.text;
     if (this.shown && this.doneKey) this.say(cutsJobs(this.on.doc));
@@ -961,6 +1015,10 @@ export class CutsView {
       b.classList.toggle("active", k === up);
       b.setAttribute("aria-pressed", String(k === up));
     }
+    // It would roll off a bar.
+    this.bananaBtn.hidden = doc.isRotary;
+    this.bananaBtn.classList.toggle("active", this.banana !== null);
+    this.bananaBtn.setAttribute("aria-pressed", String(this.banana !== null));
     // The tool is not drawn on a bar.
     this.player.button.hidden = !this.playable;
     const { text = "" } = this.note.dataset;

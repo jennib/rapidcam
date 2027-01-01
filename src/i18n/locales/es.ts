@@ -3968,6 +3968,8 @@ export const es: TranslationDictionary = {
     "sideATip": "La cara superior, tal como está dibujada",
     "sideB": "Cara B",
     "sideBTip": "La cara inferior, volteada como en la máquina",
+    "banana": "Plátano para comparar el tamaño",
+    "bananaTip": "Pon un plátano sobre el material para ver la escala. Mide 180 mm (unas 7 in) y solo está para mirarlo: nunca se corta.",
     "play": "Simular",
     "playTip": "Ver cómo corta la herramienta, diez veces más rápido que en la máquina",
     "pause": "Pausa",

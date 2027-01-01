@@ -3880,6 +3880,8 @@ export const zh: TranslationDictionary = {
     "sideATip": "顶面，与图纸一致",
     "sideB": "B 面",
     "sideBTip": "底面，像在机床上那样翻转过来",
+    "banana": "香蕉比例参照",
+    "bananaTip": "在材料上放一根香蕉，用来显示大小比例。它长 180 毫米（约 7 英寸），仅供查看，绝不会被切削。",
     "play": "模拟",
     "playTip": "观看刀具切削的过程，速度是机床的十倍",
     "pause": "暂停",
