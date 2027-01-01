@@ -968,7 +968,13 @@ function patternControls(
 ) {
   const suppressed = new Set(existing?.suppressedKeys);
   for (const key of suppressed) {
-    const restore = addCheckbox(body, `Restore instance ${key}`, false);
+    // "row,column" counted from 0, or the number of steps round the circle from the master.
+    const [row, col] = key.split(",").map(Number);
+    const label =
+      col === undefined
+        ? t("patterns.restoreStep", { n: row })
+        : t("patterns.restoreAt", { row: row + 1, col: col + 1 });
+    const restore = addCheckbox(body, label, false);
     restore.addEventListener("input", () => {
       if (restore.checked) suppressed.delete(key);
       else suppressed.add(key);
@@ -986,7 +992,7 @@ function patternControls(
   let total = 0;
   function summarize() {
     if (summary)
-      summary.textContent = `${activeCount} linked · ${total} positions before exclusions`;
+      summary.textContent = t("patterns.linkedSummary", { n: activeCount, total });
   }
   function refresh(n: number) {
     total = n;
@@ -1001,7 +1007,7 @@ function patternControls(
     );
     section.hidden = relevant.length === 0;
     if (!relevant.length) return;
-    const all = addCheckbox(section, "Include associated toolpaths", true);
+    const all = addCheckbox(section, t("patterns.includeToolpaths"), true);
     summary = addInfo(section, "");
     const checks: HTMLInputElement[] = [];
     const update = () => {
@@ -1018,7 +1024,7 @@ function patternControls(
       box.parentElement!.style.paddingLeft = "14px";
       box.disabled = !enabled;
       if (!enabled) {
-        addInfo(section, "Enable Follow pattern in this toolpath to include it.");
+        addInfo(section, t("patterns.turnOnFollow"));
         continue;
       }
       checks.push(box);
@@ -1033,9 +1039,9 @@ function patternControls(
           return inside.length && inside.length !== loop.length;
         }),
       );
-      if (partial) addInfo(section, "Incomplete boundary. Only complete regions can repeat.");
+      if (partial) addInfo(section, t("patterns.incompleteBoundary"));
       else if ([...op.entityIds, ...(op.islandIds ?? [])].some((id) => !ids.has(id)))
-        addInfo(section, "Only selected shapes repeat. Check the machining boundary in preview.");
+        addInfo(section, t("patterns.onlySelectedRepeat"));
     }
     all.addEventListener("change", () => {
       const checked = all.checked;
@@ -1047,21 +1053,21 @@ function patternControls(
     update();
     if (!checks.length) return;
     const options: [string, string][] = [
-      ["operation", "By operation"],
-      ["instance", "By instance"],
+      ["operation", t("patterns.orderOperation")],
+      ["instance", t("patterns.orderInstance")],
     ];
-    if (!doc.isLaser && !doc.isTufting) options.push(["tool", "By tool"]);
-    const select = addSelect(section, "Machining order", options);
-    select.setAttribute("aria-label", "Machining order");
+    if (!doc.isLaser && !doc.isTufting) options.push(["tool", t("patterns.orderTool")]);
+    const select = addSelect(section, t("patterns.order"), options);
+    select.setAttribute("aria-label", t("patterns.order"));
     select.value = order;
     const hint = addInfo(section, "");
     const showOrderHint = () => {
       hint.textContent =
         order === "tool"
-          ? "Groups independent drills, pockets and engravings by cutter. Overlapping cuts, rest passes and release cuts keep their order."
+          ? t("patterns.orderToolHint")
           : order === "instance"
-            ? "Repeats consecutive toolpaths that cut only this pattern, one instance at a time."
-            : "Each toolpath runs across all linked instances.";
+            ? t("patterns.orderInstanceHint")
+            : t("patterns.orderOperationHint");
     };
     select.addEventListener("change", () => {
       order = select.value as typeof order;

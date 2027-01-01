@@ -2,7 +2,7 @@
  * Simplified Chinese (zh-CN) translations for RapidCAM.
  *
  * Terminology conventions:
- * - 刀路 (never "刀具路径" or "刀路轨迹")
+ * - 刀路 (never "刀路" or "刀路轨迹")
  * - 添加刀路 (for Add Toolpath)
  * - 刀具扫掠区域 (for Tool Swath)
  * - 顺铣 / 逆铣 (Climb / Conventional)
@@ -2049,6 +2049,36 @@ export const zh: TranslationDictionary = {
     "deleteTip": "从块库中移除此块"
   },
   "patterns": {
+    "outOfDate": "阵列几何已过期。请先修复边界或重新生成阵列，然后再导出。",
+    "independentName": "{name}（独立）",
+    "linkedLinear": "线性阵列 · 关联副本 · 原件以青色显示",
+    "linkedCircular": "圆周阵列 · 关联副本 · 原件以青色显示",
+    "linkedSeveral": "{n} 个阵列 · 原件以青色显示",
+    "editingLinear": "正在编辑线性阵列的原件 · 新形状会重复",
+    "editingCircular": "正在编辑圆周阵列的原件 · 新形状会重复",
+    "editingDone": "完成",
+    "editMaster": "编辑原件",
+    "selectPattern": "选择阵列",
+    "makeIndependent": "设为独立",
+    "suppressInstance": "隐去此实例",
+    "addToMaster": "将所选添加到原件",
+    "deletePartOfCopy": "要删除单个形状，请使用“设为独立”；要更改所有副本，请使用“编辑原件”。",
+    "cutPartOfCopy": "请选择整个关联副本，或在剪切其中一部分之前使用“设为独立”。",
+    "copyFollowsMaster": "此副本跟随其原件。请移动原件，或右键单击副本并选择“设为独立”。",
+    "restoreAt": "恢复第 {row} 行第 {col} 列的副本",
+    "restoreStep": "恢复副本 {n}",
+    "includeToolpaths": "包含关联的刀路",
+    "linkedSummary": "已关联 {n} 条 · 排除前共 {total} 个位置",
+    "turnOnFollow": "在此刀路中启用“跟随阵列”即可包含它。",
+    "incompleteBoundary": "边界不完整。只有完整的区域才能重复。",
+    "onlySelectedRepeat": "只有所选形状会重复。请在预览中检查加工边界。",
+    "order": "加工顺序",
+    "orderOperation": "按刀路",
+    "orderInstance": "按实例",
+    "orderTool": "按刀具",
+    "orderOperationHint": "每条刀路依次加工所有关联实例。",
+    "orderInstanceHint": "逐个实例重复仅切削此阵列的连续刀路。",
+    "orderToolHint": "将相互独立的钻孔、挖槽和雕刻按刀具分组。重叠的切削、残料加工和切离切削保持原有顺序。",
     "selectFirst": "请先选择要阵列的图元。",
     "editLinearTitle": "编辑线性阵列",
     "editCircularTitle": "编辑环形阵列",

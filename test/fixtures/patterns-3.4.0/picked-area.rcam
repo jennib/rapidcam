@@ -1,0 +1,127 @@
+{
+  "version": 3,
+  "name": "picked-area",
+  "canvas": {
+    "width": 500,
+    "height": 500
+  },
+  "displayUnit": "mm",
+  "stockThickness": 12,
+  "origin": {
+    "x": "left",
+    "y": "front",
+    "z": "top"
+  },
+  "groups": [],
+  "layers": [
+    {
+      "id": "layer-0",
+      "name": "Default",
+      "color": "#cdd2da",
+      "visible": true,
+      "locked": false
+    }
+  ],
+  "activeLayerId": "layer-0",
+  "entities": [
+    {
+      "type": "rectangle",
+      "p0": {
+        "x": 10,
+        "y": 10
+      },
+      "p1": {
+        "x": 40,
+        "y": 40
+      },
+      "id": "ent-myd6pbg5-h2ay9w",
+      "isConstruction": false,
+      "layerId": "layer-0"
+    },
+    {
+      "type": "rectangle",
+      "p0": {
+        "x": 70,
+        "y": 10
+      },
+      "p1": {
+        "x": 100,
+        "y": 40
+      },
+      "id": "ent-myd6pbg5-da17en",
+      "isConstruction": false,
+      "layerId": "layer-0"
+    },
+    {
+      "type": "rectangle",
+      "p0": {
+        "x": 130,
+        "y": 10
+      },
+      "p1": {
+        "x": 160,
+        "y": 40
+      },
+      "id": "ent-myd6pbg5-9se7zd",
+      "isConstruction": false,
+      "layerId": "layer-0"
+    }
+  ],
+  "constraints": [],
+  "dimensions": [],
+  "variables": [],
+  "bindings": [],
+  "patterns": [
+    {
+      "id": "pat-myd6pbg5-8zwkot",
+      "kind": "linear",
+      "sourceIds": [
+        "ent-myd6pbg5-h2ay9w"
+      ],
+      "instanceIds": [
+        [
+          "ent-myd6pbg5-da17en"
+        ],
+        [
+          "ent-myd6pbg5-9se7zd"
+        ]
+      ],
+      "params": {
+        "countX": 3,
+        "countY": 1,
+        "spacingX": 60,
+        "spacingY": 60
+      },
+      "sourceSnapshot": -545658353
+    }
+  ],
+  "operations": [
+    {
+      "id": "op1",
+      "name": "T",
+      "type": "pocket",
+      "entityIds": [],
+      "side": "outside",
+      "toolType": "end-mill",
+      "toolNumber": 1,
+      "diameter": 3,
+      "feedrate": 800,
+      "plungeRate": 250,
+      "spindleSpeed": 18000,
+      "safeZ": 5,
+      "depth": -5,
+      "stepdown": 5,
+      "stepover": 0.4,
+      "regions": [
+        {
+          "containingLoops": [
+            [
+              "ent-myd6pbg5-h2ay9w"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "tools": []
+}

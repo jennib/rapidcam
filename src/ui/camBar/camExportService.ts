@@ -714,7 +714,7 @@ export class CamExportService {
     opts: { what?: string } = {},
   ): Promise<void> {
     if (ops.length === 0) return;
-    if (!(await requireExportGates(this.doc))) return;
+    if (!(await requireExportGates(this.doc, ops))) return;
     if (onSeveralSheets(this.doc)) {
       await this.generateSheets(ops, baseName);
       return;
@@ -746,7 +746,7 @@ export class CamExportService {
 
   /** Export a single operation. */
   public async exportSingleOp(op: CAMOperation, index: number): Promise<void> {
-    if (!(await requireExportGates(this.doc))) return;
+    if (!(await requireExportGates(this.doc, [op]))) return;
     if (onSeveralSheets(this.doc)) {
       const seconds = await this.generateSheets([op], `op${index + 1}-${op.name}`);
       if (seconds !== null) this.ctx.onOpGenerated?.(op.id, seconds);
@@ -1153,7 +1153,7 @@ export class CamExportService {
       toast(t("export.ruidaNoSend"));
       return;
     }
-    if (!(await requireExportGates(this.doc))) return;
+    if (!(await requireExportGates(this.doc, ops))) return;
     showSenderDialog((selectedApp) => {
       void this.doSendToMachine(selectedApp, ops);
     });

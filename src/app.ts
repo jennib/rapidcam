@@ -19,7 +19,7 @@
 import { track } from "./analytics";
 import { expandOpPatternTargets } from "./cam/patternExpand";
 import { detachInstance } from "./cam/patternPlan";
-import { addMasterShapes, boundaryPolygonFor, patternNeedsSync, suppressInstance } from "./model/patternEngine";
+import { addMasterShapes, boundaryPolygonFor, linkedPatternNeedsSync, suppressInstance } from "./model/patternEngine";
 import { openCircularPatternDialog, openLinearPatternDialog } from "./ui/patternDialogs";
 import { getAssociatedOperations } from "./cam/types";
 import { initBundledFonts } from "./core/fontManager";
@@ -99,6 +99,7 @@ import {
   pickConstraintAt,
   pinsForSelected,
   selectionSnapPositions,
+  cantMoveReason,
 } from "./tools/selectTool";
 import { createTools, getToolHint, TOOL_SHORTCUTS } from "./tools/shortcuts";
 import {
@@ -786,8 +787,8 @@ export class App {
       queued = true;
       queueMicrotask(() => {
         try {
-          if (this.doc.patterns.some(p => p.kind !== "hex" &&
-            boundaryPolygonFor(this.doc, p) !== "missing" && patternNeedsSync(this.doc, p))) this.runSolve();
+          if (this.doc.patterns.some(p => boundaryPolygonFor(this.doc, p) !== "missing" &&
+            linkedPatternNeedsSync(this.doc, p))) this.runSolve();
         } finally {
           queued = false;
         }
@@ -1126,10 +1127,10 @@ export class App {
     for (const p of editing ? [editing] : matches) {
       for (const id of p.sourceIds) patternMasters.add(id);
     }
-    const kind = pat.kind === "linear" ? "Linear" : "Circular";
-    const message = editing ? `Editing ${kind.toLowerCase()} master · New shapes repeat`
-      : matches.length === 1 ? `${kind} pattern · Linked copy · Master in teal`
-      : `${matches.length} patterns · Masters in teal`;
+    const linear = pat.kind === "linear";
+    const message = editing ? t(linear ? "patterns.editingLinear" : "patterns.editingCircular")
+      : matches.length === 1 ? t(linear ? "patterns.linkedLinear" : "patterns.linkedCircular")
+      : t("patterns.linkedSeveral", { n: matches.length });
     const blocked = boundaryPolygonFor(this.doc, pat) === "missing" ||
       (!!this.doc.editingBlock && this.doc.editingBlock !== pat.masterGroupId);
     const key = JSON.stringify([message, pat.id, blocked]);
@@ -1139,7 +1140,7 @@ export class App {
     if (!editing && matches.length !== 1) return;
     const button = document.createElement("button");
     button.className = "btn";
-    button.textContent = editing ? "Done" : "Edit Master";
+    button.textContent = t(editing ? "patterns.editingDone" : "patterns.editMaster");
     button.disabled = !editing && blocked;
     button.onclick = () => this.editPatternMaster(editing ? null : pat.id);
     bar.appendChild(button);
@@ -2234,7 +2235,7 @@ export class App {
     } else if (this.doc.selected.length > 0 || this.doc.selectedPoints.length > 0) {
       const selectedEntities = this.doc.selected;
       if (this.doc.partialPatternSelection()) {
-        this.statusBar.flash("Use Make Independent to delete one feature, or Edit Master to change every copy.");
+        this.statusBar.flash(t("patterns.deletePartOfCopy"));
         return;
       }
       const pointEntityIds = this.doc.selectedPoints.map((p) => p.entityId);
@@ -2274,7 +2275,7 @@ export class App {
     if (this.doc.selected.length === 0) return;
     const moving = this.doc.movableSelection;
     if (this.currentDof() <= 0 || !moving.length) {
-      this.statusBar.flash(t("appMsgs.cantMoveFullyConstrained"));
+      this.statusBar.flash(cantMoveReason(this.doc));
       return;
     }
     if (firstPress) this.project.pushHistory();
@@ -2384,9 +2385,9 @@ export class App {
       };
       const canEdit = boundaryPolygonFor(this.doc, pat) !== "missing";
       const actions: ContextMenuEntry[] = [
-        { label: "Edit Master", enabled: canEdit && (!this.doc.editingBlock ||
+        { label: t("patterns.editMaster"), enabled: canEdit && (!this.doc.editingBlock ||
           this.doc.editingBlock === pat.masterGroupId), onClick: () => this.editPatternMaster(pat.id) },
-        { label: "Select Pattern", onClick: () => {
+        { label: t("patterns.selectPattern"), onClick: () => {
           select([...pat.sourceIds, ...pat.instanceIds.flat()]);
           const open = pat.kind === "linear" ? openLinearPatternDialog : openCircularPatternDialog;
           open(this.doc, () => ctx.pushHistory(), (s, hidden) => ctx.previewSink(s, hidden));
@@ -2394,12 +2395,13 @@ export class App {
       ];
       if (index >= 0) {
         actions.push(
-          { label: "Make Independent", enabled: canEdit, onClick: () => change(() => detachInstance(this.doc, pat, index)) },
-          { label: "Suppress Instance", enabled: canEdit, onClick: () => change(() => suppressInstance(this.doc, pat, index)) },
+          { label: t("patterns.makeIndependent"), enabled: canEdit, onClick: () => change(() => detachInstance(this.doc, pat, index,
+            name => t("patterns.independentName", { name }))) },
+          { label: t("patterns.suppressInstance"), enabled: canEdit, onClick: () => change(() => suppressInstance(this.doc, pat, index)) },
         );
       }
       const extra = selectedIds.filter(id => !this.doc.patternOf(id) && id !== pat.boundaryId);
-      if (extra.length) actions.push({ label: "Add Selection to Master", enabled: canEdit,
+      if (extra.length) actions.push({ label: t("patterns.addToMaster"), enabled: canEdit,
         onClick: () => change(() => addMasterShapes(this.doc, pat, extra)) });
       entries.unshift(...actions, "sep");
     }

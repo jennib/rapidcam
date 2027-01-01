@@ -2506,7 +2506,8 @@ export class CADDocument {
           if (detached.size) keepPatternTargets(this.operations, p, known, this.patterns, detached);
           p.instanceKeys = keys.filter((_, i) => !gone.has(p.instanceIds[i]));
           p.instanceIds = p.instanceIds.filter(row => !gone.has(row));
-          p.copySnapshot = computeSourceSnapshot(this.entities, p.instanceIds.flat());
+          if (p.copySnapshot !== undefined)
+            p.copySnapshot = computeSourceSnapshot(this.entities, p.instanceIds.flat());
         }
       }
       if (p.sourceIds.every((id) => ids.has(id)) && p.instanceIds.every((row) => row.every((id) => ids.has(id)))) {
