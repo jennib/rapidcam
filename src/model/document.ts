@@ -787,12 +787,22 @@ export function refVisible(doc: CADDocument, geo: Geo, id: EntityId): boolean {
   if (id === ORIGIN_ENTITY_ID || isStockRef(id) || isBlockRef(doc, lineRefEntityId(id)))
     return true;
   const e = geo(lineRefEntityId(id));
-  return e ? doc.layerFor(e).visible : false;
+  return e ? e.visible && doc.layerFor(e).visible : false;
+}
+
+/** Rendering and picking must agree about every reference, including side IDs. */
+export function annotationVisible(doc: CADDocument, geo: Geo, item: Dimension | Constraint): boolean {
+  if ("hidden" in item && item.hidden) return false;
+  return (
+    item.entities.every((id) => refVisible(doc, geo, id)) &&
+    item.points.every((p) => refVisible(doc, geo, p.entityId))
+  );
 }
 
 import type { ScalarBinding } from "./bindings";
 import {
   blockSubtreeEntityIds,
+  dofRootOf,
   reachableDefinitionIds,
   repairBlockTree,
   selectionBlockOf,
@@ -1561,6 +1571,8 @@ export interface DocSnapshot {
   fingerJoints?: FingerJointDef[];
   isConstructionMode: boolean;
   selectedPoints: PointRef[];
+  /** Transient side selection, absent from saved designs and older snapshots. */
+  selectedSegments?: SegmentRef[];
   selectedConstraintId: string | null;
   selectedDimensionId: string | null;
   /** Blocks currently being edited (unfrozen), outermost first. Empty when not
@@ -2029,7 +2041,7 @@ export class CADDocument {
 
   /** Individually selected point DOFs (in addition to whole-entity selection). */
   selectedPoints: PointRef[] = [];
-  /** Selected polyline segments (treated as lines for line-type constraints). */
+  /** Selected rectangle and polyline sides for line-type constraints. */
   selectedSegments: SegmentRef[] = [];
   /** Selected constraint ID, or null. */
   selectedConstraintId: string | null = null;
@@ -2795,7 +2807,7 @@ export class CADDocument {
   dimensionAt(p: Vec2, tol: number, pxPerMm?: number): Dimension | null {
     const geo = this.geo();
     for (let i = this.dimensions.length - 1; i >= 0; i--) {
-      if (this.dimensions[i].hidden) continue; // headless — nothing drawn to click
+      if (!annotationVisible(this, geo, this.dimensions[i])) continue;
       if (dimensionHitDistance(this.dimensions[i], geo, p, this.displayUnit, pxPerMm) <= tol) {
         return this.dimensions[i];
       }
@@ -2807,6 +2819,15 @@ export class CADDocument {
   get selected(): Entity[] {
     return this.entities.filter((e) => e.selected);
   }
+
+  /** Compute protection once per selection, including for large linked patterns. */
+  get movableSelection(): Entity[] {
+    const selected = this.selected;
+    if (!selected.length) return selected;
+    const pinned = this.immovableIds();
+    return selected.filter((e) => !pinned.has(e.id));
+  }
+
   clearSelection(): void {
     let changed =
       this.selectedPoints.length > 0 ||
@@ -2950,9 +2971,37 @@ export class CADDocument {
    * a later regenerate rebuilds it where the user put it.
    */
   isMovable(e: Entity): boolean {
-    if (e.locked) return false;
+    if (e.locked || e.id === ORIGIN_ENTITY_ID) return false;
+    const group = this.groupOf(e.id);
+    if (group && dofRootOf(this, group)) return !this.immovableIds().has(e.id);
     if (this.isLinkedCopy(e.id)) return false;
     return !this.constraints.some((c) => c.type === "fixed" && c.entities.includes(e.id));
+  }
+
+  private immovableIds(): Set<EntityId> {
+    const pinned = new Set<EntityId>([ORIGIN_ENTITY_ID]);
+    for (const e of this.entities) if (e.locked) pinned.add(e.id);
+    for (const c of this.constraints) {
+      if (c.type === "fixed") for (const id of c.entities) pinned.add(id);
+    }
+    for (const p of this.patterns) {
+      if (p.kind === "hex") continue;
+      for (const row of p.instanceIds) for (const id of row) pinned.add(id);
+    }
+    // Match the solver's rigid body: moving even a sibling directly would
+    // redefine the frozen pose before the solver gets a chance to enforce Fix.
+    if (pinned.size > 1 && this.groups.length) {
+      const roots = new Set<GroupDef>();
+      for (const group of this.groups) {
+        if (!group.entityIds.some((id) => pinned.has(id))) continue;
+        const root = dofRootOf(this, group);
+        if (root) roots.add(root);
+      }
+      for (const root of roots) {
+        for (const id of blockSubtreeEntityIds(this, root)) pinned.add(id);
+      }
+    }
+    return pinned;
   }
 
   isLinkedCopy(id: EntityId): boolean {
@@ -2982,6 +3031,7 @@ export class CADDocument {
    * another entity, and immovable geometry is skipped outright.
    */
   carriedBy(moving: Entity[]): Entity[] {
+    const pinned = this.immovableIds();
     const seen = new Set(moving.map((e) => e.id));
     const queue = moving.map((e) => e.id);
     const out: Entity[] = [];
@@ -2995,7 +3045,7 @@ export class CADDocument {
           if (seen.has(other)) continue;
           seen.add(other);
           const ent = this.entities.find((x) => x.id === other);
-          if (!ent || !this.isMovable(ent)) continue;
+          if (!ent || pinned.has(ent.id)) continue;
           out.push(ent);
           queue.push(other);
         }
@@ -3119,6 +3169,7 @@ export class CADDocument {
       bindings: this.bindings.map((b) => ({ ...b })),
       isConstructionMode: this.isConstructionMode,
       selectedPoints: this.selectedPoints.map((p) => ({ ...p })),
+      selectedSegments: this.selectedSegments.map((s) => ({ ...s })),
       selectedConstraintId: this.selectedConstraintId,
       selectedDimensionId: this.selectedDimensionId,
       editingBlockPath: [...this.editingBlockPath],
@@ -3243,6 +3294,7 @@ export class CADDocument {
 
     this.isConstructionMode = s.isConstructionMode;
     this.selectedPoints = s.selectedPoints.map((p) => ({ ...p }));
+    this.selectedSegments = (s.selectedSegments ?? []).map((segment) => ({ ...segment }));
     this.selectedConstraintId = s.selectedConstraintId ?? null;
     this.selectedDimensionId = s.selectedDimensionId ?? null;
     // `editingBlockId` is the pre-Phase-3 shape; an undo snapshot taken before

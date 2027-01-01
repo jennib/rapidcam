@@ -64,7 +64,14 @@ import {
   dimensionLayout,
   findConflictingConstraint,
 } from "./model/dimensions";
-import { type Board, builtinContext, CADDocument, docGeo, ORIGIN_ENTITY_ID } from "./model/document";
+import {
+  type Board,
+  annotationVisible,
+  builtinContext,
+  CADDocument,
+  docGeo,
+  ORIGIN_ENTITY_ID,
+} from "./model/document";
 import type { Bounds, Entity, EntityId } from "./model/entities";
 import { makeVariable, varMap } from "./model/variables";
 import { type AppCommandContext, type ChordHit, chordForEvent } from "./shell/appCommands";
@@ -393,6 +400,7 @@ export class App {
           this.dismissSelectOther();
           this.tools.activate(id);
         },
+        dimensionsVisible: () => this.dimensionsVisible(),
         openDimEditor: (dim) => setTimeout(() => this.openDimEditor(dim), 0),
         openTypeToDraw: (worldPos, fields, handlers) => {
           this.typeToDrawGen++;
@@ -604,6 +612,10 @@ export class App {
         hasSelection: () => this.doc.selected.length > 0,
         onToggleDimensions: () => {
           this.renderer.showDimensions = !this.renderer.showDimensions;
+          if (!this.renderer.showDimensions) {
+            this.currentHoverDimension = null;
+            if (this.doc.selectedDimensionId) this.doc.selectDimension(null);
+          }
           this.requestRender();
         },
         areDimensionsVisible: () => this.renderer.showDimensions,
@@ -1353,6 +1365,10 @@ export class App {
 
   // --- cursor feedback ------------------------------------------------------
 
+  private dimensionsVisible(): boolean {
+    return this.renderer.showDimensions && this.renderer.notes > 0;
+  }
+
   private updateCursor(): void {
     this.canvas.style.cursor = this.computeCursor();
   }
@@ -1375,8 +1391,8 @@ export class App {
     // a selected line's endpoints are its bbox corners — so testing them in
     // opposite orders would show a resize cursor over a press that drags a point.
     // A cursor that names the wrong action is worse than no cursor at all.
-    for (const ent of this.doc.entities) {
-      if (!ent.selected || ent.locked || this.doc.selectionGroupOf(ent.id)) continue;
+    for (const ent of this.doc.movableSelection) {
+      if (!this.doc.isPickable(ent) || this.doc.selectionGroupOf(ent.id)) continue;
       // `dragOnlyPoints` included for the same reason the order matters: a
       // polybezier's handles are grabbable but are not DOFs, so leaving them
       // out gives NO affordance at all over a press that drags a handle —
@@ -1396,7 +1412,8 @@ export class App {
     }
 
     const geo: Geo = docGeo(this.doc);
-    for (const dim of this.doc.dimensions) {
+    for (const dim of this.dimensionsVisible() ? this.doc.dimensions : []) {
+      if (!annotationVisible(this.doc, geo, dim)) continue;
       const layout = dimensionLayout(dim, geo, this.doc.displayUnit, this.view.scale);
       if (layout) {
         const labelScreenDist = dist(screen, this.view.worldToScreen(layout.textPos));
@@ -1548,9 +1565,10 @@ export class App {
         : null;
 
     let hitHoverDimId: string | null = null;
-    if (this.tools.active.id === "select" && this.view.facing > 0) {
+    if (this.tools.active.id === "select" && this.view.facing > 0 && this.dimensionsVisible()) {
       const geo: Geo = docGeo(this.doc);
       for (const dim of this.doc.dimensions) {
+        if (!annotationVisible(this.doc, geo, dim)) continue;
         const d =
           dimensionHitDistance(dim, geo, e.worldRaw, this.doc.displayUnit, this.view.scale) *
           this.view.scale;
@@ -1650,7 +1668,7 @@ export class App {
     const world = this.view.screenToWorld(screen);
     // Editing a dimension's value works in any tool, as long as it is there to be seen.
     const dim =
-      this.renderer.notes > 0
+      this.dimensionsVisible()
         ? this.doc.dimensionAt(world, this.view.toWorldLen(8), this.view.scale)
         : null;
     if (dim) {
@@ -2254,19 +2272,19 @@ export class App {
    *  so constrained geometry follows, exactly like an entity-body drag. */
   private nudgeSelected(dx: number, dy: number, firstPress: boolean): void {
     if (this.doc.selected.length === 0) return;
-    if (this.currentDof() <= 0) {
+    const moving = this.doc.movableSelection;
+    if (this.currentDof() <= 0 || !moving.length) {
       this.statusBar.flash(t("appMsgs.cantMoveFullyConstrained"));
       return;
     }
     if (firstPress) this.project.pushHistory();
     const before = selectionSnapPositions(this.doc);
-    const block = singleBlockOf(this.doc.selected, this.doc);
+    const block = singleBlockOf(moving, this.doc);
     if (block) {
       translateBlock(block, this.doc, { x: dx, y: dy });
       this.runSolve(pinsForSelected(this.doc));
     } else {
       const pins: PinMap = new Map();
-      const moving = this.doc.selected.filter((e) => this.doc.isMovable(e));
       for (const e of moving) e.translate({ x: dx, y: dy });
       // A nudge is a drag by another name here too: record it in the feature's
       // offset so a later regenerate does not undo it.

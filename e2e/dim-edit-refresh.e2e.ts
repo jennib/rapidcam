@@ -2,6 +2,7 @@ import { expect, openDoc, test } from "./appFixture";
 import { CADDocument } from "../src/model/document";
 import { LineEntity } from "../src/model/entities";
 import { makeDimension } from "../src/model/dimensions";
+import { makeConstraint } from "../src/model/constraints";
 import { serializeDoc } from "../src/io/fileio";
 
 /**
@@ -42,6 +43,62 @@ function lineWithDimension(driving = true): string {
   );
   return JSON.stringify(serializeDoc(doc, "dim-edit-refresh"));
 }
+
+test("Delete follows the last annotation clicked, and hidden labels cannot reopen", async ({
+  page,
+}) => {
+  const doc = new CADDocument({ width: 300, height: 200 }, "mm");
+  const line = doc.add(new LineEntity({ x: 50, y: 60 }, { x: 150, y: 60 }));
+  doc.addConstraint(makeConstraint("horizontal", { entities: [line.id] }));
+  doc.addDimension(
+    makeDimension("horizontal", {
+      points: [
+        { entityId: line.id, key: "a" },
+        { entityId: line.id, key: "b" },
+      ],
+      value: 100,
+      offset: -20,
+    }),
+  );
+  await openDoc(page, JSON.stringify(serializeDoc(doc, "annotation selection")));
+  const label = await page.evaluate(() => {
+    const app = (
+      window as unknown as {
+        __app: {
+          doc: CADDocument;
+          view: { worldToScreen(p: { x: number; y: number }): { x: number; y: number } };
+          canvas: HTMLElement;
+        };
+      }
+    ).__app;
+    app.doc.selectConstraint(app.doc.constraints[0].id);
+    const pos = app.view.worldToScreen({ x: 100, y: 40 });
+    const box = app.canvas.getBoundingClientRect();
+    return { x: box.left + pos.x, y: box.top + pos.y };
+  });
+  await page.mouse.click(label.x, label.y);
+  await expect(page.locator("[data-dim-value]")).toBeVisible();
+  await page.keyboard.press("Delete");
+  const counts = () =>
+    page.evaluate(() => {
+      const { doc } = (window as unknown as { __app: { doc: CADDocument } }).__app;
+      return [doc.constraints.length, doc.dimensions.length];
+    });
+  expect(await counts()).toEqual([1, 0]);
+  await page.keyboard.press("Control+z");
+  expect(await counts()).toEqual([1, 1]);
+  const toggle = async () => {
+    await page.getByRole("button", { name: "View", exact: true }).click();
+    await page.locator(".fmenu-item:visible", { hasText: "Dimensions" }).click();
+  };
+  await toggle();
+  await page.mouse.dblclick(label.x, label.y);
+  await expect(page.locator("input.dim-edit")).toHaveCount(0);
+  await expect(page.locator("[data-dim-value]")).toHaveCount(0);
+  await toggle();
+  await page.mouse.dblclick(label.x, label.y);
+  await expect(page.locator("input.dim-edit")).toBeVisible();
+});
 
 test("a second dimension on the same line stays a reference", async ({ page }) => {
   await openDoc(page, lineWithDimension());

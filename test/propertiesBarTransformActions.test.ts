@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, test } from "vitest";
+import { makeConstraint } from "../src/model/constraints";
 import { CADDocument } from "../src/model/document";
 import { LineEntity, PolylineEntity, RectEntity } from "../src/model/entities";
 import { PropertiesBar } from "../src/ui/propertiesBar";
@@ -81,6 +82,26 @@ function twoLines(doc: CADDocument): [LineEntity, LineEntity] {
 
 beforeEach(() => {
   document.body.innerHTML = "";
+});
+
+describe("fixed geometry", () => {
+  test("a fixed line stays put and the free line flips about its own centre", () => {
+    const doc = new CADDocument({ width: 200, height: 150 });
+    const [a, b] = twoLines(doc);
+    doc.addConstraint(makeConstraint("fixed", { entities: [a.id] }));
+    const { host } = mount(doc);
+    button(host, "FLIP", "Flip H").click();
+    expect([a.a.x, a.b.x, b.a.x, b.b.x]).toEqual([0, 20, 70, 50]);
+  });
+
+  test("alignment uses the full selection bounds but leaves a fixed line in place", () => {
+    const doc = new CADDocument({ width: 200, height: 150 });
+    const [a, b] = twoLines(doc);
+    doc.addConstraint(makeConstraint("fixed", { entities: [a.id] }));
+    const { host } = mount(doc);
+    button(host, "ALIGN", "↔").click();
+    expect([a.a.x, b.a.x]).toEqual([0, 25]);
+  });
 });
 
 describe("FLIP", () => {

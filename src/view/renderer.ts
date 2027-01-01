@@ -8,7 +8,7 @@ import {
   resolveOrigin,
   docGeo,
   ORIGIN_ENTITY_ID,
-  refVisible,
+  annotationVisible,
   STOCK_ENTITY_ID,
 } from "../model/document";
 import {
@@ -1439,12 +1439,8 @@ export class Renderer {
     const geo: Geo = docGeo(doc);
     const unit = doc.displayUnit;
 
-    const isVisible = (id: string) => refVisible(doc, geo, id);
-
     for (const dim of doc.dimensions) {
-      if (dim.hidden) continue; // headless driving dim (a property-field formula) — not drawn
-      if (dim.entities.some((id) => !isVisible(id))) continue;
-      if (dim.points.some((p) => !isVisible(p.entityId))) continue;
+      if (!annotationVisible(doc, geo, dim)) continue;
 
       const isSelected = dim.id === doc.selectedDimensionId;
       const isHovered = dim.id === overlay?.hoverDimension;
@@ -1533,11 +1529,8 @@ export class Renderer {
     const geo: Geo = docGeo(doc);
     const stack = new Map<string, number>(); // spread multiple badges at one anchor
 
-    const isVisible = (id: string) => refVisible(doc, geo, id);
-
     for (const c of doc.constraints) {
-      if (c.entities.some((id) => !isVisible(id))) continue;
-      if (c.points.some((p) => !isVisible(p.entityId))) continue;
+      if (!annotationVisible(doc, geo, c)) continue;
 
       let shouldShow = c.id === doc.selectedConstraintId || overlay.hoverConstraint === c.id;
       if (!shouldShow) {
@@ -1631,7 +1624,7 @@ export class Renderer {
       const ent = byId.get(ref.entityId);
       if (!(ent instanceof PolylineEntity || ent instanceof RectEntity)) continue;
       const layer = doc.layerFor(ent);
-      if (!layer.visible) continue;
+      if (!layer.visible || !ent.visible) continue;
 
       const count = ent instanceof RectEntity ? 4 : ent.segmentCount();
       if (ref.index < 0 || ref.index >= count) continue;
@@ -1664,7 +1657,7 @@ export class Renderer {
       if (!ent) continue;
 
       const layer = doc.layerFor(ent);
-      if (!layer.visible && ent.id !== ORIGIN_ENTITY_ID) continue;
+      if ((!layer.visible || !ent.visible) && ent.id !== ORIGIN_ENTITY_ID) continue;
 
       let pos: Vec2;
       try {

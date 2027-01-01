@@ -5,6 +5,7 @@ import { makeDimension } from "../src/model/dimensions";
 import { CADDocument, ORIGIN_ENTITY_ID } from "../src/model/document";
 import { CircleEntity, LineEntity } from "../src/model/entities";
 import { constraintJacobianRankChange, solve } from "../src/solver/solver";
+import { moveSelectionBy, planFitSelectionToStock } from "../src/tools/stockPlacement";
 
 /**
  * Phase 1 solver core: a rigid block collapses its members' DOFs into one
@@ -30,6 +31,21 @@ function blockDoc(): { doc: CADDocument; a: LineEntity; b: LineEntity } {
 }
 
 describe("rigid block solve", () => {
+  test("stock transforms respect a fixed member even before the solver runs", () => {
+    const { doc, a, b } = blockDoc();
+    a.selected = b.selected = true;
+    doc.addConstraint(makeConstraint("fixed", { entities: [a.id] }));
+    moveSelectionBy(doc, { x: 15, y: 20 });
+    expect(doc.groups[0].origin).toEqual({ x: 5, y: 5 });
+    expect(a.a).toEqual({ x: 0, y: 0 });
+    expect(b.b).toEqual({ x: 10, y: 10 });
+    expect(planFitSelectionToStock(doc, 0)).toBeNull();
+    expect(doc.isMovable(b)).toBe(false);
+    doc.groups[0].rigid = false;
+    expect(doc.isMovable(b)).toBe(true);
+    expect(doc.isMovable(a)).toBe(false);
+  });
+
   test("a block translates as a rigid body under a cross-boundary dimension", () => {
     const { doc, a, b } = blockDoc();
     doc.addDimension(

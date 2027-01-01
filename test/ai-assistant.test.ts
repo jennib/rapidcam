@@ -191,6 +191,34 @@ describe("checkRcamText", () => {
     expect(r.ok).toBe(true);
   });
 
+  it("distinguishes rim anchors but flags two drivers of one circle's size", () => {
+    const doc = new CADDocument({ width: 200, height: 150 });
+    const circle = doc.add(new CircleEntity({ x: 60, y: 40 }, 5));
+    for (const [theta, value] of [
+      [0, 65],
+      [Math.PI, 55],
+    ]) {
+      doc.addDimension(
+        makeDimension("horizontal", {
+          points: [
+            { entityId: STOCK_ENTITY_ID, key: "bl" },
+            { entityId: circle.id, key: `edge@${theta}` },
+          ],
+          value,
+          offset: 10,
+        }),
+      );
+    }
+    const duplicates = () =>
+      checkRcamText(JSON.stringify(serializeDoc(doc, "Rim"))).issues.filter(
+        (i) => i.check === "refs" && i.message.includes("measure the same thing"),
+      );
+    expect(duplicates()).toHaveLength(0);
+    doc.addDimension(makeDimension("radius", { entities: [circle.id], value: 5, offset: 5 }));
+    doc.addDimension(makeDimension("diameter", { entities: [circle.id], value: 10, offset: 8 }));
+    expect(duplicates()).toHaveLength(1);
+  });
+
   it("flags a contradictory constraint system as a solver error", () => {
     const doc = new CADDocument({ width: 100, height: 100 });
     doc.entities.push(new LineEntity({ x: 0, y: 0 }, { x: 10, y: 10 }, "ln1"));

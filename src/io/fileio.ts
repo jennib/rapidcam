@@ -115,6 +115,7 @@ export function migrateV1ToV2(old: Record<string, unknown>): Record<string, unkn
   const {
     isConstructionMode: _m,
     selectedPoints: _sp,
+    selectedSegments: _ss,
     selectedConstraintId: _sc,
     selectedDimensionId: _sd,
     version: _v,

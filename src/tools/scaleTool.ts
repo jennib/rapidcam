@@ -36,7 +36,7 @@ export class ScaleTool implements Tool {
   private currentTransformBox: TransformBox | null = null;
 
   private updateTransformBox(ctx: ToolContext): void {
-    const sel = ctx.doc.selected;
+    const sel = ctx.doc.movableSelection;
     if (sel.length === 0) {
       this.currentTransformBox = null;
       return;
@@ -226,9 +226,10 @@ export class ScaleTool implements Tool {
 
       const scale = startDist > 1e-4 ? currentDist / startDist : 1;
 
-      const block = singleBlockOf(ctx.doc.selected, ctx.doc);
+      const moving = ctx.doc.movableSelection;
+      const block = singleBlockOf(moving, ctx.doc);
       if (block) scaleBlock(block, ctx.doc, cx, cy, scale);
-      else applyScale(ctx.doc.selected, cx, cy, scale, scale);
+      else applyScale(moving, cx, cy, scale, scale);
       ctx.solve();
       ctx.requestRender();
     }

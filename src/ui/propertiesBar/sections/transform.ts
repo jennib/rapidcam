@@ -70,7 +70,9 @@ export class TransformSections {
   }
 
   /** Build the whole family into `parent`. */
-  build(parent: HTMLElement, bounds: Bounds, selected: Entity[]): void {
+  build(parent: HTMLElement, selectedBounds: Bounds, selected: Entity[]): void {
+    const movable = this.host.doc.movableSelection;
+    const bounds = selectionBounds(movable) ?? selectedBounds;
     const x = bounds.min.x,
       y = bounds.min.y;
     const w = bounds.max.x - bounds.min.x,
@@ -84,6 +86,10 @@ export class TransformSections {
     // Each section is told where to go, rather than reading a field the caller
     // swapped out from under it — see the note at the top of this file.
     this.position(body, x, y, w, h);
+    if (!movable.length) {
+      for (const input of body.querySelectorAll("input")) input.disabled = true;
+      return;
+    }
     this.scale(body, w, h, x, y);
     this.rotate(body, cx, cy);
     this.flip(body, cx, cy);
@@ -136,6 +142,7 @@ export class TransformSections {
     rowPos.append(lblX, fX.el, lblY, fY.el, this.unitLabel());
 
     const applyPos = () => {
+      if (fX.el.disabled || fY.el.disabled) return;
       const readX = fX.readMM();
       const readY = fY.readMM();
       // Unreadable input puts the field back rather than moving the selection to
@@ -152,7 +159,7 @@ export class TransformSections {
       const dy = newY - y;
       if (dx === 0 && dy === 0) return;
       this.host.pushHistory();
-      for (const ent of this.host.doc.selected) ent.translate({ x: dx, y: dy });
+      for (const ent of this.host.doc.movableSelection) ent.translate({ x: dx, y: dy });
       this.host.solve();
       this.host.doc.emitChange();
     };
@@ -215,7 +222,7 @@ export class TransformSections {
       const newH = fH.readMM();
       if (newW === null || newH === null || newW <= 0 || newH <= 0 || w === 0 || h === 0) return;
       this.host.pushHistory();
-      applyScale(this.host.doc.selected, minX, minY, newW / w, newH / h);
+      applyScale(this.host.doc.movableSelection, minX, minY, newW / w, newH / h);
       this.host.solve();
       this.host.doc.emitChange();
     });
@@ -269,7 +276,7 @@ export class TransformSections {
       // applyRotate checks `angle % (PI/2)` and rotates the corners instead.)
       // Drop this and an off-axis rotation appears to work while leaving the
       // original rectangle behind.
-      applyRotate(this.host.doc.selected, cx, cy, angle, (oldE, newE) => {
+      applyRotate(this.host.doc.movableSelection, cx, cy, angle, (oldE, newE) => {
         const idx = this.host.doc.entities.findIndex((x) => x.id === oldE.id);
         if (idx >= 0) this.host.doc.entities[idx] = newE;
       });
@@ -296,7 +303,7 @@ export class TransformSections {
     btnH.textContent = t("properties.flipH");
     btnH.addEventListener("click", () => {
       this.host.pushHistory();
-      applyFlipH(this.host.doc.selected, cx);
+      applyFlipH(this.host.doc.movableSelection, cx);
       this.host.solve();
       this.host.doc.emitChange();
     });
@@ -307,7 +314,7 @@ export class TransformSections {
     btnV.textContent = t("properties.flipV");
     btnV.addEventListener("click", () => {
       this.host.pushHistory();
-      applyFlipV(this.host.doc.selected, cy);
+      applyFlipV(this.host.doc.movableSelection, cy);
       this.host.solve();
       this.host.doc.emitChange();
     });
@@ -328,7 +335,7 @@ export class TransformSections {
       const bounds = selectionBounds(this.host.doc.selected);
       if (!bounds) return;
       this.host.pushHistory();
-      for (const ent of this.host.doc.selected) {
+      for (const ent of this.host.doc.movableSelection) {
         const eb = ent.bounds();
         let dx = 0,
           dy = 0;
@@ -388,8 +395,11 @@ export class TransformSections {
           const dx = (outerB.min.x + outerB.max.x) / 2 - (innerB.min.x + innerB.max.x) / 2;
           const dy = (outerB.min.y + outerB.max.y) / 2 - (innerB.min.y + innerB.max.y) / 2;
           if (dx === 0 && dy === 0) return;
+          const inner = entsOf(innerGroup);
+          const moving = new Set(this.host.doc.movableSelection);
+          if (!inner.every((e) => moving.has(e))) return;
           this.host.pushHistory();
-          for (const e of entsOf(innerGroup)) e.translate({ x: dx, y: dy });
+          for (const e of inner) e.translate({ x: dx, y: dy });
           this.host.solve();
           this.host.doc.emitChange();
         });

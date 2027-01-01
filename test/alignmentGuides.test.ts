@@ -6,10 +6,12 @@ import {
   findAlignmentGuidesForPoint,
 } from "../src/core/alignmentGuides";
 import { CADDocument } from "../src/model/document";
+import { makeConstraint } from "../src/model/constraints";
 import { RectEntity, LineEntity } from "../src/model/entities";
 import { Viewport } from "../src/view/viewport";
 import { SelectTool } from "../src/tools/selectTool";
 import { ScaleTool } from "../src/tools/scaleTool";
+import { RotateTool } from "../src/tools/rotateTool";
 import { LineTool } from "../src/tools/lineTool";
 import { RectTool } from "../src/tools/rectTool";
 import { CircleTool } from "../src/tools/circleTool";
@@ -329,6 +331,18 @@ describe("Alignment Guides and Snapping", () => {
 
       const overlay = tool.getOverlay(ctx);
       expect(overlay.alignmentGuides).toBeNull();
+    });
+
+    it("scale and rotate handles exclude fixed shapes even with free geometry elsewhere", () => {
+      const { view, doc, moving } = setup();
+      moving.selected = true;
+      doc.addConstraint(makeConstraint("fixed", { entities: [moving.id] }));
+      const ctx = createMockContext(doc, view);
+      for (const tool of [new ScaleTool(), new RotateTool()]) {
+        tool.onPointerMove(pointerEvt(view, { x: 30, y: 30 }), ctx);
+        expect(tool.getOverlay().transformBox).toBeNull();
+      }
+      expect(new SelectTool().getOverlay(ctx).transformBox).toBeNull();
     });
 
     it("ScaleTool produces alignment guides when dragging a transform handle", () => {

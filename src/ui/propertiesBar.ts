@@ -29,6 +29,7 @@ import {
   type Dimension,
   dimensionAccepts,
   dimensionMeasure,
+  dimensionSubjectKey,
   dimensionEditValue,
   type DimensionType,
   makeDimension,
@@ -1013,6 +1014,7 @@ export class PropertiesBar {
         ? t("properties.drivenByFormula", { expr: opts.boundExpr ?? "" })
         : t("properties.driveHint");
     badge.addEventListener("click", (e) => {
+      if (input.disabled) return;
       if (active) opts.onUnbind();
       else this.openVarPicker(e, input);
     });
@@ -1062,6 +1064,7 @@ export class PropertiesBar {
     // binding exists — a formula is one value by construction.
     placeholder?: string,
   ): void {
+    const owner = this.doc.entities.find((e) => e.id === entityId);
     const binding = findBinding(this.doc.bindings, entityId, scalarKey);
     // A field declared in "mm" is a length: show and read its literal in the
     // document's unit (formulas over variables always evaluate in internal mm).
@@ -1075,6 +1078,7 @@ export class PropertiesBar {
     const inp = document.createElement("input");
     inp.type = "text";
     inp.style.flex = "1";
+    inp.disabled = !!owner && !this.doc.isMovable(owner);
     if (placeholder && !binding) inp.placeholder = placeholder;
     inp.value = binding ? binding.expr : placeholder ? "" : fmtLit(currentValue);
     inp.title = t("properties.formulaInputTip");
@@ -1105,6 +1109,7 @@ export class PropertiesBar {
     });
 
     inp.addEventListener("change", () => {
+      if (inp.disabled) return;
       const raw = inp.value.trim();
       const existing = findBinding(this.doc.bindings, entityId, scalarKey);
       if (raw === "") {
@@ -1217,21 +1222,15 @@ export class PropertiesBar {
     // `Dimension.value` stays the world distance from the sketch datum. Zero for
     // every size row, which has no frame to speak of.
     const offset = opts.offset ?? 0;
-    const pkey = (p: PointRef) => `${p.entityId}:${p.key}`;
-    const wantKeys = new Set(points.map(pkey));
-    // Match ANY driving dimension of this measurement (hidden OR a user's visible
-    // one) so the field reflects/edits it instead of adding a conflicting second
-    // driver. Reference (non-driving) dims are ignored — they don't constrain.
+    const ownerId =
+      byEntities?.[0] ?? points.find((p) => p.entityId !== ORIGIN_ENTITY_ID)?.entityId;
+    const owner = this.doc.entities.find((e) => e.id === ownerId);
+    // Only this field's owner needs rectangle-side normalization. Use the
+    // same identity as dimension placement, keeping the original witnesses.
+    const geo = (id: string) => (id === ownerId ? owner : undefined);
+    const subject = dimensionSubjectKey({ type: dimType, entities: byEntities, points }, geo);
     const findDim = () =>
-      this.doc.dimensions.find((d) => {
-        if (!d.driving || d.type !== dimType) return false;
-        if (byEntities)
-          return (
-            d.entities.length === byEntities.length &&
-            d.entities.every((id) => byEntities.includes(id))
-          );
-        return d.points.length === points.length && d.points.every((p) => wantKeys.has(pkey(p)));
-      });
+      this.doc.dimensions.find((d) => d.driving && dimensionSubjectKey(d, geo) === subject);
     const dim = findDim();
 
     // A field declared in "mm" is a length: show/read its literal in the
@@ -1246,6 +1245,7 @@ export class PropertiesBar {
     const inp = document.createElement("input");
     inp.type = "text";
     inp.style.flex = "1";
+    inp.disabled = !!owner && !this.doc.isMovable(owner);
     inp.value = dim?.expr ?? fmtLit(currentValue);
     inp.title = t("properties.formulaInputTip");
     this.attachVarAutocomplete(inp, row);
@@ -1277,6 +1277,7 @@ export class PropertiesBar {
     });
 
     inp.addEventListener("change", () => {
+      if (inp.disabled) return;
       const raw = inp.value.trim();
       const existing = findDim();
       if (raw === "") {
@@ -2051,25 +2052,54 @@ export class PropertiesBar {
     sec.appendChild(row);
   }
 
+  private circularSizeRow(sec: HTMLElement, entity: CircleEntity | ArcEntity): void {
+    const formula = findBinding(this.doc.bindings, entity.id, "r");
+    const driver = this.doc.dimensions.find(
+      (d) =>
+        d.driving && (d.type === "radius" || d.type === "diameter") && d.entities[0] === entity.id,
+    );
+    // Keep a formula in the units it was written for. An existing visible
+    // dimension owns edits just as it does for a line length or rectangle size.
+    const across = formula
+      ? formula.scale === 0.5
+      : driver
+        ? driver.type === "diameter"
+        : entity.type === "circle";
+    const label = t(across ? "properties.diameter" : "properties.radius");
+    const resize = (value: number) => {
+      if (value > 0) entity.radius = across ? value / 2 : value;
+    };
+    if (driver && !formula) {
+      this.hiddenDimRow(
+        sec,
+        label,
+        driver.type,
+        [],
+        across ? entity.radius * 2 : entity.radius,
+        "mm",
+        resize,
+        undefined,
+        false,
+        { entities: [entity.id] },
+      );
+    } else {
+      this.bindingRow(
+        sec,
+        label,
+        entity.id,
+        "r",
+        entity.radius,
+        "mm",
+        resize,
+        undefined,
+        across ? 0.5 : 1,
+      );
+    }
+  }
+
   private buildCircleProperties(entity: CircleEntity): void {
     const sec = this.createSection("circle");
-    // A hole is called by its diameter, as the drill is, and as drawing one asks for.
-    // A formula written for the radius says what the radius is: that one keeps its row.
-    const formula = findBinding(this.doc.bindings, entity.id, "r");
-    const across = !formula || formula.scale === 0.5;
-    this.bindingRow(
-      sec,
-      t(across ? "properties.diameter" : "properties.radius"),
-      entity.id,
-      "r",
-      entity.radius,
-      "mm",
-      (v) => {
-        if (v > 0) entity.radius = across ? v / 2 : v;
-      },
-      undefined,
-      across ? 0.5 : 1,
-    );
+    this.circularSizeRow(sec, entity);
     this.originCoordRow(sec, "Cx", "x", entity.id, "c", entity.center.x, (v) => {
       entity.center = { x: v, y: entity.center.y };
     });
@@ -2227,9 +2257,7 @@ export class PropertiesBar {
     const toDeg = (r: number) => (r * 180) / Math.PI;
 
     const DEG = Math.PI / 180;
-    this.bindingRow(sec, t("properties.radius"), entity.id, "r", entity.radius, "mm", (v) => {
-      if (v > 0) entity.radius = v;
-    });
+    this.circularSizeRow(sec, entity);
     this.bindingRow(
       sec,
       t("properties.arcStart"),

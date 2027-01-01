@@ -1,8 +1,20 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, test } from "vitest";
+import { makeConstraint } from "../src/model/constraints";
+import { makeDimension } from "../src/model/dimensions";
 import { CADDocument } from "../src/model/document";
-import { BezierEntity, LineEntity, PolylineEntity, TextEntity } from "../src/model/entities";
-import { makeVariable } from "../src/model/variables";
+import {
+  ArcEntity,
+  BezierEntity,
+  CircleEntity,
+  LineEntity,
+  PolylineEntity,
+  RectEntity,
+  TextEntity,
+} from "../src/model/entities";
+import { evaluateAll, makeVariable } from "../src/model/variables";
+import { solve } from "../src/solver/solver";
+import { referenceOnlyReason } from "../src/tools/dimensionTool";
 import { PropertiesBar } from "../src/ui/propertiesBar";
 
 /**
@@ -66,6 +78,125 @@ beforeEach(() => {
   document.body.innerHTML = "";
   doc = new CADDocument({ width: 200, height: 150 }, "mm");
   doc.addVariable(makeVariable("plateW", "80", "mm"));
+});
+
+describe("geometry with an existing driver", () => {
+  test("Fix prevents position, size and formula edits through Properties", () => {
+    const c = doc.add(new CircleEntity({ x: 20, y: 20 }, 10));
+    c.selected = true;
+    doc.addConstraint(makeConstraint("fixed", { entities: [c.id] }));
+    const host = mount(doc);
+    for (const name of ["Cx", "Cy", "Diameter"]) {
+      expect(field(host, name).disabled).toBe(true);
+      commit(host, name, "30");
+    }
+    commit(host, "Diameter", "plateW");
+    expect(doc.bindings).toHaveLength(0);
+    expect(c.radius).toBe(10);
+    expect(c.center).toEqual({ x: 20, y: 20 });
+  });
+
+  test.each(["radius", "diameter"] as const)("edits the circle's %s dimension in place", (type) => {
+    const c = doc.add(new CircleEntity({ x: 20, y: 20 }, 10));
+    c.selected = true;
+    const d = makeDimension(type, {
+      entities: [c.id],
+      value: type === "radius" ? 10 : 20,
+      offset: 5,
+    });
+    doc.addDimension(d);
+    const host = mount(doc);
+    const label = type === "radius" ? "Radius" : "Diameter";
+    commit(host, label, "plateW/2");
+    expect(d.expr).toBe("plateW/2");
+    expect(doc.bindings).toHaveLength(0);
+    evaluateAll(doc.variables, doc.dimensions, doc.displayUnit);
+    expect(solve(doc).converged).toBe(true);
+    expect(c.radius).toBeCloseTo(type === "radius" ? 40 : 20, 3);
+    commit(host, label, "12");
+    expect(d.expr).toBeUndefined();
+    expect(d.value).toBe(12);
+    expect(doc.dimensions).toEqual([d]);
+  });
+
+  test("arc radius edits update the dimension even with a reference diameter", () => {
+    const arc = doc.add(new ArcEntity({ x: 20, y: 20 }, 10, 0, Math.PI));
+    arc.selected = true;
+    doc.addDimension(
+      makeDimension("diameter", { entities: [arc.id], value: 20, offset: 4, driving: false }),
+    );
+    const radius = makeDimension("radius", { entities: [arc.id], value: 10, offset: 5 });
+    doc.addDimension(radius);
+    commit(mount(doc), "Radius", "15");
+    expect(radius.value).toBe(15);
+    expect(solve(doc).converged).toBe(true);
+    expect(arc.radius).toBeCloseTo(15, 3);
+  });
+
+  test("a formula-bound circle can only receive a reference radius or diameter", () => {
+    const c = doc.add(new CircleEntity({ x: 20, y: 20 }, 10));
+    c.selected = true;
+    commit(mount(doc), "Diameter", "plateW/4");
+    for (const type of ["radius", "diameter"] as const) {
+      const dim = makeDimension(type, { entities: [c.id], value: 30, offset: 5 });
+      expect(referenceOnlyReason(dim, doc)).toBeTruthy();
+    }
+  });
+
+  test("a width formula reuses a horizontal dimension across the bottom corners", () => {
+    const rect = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 50, y: 20 }));
+    rect.selected = true;
+    const width = makeDimension("horizontal", {
+      points: ["br", "bl"].map((key) => ({ entityId: rect.id, key })),
+      value: 50,
+      offset: 4,
+    });
+    doc.addDimension(width);
+    commit(mount(doc), "Width", "plateW");
+    expect(doc.dimensions).toEqual([width]);
+    expect(width.expr).toBe("plateW");
+    evaluateAll(doc.variables, doc.dimensions, doc.displayUnit);
+    expect(solve(doc).converged).toBe(true);
+    expect(rect.width).toBeCloseTo(80, 3);
+  });
+
+  test("a height formula only blocks other full-height dimensions on the same rectangle", () => {
+    const rect = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 50, y: 20 }));
+    rect.selected = true;
+    commit(mount(doc), "Height", "plateW/4");
+    const measure = (type: "horizontal" | "vertical", a: string, b: string) =>
+      referenceOnlyReason(
+        makeDimension(type, {
+          points: [a, b].map((key) => ({ entityId: rect.id, key })),
+          value: 20,
+          offset: 5,
+        }),
+        doc,
+      );
+    expect(measure("vertical", "bl", "tl")).toBeTruthy();
+    expect(measure("vertical", "mid_t@0.25", "mid_b@0.25")).toBeTruthy();
+    expect(measure("vertical", "bl", "mid_l")).toBeNull();
+    expect(measure("horizontal", "bl", "br")).toBeNull();
+  });
+
+  test.each(["line-distance", "point-line-distance"] as const)(
+    "width edits preserve %s witnesses",
+    (type) => {
+      const rect = doc.add(new RectEntity({ x: 0, y: 0 }, { x: 50, y: 20 }));
+      rect.selected = true;
+      const entities = [rect.id + "#mid_r"];
+      if (type === "line-distance") entities.push(rect.id + "#mid_l");
+      const points = type === "point-line-distance" ? [{ entityId: rect.id, key: "tl" }] : [];
+      const width = makeDimension(type, { entities, points, value: 50, offset: 5 });
+      doc.addDimension(width);
+      commit(mount(doc), "Width", "75");
+      expect(width.value).toBe(75);
+      expect(width.entities).toEqual(entities);
+      expect(width.points).toEqual(points);
+      expect(solve(doc).converged).toBe(true);
+      expect(rect.width).toBeCloseTo(75, 3);
+    },
+  );
 });
 
 describe("text size and angle", () => {
