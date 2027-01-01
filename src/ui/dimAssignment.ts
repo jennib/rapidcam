@@ -4,19 +4,20 @@
  * the on-canvas editor and the properties panel.
  */
 
-import { evalExpr, validateExpr, type VarMap } from "../core/expr";
+import { validateExpr, type VarMap } from "../core/expr";
 import { tidyNumbers, type Unit } from "../core/units";
 import { t } from "../i18n";
 import { type DimensionType, dimensionAccepts } from "../model/dimensions";
 import { isValidName } from "../model/variables";
-import { isInDegrees, parseDimensionValue } from "./dimensionValue";
+import { isInDegrees, readDimension } from "./dimensionValue";
 
 /** A variable to create in the same edit as the dimension that names it. */
 export interface NewDimVariable {
   name: string;
   /**
-   * Raw input, stored as typed: a bare number stays in the display unit. A number
-   * of degrees is the exception, see {@link degreesAsVariable}.
+   * Raw input, stored as typed: a bare number stays in the display unit. The
+   * exceptions are a number of degrees, see {@link degreesAsVariable}, and a sum
+   * in an inch drawing, which gets its inches written in.
    */
   expr: string;
 }
@@ -46,6 +47,7 @@ export function parseDimAssignment(
   displayUnit: Unit,
   vars: VarMap,
   type: DimensionType = "distance",
+  scalars: ReadonlySet<string> = new Set(),
 ): DimAssignment | null {
   const eq = raw.indexOf("=");
   if (eq < 0) return null;
@@ -58,11 +60,9 @@ export function parseDimAssignment(
   let expr = tidyNumbers(raw.slice(eq + 1).trim());
   if (!expr) return { ok: false, error: t("appMsgs.dimVarNoValue") };
 
-  // A plain number first, as evaluateVariables does: a length is in the display
-  // unit, and only a formula's bare numbers are millimetres.
-  const typed = parseDimensionValue(type, expr, displayUnit);
-  if (typed !== null && isInDegrees(type)) expr = degreesAsVariable(typed, displayUnit);
-  const value = typed ?? evalExpr(expr, vars);
+  const { value, text, formula } = readDimension(type, expr, displayUnit, vars, scalars);
+  const degrees = !formula && value !== null && isInDegrees(type);
+  expr = degrees ? degreesAsVariable(value, displayUnit) : text;
   if (value === null) {
     return { ok: false, error: validateExpr(expr, vars) ?? t("appMsgs.dimVarNoValue") };
   }

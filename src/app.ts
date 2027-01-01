@@ -73,7 +73,7 @@ import {
   ORIGIN_ENTITY_ID,
 } from "./model/document";
 import type { Bounds, Entity, EntityId } from "./model/entities";
-import { makeVariable, varMap } from "./model/variables";
+import { makeVariable, scalarNames, varMap } from "./model/variables";
 import { type AppCommandContext, type ChordHit, chordForEvent } from "./shell/appCommands";
 import { Clipboard } from "./shell/clipboard";
 import {
@@ -1718,6 +1718,7 @@ export class App {
       screenPos: this.view.worldOnScreen(layout.textPos),
       displayUnit: this.doc.displayUnit,
       vars: varMap(this.doc.variables, builtinContext(this.doc)),
+      scalars: scalarNames(this.doc.variables),
       onCommit: (v, expr, newVariable) => this.commitDimValue(dim, v, expr, newVariable),
       onError: (msg) => this.statusBar.flash(msg),
       commitFailureReason: () => this.dimCommitFailure,

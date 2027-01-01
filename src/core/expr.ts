@@ -31,6 +31,14 @@ export function unitsToMM(expr: string): string {
   });
 }
 
+/** Where the numbers that carry a unit stand in `expr`, the unit included. */
+export function unitNumbers(expr: string): { start: number; end: number }[] {
+  return [...expr.matchAll(WITH_UNIT)].map((m) => ({
+    start: m.index + m[1].length,
+    end: m.index + m[0].length,
+  }));
+}
+
 const clean = (expr: string) => unitsToMM(expr.trim().replace(/(\d+),(\d+)/g, "$1.$2"));
 
 /** Evaluate an expression string against a variable map. Returns null on any error. */
