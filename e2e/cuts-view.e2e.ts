@@ -256,14 +256,14 @@ test("nothing of the bar covers anything else, or the drawing, at any width", as
         const { left, top, right, bottom } = el.getBoundingClientRect();
         return { name: el.className || el.tagName, left, top, right, bottom };
       };
-      const all = ".cuts-turn, .cuts-field, .cuts-sides, .cuts-play, .cuts-player > *";
+      const all = ".cuts-turn, .cuts-field, .cuts-sides, .cuts-banana, .cuts-play, .cuts-player > *";
       return {
         boxes: [...document.querySelectorAll(all)].map(box),
         bar: box(document.querySelector(".cuts-control")!),
         drawing: box(document.querySelector("#scene")!),
       };
     });
-    expect(boxes.length, "control: it is all there").toBeGreaterThanOrEqual(8);
+    expect(boxes.length, "control: it is all there").toBeGreaterThanOrEqual(9);
     expect(bar.top, `under the drawing at ${width}`).toBeGreaterThanOrEqual(drawing.bottom - 1);
     boxes.forEach((a, i) => {
       expect(a.right - a.left, `${a.name} at ${width}`).toBeGreaterThan(10);

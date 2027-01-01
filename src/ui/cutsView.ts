@@ -859,7 +859,7 @@ export class CutsView {
     }
 
     this.bananaBtn.type = "button";
-    this.bananaBtn.className = "cuts-play cuts-banana";
+    this.bananaBtn.className = "cuts-banana";
     this.bananaBtn.textContent = "🍌"; // allowed by name in test/noEmojiIcons.test.ts
     this.bananaBtn.addEventListener("click", () => {
       this.toggleBanana();
