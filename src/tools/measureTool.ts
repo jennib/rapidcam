@@ -86,13 +86,13 @@ export class MeasureTool implements Tool {
       const dx = b.x - a.x,
         dy = b.y - a.y;
       const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
-      const text =
-        `${formatLengthWithUnit(d, this.unit)}   ` +
+      const text = formatLengthWithUnit(d, this.unit);
+      const detail =
         `Δx ${formatLength(dx, this.unit)}  Δy ${formatLength(dy, this.unit)}  ∠ ${angleDeg.toFixed(1)}°`;
       previews.push(
         { kind: "line", a, b },
         { kind: "point", pos: b },
-        { kind: "text", pos: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, text, dx: 8, dy: -8 },
+        { kind: "text", pos: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, text, detail, dx: 12, dy: -18 },
       );
     }
     return { previews, selectionRect: null, alignmentGuides: this.alignmentGuides };

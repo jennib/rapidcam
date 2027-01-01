@@ -117,6 +117,17 @@ import { sheetName } from "../ui/boardNames";
 
 /** The one font dimension labels are drawn AND measured in — see setDimLabelMeasurer. */
 const DIM_LABEL_FONT = "11px ui-monospace, monospace";
+/** The live value a tool shows while you draw or measure: read at arm's length, over wood. */
+const PREVIEW_TEXT_PX = 15;
+/** The same, when it is the headline over a detail line (Measure). */
+const PREVIEW_HEADLINE_PX = 20;
+/** The gap a live value keeps from the edge of the canvas. */
+const PREVIEW_TEXT_EDGE_PX = 4;
+
+/** Move a label of `size` starting at `at` back inside `room`. One that cannot fit keeps its start visible. */
+function keepInside(at: number, size: number, room: number): number {
+  return Math.max(PREVIEW_TEXT_EDGE_PX, Math.min(at, room - size - PREVIEW_TEXT_EDGE_PX));
+}
 
 /** The font grid-rail labels are drawn AND measured in, with its size. */
 const GRID_LABEL_PX = 10;
@@ -2098,20 +2109,7 @@ export class Renderer {
           break;
         }
         case "text": {
-          const s = view.worldToScreen(p.pos);
-          const sx = s.x + (p.dx ?? 14);
-          const sy = s.y + (p.dy ?? -10);
-          ctx.save();
-          ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
-          ctx.fillStyle = COLORS.gridLabel;
-          ctx.textAlign = "left";
-          ctx.textBaseline = "middle";
-          const w = ctx.measureText(p.text).width;
-          ctx.fillStyle = "rgba(30,31,36,0.75)";
-          ctx.fillRect(sx - 4, sy - 8, w + 8, 16);
-          ctx.fillStyle = COLORS.gridLabel;
-          ctx.fillText(p.text, sx, sy);
-          ctx.restore();
+          this.drawPreviewText(view, p);
           break;
         }
         case "constraint": {
@@ -2124,6 +2122,57 @@ export class Renderer {
         }
       }
       if (tone) ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  /** A tool's live value on a solid plate, kept inside the canvas. */
+  private drawPreviewText(view: Viewport, p: Extract<PreviewShape, { kind: "text" }>): void {
+    const ctx = this.ctx;
+    const font = (weight: number, px: number) => `${weight} ${px}px ui-sans-serif, system-ui, sans-serif`;
+    const body = PREVIEW_TEXT_PX + 5;
+    const rows = p.detail
+      ? [
+          { text: p.text, font: font(700, PREVIEW_HEADLINE_PX), h: PREVIEW_HEADLINE_PX + 6 },
+          { text: p.detail, font: font(500, PREVIEW_TEXT_PX), h: body },
+        ]
+      : [{ text: p.text, font: font(600, PREVIEW_TEXT_PX), h: body }];
+    const padX = 8;
+    const padY = 3;
+
+    ctx.save();
+    ctx.setLineDash([]);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    let w = 0;
+    for (const r of rows) {
+      ctx.font = r.font;
+      w = Math.max(w, ctx.measureText(r.text).width + padX * 2);
+    }
+    const h = rows.reduce((sum, r) => sum + r.h, padY * 2);
+
+    // One row is centred on the anchor. A second one grows the plate upward, so
+    // it never comes down over the line being measured.
+    const s = view.worldToScreen(p.pos);
+    const bottom = s.y + (p.dy ?? -10) + body / 2 + padY;
+    // Out of room on the right, it changes sides: pushed back it would cover the
+    // line or the cursor it belongs to.
+    const gap = (p.dx ?? 14) - padX;
+    const fitsRight = s.x + gap + w <= view.width - PREVIEW_TEXT_EDGE_PX;
+    const x = keepInside(fitsRight ? s.x + gap : s.x - gap - w, w, view.width);
+    const y = keepInside(bottom - h, h, view.height);
+
+    ctx.fillStyle = COLORS.previewTextBg;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = COLORS.preview;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x, y, w, h);
+    ctx.fillStyle = COLORS.previewText;
+    let top = y + padY;
+    for (const r of rows) {
+      ctx.font = r.font;
+      ctx.fillText(r.text, x + padX, top + r.h / 2 + 0.5);
+      top += r.h;
     }
     ctx.restore();
   }
