@@ -3960,6 +3960,8 @@ export const fr: TranslationDictionary = {
     "sideATip": "La face du dessus, telle que dessinée",
     "sideB": "Face B",
     "sideBTip": "La face du dessous, retournée comme sur la machine",
+    "banana": "Banane pour l'échelle",
+    "bananaTip": "Poser une banane sur la matière pour donner l'échelle. Elle mesure 180 mm (environ 7 po) et n'est là que pour être vue : elle n'est jamais usinée.",
     "play": "Simuler",
     "playTip": "Regarder l'outil usiner, dix fois plus vite que la machine",
     "pause": "Pause",

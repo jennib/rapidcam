@@ -13,14 +13,18 @@
  * exactly 0 in the half-precision format big sheets are kept in.
  */
 
+import type { Vec2 } from "../core/vec2";
 import type { StockRect } from "../model/document";
 import type { Viewport } from "../view/viewport";
+import { BANANA_LENGTH, BANANA_STRIDE, BANANA_THICKNESS, bananaMesh } from "./banana";
 import type { CellBox, ToolAt } from "./cutPlayback";
 import {
+  FRAG_BANANA,
   FRAG_SIDE,
   FRAG_TOOL,
   FRAG_TOP,
   TOOL_FACES,
+  VERT_BANANA,
   VERT_SIDE,
   VERT_TOOL,
   VERT_TOP,
@@ -75,12 +79,17 @@ export class CutsLayer {
   private top!: WebGLProgram;
   private side!: WebGLProgram;
   private tool!: WebGLProgram;
+  private fruit!: WebGLProgram;
+  /** The banana's triangles, once one has been wanted. */
+  private peel: { vao: WebGLVertexArrayObject; count: number } | null = null;
   private where = new Map<WebGLProgram, Record<string, WebGLUniformLocation | null>>();
   /** By number. One that is not worked out yet is missing. */
   private sheets: (Sheet | undefined)[] = [];
   private cutter: { sheet: number; at: ToolAt; outline: [number, number][] } | null = null;
   /** Null for flat stock. */
   bar: Bar | null = null;
+  /** Where a banana lies on flat stock, for scale. Null for none. */
+  banana: Vec2 | null = null;
   /** Show this sheet alone: a job turned over has its two faces in the same place. */
   only: number | null = null;
   private lost = false;
@@ -124,6 +133,8 @@ export class CutsLayer {
     this.top = this.program(VERT_TOP, FRAG_TOP);
     this.side = this.program(VERT_SIDE, FRAG_SIDE);
     this.tool = this.program(VERT_TOOL, FRAG_TOOL);
+    this.fruit = this.program(VERT_BANANA, FRAG_BANANA);
+    this.peel = null;
   }
 
   /** Whether there is anything to show. */
@@ -232,7 +243,8 @@ export class CutsLayer {
     const rolled = this.bar ? 1 - view.facing : 0;
     const key = [dpr, width, height, scale, tx, ty, yaw, pitch, slide.x, slide.y, ...over];
     const bar = this.bar ? [this.bar.radius, this.bar.wraps] : [];
-    const drawn = [...key, ...bar, rolled, this.only, this.version].join();
+    const fruit = this.banana ? [this.banana.x, this.banana.y] : [];
+    const drawn = [...key, ...bar, rolled, this.only, this.version, "|", ...fruit].join();
     if (drawn === this.drawn) return;
     this.drawn = drawn;
     if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -268,6 +280,44 @@ export class CutsLayer {
       if (face.turned) this.drawSides(s, frame, mesh.step);
       if (this.cutter?.sheet === i) this.drawTool(s, frame, this.cutter.at, this.cutter.outline);
     });
+    // Any sheet will do to place it by: the top of every one is the drawing's plane.
+    const s = this.only === null ? this.sheets.find(Boolean) : this.sheets[this.only];
+    if (s && this.banana && !this.bar) this.drawBanana(s, frame, this.banana);
+  }
+
+  private drawBanana(s: Sheet, frame: Frame, at: Vec2): void {
+    const gl = this.gl;
+    this.peel ??= this.loadBanana();
+    this.use(this.fruit, s, frame);
+    this.set(this.fruit, "uAt", at.x, at.y);
+    gl.bindVertexArray(this.peel.vao);
+    // Its shadow first. It darkens the material and nothing beside it. Only the skin that
+    // faces the light throws it: the rest would be laid on top, and come out in blotches.
+    gl.enable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+    this.set(this.fruit, "uShadow", 1);
+    gl.drawArrays(gl.TRIANGLES, 0, this.peel.count);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.CULL_FACE);
+    this.set(this.fruit, "uShadow", 0);
+    gl.drawArrays(gl.TRIANGLES, 0, this.peel.count);
+    gl.bindVertexArray(null); // everything else is made from the vertex number
+  }
+
+  private loadBanana(): { vao: WebGLVertexArrayObject; count: number } {
+    const gl = this.gl;
+    const mesh = bananaMesh();
+    const vao = gl.createVertexArray()!;
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
+    for (const i of [0, 1, 2]) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, 3, gl.FLOAT, false, BANANA_STRIDE * 4, i * 12);
+    }
+    gl.bindVertexArray(null);
+    return { vao, count: mesh.length / BANANA_STRIDE };
   }
 
   private drawSides(s: Sheet, frame: Frame, step: number): void {
@@ -300,6 +350,20 @@ export class CutsLayer {
   private depthRange([cy, sy, cp, sp]: number[]): number[] {
     let lo = Infinity;
     let hi = -Infinity;
+    const reach = (xs: number[], ys: number[], zs: number[]) => {
+      for (const x of xs)
+        for (const y of ys)
+          for (const z of zs) {
+            const d = cp * (sy * x - cy * y) + sp * z;
+            lo = Math.min(lo, d);
+            hi = Math.max(hi, d);
+          }
+    };
+    if (this.banana && !this.bar) {
+      const { x, y } = this.banana;
+      const r = BANANA_LENGTH / 2 + BANANA_THICKNESS; // with its shadow
+      reach([x - r, x + r], [y - r, y + r], [0, BANANA_THICKNESS]);
+    }
     for (const s of this.sheets) {
       if (!s) continue;
       const { rect: r, stockT } = s;
@@ -308,13 +372,7 @@ export class CutsLayer {
       const [down, up] = this.bar
         ? [-2 * this.bar.radius - stockT, this.bar.radius]
         : [-stockT, Math.max(0, above)];
-      for (const x of [r.x, r.x + r.width])
-        for (const y of [r.y, r.y + r.height])
-          for (const z of [down, up]) {
-            const d = cp * (sy * x - cy * y) + sp * z;
-            lo = Math.min(lo, d);
-            hi = Math.max(hi, d);
-          }
+      reach([r.x, r.x + r.width], [r.y, r.y + r.height], [down, up]);
     }
     return [(lo + hi) / 2, 1.9 / Math.max(1e-3, hi - lo)];
   }

@@ -109,6 +109,39 @@ void main() {
   fragColor = vec4(vec3(0.75, 0.79, 0.86) * (0.35 + 0.65 * max(dot(n, light), 0.0)) + sheen, 1.0);
 }`;
 
+/** The banana (banana.ts), or the shadow it throws on the material. */
+export const VERT_BANANA = `${HEAD}${PLACE}
+layout(location = 0) in vec3 aAt;
+layout(location = 1) in vec3 aNormal;
+layout(location = 2) in vec3 aSkin;
+uniform vec2 uAt;         // where it lies, mm
+uniform float uShadow;    // 1 = flat on the material, away from the light
+out vec3 vNormal;
+out vec3 vSkin;
+void main() {
+  vNormal = aNormal;
+  vSkin = aSkin;
+  vec2 mm = uAt + aAt.xy + uShadow * vec2(-0.43, 0.65) * aAt.z;
+  gl_Position = place(mm, uStockT + mix(aAt.z, 0.2, uShadow));
+}`;
+
+export const FRAG_BANANA = `${HEAD}
+uniform float uShadow;
+in vec3 vNormal;
+in vec3 vSkin;
+out vec4 fragColor;
+void main() {
+  if (uShadow > 0.5) {
+    fragColor = vec4(0.0, 0.0, 0.0, 0.38);
+    return;
+  }
+  vec3 n = normalize(vNormal);
+  float key = max(dot(n, normalize(vec3(0.5, -0.75, 1.15))), 0.0);
+  float fill = max(dot(n, normalize(vec3(-0.7, 0.4, 0.6))), 0.0);
+  vec3 col = vSkin * (mix(0.2, 0.42, 0.5 + 0.5 * n.z) + key * 0.75 + fill * 0.2);
+  fragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+}`;
+
 /** What the material is made of: its grain, and its colour by how much was taken off. */
 const SURFACE = `
 // ---------------------------------------------------------------------------

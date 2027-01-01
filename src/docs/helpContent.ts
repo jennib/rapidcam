@@ -1305,6 +1305,7 @@ export const HELP_TOPICS: HelpTopic[] = [
           "What you see is worked out from the same tool shapes, depths and passes as the program: tabs, rounded inside corners and leftover material are there because the machine will leave them.",
           "A note in the corner of the drawing says when a toolpath takes nothing off, and why.",
           "A laser job shows the burn. A tufting job has nothing to cut, so it has no slider.",
+          "The 🍌 button under the drawing lays a banana on the material, 180 mm (about 7 in) long, to show how big things are. Press it again to take it away. It is not saved in the design and is never cut.",
         ],
       },
       {

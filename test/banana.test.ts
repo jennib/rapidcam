@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { BANANA_LENGTH, BANANA_STRIDE, BANANA_THICKNESS, bananaMesh } from "../src/cam/banana";
+
+/** People will judge sizes by it, so it has to be the size it says it is. */
+describe("the banana for scale", () => {
+  const mesh = bananaMesh();
+  const column = (k: number) =>
+    Array.from({ length: mesh.length / BANANA_STRIDE }, (_, i) => mesh[i * BANANA_STRIDE + k]);
+  const [x, y, z] = [column(0), column(1), column(2)];
+  const size = (v: number[]) => Math.max(...v) - Math.min(...v);
+
+  it("is whole triangles of real numbers", () => {
+    expect(mesh.length).toBeGreaterThan(0);
+    expect(mesh.length % (3 * BANANA_STRIDE)).toBe(0);
+    expect(mesh.every(Number.isFinite)).toBe(true);
+  });
+
+  it("is as long and as thick as a real one", () => {
+    expect(BANANA_LENGTH).toBe(180); // what the button's tip and the help say
+    // Bent, its outside reaches a little past its two ends.
+    expect(size(x)).toBeGreaterThanOrEqual(BANANA_LENGTH - 0.5);
+    expect(size(x)).toBeLessThan(BANANA_LENGTH + 5);
+    expect(size(z)).toBeGreaterThan(BANANA_THICKNESS * 0.95);
+    expect(size(z)).toBeLessThanOrEqual(BANANA_THICKNESS + 0.01);
+  });
+
+  it("is bent, and lies on the material without going into it", () => {
+    expect(size(y)).toBeGreaterThan(BANANA_THICKNESS * 1.3);
+    expect(Math.min(...z)).toBeGreaterThanOrEqual(-1e-3);
+    expect(Math.min(...z)).toBeLessThan(1.5);
+  });
+
+  it("is lit from outside: its normals point away from its middle", () => {
+    const nz = column(5);
+    const top = z.map((h, i) => [h, nz[i]]).filter(([h]) => h > BANANA_THICKNESS * 0.95);
+    const bottom = z.map((h, i) => [h, nz[i]]).filter(([h]) => h < BANANA_THICKNESS * 0.05);
+    expect(top.length).toBeGreaterThan(0);
+    expect(bottom.length).toBeGreaterThan(0);
+    expect(top.every(([, n]) => n > 0.5)).toBe(true);
+    expect(bottom.every(([, n]) => n < -0.5)).toBe(true);
+  });
+});

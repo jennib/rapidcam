@@ -24,6 +24,7 @@ vi.mock("../src/cam/cutsLayer", async (original) => ({
       ready: true,
       only: null,
       bar: null,
+      banana: null,
       draw() {},
       setSheet() {},
       patch() {},
@@ -163,6 +164,36 @@ describe("the Show cuts slider", () => {
     expect([0, 0.25, 0.7].map(drawingOver)).toEqual([1, 1, 1]);
     expect(drawingOver(0.85)).toBeCloseTo(0.5, 6);
     expect(drawingOver(1)).toBe(0);
+  });
+});
+
+describe("the banana for scale", () => {
+  const button = () => document.querySelector<HTMLButtonElement>(".cuts-banana")!;
+  const pressed = () => button().getAttribute("aria-pressed");
+
+  it("turns the view to show it, and is taken away by a second press", async () => {
+    const { cuts } = open();
+    expect(pressed()).toBe("false");
+    button().click();
+    expect(pressed()).toBe("true");
+    expect(cuts.turned).toBe(true);
+    await drawn(cuts); // the material came up with it, though the slider was at 0
+    button().click();
+    expect(pressed()).toBe("false");
+    expect(cuts.turned).toBe(true); // the view stays where the user is looking from
+  });
+
+  it("is not in the design, and does not go along to the next one", () => {
+    const { doc, cuts, saved } = open();
+    const file = () => JSON.stringify(serializeDoc(doc, "", { embedImages: false }));
+    const before = file();
+    button().click();
+    expect(pressed()).toBe("true");
+    expect(file()).toBe(before);
+    expect(saved).not.toHaveBeenCalled();
+    cuts.forget();
+    cuts.refresh();
+    expect(pressed()).toBe("false");
   });
 });
 

@@ -91,6 +91,13 @@ const SCAN = [
  */
 const EMOJI = /[\u{1F300}-\u{1FAFF}\u{26A1}\u{26D4}\u{26A0}\u{2717}\u{23F1}\u{23F8}]/u;
 
+/**
+ * The one emoji that is meant to be one: the banana for scale, asked for as such. It is
+ * a joke as much as a button, and its picture is the point. The whole line is named, so
+ * neither another emoji in that file nor this one anywhere else gets through with it.
+ */
+const ALLOWED = { file: "src/ui/cutsView.ts", code: 'this.bananaBtn.textContent = "🍌";' };
+
 /** Every `.ts` under `pathOrFile`, or just it when it names a single file. */
 function tsFilesUnder(pathOrFile: string): string[] {
   if (!statSync(pathOrFile).isDirectory()) {
@@ -119,12 +126,16 @@ function isCommentLine(line: string): boolean {
   return t.startsWith("//") || t.startsWith("*") || t.startsWith("/*");
 }
 
+function isAllowed(file: string, line: string): boolean {
+  return file.replace(/\\/g, "/").endsWith(ALLOWED.file) && line.trim().startsWith(ALLOWED.code);
+}
+
 function offendingLines(file: string): string[] {
   const found: string[] = [];
   readFileSync(file, "utf8")
     .split("\n")
     .forEach((line, i) => {
-      if (isCommentLine(line)) return;
+      if (isCommentLine(line) || isAllowed(file, line)) return;
       if (EMOJI.test(line)) found.push(`${file.replace(/\\/g, "/")}:${i + 1}  ${line.trim()}`);
     });
   return found;
@@ -172,6 +183,17 @@ describe("no emoji as interface icons", () => {
     expect(isCommentLine("/** replacing 🗑. */")).toBe(true);
     expect(isCommentLine('  btn.innerHTML = "🗑";')).toBe(false);
     expect(isCommentLine('  const u = "https://x.test/🗑";')).toBe(false);
+  });
+
+  it("lets the banana through in its own place, and nothing else", () => {
+    const line = `    ${ALLOWED.code}`;
+    expect(isAllowed("C:/x/src/ui/cutsView.ts", line)).toBe(true);
+    expect(isAllowed("C:\\x\\src\\ui\\cutsView.ts", line)).toBe(true);
+    expect(isAllowed("C:/x/src/ui/topBar.ts", line)).toBe(false);
+    expect(isAllowed("C:/x/src/ui/cutsView.ts", line.replace("🍌", "🍎"))).toBe(false);
+    // It is still there: an exception for nothing should go.
+    const cutsView = files.find((f) => f.replace(/\\/g, "/").endsWith(ALLOWED.file))!;
+    expect(readFileSync(cutsView, "utf8")).toContain(ALLOWED.code);
   });
 
   it("has no emoji in any UI module's code", () => {

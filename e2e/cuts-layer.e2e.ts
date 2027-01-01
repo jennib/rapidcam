@@ -18,6 +18,7 @@ interface Board {
   cut?: "none" | "groove" | "diamond" | "patch" | "shallow";
   laser?: boolean;
   bar?: "x" | "y";
+  banana?: Spot;
   yaw?: number;
   pitch?: number;
   points?: { x: number; y: number }[];
@@ -61,7 +62,7 @@ async function draw(page: Page, board: Board): Promise<{ light: number[]; at: Sp
 }
 
 /** How many pixels differ between two boards, and how far apart the furthest of them are. */
-async function difference(page: Page, a: Board, b: Board): Promise<{ n: number; span: number }> {
+async function difference(page: Page, a: Board, b: Board): Promise<{ n: number; span: number; wide: number }> {
   return page.evaluate(
     ([one, other]) => {
       const w = window as unknown as Harness;
@@ -79,7 +80,7 @@ async function difference(page: Page, a: Board, b: Board): Promise<{ n: number; 
         const y = Math.floor(i / 4 / 800);
         [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
       }
-      return { n, span: n ? Math.hypot(x1 - x0, y1 - y0) : 0 };
+      return { n, span: n ? Math.hypot(x1 - x0, y1 - y0) : 0, wide: n ? x1 - x0 : 0 };
     },
     [a, b],
   );
@@ -151,6 +152,28 @@ test("a full 48 x 98 in sheet shows a cut narrower than a pixel, as a line", asy
     expect(d.span, "all along the sheet").toBeGreaterThan(300);
     expect(d.n, "a line, not dots").toBeGreaterThan(d.span * 0.9);
   }
+});
+
+test("the banana for scale is life-size, and lies where it was put", async ({ page }) => {
+  // Fitted with 40 px to spare, this board is 1.3 pixels to the mm.
+  const board: Board = { width: 400, height: 300, cell: 1 };
+  const banana = { x: 200, y: 150 };
+  const points = [
+    { x: 200, y: 132 }, // its middle, low in the bend
+    { x: 200, y: 200 }, // the board beside it
+  ];
+  const plain = await draw(page, { ...board, points });
+  const shown = await draw(page, { ...board, banana, points });
+  const mm = (shown.at[1].y - shown.at[0].y) / (points[0].y - points[1].y);
+  const seen = await difference(page, board, { ...board, banana });
+  expect(seen.wide / Math.abs(mm), "mm from tip to stem").toBeGreaterThan(175);
+  expect(seen.wide / Math.abs(mm), "with its shadow").toBeLessThan(205);
+  expect(shown.light[0] - plain.light[0], "yellow on wood").toBeGreaterThan(20);
+  expect(Math.abs(shown.light[1] - plain.light[1]), "the board is as it was").toBeLessThan(2);
+  // And what is drawn after one is not made from its triangles.
+  const after = await difference(page, { ...board, banana, ...TURNED }, { ...board, ...TURNED });
+  expect(after.n).toBeGreaterThan(1000);
+  expect((await draw(page, { ...board, points })).light).toEqual(plain.light);
 });
 
 test("a laser burns dark where a cutter shows fresh wood", async ({ page }) => {
