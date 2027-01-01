@@ -374,9 +374,14 @@ export class CutsView {
     };
   }
 
+  /** It lies on the material, and is out of sight with it. */
+  private get bananaSeen(): boolean {
+    return this.banana !== null && this.shown;
+  }
+
   /** Put a banana in the middle of the view, seen from an angle, or take it away. */
   toggleBanana(): void {
-    if (this.banana) {
+    if (this.bananaSeen) {
       this.banana = null;
     } else {
       if (!this.ensureLayer()) {
@@ -1016,8 +1021,8 @@ export class CutsView {
     }
     // It would roll off a bar.
     this.bananaBtn.hidden = doc.isRotary;
-    this.bananaBtn.classList.toggle("active", this.banana !== null);
-    this.bananaBtn.setAttribute("aria-pressed", String(this.banana !== null));
+    this.bananaBtn.classList.toggle("active", this.bananaSeen);
+    this.bananaBtn.setAttribute("aria-pressed", String(this.bananaSeen));
     // The tool is not drawn on a bar.
     this.player.button.hidden = !this.playable;
     const { text = "" } = this.note.dataset;

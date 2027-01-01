@@ -2159,8 +2159,11 @@ export class Renderer {
     // line or the cursor it belongs to.
     const gap = (p.dx ?? 14) - padX;
     const fitsRight = s.x + gap + w <= view.width - PREVIEW_TEXT_EDGE_PX;
-    const x = keepInside(fitsRight ? s.x + gap : s.x - gap - w, w, view.width);
-    const y = keepInside(bottom - h, h, view.height);
+    // These are places on the drawing's plane. Once that is turned its edges are not the
+    // canvas's, and a label moved to them would leave its line.
+    const flat = !view.turned;
+    const x = flat ? keepInside(fitsRight ? s.x + gap : s.x - gap - w, w, view.width) : s.x + gap;
+    const y = flat ? keepInside(bottom - h, h, view.height) : bottom - h;
 
     ctx.fillStyle = COLORS.previewTextBg;
     ctx.fillRect(x, y, w, h);

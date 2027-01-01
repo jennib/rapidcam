@@ -29,7 +29,7 @@ interface Plate {
 }
 
 /** Draw one label with its anchor at screen (sx, sy). A character is 0.6 of the text size wide. */
-function draw(label: { text: string; detail?: string }, sx: number, sy: number) {
+function draw(label: { text: string; detail?: string }, sx: number, sy: number, turned = false) {
   const texts: Drawn[] = [];
   const plates: Plate[] = [];
   const state: Record<string, unknown> = { font: "10px sans-serif" };
@@ -55,13 +55,16 @@ function draw(label: { text: string; detail?: string }, sx: number, sy: number) 
   const view = new Viewport();
   view.setSize(W, H);
   const pos = view.screenToWorld({ x: sx, y: sy });
+  if (turned) view.turnTo(-0.52, 0.73, view.screenToWorld({ x: W / 2, y: H / 2 }));
+  // Where the drawing's own plane has it: the whole plane is turned afterwards.
+  const anchor = view.worldToScreen(pos);
   const shape: PreviewShape = { kind: "text", pos, ...label, dx: 12, dy: -18 };
   new Renderer(canvas).render(new CADDocument({ width: 200, height: 150 }), view, { ...emptyOverlay(), previews: [shape] });
   const mine = texts.filter((t) => t.text === label.text || t.text === label.detail);
   const plate = plates.filter((p) => p.style === COLORS.previewTextBg);
   expect(mine).toHaveLength(label.detail ? 2 : 1);
   expect(plate).toHaveLength(1);
-  return { texts: mine, plate: plate[0] };
+  return { texts: mine, plate: plate[0], anchor };
 }
 
 function luminance(hex: string): number {
@@ -92,6 +95,17 @@ describe("a tool's live value label", () => {
     expect(detail.px).toBeGreaterThanOrEqual(15);
     expect(detail.y - head.y).toBeGreaterThanOrEqual((head.px + detail.px) / 2);
     expect(plate.y + plate.h).toBeLessThan(300);
+  });
+
+  it("stays with its line in a turned view, where the canvas shows more than the flat one", () => {
+    for (const [sx, sy] of [
+      [W - 5, -250],
+      [-150, H + 200],
+    ]) {
+      const { plate, anchor } = draw(MEASURE, sx, sy, true);
+      expect(plate.x - anchor.x).toBeCloseTo(4, 6);
+      expect(anchor.y - (plate.y + plate.h)).toBeCloseTo(5, 6);
+    }
   });
 
   it("changes sides at the right edge instead of covering what it measures", () => {
