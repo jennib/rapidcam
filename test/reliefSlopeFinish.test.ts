@@ -185,12 +185,16 @@ describe("wood left on the slopes of a picture", () => {
 /**
  * A step in the picture is not a slope. Going by the middle of a sample there would
  * shave the edge, and a low step is the easy one to mistake.
+ *
+ * The edge of a tall wall is shaved all the same, by the straight move from the dot on
+ * top of it to the dot beside it. Here that is 1.0 mm down, a fraction of a millimetre
+ * in; it was 1.15. Keeping clear of it altogether is what makes raised lines fat.
  */
 describe("a step keeps its edge", () => {
   const edge = (x: number, y: number): number => x * 0.96 + y * 0.28 - 25; // mm past it
-  for (const [name, depth, low] of [
-    ["a low step", 3, 0.85],
-    ["a wall", 12, 0.1],
+  for (const [name, depth, low, tooDeep] of [
+    ["a low step", 3, 0.85, TOO_DEEP],
+    ["a wall", 12, 0.1, 1.05],
   ] as const)
     test(name, () => {
       const want: Height = (x, y) => ((edge(x, y) > 0 ? 0.9 : low) - 1) * depth;
@@ -204,7 +208,7 @@ describe("a step keeps its edge", () => {
         // Clear of the bit's radius and a row, the floor is down where it should be.
         if (edge(x, y) < -(BALL + ROWS)) left = Math.max(left, z - want(x, y));
       }
-      expect(under).toBeLessThan(TOO_DEEP);
+      expect(under).toBeLessThan(tooDeep);
       expect(left).toBeLessThan(ridge(0) + steps(depth));
     });
 });
@@ -231,4 +235,73 @@ test("the 3D preview shows the slopes the program cuts", () => {
   expect(Math.abs(sum / n)).toBeLessThan(0.01);
   // At any one place it is a cell of the preview out, which on a 45° slope is as much height.
   expect(apart).toBeLessThan(seen.stockW / seen.gridW + 0.01);
+});
+
+/**
+ * The bit cannot stand closer to a wall than its own flank lets it, and between two dots
+ * it needs some room more. Too much of that and raised lettering comes out fat. The
+ * limits are what the pass left when it kept clear of every sample by half a row.
+ */
+describe("a raised line stays as narrow as the bit can leave it", () => {
+  // 1 mm wide, 2.7 mm high, 6 mm apart, slanted to the rows.
+  const across = (x: number, y: number): number => Math.abs(((x * 0.9 + 0.43 * y) % 6) - 3);
+  const want: Height = (x, y) => (across(x, y) < 0.5 ? -0.03 : -2.7);
+  for (const [rows, limit] of [
+    [0.6, 1.76],
+    [0.3, 1.48],
+  ])
+    test(`rows ${rows} mm apart`, () => {
+      const id = picture(want, 3);
+      const { program } = post(id, 3, { rasterLineInterval: rows });
+      let high = 0;
+      let line = 0;
+      for (const { x, y, z } of carve(program).cells()) {
+        if (Math.min(x, y, SIZE - x, SIZE - y) < 2) continue;
+        if (z > -1.5) high++;
+        if (want(x, y) > -1.5) line++;
+      }
+      expect(line).toBeGreaterThan(10_000);
+      expect(high / line, "width at half height, mm").toBeLessThan(limit);
+      expect(high / line, "the line is there at all").toBeGreaterThan(1);
+    });
+});
+
+/** Closer rows cost cutting time, and what they buy is less wood left. On any slope. */
+describe("closer rows leave less wood on a slope", () => {
+  const cone =
+    (deg: number): Height =>
+    (x, y) =>
+      Math.max(
+        -10,
+        Math.min(0, (11 - Math.hypot(x - SIZE / 2, y - SIZE / 2)) * Math.tan((deg * Math.PI) / 180) - 10),
+      );
+  for (const [name, want] of [
+    ["waves", wave("y")],
+    ["a 45° cone", cone(45)],
+    ["a 60° cone", cone(60)],
+  ] as const)
+    test(name, () => {
+      const px = 800;
+      const model = new Uint8Array(px * px);
+      for (let j = 0; j < px; j++)
+        for (let i = 0; i < px; i++)
+          model[j * px + i] = Math.round(
+            255 * (1 + want(((i + 0.5) * SIZE) / px, SIZE - ((j + 0.5) * SIZE) / px) / 10),
+          );
+      const id = registerHeightfield("slope", px, px, model, { zRangeMM: 10 });
+      const mean = (rows: number): number => {
+        let sum = 0;
+        let n = 0;
+        for (const { x, y, z } of carve(post(id, 10, { rasterLineInterval: rows }).program).cells()) {
+          if (Math.hypot(x - SIZE / 2, y - SIZE / 2) > 10) continue;
+          sum += Math.max(0, z - want(x, y));
+          n++;
+        }
+        return sum / n;
+      };
+      const wide = mean(0.6);
+      const close = mean(0.29); // an exact 0.3 does not fit 40 mm, and comes out a hair wider
+      expect(wide).toBeGreaterThan(0); // the control: there is a ridge to measure
+      expect(close).toBeLessThan(wide * 0.75);
+    });
 });

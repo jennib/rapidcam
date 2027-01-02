@@ -14,9 +14,10 @@
  * - **sampled finer than the rows** where the rows are far apart. The program gets no
  *   rows and no points from it, only better heights at the ones it has.
  * - **with the walls marked.** A wall is where the picture itself jumps, pixel to
- *   pixel, further than a slope would. There the bit keeps clear by half a row, as
- *   before: between two dots it moves in a straight line, and beside a wall a straight
- *   line down cuts the corner. Everywhere else a sample is a point on a slope.
+ *   pixel, further than a slope would. There the bit keeps clear of a sample's near
+ *   edge. Everywhere else a sample is a point on a slope.
+ * - **with the moves checked.** Between two dots the bit goes in a straight line, and
+ *   beside a wall a straight line down cuts the corner.
  * - **on the high side.** What the picture's own rounding may have taken off a slope is
  *   allowed for, so what is uncertain is left standing and not cut away.
  *
@@ -35,17 +36,15 @@ import {
   type RasterGrid,
 } from "./rasterEngrave";
 import type { ReliefEncoding } from "./reliefEncoding";
-import { boxMinimum, toolProfile, type ToolProfile } from "./toolProfile";
+import { boxMinimum, toolProfile, toolTipField, type ToolProfile, type ToolShape } from "./toolProfile";
 
 /** Rows closer together than this need no finer samples of their own, mm. */
-const FINE_SAMPLE_MM = 0.3;
+const FINE_SAMPLE_MM = 0.2;
 /** ...unless the bit is so small that even that is coarse, as a part of its radius. */
 const FINE_SAMPLE_OF_RADIUS = 1 / 4;
 /** The most samples to hold for one relief. Past it they are taken less fine. */
 const MAX_SAMPLES = 16_000_000;
-/** Steeper than this from one pixel to the next is a wall (72°), mm of height per mm. */
-const WALL_SLOPE = 3;
-/** And steeper than this (52°) is too steep to go by the middle of a sample. */
+/** Steeper than this (52°) is too steep to go by the middle of a sample, mm per mm. */
 const STEEP_SLOPE = 1.3;
 /** A climb this much more than the pixels on both sides of it make is a step, mm. */
 const STEP_MM = 0.03;
@@ -53,7 +52,6 @@ const STEP_MM = 0.03;
 // What a sample of the surface is, and so which part of it the bit keeps clear of.
 const SLOPE = 0; // the point in its middle
 const STEEP = 1; // its near edge
-const WALL = 2; // half a step of the program to this side of its middle
 
 /**
  * The level field the tip of a FINISHING bit follows, one level per row and dot of the
@@ -88,7 +86,7 @@ export function reliefFinishContact(
     field.rows.length * splitY,
     maxDepth,
   );
-  return lowestTip(field, surface, splitX, splitY, toolProfile(op), maxDepth);
+  return lowestTip(field, surface, splitX, splitY, op, maxDepth);
 }
 
 /** Into how many samples to split a step of the program. Odd, so one lands on the dot. */
@@ -103,7 +101,7 @@ interface Surface {
   rows: number;
   /** 0 = the top of the stock, 1 = full depth. Not rounded to any step. */
   level: Float32Array;
-  /** {@link SLOPE}, {@link STEEP} or {@link WALL} per sample. */
+  /** {@link SLOPE} or {@link STEEP} per sample. */
   kind: Uint8Array;
 }
 
@@ -198,7 +196,7 @@ function boxSpans(from: number, to: number): Spans {
   return { first, start, part };
 }
 
-/** Which samples are on steep ground and which are at walls. */
+/** Which samples are on steep ground, at a wall or at a step. */
 function findWalls(
   grid: RasterGrid,
   params: RasterFieldParams,
@@ -221,7 +219,7 @@ function findWalls(
     let climb = Math.abs(la - lb);
     if (climb <= STEEP_SLOPE * even) return SLOPE;
     if (la !== 0 && lb !== 0) climb -= climb / Math.abs(a - b);
-    return climb > WALL_SLOPE * even ? WALL : climb > STEEP_SLOPE * even ? STEEP : SLOPE;
+    return climb > STEEP_SLOPE * even ? STEEP : SLOPE;
   };
   // Worked out once for every pair of bytes: a picture has millions of pairs of pixels.
   const pairs = (even: number): Uint8Array =>
@@ -247,7 +245,7 @@ function findWalls(
   const found = new Uint8Array(cols * rows);
   // Every sample from the middle of one pixel to the middle of the next, and one more
   // all round: the wall is somewhere in there, and the sample beside it faces it.
-  const mark = (kind: number, x0: number, x1: number, y0: number, y1: number): void => {
+  const mark = (x0: number, x1: number, y0: number, y1: number): void => {
     const c0 = Math.max(0, Math.floor((x0 * cols) / w) - 1);
     const c1 = Math.min(cols - 1, Math.ceil((x1 * cols) / w));
     const r0 = Math.max(0, Math.floor((y0 * rows) / h) - 1);
@@ -255,7 +253,7 @@ function findWalls(
     for (let j = r0; j <= r1; j++) {
       const base = (params.flipY ? j : rows - 1 - j) * cols;
       const from = base + (params.flipX ? cols - 1 - c1 : c0);
-      for (let at = from; at <= from + c1 - c0; at++) if (found[at] < kind) found[at] = kind;
+      for (let at = from; at <= from + c1 - c0; at++) found[at] = STEEP;
     }
   };
   for (let y = 0; y < h; y++) {
@@ -264,10 +262,10 @@ function findWalls(
       const here = byte[at + x] << 8;
       let right = x + 1 < w ? pairX[here | byte[at + x + 1]] : SLOPE;
       if (x + 1 < w && right === SLOPE && stepOff(at + x, 1, x === 0, x + 2 >= w)) right = STEEP;
-      if (right !== SLOPE) mark(right, x + 0.5, x + 1.5, y, y + 1);
+      if (right !== SLOPE) mark(x + 0.5, x + 1.5, y, y + 1);
       let below = y + 1 < h ? pairY[here | byte[at + w + x]] : SLOPE;
       if (y + 1 < h && below === SLOPE && stepOff(at + x, w, y === 0, y + 2 >= h)) below = STEEP;
-      if (below !== SLOPE) mark(below, x, x + 1, y + 0.5, y + 1.5);
+      if (below !== SLOPE) mark(x, x + 1, y + 0.5, y + 1.5);
     }
   }
   return found;
@@ -288,18 +286,14 @@ function lowestTip(
   surface: Surface,
   splitX: number,
   splitY: number,
-  profile: ToolProfile,
+  tool: ToolShape,
   maxDepth: number,
 ): RasterField {
+  const profile = toolProfile(tool);
   const { cols, rows, level, kind } = surface;
   const px = field.colPitch / splitX;
   const py = field.rowPitch / splitY;
   const reach = profile.reach(maxDepth);
-  // How far to this side of a sample's middle the bit keeps clear of a wall.
-  const walls = kind.includes(WALL);
-  const clearX = (walls ? field.colPitch : px) / 2;
-  const clearY = (walls ? field.rowPitch : py) / 2;
-
   // A patch is an odd number of dots each way, so that one is centred on the dot.
   const dotsX = patchDots(reach, field.colPitch);
   const dotsY = patchDots(reach, field.rowPitch);
@@ -307,13 +301,13 @@ function lowestTip(
   const wideY = splitY * dotsY;
   const halfX = (wideX - 1) / 2;
   const halfY = (wideY - 1) / 2;
-  const acrossX = Math.floor(((reach + clearX) / px + halfX) / wideX + 1e-9);
-  const acrossY = Math.floor(((reach + clearY) / py + halfY) / wideY + 1e-9);
+  const acrossX = Math.floor((reach / px + 0.5 + halfX) / wideX + 1e-9);
+  const acrossY = Math.floor((reach / py + 0.5 + halfY) / wideY + 1e-9);
 
   // What the bit's flank is worth at each offset, in levels, one table per kind.
   const stride = acrossX * wideX + halfX + 1;
   const size = (acrossY * wideY + halfY + 1) * stride;
-  const flank = new Float64Array(3 * size);
+  const flank = new Float64Array(2 * size);
   const heightAt = (x: number, y: number): number => {
     const d = Math.hypot(Math.max(0, x), Math.max(0, y));
     return d > reach ? Infinity : profile.height(d);
@@ -325,7 +319,6 @@ function lowestTip(
     const point = Math.max(edge, slopeHeight(profile, x, y, px, py));
     flank[SLOPE * size + at] = point / maxDepth;
     flank[STEEP * size + at] = edge / maxDepth;
-    flank[WALL * size + at] = heightAt(x - clearX, y - clearY) / maxDepth;
   }
 
   // The patches under the bit, nearest first. `least` is what the flank is worth at the
@@ -335,7 +328,7 @@ function lowestTip(
     for (let c = -acrossX; c <= acrossX; c++) {
       const x = Math.max(0, Math.abs(c) * wideX - halfX);
       const y = Math.max(0, Math.abs(r) * wideY - halfY);
-      const least = flank[WALL * size + y * stride + x];
+      const least = flank[STEEP * size + y * stride + x];
       if (Number.isFinite(least)) patches.push({ c: c * dotsX, r: r * dotsY, least });
     }
   }
@@ -360,50 +353,81 @@ function lowestTip(
     acrossY * dotsY + (dotsY - 1) / 2,
   );
 
-  const out = field.rows.map((row, r) => {
-    const levels = new Float32Array(nDots);
+  // Where the bit touched last, from the middle of the dot it was at.
+  let touchX = 0;
+  let touchY = 0;
+  /** The level of the tip at dot `c` of row `r`, or `on` samples past it along the row. */
+  const tipAt = (r: number, c: number, on: number): number => {
     const fr = r * splitY + (splitY - 1) / 2;
-    // Where the bit touched at the dot before, from the middle of that dot.
-    let touchX = 0;
-    let touchY = 0;
-    for (let c = 0; c < nDots; c++) {
-      const fc = c * splitX + (splitX - 1) / 2;
-      const own = level[fr * cols + fc];
-      const ceiling = underBit[r * nDots + c];
-      let best = own;
-      const tx = Math.min(cols - 1, Math.max(0, fc + touchX));
-      const ty = Math.min(rows - 1, Math.max(0, fr + touchY));
-      const seed = ty * cols + tx;
-      const held =
-        level[seed] + flank[kind[seed] * size + Math.abs(ty - fr) * stride + Math.abs(tx - fc)];
-      if (held < best) best = held;
-      else touchX = touchY = 0;
-      for (const patch of patches) {
-        if (best <= ceiling + patch.least) break; // nor can any patch further out
-        // Past the edge of the picture, the nearest patch holds all there is of this one.
-        const pr = Math.min(nRows - 1, Math.max(0, r + patch.r));
-        const pc = Math.min(nDots - 1, Math.max(0, c + patch.c));
-        if (best <= inPatch[pr * nDots + pc] + patch.least) continue;
-        const midY = fr + patch.r * splitY;
-        const midX = fc + patch.c * splitX;
-        const y1 = Math.min(rows - 1, midY + halfY);
-        const x0 = Math.max(0, midX - halfX);
-        const x1 = Math.min(cols - 1, midX + halfX);
-        for (let y = Math.max(0, midY - halfY); y <= y1; y++) {
-          const line = y * cols;
-          const shape = Math.abs(y - fr) * stride;
-          for (let x = x0; x <= x1; x++) {
-            const v = level[line + x] + flank[kind[line + x] * size + shape + Math.abs(x - fc)];
-            if (v < best) {
-              best = v;
-              touchX = x - fc;
-              touchY = y - fr;
-            }
+    const fc = c * splitX + (splitX - 1) / 2 + on;
+    // Between two dots, whatever is near is near one of the two.
+    const next = on > 0 ? 1 : 0;
+    const near = r * nDots + c;
+    const ceiling = Math.min(underBit[near], underBit[near + next]);
+    let best = level[fr * cols + fc];
+    const tx = Math.min(cols - 1, Math.max(0, fc + touchX));
+    const ty = Math.min(rows - 1, Math.max(0, fr + touchY));
+    const seed = ty * cols + tx;
+    const held =
+      level[seed] + flank[kind[seed] * size + Math.abs(ty - fr) * stride + Math.abs(tx - fc)];
+    if (held < best) best = held;
+    else touchX = touchY = 0;
+    for (const patch of patches) {
+      if (best <= ceiling + patch.least) break; // nor can any patch further out
+      // Past the edge of the picture, the nearest patch holds all there is of this one.
+      const pr = Math.min(nRows - 1, Math.max(0, r + patch.r)) * nDots;
+      const pc = Math.min(nDots - 1, Math.max(0, c + patch.c));
+      const pn = Math.min(nDots - 1, Math.max(0, c + next + patch.c));
+      if (best <= Math.min(inPatch[pr + pc], inPatch[pr + pn]) + patch.least) continue;
+      const midY = fr + patch.r * splitY;
+      const midX = fc + patch.c * splitX;
+      const y1 = Math.min(rows - 1, midY + halfY);
+      const x0 = Math.max(0, midX - halfX);
+      const x1 = Math.min(cols - 1, midX + halfX);
+      for (let y = Math.max(0, midY - halfY); y <= y1; y++) {
+        const line = y * cols;
+        const shape = Math.abs(y - fr) * stride;
+        for (let x = x0; x <= x1; x++) {
+          const v = level[line + x] + flank[kind[line + x] * size + shape + Math.abs(x - fc)];
+          if (v < best) {
+            best = v;
+            touchX = x - fc;
+            touchY = y - fr;
           }
         }
       }
-      levels[c] = onStep(best, own, field.levelStep);
     }
+    return best;
+  };
+
+  // From dot to dot the bit moves in a straight line, and where the one is on a wall and
+  // the other beside it, that line cuts the corner. So each steep move is checked at the
+  // samples it passes, and its deep end raised until it clears them. But no higher than
+  // the plain half-row clearance has it: clearing a tall wall altogether would take a
+  // whole row of wood on each side, and a raised line would come out twice as wide.
+  const plain = toolTipField(field, tool, maxDepth);
+  const steepMove = (STEEP_SLOPE * field.colPitch) / maxDepth;
+  const out = field.rows.map((row, r) => {
+    const tips = new Float64Array(nDots);
+    for (let c = 0; c < nDots; c++) tips[c] = tipAt(r, c, 0);
+    for (let c = 0; c + 1 < nDots; c++) {
+      if (Math.abs(tips[c + 1] - tips[c]) <= steepMove) continue;
+      for (let on = 1; on < splitX; on++) {
+        const may = tipAt(r, c, on);
+        const part = on / splitX;
+        if (tips[c] * (1 - part) + tips[c + 1] * part <= may) continue;
+        const deep = tips[c] > tips[c + 1] ? c : c + 1;
+        const clear =
+          deep === c
+            ? (may - tips[c + 1] * part) / (1 - part)
+            : (may - tips[c] * (1 - part)) / part;
+        tips[deep] = Math.min(tips[deep], Math.max(clear, plain.rows[r].levels[deep]));
+      }
+    }
+    const levels = new Float32Array(nDots);
+    const fr = (r * splitY + (splitY - 1) / 2) * cols;
+    for (let c = 0; c < nDots; c++)
+      levels[c] = onStep(tips[c], level[fr + c * splitX + (splitX - 1) / 2], field.levelStep);
     return { y: row.y, levels };
   });
   return { ...field, rows: out };
