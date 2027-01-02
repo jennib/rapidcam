@@ -6,7 +6,15 @@
  */
 import { type CADDocument, ORIGIN_ENTITY_ID } from "../model/document";
 import type { StitchPreview, FlipPreview } from "../view/overlay";
-import type { CAMOperation } from "../cam/types";
+import type { CAMOperation, ToolDef } from "../cam/types";
+import {
+  planQuickNumber,
+  planQuickTool,
+  type QuickNumber,
+  type QuickValue,
+  quickFieldsOf,
+} from "../cam/quickEdit";
+import { track } from "../analytics";
 import { openToolLibraryDialog } from "./toolLibraryDialog";
 import { openLaserPresetsDialog } from "./laserPresetsDialog";
 import { CamExportService } from "./camBar/camExportService";
@@ -27,13 +35,19 @@ import {
 } from "./camBar/camWorkflows";
 import { openOpDialog } from "./camBar/dialog/opDialog";
 import { LibraryNotice } from "./camBar/libraryNotice";
-import { onLibraryChange } from "../cam/toolLibrary";
+import { loadLibrary, onLibraryChange } from "../cam/toolLibrary";
 import { buildOpItem, buildReliefGroupItem } from "./camBar/opItemBuilder";
+import { QuickBox, QuickFields, type QuickFieldsDeps, quickLabel } from "./camBar/quickFields";
+import { drillAsProfileName } from "./camBarHelpers";
+import { toast } from "./toast";
 import { findReliefPair } from "../cam/reliefOps";
 import { opFace } from "../cam/flip";
 import { formatDuration } from "../cam/timeEstimate";
 import { formatLength } from "../core/units";
 import { onLocaleChange, t, tPlural } from "../i18n";
+
+/** From this width on, the list is a table: every row has its own Tool, Depth, Stepdown and Feed. */
+const WIDE_PX = 600;
 
 export class CamBar {
   private content!: HTMLElement;
@@ -73,6 +87,22 @@ export class CamBar {
   private selectionManager: CamSelectionManager;
   /** Each toolpath's row in the list. A relief's two passes share one. */
   private rows = new Map<string, HTMLElement>();
+  /**
+   * What holds each row, by its (first) toolpath. A row is built again on every change and
+   * its holder is not, so that the controls in it keep the typing and an open list.
+   */
+  private holders = new Map<string, { el: HTMLElement; fields: QuickFields | null }>();
+  /** The controls for what is picked, under the list. */
+  private box!: QuickBox;
+  /** What the columns are, over a wide list. */
+  private columns!: HTMLElement;
+  private wide = false;
+  private widthWatch: ResizeObserver | null = null;
+  private widthFrame = 0;
+  /** Where a Shift-click counts from. */
+  private pickedFrom: string | null = null;
+  /** The toolpath of the last single click: what a second click opens, wherever the list is by then. */
+  private clickedId: string | null = null;
   private pressed = false;
   private redrawDue = false;
   private releaseTimer = 0;
@@ -176,10 +206,22 @@ export class CamBar {
     this.summary.className = "cam-job-summary";
     this.footer.appendChild(this.summary);
 
+    this.columns = document.createElement("div");
+    this.columns.className = "tp-quick-columns";
+    this.columns.hidden = true;
+    this.content.appendChild(this.columns);
     this.opsList = document.createElement("div");
     this.opsList.className = "cam-ops-list";
     this.content.appendChild(this.opsList);
     this.holdWhilePressed();
+    this.box = new QuickBox(
+      this.quickDeps(() => this.pickedOps()),
+      (op) => this.openDialog(op),
+    );
+    this.content.appendChild(this.box.root);
+    this.doubleClickOverBox();
+    this.tabThroughRows();
+    this.watchWidth();
     this.content.appendChild(this.libraryNotice.root);
 
     const btnRow = document.createElement("div");
@@ -522,7 +564,12 @@ export class CamBar {
     // back the ones whose operation is gone. See opColors.ts — a toolpath's
     // colour follows the toolpath, not its position in the list.
     syncOpColors(this.doc);
+    // A toolpath that is gone, deleted or undone, is not picked any more.
+    const picked = this.highlighter.currentIds;
+    const live = picked.filter((id) => this.doc.operations.some((o) => o.id === id));
+    if (live.length < picked.length) this.highlighter.highlightOps(live);
     this.renderOpsList();
+    this.syncQuick();
     this.updateSummary();
     this.libraryNotice.refresh();
     this.estimateManager.scheduleOpEstimates();
@@ -546,23 +593,35 @@ export class CamBar {
 
   /**
    * Hold the list still while a mouse button is down in it. Times and paths arrive whenever
-   * they are ready, and a row replaced between press and release never gets its click.
+   * they are ready, and a row replaced between press and release never gets its click, or is
+   * dropped if it was being dragged.
    */
   private holdWhilePressed(): void {
-    this.opsList.addEventListener("pointerdown", () => {
+    let ends: string[] = [];
+    const letGo = () => {
+      for (const end of ends) window.removeEventListener(end, letGo);
+      // The click comes after this event, and before a timer.
+      this.releaseTimer = window.setTimeout(() => {
+        this.pressed = false;
+        if (!this.redrawDue) return;
+        this.renderOpsList();
+        this.syncQuick();
+      }, 0);
+    };
+    const holdUntil = (...events: string[]) => {
+      for (const end of ends) window.removeEventListener(end, letGo);
+      ends = events;
+      for (const end of ends) window.addEventListener(end, letGo);
       window.clearTimeout(this.releaseTimer); // of the first click of a quick double one
       this.pressed = true;
-      const ends = ["pointerup", "pointercancel", "dragend"];
-      const letGo = () => {
-        for (const end of ends) window.removeEventListener(end, letGo);
-        // The click comes after this event, and before a timer.
-        this.releaseTimer = window.setTimeout(() => {
-          this.pressed = false;
-          if (this.redrawDue) this.renderOpsList();
-        }, 0);
-      };
-      for (const end of ends) window.addEventListener(end, letGo);
+    };
+    this.opsList.addEventListener("pointerdown", (e) => {
+      // The controls are not built again, and a list that opens over the page keeps the release.
+      if ((e.target as HTMLElement).closest(".tp-quick-fields")) return;
+      holdUntil("pointerup", "pointercancel", "dragend");
     });
+    // The browser cancels the press when it turns into a drag, which is not letting go.
+    this.opsList.addEventListener("dragstart", () => holdUntil("dragend"));
   }
 
   private renderOpsList(): void {
@@ -591,11 +650,12 @@ export class CamBar {
     const live = new Set(this.doc.operations.map((o) => o.id));
     this.selectionManager.syncWithLiveOps(live);
 
-    this.opsList.innerHTML = "";
     this.rows.clear();
     this.estimateManager.clearElements();
 
     if (this.doc.operations.length === 0) {
+      this.holders.clear();
+      this.opsList.replaceChildren();
       const empty = document.createElement("div");
       empty.className = "empty-state cam-ops-empty";
       // No "+ Add Toolpath" button here — the persistent one just above the list
@@ -612,13 +672,10 @@ export class CamBar {
       doc: this.doc,
       opsList: this.opsList,
       selectedOpIds: this.selectionManager.selectedOpIds,
-      highlightedOpId: this.highlighter.currentId,
+      highlightedOpIds: new Set(this.highlighter.currentIds),
       dragState: this.dragState,
       estimateManager: this.estimateManager,
-      onHighlightOp: (id: string | null) => {
-        this.highlighter.highlightOp(id);
-        this.renderOps();
-      },
+      onRowClick: (op: CAMOperation, e: MouseEvent) => this.onRowClick(op, e),
       onToggleSelectOp: (id: string, selected: boolean) => {
         this.selectionManager.toggle(id, selected);
       },
@@ -641,7 +698,6 @@ export class CamBar {
       onEditOp: (op: CAMOperation) => this.openDialog(op),
       onDeleteOp: (op: CAMOperation) => {
         this.pushHistory?.();
-        if (this.highlighter.currentId === op.id) this.highlighter.highlightOp(null);
         this.doc.operations = this.doc.operations.filter((o) => o.id !== op.id);
         this.doc.emitChange();
         this.renderOps();
@@ -650,9 +706,6 @@ export class CamBar {
         if (ops.length === 0) return;
         this.pushHistory?.();
         const ids = new Set(ops.map((o) => o.id));
-        for (const op of ops) {
-          if (this.highlighter.currentId === op.id) this.highlighter.highlightOp(null);
-        }
         this.doc.operations = this.doc.operations.filter((o) => !ids.has(o.id));
         this.doc.emitChange();
         this.renderOps();
@@ -686,6 +739,7 @@ export class CamBar {
       },
     };
 
+    const holders = new Map<string, { el: HTMLElement; fields: QuickFields | null }>();
     for (let i = 0; i < this.doc.operations.length; i++) {
       const op = this.doc.operations[i];
       let item: HTMLElement;
@@ -705,15 +759,253 @@ export class CamBar {
         item = buildOpItem(op, i, opItemCtx);
       }
       if (
-        op.id === this.highlighter.currentId ||
-        groupedFinish?.id === this.highlighter.currentId
+        opItemCtx.highlightedOpIds.has(op.id) ||
+        (groupedFinish && opItemCtx.highlightedOpIds.has(groupedFinish.id))
       ) {
         item.classList.add("tp-op-active");
       }
-      this.opsList.appendChild(item);
+      const holder = this.holders.get(op.id) ?? { el: document.createElement("div"), fields: null };
+      holder.el.className = "tp-op-row";
+      const onRow = this.wide && !groupedFinish && quickFieldsOf(op, this.doc).length > 0;
+      if (!onRow) holder.fields?.root.remove();
+      holder.fields = onRow ? (holder.fields ?? this.rowFields(op.id)) : null;
+      const old = holder.el.querySelector(":scope > .tp-op-item");
+      if (old) old.replaceWith(item);
+      else holder.el.prepend(item);
+      if (holder.fields) {
+        holder.el.classList.add("tp-op-row-wide");
+        if (!holder.fields.root.isConnected) holder.el.appendChild(holder.fields.root);
+        holder.fields.root.setAttribute("aria-label", op.name);
+      }
+      holders.set(op.id, holder);
       this.rows.set(op.id, item);
       if (groupedFinish) this.rows.set(groupedFinish.id, item);
     }
+    this.holders = holders;
+    // Only what is out of its place moves: a control loses the typing when it is moved.
+    const wanted = [...holders.values()].map((h) => h.el);
+    const keep = new Set<Element>(wanted);
+    for (const el of [...this.opsList.children]) if (!keep.has(el)) el.remove();
+    let at = this.opsList.firstElementChild;
+    for (const el of wanted) {
+      if (el === at) at = at.nextElementSibling;
+      else this.opsList.insertBefore(el, at);
+    }
+  }
+
+  // --- picking, and what is typed into the list -------------------------------
+  private pickedOps(): CAMOperation[] {
+    const ids = new Set(this.highlighter.currentIds);
+    return this.doc.operations.filter((o) => ids.has(o.id));
+  }
+
+  private pick(ids: readonly string[]): void {
+    // The list follows, like everything that watches the document.
+    this.highlighter.highlightOps(ids);
+  }
+
+  /** The toolpath to open on a second click: the one the first click was on. */
+  private clickedOp(): CAMOperation | undefined {
+    return this.doc.operations.find((o) => o.id === this.clickedId);
+  }
+
+  /**
+   * A click picks a toolpath, and brings its path forward; on the only one picked, it lets go
+   * of it. Ctrl adds one or takes it away, and Shift picks all from the last one to this. The
+   * second click of a double-click opens it, as in Vectric. That is read from `detail`, because
+   * the first click builds the list again and the row that would have heard "dblclick" is gone.
+   */
+  private onRowClick(op: CAMOperation, e: MouseEvent): void {
+    // What is being typed belongs to the toolpaths picked until now.
+    const typing = document.activeElement;
+    if (typing instanceof HTMLElement && this.content.contains(typing)) typing.blur();
+
+    const picked = this.highlighter.currentIds;
+    // Several at once are for the numbers in the list, which a beam and a yarn have not.
+    const several = !this.doc.isLaser && !this.doc.isTufting;
+    const ids = this.doc.operations.map((o) => o.id);
+    const from = this.pickedFrom === null ? -1 : ids.indexOf(this.pickedFrom);
+    if (several && e.shiftKey && from >= 0) {
+      const to = ids.indexOf(op.id);
+      const range = ids.slice(Math.min(from, to), Math.max(from, to) + 1);
+      this.pick(e.ctrlKey || e.metaKey ? [...new Set([...picked, ...range])] : range);
+    } else if (several && (e.ctrlKey || e.metaKey)) {
+      this.pickedFrom = op.id;
+      this.pick(picked.includes(op.id) ? picked.filter((id) => id !== op.id) : [...picked, op.id]);
+    } else if (e.detail >= 2) {
+      if (e.detail === 2) this.openDialog(this.clickedOp() ?? op);
+      return;
+    } else {
+      this.pickedFrom = op.id;
+      this.pick(picked.length === 1 && picked[0] === op.id ? [] : [op.id]);
+    }
+    this.clickedId = op.id;
+    // The box that came up may cover it.
+    if (this.highlighter.currentIds.includes(op.id)) {
+      this.rows.get(op.id)?.scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  /**
+   * The first click of a double-click can bring the box up under the pointer, and the second
+   * then lands on it. It still opens the toolpath. On the release and not on "click", which
+   * Chrome does not send to a select whose press was refused.
+   */
+  private doubleClickOverBox(): void {
+    const box = this.box.root;
+    box.addEventListener(
+      "mousedown",
+      (e) => {
+        if (e.detail === 1) this.clickedId = null;
+        else if (this.clickedId !== null) e.preventDefault();
+      },
+      true,
+    );
+    box.addEventListener(
+      "mouseup",
+      (e) => {
+        const op = this.clickedOp();
+        if (e.detail === 2 && op) this.openDialog(op);
+      },
+      true,
+    );
+  }
+
+  private quickDeps(shown: () => CAMOperation[]): QuickFieldsDeps {
+    return {
+      doc: this.doc,
+      shown,
+      targets: () => {
+        const picked = this.highlighter.currentIds;
+        const ids = shown().map((o) => o.id);
+        return ids.every((id) => picked.includes(id)) ? [...picked] : ids;
+      },
+      setNumber: (ids, field, value) => this.setNumber(ids, field, value),
+      setTool: (ids, key) => this.setTool(ids, key),
+    };
+  }
+
+  /** The controls on one row of a wide list. Going into them picks the row. */
+  private rowFields(id: string): QuickFields {
+    const fields = new QuickFields(
+      this.quickDeps(() => this.doc.operations.filter((o) => o.id === id)),
+    );
+    fields.root.setAttribute("role", "group");
+    fields.root.addEventListener("focusin", () => {
+      if (this.highlighter.currentIds.includes(id)) return;
+      this.pickedFrom = id;
+      this.pick([id]);
+    });
+    return fields;
+  }
+
+  private setNumber(ids: string[], field: QuickNumber, value: QuickValue): void {
+    const operations = planQuickNumber(this.doc, ids, field, value);
+    if (operations) this.putIn(field, ids, operations);
+  }
+
+  private setTool(ids: string[], key: string): void {
+    const plan = planQuickTool(this.doc, ids, key, loadLibrary(), (drill, whole, operations) =>
+      drillAsProfileName(drill, whole, this.doc, operations),
+    );
+    if (!plan) return;
+    if (plan.changed) {
+      this.putIn("tool", ids, plan.operations, plan.tools);
+      // Holes that moved into a toolpath of their own stay picked, and their shapes are its own now.
+      if (plan.turned.length > 0) {
+        this.pick([...new Set([...this.highlighter.currentIds, ...plan.turned.map((d) => d.id)])]);
+      }
+    }
+    const said: string[] = [];
+    for (const d of plan.turned) {
+      const key = d.all ? "preflight.fixedDrillToProfileAll" : "preflight.fixedDrillToProfile";
+      said.push(tPlural(key, d.holes, { from: d.from, to: d.to }));
+    }
+    if (plan.turned.length > 1) said.splice(0, said.length, tPlural("quickEdit.turned", plan.turned.length));
+    if (plan.tooWide.length > 0) said.push(t("quickEdit.tooWide", { names: plan.tooWide.join(", ") }));
+    if (said.length > 0) toast(said.join(" "), 6000);
+  }
+
+  /** Changed toolpaths into the document, as one undo step. */
+  private putIn(field: string, ids: string[], operations: CAMOperation[], tools?: ToolDef[]): void {
+    this.pushHistory?.();
+    if (tools) this.doc.tools = tools;
+    this.doc.operations = operations;
+    this.doc.emitChange();
+    track("toolpath_list_edit", { field, count: ids.length, wide: this.wide });
+  }
+
+  /** Fill in the controls again, after any change. */
+  private syncQuick(): void {
+    const picked = this.pickedOps();
+    this.box.sync(
+      this.wide && picked.every((op) => !!this.holders.get(op.id)?.fields),
+    );
+    for (const { fields } of this.holders.values()) fields?.sync();
+    const table = [...this.holders.values()].some((h) => h.fields);
+    this.columns.hidden = !table;
+    if (table) {
+      const heading = (text: string) => {
+        const el = document.createElement("span");
+        el.textContent = text;
+        return el;
+      };
+      const fields = document.createElement("div");
+      fields.className = "tp-quick-columns-fields";
+      for (const f of ["tool", "depth", "stepdown", "feedrate"] as const) {
+        fields.appendChild(heading(quickLabel(f, this.doc)));
+      }
+      this.columns.replaceChildren(
+        heading(t("quickEdit.toolpath")),
+        fields,
+        heading(t("quickEdit.time")),
+      );
+    }
+    this.host.classList.toggle("cam-wide", table);
+    this.host.classList.toggle("cam-several", picked.length > 1);
+    // A row scrolled into view has to clear the box and the headings, and in a column that
+    // scrolls as one the box has to clear the buttons.
+    const tall = { quick: this.box.root, columns: this.columns, footer: this.footer };
+    for (const [name, el] of Object.entries(tall)) {
+      this.host.style.setProperty(`--${name}-height`, `${el.offsetHeight}px`);
+    }
+  }
+
+  /**
+   * In a wide list Tab goes from box to box and on to the next row. Left to the browser it
+   * went through each row's tick box and buttons, and the change just made had built those
+   * again by then, so it came out nowhere.
+   */
+  private tabThroughRows(): void {
+    this.opsList.addEventListener("keydown", (e) => {
+      if (e.key !== "Tab" || e.ctrlKey || e.altKey || e.metaKey) return;
+      const boxes = [
+        ...this.opsList.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+          ".tp-quick-cell:not(.tp-quick-none) > :is(input, select)",
+        ),
+      ];
+      const at = boxes.indexOf(e.target as HTMLInputElement);
+      const next = at < 0 ? undefined : boxes[at + (e.shiftKey ? -1 : 1)];
+      if (!next) return;
+      e.preventDefault();
+      next.focus();
+      if (next instanceof HTMLInputElement) next.select();
+    });
+  }
+
+  private watchWidth(): void {
+    if (typeof ResizeObserver === "undefined") return;
+    this.widthWatch = new ResizeObserver(() => {
+      // Out of the observer's own turn: what it does changes sizes.
+      window.cancelAnimationFrame(this.widthFrame);
+      this.widthFrame = window.requestAnimationFrame(() => {
+        const width = this.host.clientWidth;
+        if (width === 0 || width >= WIDE_PX === this.wide) return;
+        this.wide = width >= WIDE_PX;
+        this.renderOps();
+      });
+    });
+    this.widthWatch.observe(this.host);
   }
 
   // --- dialog ----------------------------------------------------------------
@@ -735,10 +1027,7 @@ export class CamBar {
       panel: this.host,
       pushHistory: this.pushHistory,
       renderOps: () => this.renderOps(),
-      highlightOp: (op) => {
-        this.highlighter.highlightOp(op?.id ?? null);
-        this.renderOps();
-      },
+      highlightOp: (op) => this.pick(op ? [op.id] : []),
       // Back to the list where it was, with the toolpath in view.
       onClosed: (id) => {
         this.content.scrollTop = scrolled;
@@ -760,6 +1049,8 @@ export class CamBar {
    */
   public dispose(): void {
     this.stopLibraryWatch();
+    this.widthWatch?.disconnect();
+    window.cancelAnimationFrame(this.widthFrame);
     window.clearTimeout(this.releaseTimer);
     this.estimateManager.dispose();
     this.backplotManager.dispose();

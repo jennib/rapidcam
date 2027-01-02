@@ -130,9 +130,29 @@ export function comboOf(op: CAMOperation, doc?: CADDocument): OpCombo {
   return COMBO_OF_TYPE[op.type] ?? "profile-outside";
 }
 
-export function autoName(combo: OpCombo, doc: CADDocument): string {
-  const n = doc.operations.filter((o) => comboOf(o, doc) === combo).length + 1;
+export function autoName(
+  combo: OpCombo,
+  doc: CADDocument,
+  operations: readonly CAMOperation[] = doc.operations,
+): string {
+  const n = operations.filter((o) => comboOf(o, doc) === combo).length + 1;
   return `${OP_TYPE_BY_COMBO[combo].name} ${n}`;
+}
+
+/**
+ * What to call the Profile (inside) that takes a drill's holes. A drill the owner named keeps
+ * its name when the profile replaces it whole: "Screw holes" is still what those holes are.
+ * An automatic "Drill 1" is not.
+ */
+export function drillAsProfileName(
+  drill: CAMOperation,
+  whole: boolean,
+  doc: CADDocument,
+  operations?: readonly CAMOperation[],
+): string {
+  return whole && !AUTO_NAME_RE.test(drill.name)
+    ? drill.name
+    : autoName("profile-inside", doc, operations);
 }
 
 /** The toolpath types a tufting machine has. */

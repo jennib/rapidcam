@@ -2140,6 +2140,13 @@ export class CADDocument {
    * debounce. One scalar means a click never waits on a post.
    */
   toolpathBackplotFocusId: string | null = null;
+  /** The others picked along with {@link toolpathBackplotFocusId}, in front as well. */
+  toolpathBackplotFocusMore: ReadonlySet<string> | null = null;
+
+  /** Is this toolpath's path one of those drawn in front? */
+  isToolpathInFront(opId: string): boolean {
+    return opId === this.toolpathBackplotFocusId || !!this.toolpathBackplotFocusMore?.has(opId);
+  }
 
   /**
    * When set, left-clicks on the canvas are routed here (world coords) instead
@@ -2428,6 +2435,7 @@ export class CADDocument {
     this.toolpathHighlightColor = null;
     this.toolpathBackplots = [];
     this.toolpathBackplotFocusId = null;
+    this.toolpathBackplotFocusMore = null;
     this.regionPickHandler = null;
     this.regionHoverHandler = null;
     this.regionPickFills = null;

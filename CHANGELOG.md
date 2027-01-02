@@ -11,6 +11,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Change a toolpath without opening it.** Click a toolpath in the list and its tool, depth, stepdown and feed are right under the list, ready to type in. Hold Ctrl or Shift to pick several: what you type goes to all of them. The drawing follows as soon as you press Enter, and Undo takes it back. Drag the right-hand column wide and every toolpath has its own boxes on its own line. Type Through as the depth to cut all the way through the stock, also when its thickness changes later.
+- **An end mill on a Drill toolpath does the sensible thing.** Holes wider than the end mill are then cut to the size drawn, as a Profile (inside). Holes of its own size stay drilled.
+
+### Fixed
+
+- **A toolpath you drag up or down the list stays in your hand.** It could slip back to where it was when the time of a toolpath arrived during the drag, which happened most on long jobs.
+
 ## [3.5.0] — 2027-01-01
 
 Copies in a pattern follow their master, sums are read in inches in an inch drawing, and many cutting fixes. Please export these jobs again: designs with patterns, finger joints, pockets cut with two bits, and jobs exported as tiles.

@@ -8,12 +8,13 @@ import {
   type LayerDef,
 } from "../../../model/document";
 import { StorageKeys } from "../../../core/storageKeys";
-import { formatLength, formatFeed, toMM, parseLength, type Unit } from "../../../core/units";
+import { formatLength, formatFeed, parseLength, type Unit } from "../../../core/units";
 import { evalExpr } from "../../../core/expr";
-import { shownFormula, typedFormula, typedLength } from "../../../core/inchFormula";
+import { shownFormula } from "../../../core/inchFormula";
 import { clampOpParam, varMap } from "../../../model/variables";
 import { ContextMenu } from "../../contextMenu";
 import { varPickerEntries } from "../../propertiesBar";
+import { readTypedParam } from "../typedParam";
 import { opLayerId } from "../../../cam/types";
 import { t, tPlural } from "../../../i18n";
 import { CAM_TERMS } from "../../../cam/camTerms";
@@ -207,12 +208,6 @@ export const getBeamLayer = beamLayer;
 
 const fxMenu = new ContextMenu();
 
-export function isPlainNumber(s: string): boolean {
-  const trimmed = s.trim();
-  if (trimmed === "") return false;
-  return Number.isFinite(parseFloat(trimmed)) && !Number.isNaN(Number(trimmed));
-}
-
 export function attachVarAutocomplete(
   doc: CADDocument,
   input: HTMLInputElement,
@@ -282,7 +277,6 @@ export function paramRow(
       : unitConv === "len"
         ? formatLength(v, getUnit())
         : String(v);
-  const toModel = (v: number) => (unitConv ? toMM(v, getUnit()) : v);
 
   const badge = document.createElement("span");
   badge.className = "tp-fx-badge";
@@ -341,22 +335,10 @@ export function paramRow(
       delete state.paramExprs[paramKey];
       commitNumber(exprOrVal);
     } else {
-      const trimmed = exprOrVal.trim();
-      const len = unitConv ? typedLength(trimmed, getUnit()) : null;
-      if (len !== null) {
-        delete state.paramExprs[paramKey];
-        commitNumber(len);
-      } else if (isPlainNumber(trimmed)) {
-        delete state.paramExprs[paramKey];
-        const raw = toModel(parseFloat(trimmed));
-        commitNumber(raw);
-      } else {
-        const names = formulaNames(doc);
-        const formula = unitConv ? typedFormula(trimmed, getUnit(), names) : trimmed;
-        state.paramExprs[paramKey] = formula;
-        const ev = evalExpr(formula, names.vars);
-        if (ev !== null) commitNumber(ev);
-      }
+      const typed = readTypedParam(exprOrVal, doc, unitConv ? getUnit() : null);
+      if (typed.expr === undefined) delete state.paramExprs[paramKey];
+      else state.paramExprs[paramKey] = typed.expr;
+      if (typed.mm !== null) commitNumber(typed.mm);
     }
     syncView();
   };

@@ -12,7 +12,7 @@ import type { LintFix } from "../cam/lint";
 import { applyDrillToProfileInside, planDrillTipThrough, planDrillToProfileInside } from "../cam/lintFix";
 import { t, tPlural } from "../i18n";
 import type { CADDocument } from "../model/document";
-import { AUTO_NAME_RE, autoName } from "./camBarHelpers";
+import { drillAsProfileName } from "./camBarHelpers";
 import { lintFixLabel } from "./lintMessages";
 import { toast } from "./toast";
 
@@ -37,10 +37,7 @@ export function applyLintFix(
     toast(t("preflight.fixStale"), 4200);
     return false;
   }
-  // A drill the owner named keeps its name when the profile replaces it whole:
-  // "Screw holes" is still what those holes are. An automatic "Drill 1" is not.
-  const name =
-    plan.allMoved && !AUTO_NAME_RE.test(plan.drill.name) ? plan.drill.name : autoName("profile-inside", doc);
+  const name = drillAsProfileName(plan.drill, plan.allMoved, doc);
   pushHistory?.();
   const op = applyDrillToProfileInside(doc, plan, name);
   doc.emitChange();

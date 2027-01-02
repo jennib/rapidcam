@@ -2420,6 +2420,30 @@ export const en = {
     "deleteRoughingPass": "Delete roughing pass",
     "deleteFinishingPass": "Delete finishing pass"
   },
+  "quickEdit": {
+    "toolpath": "Toolpath",
+    "time": "Time",
+    "picked": {
+      "one": "{count} toolpath picked",
+      "other": "{count} toolpaths picked"
+    },
+    "goesToAll": "What you type goes to all of them.",
+    "allSettings": "All settings…",
+    "allSettingsTip": "Open this toolpath to change everything else about it",
+    "different": "different",
+    "through": "Through",
+    "depthTip": "Type a depth or a sum, or the word Through to cut all the way through the stock.",
+    "feedTip": "A feed you type here is for the toolpath only. The tool library keeps its own.",
+    "unreadable": "\"{text}\" is not a number or a formula, so nothing changed.",
+    "inJob": "In this job",
+    "library": "Tool library",
+    "severalTip": "Ctrl-click or Shift-click to pick several, and change their tool, depth or feed together",
+    "turned": {
+      "one": "{count} Drill toolpath now cuts its holes to the size drawn, as a Profile (inside). Undo puts it back.",
+      "other": "{count} Drill toolpaths now cut their holes to the size drawn, each as a Profile (inside). Undo puts them back."
+    },
+    "tooWide": "Not changed: {names}. That tool is wider than a hole there."
+  },
   "describe": {
     "line": "Line {len}",
     "circle": "Circle ⌀{d}",

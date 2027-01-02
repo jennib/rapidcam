@@ -1761,14 +1761,13 @@ export class Renderer {
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
 
-    const focusId = doc.toolpathBackplotFocusId;
     if (wantFocused) {
       for (const layer of layers) {
-        if (layer.opId === focusId) this.strokeBackplotLayer(layer, view, true);
+        if (doc.isToolpathInFront(layer.opId)) this.strokeBackplotLayer(layer, view, true);
       }
     } else {
       for (const layer of layers) {
-        if (layer.opId === focusId) continue;
+        if (doc.isToolpathInFront(layer.opId)) continue;
         // An inlay's plug only makes sense beside its pocket, so it appears
         // while the op is selected, never as unfocused clutter.
         if (layer.variant === "male") continue;
@@ -2013,10 +2012,9 @@ export class Renderer {
    */
   private drawDrillMarkers(doc: CADDocument, view: Viewport, wantFocused: boolean): void {
     const ctx = this.ctx;
-    const focusId = doc.toolpathBackplotFocusId;
     for (const layer of doc.toolpathBackplots) {
       if (!layer.drill || !layer.diameter || layer.diameter <= 0) continue;
-      const focused = layer.opId === focusId;
+      const focused = doc.isToolpathInFront(layer.opId);
       if (focused !== wantFocused) continue;
       ctx.save();
       ctx.lineJoin = "round";
@@ -2059,12 +2057,11 @@ export class Renderer {
    */
   private drawReliefOverlays(doc: CADDocument, view: Viewport): void {
     const ctx = this.ctx;
-    const focusId = doc.toolpathBackplotFocusId;
     ctx.save();
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     for (const layer of doc.toolpathBackplots) {
-      if (!layer.relief || layer.opId === focusId) continue;
+      if (!layer.relief || doc.isToolpathInFront(layer.opId)) continue;
       this.strokeBackplotLayer(layer, view, false, RELIEF_UNFOCUSED_ALPHA);
     }
     ctx.restore();

@@ -140,7 +140,7 @@ test("a row's buttons show when it is pointed at, and cannot be hit before", asy
     page.evaluate(() => {
       const b = document.querySelector(".tp-op-item .tp-icon-del") as HTMLElement;
       const r = b.getBoundingClientRect();
-      const svgs = [...document.querySelectorAll(".tp-op-item:first-child .tp-icon-btn svg")];
+      const svgs = [...(b.closest(".tp-op-item")?.querySelectorAll(".tp-icon-btn svg") ?? [])];
       return {
         opacity: getComputedStyle(b).opacity,
         hit: b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)),

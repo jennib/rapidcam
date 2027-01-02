@@ -2379,6 +2379,28 @@ export const zh: TranslationDictionary = {
     "deleteRoughingPass": "删除粗加工工序",
     "deleteFinishingPass": "删除精加工工序"
   },
+  "quickEdit": {
+    "toolpath": "刀路",
+    "time": "时间",
+    "picked": {
+      "other": "已选中 {count} 条刀路"
+    },
+    "goesToAll": "输入的值会用于所有选中的刀路。",
+    "allSettings": "全部设置…",
+    "allSettingsTip": "打开此刀路以修改其他设置",
+    "different": "不同",
+    "through": "贯通",
+    "depthTip": "输入深度或算式，也可以输入“贯通”二字，把毛坯完全切穿。",
+    "feedTip": "在此输入的进给只用于该刀路。刀具库保留自己的数值。",
+    "unreadable": "“{text}”既不是数字也不是公式，因此未作更改。",
+    "inJob": "本作业中的刀具",
+    "library": "刀具库",
+    "severalTip": "按住 Ctrl 或 Shift 点击可选中多条刀路，一起修改刀具、深度或进给",
+    "turned": {
+      "other": "{count} 条钻孔刀路现已改为“轮廓 (内侧)”，会把孔切到图上画的尺寸。撤销即可恢复。"
+    },
+    "tooWide": "未更改：{names}。该刀具比其中的孔更宽。"
+  },
   "describe": {
     "line": "直线 {len}",
     "circle": "圆 ⌀{d}",

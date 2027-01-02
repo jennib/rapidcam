@@ -2328,6 +2328,11 @@ button.props-section-title:hover {
 }
 
 /* --- toolpath list items --- */
+/* Holds a row, and in a wide list its controls. The list is built again on every change
+   and this is not. */
+.tp-op-row {
+  position: relative;
+}
 .tp-op-item {
   --row-bg: var(--panel);
   position: relative;
@@ -2601,6 +2606,216 @@ button.props-section-title:hover {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* --- what can be typed into the list --- */
+.tp-quick-box {
+  position: sticky;
+  /* At the very edge: it would stop at the padding. */
+  bottom: -12px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: -12px -12px 0;
+  padding: 8px 12px 10px;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 -4px 8px -4px rgb(0 0 0 / 0.35);
+}
+/* Scrolled into view, a row clears the box under the list and the headings over it. */
+.tp-op-row > *,
+.tp-op-row .tp-quick-cell > * {
+  scroll-margin: var(--columns-height, 0) 0 var(--quick-height, 0);
+}
+/* The left column scrolls as one, with the buttons holding on to the bottom. */
+#left-dock .tp-quick-box {
+  bottom: var(--footer-height, 0);
+}
+#left-dock :is(.tp-op-row > *, .tp-op-row .tp-quick-cell > *) {
+  scroll-margin-bottom: calc(var(--quick-height, 0px) + var(--footer-height, 0px));
+}
+.tp-quick-box[hidden],
+.tp-quick-box [hidden],
+.tp-quick-columns[hidden] {
+  display: none;
+}
+.tp-quick-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.tp-quick-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.tp-quick-all {
+  flex: 0 0 auto;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+.tp-quick-all:hover {
+  text-decoration: underline;
+}
+.tp-quick-note {
+  margin-top: -4px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.tp-quick-note:empty {
+  display: none;
+}
+.tp-quick-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tp-quick-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.tp-quick-label {
+  flex: 0 0 38%;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.tp-quick-cell > :is(input.dim, select) {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+}
+.tp-quick-cell > select {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  padding: 4px 4px;
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+.tp-quick-cell > input.dim {
+  background: var(--panel);
+}
+.tp-quick-cell > select:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+.tp-quick-cell > input.dim::placeholder {
+  font-style: italic;
+  color: var(--text-dim);
+  opacity: 1;
+}
+.tp-quick-box .tp-quick-none {
+  display: none;
+}
+
+/* A wide column: the list is a table, and the controls are on the rows. */
+#cambar {
+  --quick-columns: minmax(0, 1fr) 80px 62px 62px;
+  --quick-width: 358px;
+  --quick-time: 56px;
+}
+.tp-quick-columns {
+  position: sticky;
+  top: -12px;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--quick-width) var(--quick-time);
+  column-gap: 8px;
+  align-items: end;
+  margin: -12px -12px 0;
+  padding: 6px 12px 5px 16px;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--text-dim);
+}
+#left-dock .tp-quick-columns {
+  top: 0;
+}
+.tp-quick-columns > :last-child {
+  text-align: right;
+}
+.tp-quick-columns-fields {
+  display: grid;
+  grid-template-columns: var(--quick-columns);
+  column-gap: 6px;
+  align-items: end;
+}
+.cam-wide .cam-ops-list {
+  /* The gap of the column it is in, which the headings have taken. */
+  margin-top: -12px;
+}
+.tp-op-row-wide > .tp-op-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--quick-width) var(--quick-time);
+  column-gap: 8px;
+  align-items: center;
+  min-height: 34px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.tp-op-row-wide .tp-op-line {
+  grid-column: 3;
+}
+.tp-op-row-wide :is(.tp-op-params, .tp-op-depth) {
+  display: none;
+}
+.tp-op-row-wide .tp-op-note {
+  grid-column: 1 / -1;
+}
+/* Over the row and not in it, so that a drag in a box does not drag the toolpath. Between
+   the boxes the row takes the click. */
+.tp-op-row-wide > .tp-quick-fields {
+  position: absolute;
+  top: 4px;
+  right: calc(12px + var(--quick-time) + 8px);
+  width: var(--quick-width);
+  display: grid;
+  grid-template-columns: var(--quick-columns);
+  column-gap: 6px;
+  pointer-events: none;
+}
+.tp-op-row-wide .tp-quick-cell > * {
+  pointer-events: auto;
+}
+.cam-ops-list:has(.tp-dragging) .tp-quick-cell > * {
+  pointer-events: none;
+}
+/* The heading names the column for the eye, and this does for a screen reader. */
+.tp-op-row-wide .tp-quick-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.tp-op-row-wide .tp-quick-none {
+  visibility: hidden;
+}
+/* Several picked at once, and in a wide list: the names stay readable, and a row's buttons
+   come when it is pointed at. */
+:is(.cam-several, .cam-wide) .tp-op-active:not(:hover) > :is(.tp-op-top, .tp-op-group-child-top) > .tp-op-actions:not(:focus-within) {
+  background: none;
+}
+:is(.cam-several, .cam-wide) .tp-op-active:not(:hover) > :is(.tp-op-top, .tp-op-group-child-top) > .tp-op-actions:not(:focus-within) .tp-icon-btn:not(.tp-path-off) {
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* add + separator */
