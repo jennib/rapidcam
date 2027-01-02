@@ -79,7 +79,7 @@ function resolveDepth(doc: CADDocument, depth: number | "through"): number {
  * depth with `-Math.abs(v)`, so "stock" would drive it identically. Spelled to
  * match the sign the field actually stores.
  */
-const THROUGH_DEPTH_EXPR = "-stock";
+export const THROUGH_DEPTH_EXPR = "-stock";
 
 /**
  * Conservative small-tool derating heuristic — NOT physics. At the shared

@@ -2381,6 +2381,28 @@ export const ja: TranslationDictionary = {
     "deleteRoughingPass": "荒取りパスを削除",
     "deleteFinishingPass": "仕上げパスを削除"
   },
+  "quickEdit": {
+    "toolpath": "ツールパス",
+    "time": "時間",
+    "picked": {
+      "other": "ツールパス {count} 件を選択中"
+    },
+    "goesToAll": "入力した値は選択中のすべてに入ります。",
+    "allSettings": "すべての設定…",
+    "allSettingsTip": "このツールパスを開いて、ほかの設定も変更する",
+    "different": "不一致",
+    "through": "貫通",
+    "depthTip": "深さまたは計算式を入力します。「貫通」と入力すると、素材の底まで切ります。",
+    "feedTip": "ここで入力した送り速度はこのツールパスだけのものです。工具ライブラリの値は変わりません。",
+    "unreadable": "「{text}」は数値でも数式でもないため、何も変更していません。",
+    "inJob": "この作業の工具",
+    "library": "工具ライブラリ",
+    "severalTip": "Ctrl または Shift を押しながらクリックすると複数を選択でき、工具、深さ、送り速度をまとめて変更できます",
+    "turned": {
+      "other": "ドリルのツールパス {count} 件を輪郭（内側）に変え、穴を図面の寸法どおりに切るようにしました。元に戻すで戻せます。"
+    },
+    "tooWide": "変更なし: {names}。この工具より小さい穴があります。"
+  },
   "describe": {
     "line": "線 {len}",
     "circle": "円 ⌀{d}",

@@ -42,24 +42,17 @@ export function planDrillToProfileInside(doc: CADDocument, fix: LintFix): DrillT
 }
 
 /**
- * Move the planned circles out of the drill and into a new Profile (inside)
- * toolpath, placed straight after it so the job still cuts in the same order.
- * Returns the new toolpath.
- *
- * The new toolpath is a copy of the drill: the same tool, feeds, depth (and the
- * formula behind it, so a through hole stays through), face, pattern-following
- * and coolant. Only what makes it a profile changes, and the drill-only
- * fields, the peck and the point, are dropped. When every circle moves, the drill is replaced
- * by it, in the same place in the list.
+ * A Drill toolpath's circles as a Profile (inside): a copy of the drill with the same
+ * tool, feeds, depth (and the formula behind it, so a through hole stays through), face,
+ * pattern-following and coolant. Only what makes it a profile changes, and the drill-only
+ * fields, the peck and the point, are dropped.
  */
-export function applyDrillToProfileInside(
-  doc: CADDocument,
-  plan: DrillToProfilePlan,
+export function drillAsProfileInside(
+  drill: CAMOperation,
+  ids: readonly string[],
   name: string,
 ): CAMOperation {
-  const { drill, ids, allMoved } = plan;
   const profile: CAMOperation = structuredClone(drill);
-  profile.id = uniqueId("cam");
   profile.name = name;
   profile.type = "profile";
   profile.side = "inside";
@@ -72,6 +65,23 @@ export function applyDrillToProfileInside(
     delete profile.paramExprs.peckDepth;
     if (Object.keys(profile.paramExprs).length === 0) delete profile.paramExprs;
   }
+  return profile;
+}
+
+/**
+ * Move the planned circles out of the drill and into a new Profile (inside)
+ * toolpath ({@link drillAsProfileInside}), placed straight after it so the job still cuts
+ * in the same order. Returns the new toolpath. When every circle moves, the drill is
+ * replaced by it, in the same place in the list.
+ */
+export function applyDrillToProfileInside(
+  doc: CADDocument,
+  plan: DrillToProfilePlan,
+  name: string,
+): CAMOperation {
+  const { drill, ids, allMoved } = plan;
+  const profile = drillAsProfileInside(drill, ids, name);
+  profile.id = uniqueId("cam");
   const at = doc.operations.indexOf(drill);
   if (allMoved) {
     doc.operations.splice(at, 1, profile);

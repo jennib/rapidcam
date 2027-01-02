@@ -2822,6 +2822,30 @@ function checkPocketNestedOutlines(doc: CADDocument): LintFinding[] {
 }
 
 /**
+ * The circles of a Drill toolpath that a bit `tool` mm wide would not make to size, and that
+ * nothing else in the job brings to size. Also what decides whether an end mill put on a Drill
+ * toolpath turns it into a Profile (cam/quickEdit.ts), so the list and pre-flight agree.
+ */
+export function holesNotOfSize(
+  doc: CADDocument,
+  op: CAMOperation,
+  tool: number,
+): { id: string; diameter: number }[] {
+  const TOL = 0.1; // mm, on the diameter
+  const holes: { id: string; diameter: number }[] = [];
+  for (const id of op.entityIds) {
+    const e = doc.entities.find((x) => x.id === id);
+    if (!(e instanceof CircleEntity) || e.isConstruction) continue;
+    const diameter = Math.round(e.radius * 2 * 100) / 100;
+    if (Math.abs(diameter - tool) <= TOL) continue;
+    // A thread is cut in the hole this drill leaves, and does not bring it to size.
+    if (doc.operations.some((o) => o.id !== op.id && o.type !== "thread" && o.entityIds.includes(id))) continue;
+    holes.push({ id, diameter });
+  }
+  return holes;
+}
+
+/**
  * A Drill toolpath whose circles are not the tool's size.
  *
  * Drill plunges once at the CENTRE of each circle, so the hole is as wide as the TOOL, whatever the
@@ -2842,27 +2866,16 @@ function checkPocketNestedOutlines(doc: CADDocument): LintFinding[] {
  * any other bit that cannot cut with its side.
  */
 function checkDrillSizeMismatch(doc: CADDocument): LintFinding[] {
-  const TOL = 0.1; // mm, on the diameter
   const findings: LintFinding[] = [];
   for (const op of doc.operations) {
     if (op.type !== "drill") continue;
     const resolved = resolveOpTool(op, doc.tools);
     const tool = resolved.diameter;
-    const off: number[] = [];
-    const ids: string[] = [];
-    const bigger: string[] = [];
-    for (const id of op.entityIds) {
-      const e = doc.entities.find((x) => x.id === id);
-      if (!(e instanceof CircleEntity) || e.isConstruction) continue;
-      const dia = Math.round(e.radius * 2 * 100) / 100;
-      if (Math.abs(dia - tool) <= TOL) continue;
-      // A thread is cut in the hole this drill leaves, and does not bring it to size.
-      if (doc.operations.some((o) => o !== op && o.type !== "thread" && o.entityIds.includes(id))) continue;
-      off.push(dia);
-      ids.push(id);
-      if (dia > tool) bigger.push(id);
-    }
-    if (off.length === 0) continue;
+    const holes = holesNotOfSize(doc, op, tool);
+    if (holes.length === 0) continue;
+    const off = holes.map((h) => h.diameter);
+    const ids = holes.map((h) => h.id);
+    const bigger = holes.filter((h) => h.diameter > tool).map((h) => h.id);
     const sizes = [...new Set(off)]
       .sort((a, b) => a - b)
       .map((d) => `⌀${d}mm`)

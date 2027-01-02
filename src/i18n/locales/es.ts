@@ -2434,6 +2434,30 @@ export const es: TranslationDictionary = {
     "deleteRoughingPass": "Eliminar pasada de desbaste",
     "deleteFinishingPass": "Eliminar pasada de acabado"
   },
+  "quickEdit": {
+    "toolpath": "Trayectoria",
+    "time": "Tiempo",
+    "picked": {
+      "one": "{count} trayectoria seleccionada",
+      "other": "{count} trayectorias seleccionadas"
+    },
+    "goesToAll": "Lo que escribas se aplica a todas.",
+    "allSettings": "Todos los ajustes…",
+    "allSettingsTip": "Abrir esta trayectoria para cambiar todo lo demás",
+    "different": "distintos",
+    "through": "Pasante",
+    "depthTip": "Escribe una profundidad o una suma, o la palabra Pasante para cortar el material de lado a lado.",
+    "feedTip": "Un avance escrito aquí es solo para la trayectoria. La biblioteca de herramientas conserva el suyo.",
+    "unreadable": "\"{text}\" no es un número ni una fórmula, así que no se cambió nada.",
+    "inJob": "En este trabajo",
+    "library": "Biblioteca de herramientas",
+    "severalTip": "Ctrl+clic o Mayús+clic para seleccionar varias y cambiar juntas su herramienta, profundidad o avance",
+    "turned": {
+      "one": "{count} trayectoria de Taladrado corta ahora sus orificios al tamaño dibujado, como Perfil (interior). Deshacer la devuelve a como estaba.",
+      "other": "{count} trayectorias de Taladrado cortan ahora sus orificios al tamaño dibujado, cada una como Perfil (interior). Deshacer las devuelve a como estaban."
+    },
+    "tooWide": "Sin cambios: {names}. Esa herramienta es más ancha que uno de sus orificios."
+  },
   "describe": {
     "line": "Línea {len}",
     "circle": "Círculo ⌀{d}",

@@ -2433,6 +2433,30 @@ export const de: TranslationDictionary = {
     "deleteRoughingPass": "Schruppdurchgang löschen",
     "deleteFinishingPass": "Schlichtdurchgang löschen"
   },
+  "quickEdit": {
+    "toolpath": "Werkzeugweg",
+    "time": "Zeit",
+    "picked": {
+      "one": "{count} Werkzeugweg ausgewählt",
+      "other": "{count} Werkzeugwege ausgewählt"
+    },
+    "goesToAll": "Was Sie eingeben, gilt für alle.",
+    "allSettings": "Alle Einstellungen…",
+    "allSettingsTip": "Diesen Werkzeugweg öffnen, um alles Übrige daran zu ändern",
+    "different": "verschieden",
+    "through": "Durch",
+    "depthTip": "Geben Sie eine Tiefe oder eine Rechnung ein, oder das Wort Durch, um ganz durch den Rohling zu schneiden.",
+    "feedTip": "Ein hier eingegebener Vorschub gilt nur für den Werkzeugweg. Die Werkzeugbibliothek behält ihren eigenen.",
+    "unreadable": "„{text}“ ist weder eine Zahl noch eine Formel, daher wurde nichts geändert.",
+    "inJob": "In diesem Auftrag",
+    "library": "Werkzeugbibliothek",
+    "severalTip": "Mit Strg oder Umschalt klicken, um mehrere auszuwählen und Werkzeug, Tiefe oder Vorschub gemeinsam zu ändern",
+    "turned": {
+      "one": "{count} Bohr-Werkzeugweg schneidet seine Löcher jetzt als Kontur (innen) auf die gezeichnete Größe. Rückgängig stellt den alten Stand wieder her.",
+      "other": "{count} Bohr-Werkzeugwege schneiden ihre Löcher jetzt jeweils als Kontur (innen) auf die gezeichnete Größe. Rückgängig stellt den alten Stand wieder her."
+    },
+    "tooWide": "Nicht geändert: {names}. Dieses Werkzeug ist breiter als ein Loch darin."
+  },
   "describe": {
     "line": "Linie {len}",
     "circle": "Kreis ⌀{d}",

@@ -64,7 +64,8 @@ const OP_BADGE: Record<CAMOpType, string> = {
 };
 
 export interface OpItemCallbacks {
-  onHighlightOp: (id: string | null) => void;
+  /** A click on a toolpath's row, or on a relief's pass. */
+  onRowClick: (op: CAMOperation, e: MouseEvent) => void;
   onToggleSelectOp: (id: string, selected: boolean) => void;
   onEditOp: (op: CAMOperation) => void;
   onDeleteOp: (op: CAMOperation) => void;
@@ -90,7 +91,7 @@ export interface OpItemContext extends OpItemCallbacks {
   doc: CADDocument;
   opsList: HTMLElement;
   selectedOpIds: Set<string>;
-  highlightedOpId: string | null;
+  highlightedOpIds: ReadonlySet<string>;
   dragState: { srcIndex: number | null; srcCount: number };
   estimateManager: OpEstimateManager;
 }
@@ -136,7 +137,7 @@ export function toolLabelOf(op: CAMOperation): string {
 }
 
 /** "T1 ⌀6 End Mill": which tool to put in, as short as it goes. */
-function toolText(op: CAMOperation, doc: CADDocument): string {
+export function toolText(op: CAMOperation, doc: CADDocument): string {
   return `T${op.toolNumber} ⌀${Number(formatLength(op.diameter, doc.displayUnit))} ${toolLabelOf(op)}`;
 }
 
@@ -187,25 +188,15 @@ function eyeButton(
   return btn;
 }
 
-/**
- * A click brings a toolpath's path forward; the second click of a double-click opens it,
- * as in Vectric. Read from `detail`, because the first click rebuilds the list and the
- * row that would have heard "dblclick" is gone.
- */
-function onRowClick(e: MouseEvent, highlight: () => void, edit: () => void): void {
-  if (e.detail === 2) edit();
-  else if (e.detail < 2) highlight();
-}
-
 export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext): HTMLElement {
   const {
     doc,
     opsList,
     selectedOpIds,
-    highlightedOpId,
+    highlightedOpIds,
     dragState,
     estimateManager,
-    onHighlightOp,
+    onRowClick,
     onToggleSelectOp,
     onEditOp,
     onDeleteOp,
@@ -219,7 +210,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
   item.draggable = true;
   // The tooltip says what a click changes on the DRAWING, which a highlight alone does
   // not. "Bring forward", not "show": every toolpath's path is already on the drawing.
-  const isHighlighted = highlightedOpId === op.id;
+  const isHighlighted = highlightedOpIds.has(op.id);
   const tip = [op.name];
 
   item.addEventListener("dragstart", (e) => {
@@ -263,11 +254,7 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
 
   item.addEventListener("click", (e) => {
     if ((e.target as HTMLElement).closest(".tp-icon-btn,.tp-drag-handle")) return;
-    onRowClick(
-      e,
-      () => onHighlightOp(isHighlighted ? null : op.id),
-      () => onEditOp(op),
-    );
+    onRowClick(op, e);
   });
 
   // The colour of its path on the drawing.
@@ -549,6 +536,8 @@ export function buildOpItem(op: CAMOperation, index: number, ctx: OpItemContext)
     ...tip.filter(Boolean),
     "",
     isHighlighted ? t("opItem.highlighted") : t("opItem.highlightTip"),
+    // Several at once are for the numbers in the list, which only a mill's toolpaths have.
+    ...(doc.isLaser || doc.isTufting ? [] : [t("quickEdit.severalTip")]),
     t("opItem.rowTip"),
   ].join("\n");
   return item;
@@ -590,10 +579,10 @@ export function buildReliefGroupItem(
     doc,
     opsList,
     selectedOpIds,
-    highlightedOpId,
+    highlightedOpIds,
     dragState,
     estimateManager,
-    onHighlightOp,
+    onRowClick,
     onToggleSelectOp,
     onEditOp,
     onToggleOpVisibility,
@@ -745,16 +734,12 @@ export function buildReliefGroupItem(
     // — and they have different tools, depths and run times. Same class name,
     // one level down, so the panel has one vocabulary for "this is the one in
     // front".
-    const rowHighlighted = highlightedOpId === op.id;
+    const rowHighlighted = highlightedOpIds.has(op.id);
     row.classList.toggle("tp-op-active", rowHighlighted);
     row.title = rowHighlighted ? t("opItem.passHighlighted") : t("opItem.passHighlightTip");
     row.addEventListener("click", (e) => {
       if ((e.target as HTMLElement).closest(".tp-icon-btn")) return;
-      onRowClick(
-        e,
-        () => onHighlightOp(rowHighlighted ? null : op.id),
-        () => onEditOp(op),
-      );
+      onRowClick(op, e);
     });
 
     const top = document.createElement("div");

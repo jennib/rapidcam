@@ -2426,6 +2426,30 @@ export const fr: TranslationDictionary = {
     "deleteRoughingPass": "Supprimer la passe d'ébauche",
     "deleteFinishingPass": "Supprimer la passe de finition"
   },
+  "quickEdit": {
+    "toolpath": "Trajectoire",
+    "time": "Durée",
+    "picked": {
+      "one": "{count} trajectoire sélectionnée",
+      "other": "{count} trajectoires sélectionnées"
+    },
+    "goesToAll": "Ce que vous saisissez s'applique à toutes.",
+    "allSettings": "Tous les réglages…",
+    "allSettingsTip": "Ouvrir cette trajectoire pour modifier tout le reste",
+    "different": "différents",
+    "through": "Traversant",
+    "depthTip": "Saisissez une profondeur ou un calcul, ou le mot Traversant pour couper toute l'épaisseur du brut.",
+    "feedTip": "Une avance saisie ici ne vaut que pour la trajectoire. La bibliothèque d'outils garde la sienne.",
+    "unreadable": "« {text} » n'est ni un nombre ni une formule : rien n'a changé.",
+    "inJob": "Dans ce travail",
+    "library": "Bibliothèque d'outils",
+    "severalTip": "Ctrl+clic ou Maj+clic pour en sélectionner plusieurs et changer ensemble leur outil, leur profondeur ou leur avance",
+    "turned": {
+      "one": "{count} trajectoire de Perçage usine maintenant ses trous à la taille dessinée, en Contour (intérieur). Annuler la remet comme avant.",
+      "other": "{count} trajectoires de Perçage usinent maintenant leurs trous à la taille dessinée, chacune en Contour (intérieur). Annuler les remet comme avant."
+    },
+    "tooWide": "Inchangé : {names}. Cet outil est plus large qu'un des trous."
+  },
   "describe": {
     "line": "Ligne {len}",
     "circle": "Cercle ⌀{d}",
