@@ -44,7 +44,7 @@ import { profileOpenLinePaths } from "./openOffset";
 import { facePlan, faceRegionPlan, regionFacePasses, regionFaceSpan } from "./facing";
 import { finishAllowance } from "./gcode";
 import { drillBottom } from "./drillTip";
-import { halfAngleRad, reliefSpacing } from "./halftone";
+import { halfAngleRad } from "./halftone";
 import { inlayFitForOp } from "./inlay";
 import { laserFillGeometry } from "./lasergcode";
 import { chainOpenCurvesIntoLoops, collectClosedLoops } from "./loops";
@@ -63,6 +63,7 @@ import { levelDepthEps, makeRasterXf, rasterField, rasterFieldHighest, xfPoint }
 import { resolveRegion } from "./regions";
 import { reliefEncodingFor, reliefToolSupported } from "./reliefEncoding";
 import { clipReliefField } from "./reliefBoundary";
+import { reliefFinishContact } from "./reliefContact";
 import { reliefRest, restCentreRegions, restSlots } from "./rest";
 import { steepSplit } from "./steep";
 import { jointKeepOut, outlineKeepOut } from "./jointTabs";
@@ -1161,7 +1162,7 @@ function rasVcarve(
  * per dot, lowered to `surface − level·maxDepth` (darker = deeper). Overlapping
  * ball/V stamps form the carved surface — so this previews the real tool ENVELOPE
  * (scallop and all), which the per-dot tip-Z G-code only approximates. Mirrors
- * `reliefImage` in gcode.ts (same rasterField, same level→depth mapping).
+ * `reliefImage` in gcode.ts (same `reliefFinishContact`, same level→depth mapping).
  */
 function rasRelief(
   ent: RasterImageEntity,
@@ -1183,34 +1184,26 @@ function rasRelief(
   // previewed — and EXPORTED as STL — at 52.6% of its height, uniformly, with
   // nothing to say so. Running out of stock is a per-cell fact and is handled
   // where the height is stamped. Sharing the number with `reliefImage` in
-  // gcode.ts is also what keeps `toolContactField` and `steepSplit` below
+  // gcode.ts is also what keeps `reliefFinishContact` and `steepSplit` below
   // resolving the same surface the program cuts.
   const maxDepth = Math.abs(isLaser ? LASER_BURN_DEPTH_MM : op.depth);
   if (maxDepth <= 0) return;
-  // Same resolver the emitter uses, so a halftone previews on the screen it will
-  // actually be cut on rather than on the relief stepover it ignores. A laser
-  // never halftones (the width law here is the V-bit's), so it keeps its own
-  // beam-width line interval whatever the op happens to carry.
-  const spacing = isLaser
-    ? {
-        lineInterval:
-          op.rasterLineInterval && op.rasterLineInterval > 0
-            ? op.rasterLineInterval
-            : DEFAULTS.rasterLineInterval,
-        dotPitch: op.rasterDotPitch,
-        tone: "encoded" as const,
-      }
-    : reliefSpacing(op);
+  // A laser has no flank to keep out of the surface, and never halftones (the width
+  // law there is the V-bit's), so it keeps its own beam-width line interval whatever
+  // the op happens to carry.
+  const beamInterval =
+    op.rasterLineInterval && op.rasterLineInterval > 0
+      ? op.rasterLineInterval
+      : DEFAULTS.rasterLineInterval;
   // op.rasterDither is intentionally NOT applied here: the 3-D height field is
   // coarser than the dot pitch, and a dither pattern's density-average is the
   // source tone anyway, so this preview shows continuous tone for both greyscale
   // and dithered laser ops. The dot pattern shows in the flat preview + G-code.
-  const field = rasterField(grid, enc.field(spacing.lineInterval, spacing.dotPitch, spacing.tone));
-  // Same tool-footprint correction the emitter applies, so the preview shows the
-  // Z the program will actually command. A laser has no flank to dig in with.
+  // For a bit, the emitter's own resolver, so the preview shows the Z the program will
+  // command: the same rows (a halftone's too), and the same flank correction.
   const cut = isLaser
-    ? field
-    : clipReliefField(toolContactField(field, op, maxDepth), op, doc, ent);
+    ? rasterField(grid, enc.field(beamInterval, op.rasterDotPitch, "encoded"))
+    : clipReliefField(reliefFinishContact(grid, enc, maxDepth), op, doc, ent);
   // ...and the same split, or the preview would show a rastered wall the program
   // no longer rasters: with the steep pass on, those cells are cut by contours at
   // discrete Z levels, which is a visibly different surface (and the reason the

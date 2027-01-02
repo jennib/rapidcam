@@ -65,6 +65,24 @@ test("spacing wider than the tool is not a tall cusp, it is no cusp", () => {
   expect(cuspHeight(ball(3), 2.9)).toBeGreaterThan(0);
 });
 
+test("a slope spreads the rows, and only a round tip leaves a taller ridge for it", () => {
+  // ⌀3 ball, 0.6 mm rows: 0.030 flat. Along a 45° slope the rows are 0.849 mm apart.
+  const ball = cuspReadout({ toolType: "ball-nose", diameter: 3 }, 0.6);
+  expect(ball.cusp).toBeCloseTo(0.0303, 4);
+  expect(ball.cuspOnSlope).toBeCloseTo(1.5 - Math.sqrt(1.5 ** 2 - (0.6 / Math.SQRT2) ** 2), 9);
+  // A tapered bit carves with its tip, so the tip is the ball to go by.
+  expect(
+    cuspReadout(
+      { toolType: "tapered-ball-nose", diameter: 6, tipDiameter: 3, vAngle: 10 },
+      0.6,
+    ).cuspOnSlope,
+  ).toBeCloseTo(ball.cuspOnSlope as number, 9);
+  expect(cuspReadout({ toolType: "v-bit", diameter: 6, vAngle: 60 }, 0.6).cuspOnSlope).toBeNull();
+  expect(cuspReadout({ toolType: "end-mill", diameter: 6 }, 0.6).cuspOnSlope).toBeNull();
+  // Rows that meet on the flat and not on the slope.
+  expect(cuspReadout({ toolType: "ball-nose", diameter: 3 }, 2.5).cuspOnSlope).toBeNull();
+});
+
 test("no spacing, no cusp", () => {
   expect(cuspHeight(ball(3), 0)).toBe(0);
   expect(cuspHeight(ball(3), -1)).toBe(0);

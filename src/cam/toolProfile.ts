@@ -26,10 +26,9 @@
  * Blender CAM documents as exact vs. non-exact mode.
  *
  * Everything here works in LEVEL units (0 = surface, 1 = full depth), because
- * that is what {@link RasterField} carries and what all four consumers read:
- * `reliefImage`/`reliefRoughImage` (G-code) and `rasRelief`/`rasReliefRough`
- * (the 3-D preview). One resolver, four callers — the shape `reliefSpacing`
- * established, so the preview cannot disagree with the program it previews.
+ * that is what {@link RasterField} carries. Roughing asks here, for the program and for
+ * the 3-D preview alike. The FINISHING pass asks {@link ./reliefContact}, which makes the
+ * same search over finer samples of the surface.
  * In level units the max becomes a min:
  *
  *     level'(c,r) = min over footprint of ( level + height(d)/maxDepth )
@@ -460,7 +459,7 @@ function withLevels(field: RasterField, rows: RasterLevelRow[], src: Float32Arra
  * window size. This is only the sweep's stopping bound, so it is allowed to be
  * loose; it is not allowed to be too LOW, and a true minimum never is.
  */
-function boxMinimum(
+export function boxMinimum(
   src: Float32Array[],
   cols: number,
   nRows: number,

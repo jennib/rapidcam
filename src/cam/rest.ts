@@ -33,13 +33,12 @@ import {
   levelDepthEps,
   type RasterField,
   type RasterGrid,
-  rasterField,
   rasterFieldHighest,
 } from "./rasterEngrave";
-import { toolSweptFloor, toolContactField } from "./toolProfile";
+import { toolSweptFloor } from "./toolProfile";
 import { reliefEncodingFor, type ReliefEncoding } from "./reliefEncoding";
-import { reliefSpacing } from "./halftone";
 import { clipReliefField } from "./reliefBoundary";
+import { reliefFinishContact } from "./reliefContact";
 import { steepSplit } from "./steep";
 import { DEFAULTS, type CAMOperation } from "./types";
 
@@ -642,16 +641,14 @@ export function reliefFinishRemaining(
   if (!(maxDepth > 0)) return 0;
   const grid = getImageGrid(ent.imageId);
   if (!grid) return 0;
-  const { lineInterval, dotPitch, tone } = reliefSpacing(op);
-  const field = rasterField(grid, enc.field(lineInterval, dotPitch, tone));
-  if (field.rows.length === 0) return 0;
-  const contact = toolContactField(field, op, maxDepth);
+  const contact = reliefFinishContact(grid, enc, maxDepth);
+  if (contact.rows.length === 0) return 0;
   const priorOps = doc.operations
     .slice(0, doc.operations.indexOf(rawOp))
     .filter(
       (p) => p.type === "relief-rough" && p.entityIds.some((id) => rawOp.entityIds.includes(id)),
     );
-  const stockFloor = reliefStockFloor(field, grid, enc, priorOps, maxDepth, doc, ent);
+  const stockFloor = reliefStockFloor(contact, grid, enc, priorOps, maxDepth, doc, ent);
   const steep = steepSplit(contact, op, maxDepth);
   return reliefMaxRemaining(contact, stockFloor, steep, maxDepth);
 }

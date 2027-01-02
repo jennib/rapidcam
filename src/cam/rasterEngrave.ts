@@ -313,6 +313,26 @@ function ditherDots(
 }
 
 /**
+ * How a tone of the picture (0..1) becomes a cut level, before rounding to any step.
+ *
+ * Darkness, or blank (0) where the tone is at/above the white threshold. The white test
+ * stays on the ENCODED value either way, so "what counts as background" doesn't move
+ * when the tone mapping does.
+ */
+export function levelCurve(params: RasterFieldParams): (gray: number) => number {
+  const whiteThreshold = params.whiteThreshold ?? 0.96;
+  const invert = params.invert ?? false;
+  const gamma = params.gamma && params.gamma > 0 ? params.gamma : 1;
+  const linear = params.tone === "linear";
+  return (gray) => {
+    const g = clamp01(invert ? 1 - gray : gray);
+    if (g >= whiteThreshold) return 0;
+    const darkness = linear ? 1 - srgbToLinear(g) : 1 - g;
+    return gamma === 1 ? darkness : darkness ** gamma;
+  };
+}
+
+/**
  * Resample + quantise `grid` to a physical level field at the given size. Returns
  * an empty field (`rows: []`) for degenerate inputs. Rows whose dots are all
  * blank are still included (a mill rides across them at the surface) — emptiness
@@ -326,11 +346,8 @@ export function rasterField(grid: RasterGrid, params: RasterFieldParams): Raster
   if (data.length < pxW * pxH) return empty;
 
   const dotPitch = params.dotPitchMM && params.dotPitchMM > 0 ? params.dotPitchMM : lineIntervalMM;
-  const whiteThreshold = params.whiteThreshold ?? 0.96;
-  const invert = params.invert ?? false;
   const levelStep =
     params.levelStep && params.levelStep > 0 ? params.levelStep : DEFAULT_LEVEL_STEP;
-  const gamma = params.gamma && params.gamma > 0 ? params.gamma : 1;
 
   const rowCount = Math.max(1, Math.round(heightMM / lineIntervalMM));
   const colCount = Math.max(1, Math.round(widthMM / dotPitch));
@@ -344,16 +361,9 @@ export function rasterField(grid: RasterGrid, params: RasterFieldParams): Raster
   // laser op dithers. (Binarising here just smears sub-cell dots into a solid burn.)
   // Dithering is shown where it's resolvable: the flat laser preview + the G-code.
 
-  // darkness, quantised; blank (0) where the dot is at/above the white threshold.
-  // The white test stays on the ENCODED value either way, so "what counts as
-  // background" doesn't move when the tone mapping does.
-  const linear = params.tone === "linear";
+  const curve = levelCurve(params);
   const levelFor = (gray: number): number => {
-    const g = clamp01(invert ? 1 - gray : gray);
-    if (g >= whiteThreshold) return 0;
-    const darkness = linear ? 1 - srgbToLinear(g) : 1 - g;
-    const curved = gamma === 1 ? darkness : darkness ** gamma;
-    const q = Math.round(curved / levelStep) * levelStep;
+    const q = Math.round(curve(gray) / levelStep) * levelStep;
     return q > 0 ? q : 0;
   };
 

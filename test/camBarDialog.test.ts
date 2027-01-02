@@ -744,6 +744,8 @@ describe("Add-Toolpath dialog: the cusp calculator", { timeout: 60_000 }, () => 
     // The stepover seeds at 10% of the bit, and a ⌀6 ball at 0.6mm leaves 15µm.
     expect(parseFloat(input(dialog, "Relief stepover").value)).toBeCloseTo(0.6, 6);
     expect(parseFloat(input(dialog, "Cusp height").value)).toBeCloseTo(0.015, 3);
+    // That figure is for flat ground, so the line under it says what a slope gets.
+    expect(dialog.textContent).toContain("On a 45° slope the ridge is up to 0.030 mm.");
   });
 
   /**
