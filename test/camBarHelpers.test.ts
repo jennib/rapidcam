@@ -72,19 +72,19 @@ test("checkOpSelection: an image-only selection on a non-image op explains why",
   const image = img();
   const r = checkOpSelection([image], [image.id], "profile-outside");
   expect(r.validIds).toEqual([]);
-  expect(r.error).toMatch(/image can only be a relief/i);
+  expect(r.error).toMatch(/picture can only be carved or engraved/i);
   // …and is fine on Engrave and 3-D Relief.
   expect(checkOpSelection([image], [image.id], "engrave").error).toBeNull();
   expect(checkOpSelection([image], [image.id], "relief").error).toBeNull();
 });
 
 test("checkOpSelection: distinguishes 'nothing selected' from 'nothing usable'", () => {
-  expect(checkOpSelection([], [], "engrave").error).toMatch(/select at least one/i);
+  expect(checkOpSelection([], [], "engrave").error).toMatch(/nothing picked yet/i);
   // Drill is the narrowest op — only a circle is a hole. (This used to use an
   // open polyline on profile, which is now a legitimate contour target.)
   const line = new LineEntity({ x: 0, y: 0 }, { x: 10, y: 0 });
   const r = checkOpSelection([line], [line.id], "drill");
-  expect(r.error).toMatch(/none of the selected geometry/i);
+  expect(r.error).toMatch(/none of the selected shapes/i);
 });
 
 test("defaultCombo: editing an existing op keeps its own type (image default is new-op only)", () => {

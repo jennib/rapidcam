@@ -16,8 +16,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Change a toolpath without opening it.** Click a toolpath in the list and its tool, depth, stepdown and feed are right under the list, ready to type in. Hold Ctrl or Shift to pick several: what you type goes to all of them. The drawing follows as soon as you press Enter, and Undo takes it back. Drag the right-hand column wide and every toolpath has its own boxes on its own line. Type Through as the depth to cut all the way through the stock, also when its thickness changes later.
 - **An end mill on a Drill toolpath does the sensible thing.** Holes wider than the end mill are then cut to the size drawn, as a Profile (inside). Holes of its own size stay drilled.
 
+- **A 3D model or a picture arrives ready to cut.** Import an STL, or a picture you want carved, and its toolpaths come with it: roughing, finishing and, for a model, the cut-out on tabs, in the order they have to run. Press Generate G-code to see it cut. Clear the boxes in the import dialog if you only want the model. On a laser it is engraved instead.
+- **Importing a 3D model checks your stock.** When the model is taller or wider than the stock, the import offers stock it fits in, with 2 mm left under it so that the tabs have wood to stand in. In an empty drawing that is done for you. In one with work on it you decide.
+- **A 3D model that fills its own box can be cut out too**, along its edges. There was no cut-out for those.
+
+### Changed
+
+- **One button for your files on the start screen.** Open or Import a File takes a project, a picture, a 3D model, an SVG or a DXF. Closing the file picker leaves you on the start screen.
+- **Apply tells you what to click when nothing is picked**, in your own language. A pocket with no area picked is no longer added as a toolpath that cuts nothing.
+
 ### Fixed
 
+- **A carved part is no longer cut free before it is carved.** A relief added after the cut-out went after it in the list, and the check before export did not notice.
+- **A relief with a roughing pass is finished all over.** After roughing, the finishing pass left out everything above a certain depth. The steps of the roughing bit stayed in the part: on about a quarter of an ordinary 3 mm picture, more on a deeper one, and on the whole surface of some tall models. The 3D preview showed it smooth. **If you exported a relief with a roughing pass from version 1.9.0 or later, export it again.** Its finishing takes longer now, because it cuts what it used to leave out.
+- **Roughing a relief keeps clear of narrow raised detail.** A line or ridge 1 to 2 mm wide was averaged with the low ground beside it, and roughing could cut the top off it. Export these again too.
 - **A toolpath you drag up or down the list stays in your hand.** It could slip back to where it was when the time of a toolpath arrived during the drag, which happened most on long jobs.
 
 ## [3.5.0] — 2027-01-01

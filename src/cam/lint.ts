@@ -54,6 +54,7 @@ import { isHalftone } from "./halftone";
 import { inlayFitForOp } from "./inlay";
 import { FINISH_STEPOVER_FRACTION, cuspReadout } from "./scallop";
 import { hiddenOpEntityIds, isMachinable } from "./machinable";
+import { reliefBoundaryLoops } from "./reliefBoundary";
 import { reliefImageIds, sharedReliefImageIds } from "./reliefOps";
 import { reliefFinishRemaining } from "./rest";
 import { ringGap } from "./ringGap";
@@ -2113,9 +2114,11 @@ function clearanceTo(paths: Vec2[][], victim: Vec2[], sign: 1 | -1, reach: numbe
 /**
  * What `later` machines inside one piece `freeing` cuts loose: its target
  * entities (all three ways an op names geometry) whose box lies within the
- * piece's outline, the piece's own outline excepted.
+ * piece's outline, the piece's own outline excepted. A picture or model counts when
+ * carving it cuts into the piece ({@link carvesInto}).
  */
 function strandedIn(
+  doc: CADDocument,
   set: { paths: Vec2[][] },
   own: ReadonlySet<string>,
   later: CAMOperation,
@@ -2130,6 +2133,7 @@ function strandedIn(
     .map((id) => byId.get(id))
     .filter((e): e is Entity => !!e && !own.has(e.id))
     .filter((e) => {
+      if (e instanceof RasterImageEntity) return carvesInto(doc, later, e, set.paths);
       // The corners as well as the area: a straight horizontal or vertical
       // line has a box of zero area, and zero area is "inside" any loop by
       // area alone — every such line of a later op read as stranded in
@@ -2137,6 +2141,28 @@ function strandedIn(
       const box = boundsPolygon(e.bounds());
       return box.every((p) => pointInPolygon(p, set.paths[0])) && enclosedBy([box], set.paths[0]);
     });
+}
+
+/**
+ * Whether carving `image` cuts into the piece `paths` outlines.
+ *
+ * A picture is a rectangle, and the outline that cuts a model out of it is drawn
+ * INSIDE that rectangle: the round medallion in its square picture. So the picture's
+ * box is never within the piece, which is what every other shape is asked, and the
+ * relief of an imported model was sent after the cut that frees the model, with
+ * nothing said. What counts is the area it carves. Half of the smaller of the two, so
+ * that a picture whose corner reaches over a neighbouring part is not that part's.
+ */
+function carvesInto(
+  doc: CADDocument,
+  op: CAMOperation,
+  image: RasterImageEntity,
+  paths: Vec2[][],
+): boolean {
+  const carved = reliefBoundaryLoops(op, doc) ?? [image.corners()];
+  const area = (polys: Vec2[][]): number => polys.reduce((a, p) => a + polyArea(p), 0);
+  const shared = area(intersectPolygonSets(carved, paths));
+  return shared > SWEEP_TOUCH_AREA && shared >= Math.min(area(carved), area(paths)) / 2;
 }
 
 /**
@@ -2163,7 +2189,7 @@ export function insertIndexForNewOp(doc: CADDocument, op: CAMOperation): number 
     if (!seversOutline(freeing, stock)) continue;
     if (!freeing.entityIds.some((id) => liveIds.has(id))) continue; // emits nothing
     for (const set of nominalSets(doc, freeing)) {
-      if (strandedIn(set, new Set(set.ids), op, byId).length > 0) return i;
+      if (strandedIn(doc, set, new Set(set.ids), op, byId).length > 0) return i;
     }
   }
   return doc.operations.length;
@@ -2231,7 +2257,7 @@ function checkCutFreeBeforeFinish(doc: CADDocument): LintFinding[] {
         // `regions` — and a pocket is precisely the thing that has to run before
         // the outline is severed, so reading `entityIds` alone made the check
         // blind to its own commonest case.
-        const stranded = strandedIn(set, own, later, byId);
+        const stranded = strandedIn(doc, set, own, later, byId);
         if (stranded.length === 0) continue;
 
         // Held by tabs only if they are still there: cut off by a last lap,

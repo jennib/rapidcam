@@ -362,6 +362,8 @@ export class App {
       onDirtyChanged: () => this.topBar?.refresh(),
       onSolve: () => this.runSolve(),
       onFitView: () => this.fitView(),
+      onToolpathsAdded: () => this.dock?.show("cambar"),
+      onStockChanged: () => this.solver.onStockChanged(),
       onCloseEditors: (swap) => {
         this.dimEditor.close();
         this.closeTypeToDraw();
@@ -860,16 +862,13 @@ export class App {
       // reopened splash still confirms before discarding real work; at launch the
       // doc is empty so the confirm is skipped — same as before.
       () => this.project.fileNew(),
-      () => {
-        void this.project.fileOpen();
-      },
+      () => void this.project.openOrImport(),
       (entry) => this.project.fileOpenRecent(entry),
       () => this.project.restoreDraft(),
       (entry) => this.project.loadExample(entry),
       {
         dismissable,
         onOpenHubDesign: (design) => this.project.openHubDesign(design),
-        onImport: () => void this.project.importPicked(),
       },
     );
   }

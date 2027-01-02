@@ -942,6 +942,7 @@ export const es: TranslationDictionary = {
     "safeZ": "Z de seguridad ({unit})"
   },
   "welcome": {
+    "openFileTip": "Proyecto de RapidCAM, imagen, modelo 3D (STL), SVG o DXF",
     "badgeTufting": "Tufting",
     "filterTufting": "Tufting",
     "welcomeBack": "Bienvenido de nuevo",
@@ -952,10 +953,8 @@ export const es: TranslationDictionary = {
     "restoreDraftDesc": "Recuperar \"{name}\" ({time})",
     "newProject": "Nuevo proyecto",
     "newProjectDesc": "Iniciar un nuevo dibujo desde cero",
-    "openFile": "Abrir archivo",
-    "importFile": "Importar un archivo",
-    "importFileDesc": "SVG, DXF, STL o una imagen",
-    "openFileDesc": "Cargar un proyecto existente de RapidCAM",
+    "openFile": "Abrir o importar archivo",
+    "openFileDesc": "Proyecto, imagen, 3D, SVG…",
     "recent": "Recientes",
     "examples": "Ejemplos",
     "process": "Proceso:",
@@ -1589,6 +1588,7 @@ export const es: TranslationDictionary = {
     "fromSelection": "+ Desde selección",
     "fromSelectionNone": "No hay nada seleccionado. Selecciona formas en el lienzo y pulsa aquí.",
     "fromSelectionNoFit": "Ninguna de las formas seleccionadas sirve para este tipo de trayectoria.",
+    "imageNeedsRelief": "Una imagen solo se puede tallar o grabar. Elige el tipo Relieve 3D o Grabado.",
     "fromSelectionAlready": "Todo lo seleccionado ya está en esta trayectoria.",
     "clear": "Limpiar",
     "toolTitle": "Herramienta",
@@ -2300,9 +2300,9 @@ export const es: TranslationDictionary = {
     "trace": "Calcar sus contornos",
     "traceNote": "Convierte sus formas en líneas para vaciar o recortar. Para una bandeja de herramientas, un logotipo o un boceto.",
     "carve": "Tallarla como relieve",
-    "carveNote": "Las zonas oscuras se cortan más hondo y las claras quedan altas. Para un retrato o un mapa de profundidad.",
+    "carveNote": "Las zonas oscuras se cortan más hondo y las claras quedan altas. Para un retrato o un mapa de profundidad. Se añaden sus trayectorias.",
     "engrave": "Grabar su sombreado",
-    "engraveNote": "Las zonas oscuras se queman más y el blanco no se toca. Para una foto o una ilustración."
+    "engraveNote": "Las zonas oscuras se queman más y el blanco no se toca. Para una foto o una ilustración. Se añade su trayectoria."
   },
   "imageTrace": {
     "wholeFrame": "Este contorno abarca el rectángulo de la imagen — el umbral seleccionó todos los píxeles.",
@@ -2734,6 +2734,10 @@ export const es: TranslationDictionary = {
     "oneAtATime": "Usando solo “{name}”. Arrastra los archivos de uno en uno."
   },
   "project": {
+    "picturePlaced": "“{name}” está en el dibujo.",
+    "pickerAnyDescription": "Proyectos, imágenes, modelos 3D y dibujos",
+    "importNoToolpaths": "Para tallarlo, pulsa {add} mientras está seleccionado.",
+    "importToolpaths": "Sus trayectorias están en la lista. Pulsa {generate} para ver el corte en 3D y guardar el programa.",
     "pickerDescription": "Proyecto RapidCAM (.rcam)",
     "openNotRcam": "No se pudo abrir el archivo — no es un archivo .rcam válido.",
     "openUnreadable": "No se pudo leer el archivo.",
@@ -2787,15 +2791,7 @@ export const es: TranslationDictionary = {
       "one": "{count} triángulo en “{name}” tenía coordenadas no válidas y se omitió.",
       "other": "{count} triángulos en “{name}” tenían coordenadas no válidas y se omitieron."
     },
-    "stlPlaced": "“{name}” colocado a {w}×{h}mm, {z}mm de altura. Añade una trayectoria de Relieve con él seleccionado y la profundidad de tallado se rellena sola: desbástalo primero con una fresa plana y termina con una fresa esférica (o con una fresa plana, con los contornos empinados activados, para paredes rectas).",
-    "stlOutlineWithOp": {
-      "one": " Su contorno de recorte está en el lienzo con una trayectoria de Perfil exterior y puentes de sujeción.",
-      "other": " Sus {count} contornos de recorte están en el lienzo con trayectorias de Perfil exterior y puentes de sujeción."
-    },
-    "stlOutlineOnly": {
-      "one": " Su contorno de recorte está en el lienzo — Perfil (exterior) con puentes corta la pieza.",
-      "other": " Sus {count} contornos de recorte están en el lienzo — Perfil (exterior) con puentes corta las piezas."
-    },
+    "stlPlaced": "“{name}” está en el dibujo: {w} × {h}, {z} de alto.",
     "dxfFailed": "No se pudo importar DXF: {error}",
     "dxfOffStock": "El dibujo está fuera del material. Haz clic derecho y elige «Centrar en el material» o «Ajustar al material».",
     "dxfEmpty": "No se encontró geometría compatible en el archivo DXF.",
@@ -2942,8 +2938,17 @@ export const es: TranslationDictionary = {
     "dxfIntro": "“{name}” no registra sus unidades, por lo que RapidCAM no puede determinar su tamaño."
   },
   "stlImport": {
+    "cutRectangle": "Recortarlo por sus bordes, sujeto con puentes",
+    "size": "{w} × {h}, {t} de espesor",
+    "stockBigger": "Darle {need}. Mide {now}, demasiado pequeño para este modelo.",
+    "stockForTabs": "Darle {need} de espesor. Con {now} queda muy poco material bajo el modelo para los puentes.",
+    "stockThicker": "Darle {need} de espesor. Tiene {now}, y este modelo mide {model} de alto.",
+    "stock": "Material",
+    "engrave": "Grabar su altura como sombreado",
+    "carve": "Tallarlo: desbaste con fresa plana, acabado con fresa esférica",
+    "toolpaths": "Trayectorias",
     "title": "Importar modelo 3D como relieve",
-    "note": "El modelo se convierte en un mapa de alturas: el blanco es la superficie superior y el negro la base. Tállalo con una trayectoria de relieve — desbasta con fresa plana primero y acaba con fresa esférica. Solo se mecaniza la superficie orientada a la fresa; los salientes y socavados se convierten en paredes verticales.",
+    "note": "El modelo se convierte en un mapa de alturas: el blanco es la superficie superior y el negro la base. Solo se mecaniza la superficie orientada a la fresa; los salientes y socavados se convierten en paredes verticales.",
     "units": "Unidades",
     "upAxis": "Eje vertical superior",
     "upZ": "Z arriba (estándar)",
@@ -2958,7 +2963,6 @@ export const es: TranslationDictionary = {
     "quality_ultra": "Ultra (0.025 mm / 4096 px)",
     "plinthWarning": "Forma 3D completa, no un relieve: el {pct}% de este tallado será un zócalo sólido inaccesible por debajo, de hasta {depth} de profundidad en la zona más crítica (rojo en la vista previa). Si el modelo tiene una cara más plana, prueba con otro eje vertical.",
     "traceOutline": "Vectorizar perímetro y añadir recorte de perfil con puentes",
-    "noPerimeter": "Este modelo llena toda su planta — no hay perímetro que vectorizar.",
     "deep": "{depth} de profundidad",
     "hintDepth": "Profundidad de tallado a escala real: {depth}, sobre {w}×{h} muestras ({per} por muestra). ",
     "hintUnits": "No se pudieron deducir las unidades del modelo — con el otro ajuste mediría {width} de ancho. ",

@@ -59,7 +59,7 @@ import {
 import { expandOpPatternTargets } from "./patternExpand";
 import { rasterRows, rasterRowsWithIslands, rowLink } from "./pocket";
 import { depthPasses } from "./postprocessors/base";
-import { levelDepthEps, makeRasterXf, rasterField, xfPoint } from "./rasterEngrave";
+import { levelDepthEps, makeRasterXf, rasterField, rasterFieldHighest, xfPoint } from "./rasterEngrave";
 import { resolveRegion } from "./regions";
 import { reliefEncodingFor, reliefToolSupported } from "./reliefEncoding";
 import { clipReliefField } from "./reliefBoundary";
@@ -1290,7 +1290,7 @@ function rasReliefRough(
     return z; // ≤ 0; 0 = untouched
   };
 
-  const field = rasterField(grid, enc.field(pitch, pitch));
+  const field = rasterFieldHighest(grid, enc.field(pitch, pitch));
   // Allowance and tool footprint folded into the level, exactly as the emitter
   // does it — so a cell's level is the depth roughing may reach, no more.
   const cut = clipReliefField(toolContactField(field, op, maxDepth, allowance), op, doc, ent);

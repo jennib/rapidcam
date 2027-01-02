@@ -29,7 +29,13 @@ import { signedArea } from "./offset";
 import type { RasterImageEntity } from "../model/entities";
 import type { CADDocument } from "../model/document";
 import { getImageGrid } from "../core/imageManager";
-import { rasterField, levelDepthEps, type RasterField, type RasterGrid } from "./rasterEngrave";
+import {
+  levelDepthEps,
+  type RasterField,
+  type RasterGrid,
+  rasterField,
+  rasterFieldHighest,
+} from "./rasterEngrave";
 import { toolSweptFloor, toolContactField } from "./toolProfile";
 import { reliefEncodingFor, type ReliefEncoding } from "./reliefEncoding";
 import { reliefSpacing } from "./halftone";
@@ -495,7 +501,7 @@ export function reliefStockFloor(
     const stepdown = op.stepdown > 0 ? op.stepdown : maxDepth;
     // The coarse pitch the rough op itself resamples to (reliefRoughImage).
     const pitch = Math.max(0.05, (op.stepover > 0 ? op.stepover : DEFAULTS.stepover) * op.diameter);
-    const coarse = rasterField(grid, enc.field(pitch, pitch));
+    const coarse = rasterFieldHighest(grid, enc.field(pitch, pitch));
     if (coarse.rows.length === 0) continue;
     const swept = toolSweptFloor(
       coarse,
@@ -551,15 +557,22 @@ function stampStaircase(
   const cRows = swept.rows.length;
   const cColPitch = swept.colPitch;
   const cRowPitch = swept.rowPitch;
+  // Half a coarse cell of slack all round. The sweep measures to a cell's NEAR edge,
+  // so on the way out from the tip it credits the bit with half a cell more than it
+  // reached (the same cell of slack `reliefRest` hands back in its mask). Believed
+  // here, that is a strip along the foot of every step that the finish is told is
+  // gone and then meets standing, a step high.
+  const sx = cColPitch / 2;
+  const sy = cRowPitch / 2;
   for (let r = 0; r < rows.length; r++) {
     const y = rows[r].y;
-    const cr0 = clampIdx(Math.floor((y - rowPitch / 2) / cRowPitch), cRows);
-    const cr1 = clampIdx(Math.floor((y + rowPitch / 2 - 1e-9) / cRowPitch), cRows);
+    const cr0 = clampIdx(Math.floor((y - rowPitch / 2 - sy) / cRowPitch), cRows);
+    const cr1 = clampIdx(Math.floor((y + rowPitch / 2 + sy - 1e-9) / cRowPitch), cRows);
     for (let c = 0; c < cols; c++) {
       const x0 = c * colPitch;
       const x1 = (c + 1) * colPitch;
-      const cc0 = clampIdx(Math.floor(x0 / cColPitch), cCols);
-      const cc1 = clampIdx(Math.floor((x1 - 1e-9) / cColPitch), cCols);
+      const cc0 = clampIdx(Math.floor((x0 - sx) / cColPitch), cCols);
+      const cc1 = clampIdx(Math.floor((x1 + sx - 1e-9) / cColPitch), cCols);
       let s = Infinity;
       let allKept = true;
       for (let cr = cr0; cr <= cr1 && allKept; cr++)

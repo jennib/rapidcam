@@ -934,6 +934,7 @@ export const fr: TranslationDictionary = {
     "safeZ": "Z de sécurité ({unit})"
   },
   "welcome": {
+    "openFileTip": "Projet RapidCAM, image, modèle 3D (STL), SVG ou DXF",
     "badgeTufting": "Tufting",
     "filterTufting": "Tufting",
     "welcomeBack": "Bon retour",
@@ -944,10 +945,8 @@ export const fr: TranslationDictionary = {
     "restoreDraftDesc": "Récupérer « {name} » ({time})",
     "newProject": "Nouveau projet",
     "newProjectDesc": "Commencer un nouveau dessin à partir de zéro",
-    "openFile": "Ouvrir un fichier",
-    "importFile": "Importer un fichier",
-    "importFileDesc": "SVG, DXF, STL ou une image",
-    "openFileDesc": "Charger un projet RapidCAM existant",
+    "openFile": "Ouvrir ou importer",
+    "openFileDesc": "Projet, image, modèle 3D, SVG…",
     "recent": "Récents",
     "examples": "Exemples",
     "process": "Procédé :",
@@ -1581,6 +1580,7 @@ export const fr: TranslationDictionary = {
     "fromSelection": "+ Depuis la sélection",
     "fromSelectionNone": "Rien n'est sélectionné. Sélectionnez des formes sur le canevas, puis cliquez ici.",
     "fromSelectionNoFit": "Aucune des formes sélectionnées ne peut servir à ce type de trajectoire.",
+    "imageNeedsRelief": "Une image ne peut être que sculptée ou gravée. Choisissez le type Bas-relief 3D ou Gravure.",
     "fromSelectionAlready": "Tout ce qui est sélectionné est déjà dans cette trajectoire.",
     "clear": "Effacer",
     "toolTitle": "Outil",
@@ -2292,9 +2292,9 @@ export const fr: TranslationDictionary = {
     "trace": "Tracer ses contours",
     "traceNote": "Transforme ses formes en lignes à creuser ou à découper. Pour un rangement d'outils, un logo ou un croquis.",
     "carve": "La sculpter en relief",
-    "carveNote": "Les zones foncées sont creusées plus profond, les claires restent hautes. Pour un portrait ou une carte de profondeur.",
+    "carveNote": "Les zones foncées sont creusées plus profond, les claires restent hautes. Pour un portrait ou une carte de profondeur. Les trajectoires sont ajoutées.",
     "engrave": "Graver ses nuances",
-    "engraveNote": "Les zones foncées sont brûlées plus fort, le blanc reste intact. Pour une photo ou une illustration."
+    "engraveNote": "Les zones foncées sont brûlées plus fort, le blanc reste intact. Pour une photo ou une illustration. La trajectoire est ajoutée."
   },
   "imageTrace": {
     "wholeFrame": "Ce contour est le rectangle de l'image elle-même — le seuil a sélectionné tous les pixels.",
@@ -2726,6 +2726,10 @@ export const fr: TranslationDictionary = {
     "oneAtATime": "Seul « {name} » est utilisé. Déposez les fichiers un par un."
   },
   "project": {
+    "picturePlaced": "« {name} » est dans le dessin.",
+    "pickerAnyDescription": "Projets, images, modèles 3D et dessins",
+    "importNoToolpaths": "Pour l'usiner, cliquez sur {add} pendant qu'il est sélectionné.",
+    "importToolpaths": "Ses trajectoires sont dans la liste. Cliquez sur {generate} pour voir l'usinage en 3D et enregistrer le programme.",
     "pickerDescription": "Projet RapidCAM (.rcam)",
     "openNotRcam": "Impossible d'ouvrir le fichier — ce n'est pas un fichier .rcam valide.",
     "openUnreadable": "Impossible de lire le fichier.",
@@ -2779,15 +2783,7 @@ export const fr: TranslationDictionary = {
       "one": "{count} triangle de « {name} » avait des coordonnées invalides et a été ignoré.",
       "other": "{count} triangles de « {name} » avaient des coordonnées invalides et ont été ignorés."
     },
-    "stlPlaced": "« {name} » placé à {w}×{h} mm, {z} mm de haut. Ajoutez une trajectoire Bas-relief en le sélectionnant et la profondeur est remplie pour vous — ébauchez d'abord avec une fraise plate, puis finissez avec une fraise hémisphérique (ou une fraise plate avec les contours raides activés, pour des parois droites).",
-    "stlOutlineWithOp": {
-      "one": " Son contour de découpe est sur le canevas, avec une trajectoire Contour (extérieur) traversante et des attaches prêtes à libérer la pièce.",
-      "other": " Ses {count} contours de découpe sont sur le canevas, avec une trajectoire Contour (extérieur) traversante et des attaches prêtes à libérer la pièce."
-    },
-    "stlOutlineOnly": {
-      "one": " Son contour de découpe est aussi sur le canevas — un Contour (extérieur) avec attaches libère la pièce.",
-      "other": " Ses {count} contours de découpe sont aussi sur le canevas — un Contour (extérieur) avec attaches libère la pièce."
-    },
+    "stlPlaced": "« {name} » est dans le dessin : {w} × {h}, {z} de haut.",
     "dxfFailed": "Impossible d'importer le DXF : {error}",
     "dxfOffStock": "Le dessin est hors du brut. Faites un clic droit dessus et choisissez « Centrer sur le brut » ou « Ajuster au brut ».",
     "dxfEmpty": "Aucune géométrie prise en charge dans le fichier DXF.",
@@ -2934,8 +2930,17 @@ export const fr: TranslationDictionary = {
     "dxfIntro": "« {name} » n'indique pas son unité, RapidCAM ne peut donc pas savoir sa taille."
   },
   "stlImport": {
+    "cutRectangle": "Le découper le long de ses bords, tenu par des attaches",
+    "size": "{w} × {h}, {t} d'épaisseur",
+    "stockBigger": "Le passer à {need}. Il fait {now}, trop petit pour ce modèle.",
+    "stockForTabs": "Le passer à {need} d'épaisseur. À {now}, il reste trop peu de matière sous le modèle pour les attaches.",
+    "stockThicker": "Le passer à {need} d'épaisseur. Il fait {now}, et ce modèle fait {model} de haut.",
+    "stock": "Brut",
+    "engrave": "Graver sa hauteur en nuances",
+    "carve": "L'usiner : ébauche à la fraise plate, finition à la fraise hémisphérique",
+    "toolpaths": "Trajectoires",
     "title": "Importer un modèle 3D en relief",
-    "note": "Le modèle devient une carte de hauteur : le blanc est la surface du dessus, le noir la base. Usinez-le avec une trajectoire de relief — ébauchez d'abord avec une fraise plate, puis finissez avec une fraise hémisphérique. Seule la surface face à l'outil est usinée : les surplombs et contre-dépouilles deviennent des parois verticales.",
+    "note": "Le modèle devient une carte de hauteur : le blanc est la surface du dessus, le noir la base. Seule la surface face à l'outil est usinée : les surplombs et contre-dépouilles deviennent des parois verticales.",
     "units": "Unités",
     "upAxis": "Axe vertical",
     "upZ": "Z vers le haut (standard)",
@@ -2950,7 +2955,6 @@ export const fr: TranslationDictionary = {
     "quality_ultra": "Ultra (0,025 mm / 4096 px)",
     "plinthWarning": "Forme 3D complète, pas un relief : {pct} % de cette sculpture sera un socle plein sous lequel la fraise ne passe pas, jusqu'à {depth} de profondeur au pire endroit (en rouge dans l'aperçu). Si le modèle a une face plus plate, essayez un autre axe vertical.",
     "traceOutline": "Tracer le périmètre et ajouter une découpe de contour avec attaches",
-    "noPerimeter": "Ce modèle remplit toute son emprise — il n'y a pas de périmètre à tracer.",
     "deep": "{depth} de profondeur",
     "hintDepth": "La profondeur réelle est de {depth}, sur {w}×{h} échantillons ({per} par échantillon). ",
     "hintUnits": "L'unité n'a pas pu être déduite du modèle — avec l'autre réglage, il ferait {width} de large. ",

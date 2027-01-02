@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocaleSetting } from "../src/i18n";
 import { ProjectManager } from "../src/io/projectManager";
 import { CADDocument } from "../src/model/document";
-import { PolylineEntity, RasterImageEntity } from "../src/model/entities";
+import { PolylineEntity, RasterImageEntity, RectEntity } from "../src/model/entities";
 import { ORIGIN_ENTITY_ID } from "../src/model/ids";
 
 const PX = { w: 200, h: 150 };
@@ -51,11 +51,12 @@ async function importPicture(kind: CADDocument["machineKind"] = "mill") {
   doc.machineKind = kind;
   doc.stockRect = { x: 100, y: 100, width: 400, height: 300 };
   const pushHistory = vi.fn();
-  const importer = ProjectManager.prototype.imageImport;
-  const done = importer.call(
-    { doc, pushHistory } as unknown as ProjectManager,
-    new File(["x"], "tools.png", { type: "image/png" }),
-  );
+  const importer: ProjectManager = Object.assign(Object.create(ProjectManager.prototype), {
+    doc,
+    pushHistory,
+    cb: {},
+  });
+  const done = importer.imageImport(new File(["x"], "tools.png", { type: "image/png" }));
   await vi.waitFor(() => expect($("#picture-use-backdrop") ?? $("#iad-backdrop")).not.toBeNull());
   return { doc, pushHistory, done };
 }
@@ -103,6 +104,34 @@ describe("importing a picture", () => {
     await done;
     $("#iad-backdrop .tp-apply-btn")!.click();
     expect(shapes(doc).map((e) => e instanceof RasterImageEntity)).toEqual([true]);
+  });
+
+  it("arrives with its toolpaths, before the cut that frees the part it is carved into", async () => {
+    const { doc, pushHistory, done } = await importPicture();
+    const part = doc.add(new RectEntity({ x: 150, y: 120 }, { x: 450, y: 380 }));
+    doc.operations.push({
+      id: "out",
+      name: "Cutout",
+      type: "profile",
+      side: "outside",
+      entityIds: [part.id],
+      toolType: "end-mill",
+      toolNumber: 1,
+      diameter: 6,
+      feedrate: 1000,
+      plungeRate: 300,
+      spindleSpeed: 18000,
+      safeZ: 5,
+      depth: -doc.stockThickness,
+      stepdown: 2,
+      stepover: 0.4,
+    });
+    $("[data-use=tone]")!.click();
+    await done;
+    $("#iad-backdrop .tp-apply-btn")!.click();
+    expect(doc.operations.map((o) => o.type)).toEqual(["relief-rough", "engrave", "profile"]);
+    expect(pushHistory).toHaveBeenCalledTimes(1);
+    expect($(".toast")!.textContent).toContain("Generate G-code");
   });
 
   it("does not ask on a tufting machine, whose pictures have their own command", async () => {

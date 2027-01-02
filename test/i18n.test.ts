@@ -965,7 +965,7 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     expect(formatRelativeTime(now - 3 * 24 * 3600 * 1000, now)).toBe("3 天前");
   });
 
-  it("the welcome screen import button follows a live language change", () => {
+  it("the start screen names what Open or Import takes, in each language", () => {
     setLocaleSetting("en");
     showWelcomeScreen(
       () => {},
@@ -973,17 +973,22 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
       () => {},
       () => {},
       () => {},
-      { dismissable: true, onImport: () => {} },
+      { dismissable: true },
     );
-    const importBtn = document.querySelector(".welcome-import") as HTMLButtonElement;
-    expect(importBtn.textContent).toBe("Import a file");
+    const card = [...document.querySelectorAll<HTMLElement>(".welcome-card")].find((c) =>
+      c.textContent?.includes("Open or Import a File"),
+    ) as HTMLElement;
+    // The kinds a newcomer arrives with are on the card; the whole list is its tooltip.
+    for (const kind of ["picture", "3D model", "SVG"]) expect(card.textContent).toContain(kind);
+    for (const kind of ["STL", "SVG", "DXF"]) expect(card.title).toContain(kind);
 
     setLocaleSetting("de");
-    expect(importBtn.textContent).toBe("Datei importieren");
-    expect(importBtn.title).toBe("SVG, DXF, STL oder ein Bild");
+    expect(card.textContent).toContain("Öffnen oder importieren");
+    expect(card.textContent).toContain("Bild, 3D-Modell");
+    expect(card.title).toContain("SVG oder DXF");
 
     setLocaleSetting("fr");
-    expect(importBtn.textContent).toBe("Importer un fichier");
+    expect(card.textContent).toContain("Ouvrir ou importer");
   });
 
   it("translates Start Screen (welcome screen) reactively with embedded language menu", () => {
@@ -1007,7 +1012,7 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     // Verify English text
     expect(backdrop.textContent).toContain("Start");
     expect(backdrop.textContent).toContain("New Project");
-    expect(backdrop.textContent).toContain("Open File");
+    expect(backdrop.textContent).toContain("Open or Import a File");
     expect(backdrop.textContent).toContain("Examples");
     expect(backdrop.textContent).toContain("Process:");
     expect(backdrop.textContent).toContain("Stock:");
@@ -1016,7 +1021,7 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     setLocaleSetting("fr");
     expect(backdrop.textContent).toContain("Démarrer");
     expect(backdrop.textContent).toContain("Nouveau projet");
-    expect(backdrop.textContent).toContain("Ouvrir un fichier");
+    expect(backdrop.textContent).toContain("Ouvrir ou importer");
     expect(backdrop.textContent).toContain("Exemples");
     expect(backdrop.textContent).toContain("Procédé :");
     expect(backdrop.textContent).toContain("Brut :");
@@ -1025,7 +1030,7 @@ describe("Tooltips, Design and Toolpaths strips, and Menus translation", () => {
     setLocaleSetting("zh-CN");
     expect(backdrop.textContent).toContain("开始");
     expect(backdrop.textContent).toContain("新建项目");
-    expect(backdrop.textContent).toContain("打开文件");
+    expect(backdrop.textContent).toContain("打开或导入文件");
     expect(backdrop.textContent).toContain("示例");
     expect(backdrop.textContent).toContain("加工工艺：");
     expect(backdrop.textContent).toContain("毛坯类型：");

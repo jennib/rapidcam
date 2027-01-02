@@ -913,6 +913,7 @@ export const zh: TranslationDictionary = {
     "safeZ": "安全高度 Z ({unit})"
   },
   "welcome": {
+    "openFileTip": "RapidCAM 项目、图片、3D 模型（STL）、SVG 或 DXF",
     "badgeTufting": "簇绒",
     "filterTufting": "簇绒",
     "welcomeBack": "欢迎回来",
@@ -923,10 +924,8 @@ export const zh: TranslationDictionary = {
     "restoreDraftDesc": "恢复 “{name}” ({time})",
     "newProject": "新建项目",
     "newProjectDesc": "从头开始创建新绘图",
-    "openFile": "打开文件",
-    "importFile": "导入文件",
-    "importFileDesc": "SVG、DXF、STL 或图片",
-    "openFileDesc": "加载现有的 RapidCAM 项目",
+    "openFile": "打开或导入文件",
+    "openFileDesc": "项目、图片、3D 模型、SVG…",
     "recent": "最近打开",
     "examples": "示例",
     "process": "加工工艺：",
@@ -1547,6 +1546,7 @@ export const zh: TranslationDictionary = {
     "fromSelection": "+ 从当前选择添加",
     "fromSelectionNone": "尚未选择任何内容。请先在画布上选择图形，再点击此按钮。",
     "fromSelectionNoFit": "所选图形都不能用于这种刀路。",
+    "imageNeedsRelief": "图片只能用于雕刻。请把类型设为“3D 浮雕”或“雕刻”。",
     "fromSelectionAlready": "所选内容已全部在此刀路中。",
     "clear": "清除",
     "toolTitle": "刀具",
@@ -2250,9 +2250,9 @@ export const zh: TranslationDictionary = {
     "trace": "描摹轮廓",
     "traceNote": "把图中的形状变成线条，用于挖槽或切割。适合工具收纳垫、徽标或草图。",
     "carve": "雕刻成浮雕",
-    "carveNote": "暗处切得更深，亮处保持较高。适合肖像或深度图。",
+    "carveNote": "暗处切得更深，亮处保持较高。适合肖像或深度图。刀路会一并添加。",
     "engrave": "雕刻明暗层次",
-    "engraveNote": "暗处烧得更重，白色保持不变。适合照片或插画。"
+    "engraveNote": "暗处烧得更重，白色保持不变。适合照片或插画。刀路会一并添加。"
   },
   "imageTrace": {
     "wholeFrame": "该轮廓就是图像自身的矩形 — 阈值选中了所有像素。",
@@ -2663,6 +2663,10 @@ export const zh: TranslationDictionary = {
     "oneAtATime": "仅使用“{name}”。请一次拖入一个文件。"
   },
   "project": {
+    "picturePlaced": "“{name}”已放入图纸。",
+    "pickerAnyDescription": "项目、图片、3D 模型和图纸",
+    "importNoToolpaths": "要加工它，请在选中时点击 {add}。",
+    "importToolpaths": "它的刀路已在列表中。点击 {generate} 可查看 3D 切削效果并保存程序。",
     "pickerDescription": "RapidCAM 项目 (.rcam)",
     "openNotRcam": "无法打开文件 — 不是有效的 .rcam 文件。",
     "openUnreadable": "无法读取文件。",
@@ -2709,13 +2713,7 @@ export const zh: TranslationDictionary = {
     "stlDropped": {
       "other": "“{name}”中有 {count} 个三角形坐标无效，已跳过。"
     },
-    "stlPlaced": "“{name}”已放置，尺寸 {w}×{h}mm，高 {z}mm。选中它后添加一个浮雕刀路，雕刻深度会自动填好 — 先用平底铣刀粗加工，再用球头刀精加工（或用平底铣刀并开启陡峭区域等高轮廓加工，以得到直壁）。",
-    "stlOutlineWithOp": {
-      "other": "其 {count} 条切割外形已放到画布上，并配有切透的轮廓（外侧）刀路和固定搭桥，可将零件切下。"
-    },
-    "stlOutlineOnly": {
-      "other": "其 {count} 条切割外形也已放到画布上 — 用带搭桥的轮廓（外侧）刀路即可将零件切下。"
-    },
+    "stlPlaced": "“{name}”已放入图纸：{w} × {h}，高 {z}。",
     "dxfFailed": "无法导入 DXF：{error}",
     "dxfOffStock": "图形不在毛坯上。右键单击它，然后选择“在毛坯上居中”或“适配毛坯”。",
     "dxfEmpty": "DXF 文件中没有可支持的几何图形。",
@@ -2857,8 +2855,17 @@ export const zh: TranslationDictionary = {
     "dxfIntro": "“{name}”没有记录单位，RapidCAM 无法判断它的大小。"
   },
   "stlImport": {
+    "cutRectangle": "沿边缘切下，用搭桥固定",
+    "size": "{w} × {h}，厚 {t}",
+    "stockBigger": "改为 {need}。现在是 {now}，对这个模型来说太小。",
+    "stockForTabs": "改为 {need} 厚。现在是 {now}，模型下方剩下的材料太少，无法留出搭桥。",
+    "stockThicker": "改为 {need} 厚。现在是 {now}，而这个模型高 {model}。",
+    "stock": "毛坯",
+    "engrave": "按高度雕刻明暗",
+    "carve": "雕刻模型：先用平底铣刀粗加工，再用球头刀精加工",
+    "toolpaths": "刀路",
     "title": "将 3D 模型导入为浮雕",
-    "note": "模型会变成高度图：白色为顶面，黑色为底面。用浮雕刀路加工 — 先用平底铣刀粗加工，再用球头刀精加工。只有朝向刀具的表面会被切削，因此悬垂和倒扣部分会变成竖直的壁面。",
+    "note": "模型会变成高度图：白色为顶面，黑色为底面。只有朝向刀具的表面会被切削，因此悬垂和倒扣部分会变成竖直的壁面。",
     "units": "单位",
     "upAxis": "向上轴",
     "upZ": "Z 向上（标准）",
@@ -2873,7 +2880,6 @@ export const zh: TranslationDictionary = {
     "quality_ultra": "超高（0.025 mm / 4096 px）",
     "plinthWarning": "这是完整的 3D 形状而非浮雕：此雕刻的 {pct}% 将是刀具无法伸入其下方的实心底座，最深处达 {depth}（预览中以红色显示）。如果模型有更平的一面，请尝试其他向上轴。",
     "traceOutline": "描摹外围并添加带搭桥的轮廓切割",
-    "noPerimeter": "此模型填满了整个占地范围 — 没有可描摹的外围。",
     "deep": "深 {depth}",
     "hintDepth": "实际比例下的雕刻深度为 {depth}，共 {w}×{h} 个采样点（每点 {per}）。",
     "hintUnits": "无法从模型判断单位 — 若用另一设置，其宽度将为 {width}。",

@@ -170,6 +170,7 @@ describe("Help Content & Dialog", () => {
 
     for (const control of [
       "Import 3D Model (STL)",
+      "Carve it: rough with an end mill, finish with a ball-nose",
       "Trace the perimeter and add a tabbed Profile cutout",
       "Z up (standard)",
       "Z down (carve the underside)",

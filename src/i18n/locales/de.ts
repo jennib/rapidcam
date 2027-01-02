@@ -940,6 +940,7 @@ export const de: TranslationDictionary = {
     "safeZ": "Sichere Z ({unit})"
   },
   "welcome": {
+    "openFileTip": "RapidCAM-Projekt, Bild, 3D-Modell (STL), SVG oder DXF",
     "badgeTufting": "Tufting",
     "filterTufting": "Tufting",
     "welcomeBack": "Willkommen zurück",
@@ -950,10 +951,8 @@ export const de: TranslationDictionary = {
     "restoreDraftDesc": "„{name}“ wiederherstellen ({time})",
     "newProject": "Neues Projekt",
     "newProjectDesc": "Eine neue Zeichnung von Grund auf beginnen",
-    "openFile": "Datei öffnen",
-    "importFile": "Datei importieren",
-    "importFileDesc": "SVG, DXF, STL oder ein Bild",
-    "openFileDesc": "Ein bestehendes RapidCAM-Projekt laden",
+    "openFile": "Öffnen oder importieren",
+    "openFileDesc": "Projekt, Bild, 3D-Modell, SVG…",
     "recent": "Zuletzt verwendet",
     "examples": "Beispiele",
     "process": "Verfahren:",
@@ -1587,6 +1586,7 @@ export const de: TranslationDictionary = {
     "fromSelection": "+ Aus Auswahl",
     "fromSelectionNone": "Nichts ist ausgewählt. Wählen Sie Formen auf der Zeichenfläche aus und klicken Sie dann hier.",
     "fromSelectionNoFit": "Keine der ausgewählten Formen kann für diese Art von Werkzeugweg verwendet werden.",
+    "imageNeedsRelief": "Ein Bild kann nur als Relief gefräst oder graviert werden. Wählen Sie als Typ 3D-Relief oder Gravieren.",
     "fromSelectionAlready": "Alles Ausgewählte ist bereits in diesem Werkzeugweg.",
     "clear": "Leeren",
     "toolTitle": "Werkzeug",
@@ -2299,9 +2299,9 @@ export const de: TranslationDictionary = {
     "trace": "Umrisse nachzeichnen",
     "traceNote": "Macht aus den Formen im Bild Linien für eine Tasche oder zum Ausschneiden. Für eine Werkzeugeinlage, ein Logo oder eine Skizze.",
     "carve": "Als Relief schnitzen",
-    "carveNote": "Dunkle Bereiche werden tiefer gefräst, helle bleiben hoch. Für ein Porträt oder eine Tiefenkarte.",
+    "carveNote": "Dunkle Bereiche werden tiefer gefräst, helle bleiben hoch. Für ein Porträt oder eine Tiefenkarte. Die Werkzeugwege sind gleich dabei.",
     "engrave": "Schattierung gravieren",
-    "engraveNote": "Dunkle Bereiche werden stärker gebrannt, Weiß bleibt unberührt. Für ein Foto oder eine Grafik."
+    "engraveNote": "Dunkle Bereiche werden stärker gebrannt, Weiß bleibt unberührt. Für ein Foto oder eine Grafik. Der Werkzeugweg ist gleich dabei."
   },
   "imageTrace": {
     "wholeFrame": "Diese Kontur ist das eigene Rechteck des Bildes — der Schwellwert hat jeden Bildpunkt ausgewählt.",
@@ -2733,6 +2733,10 @@ export const de: TranslationDictionary = {
     "oneAtATime": "Es wird nur „{name}“ verwendet. Legen Sie die Dateien einzeln ab."
   },
   "project": {
+    "picturePlaced": "„{name}“ ist in der Zeichnung.",
+    "pickerAnyDescription": "Projekte, Bilder, 3D-Modelle und Zeichnungen",
+    "importNoToolpaths": "Zum Fräsen klicken Sie auf {add}, während es ausgewählt ist.",
+    "importToolpaths": "Die Werkzeugwege dazu stehen in der Liste. Mit {generate} sehen Sie den Schnitt in 3D und speichern das Programm.",
     "pickerDescription": "RapidCAM-Projekt (.rcam)",
     "openNotRcam": "Datei konnte nicht geöffnet werden — keine gültige .rcam-Datei.",
     "openUnreadable": "Die Datei konnte nicht gelesen werden.",
@@ -2786,15 +2790,7 @@ export const de: TranslationDictionary = {
       "one": "{count} Dreieck in „{name}“ hatte ungültige Koordinaten und wurde übersprungen.",
       "other": "{count} Dreiecke in „{name}“ hatten ungültige Koordinaten und wurden übersprungen."
     },
-    "stlPlaced": "„{name}“ wurde mit {w} × {h} mm Grundfläche und {z} mm Höhe platziert. Fügen Sie damit einen Relief-Werkzeugweg hinzu, während es ausgewählt ist, dann wird die Gravurtiefe für Sie eingetragen — schruppen Sie zuerst mit einem Schaftfräser und schlichten Sie danach mit einem Kugelfräser (oder mit einem Schaftfräser und eingeschalteten steilen Konturen für rechtwinklige Wände).",
-    "stlOutlineWithOp": {
-      "one": " Seine Ausschnittkontur liegt auf der Zeichenfläche, mit einem durchgehenden Werkzeugweg Kontur (außen) und Haltestegen, um das Teil herauszutrennen.",
-      "other": " Seine {count} Ausschnittkonturen liegen auf der Zeichenfläche, mit einem durchgehenden Werkzeugweg Kontur (außen) und Haltestegen, um das Teil herauszutrennen."
-    },
-    "stlOutlineOnly": {
-      "one": " Seine Ausschnittkontur liegt ebenfalls auf der Zeichenfläche — Kontur (außen) mit Stegen trennt das Teil heraus.",
-      "other": " Seine {count} Ausschnittkonturen liegen ebenfalls auf der Zeichenfläche — Kontur (außen) mit Stegen trennt das Teil heraus."
-    },
+    "stlPlaced": "„{name}“ ist in der Zeichnung: {w} × {h}, {z} hoch.",
     "dxfFailed": "DXF konnte nicht importiert werden: {error}",
     "dxfOffStock": "Die Zeichnung liegt neben dem Rohling. Rechtsklick darauf und „Auf Rohling zentrieren“ oder „An Rohling anpassen“ wählen.",
     "dxfEmpty": "In der DXF-Datei wurde keine unterstützte Geometrie gefunden.",
@@ -2941,8 +2937,17 @@ export const de: TranslationDictionary = {
     "dxfIntro": "„{name}“ speichert seine Einheiten nicht, daher kann RapidCAM nicht bestimmen, wie groß es ist."
   },
   "stlImport": {
+    "cutRectangle": "Entlang seiner Kanten ausschneiden, von Stegen gehalten",
+    "size": "{w} × {h}, {t} dick",
+    "stockBigger": "Auf {need} setzen. Er misst {now}, zu klein für dieses Modell.",
+    "stockForTabs": "Auf {need} Dicke setzen. Bei {now} bleibt unter dem Modell zu wenig Material für die Stege.",
+    "stockThicker": "Auf {need} Dicke setzen. Er ist {now} dick, und dieses Modell ist {model} hoch.",
+    "stock": "Rohling",
+    "engrave": "Seine Höhe als Schattierung gravieren",
+    "carve": "Fräsen: mit dem Schaftfräser schruppen, mit dem Kugelfräser schlichten",
+    "toolpaths": "Werkzeugwege",
     "title": "3D-Modell als Relief importieren",
-    "note": "Das Modell wird zu einer Höhenkarte: Weiß ist die obere Fläche, Schwarz der Grund. Gravieren Sie es mit einem Relief-Werkzeugweg — schruppen Sie zuerst mit einem Schaftfräser und schlichten Sie dann mit einem Kugelfräser. Nur die dem Werkzeug zugewandte Fläche wird geschnitten, daher werden Überhänge und Hinterschnitte zu senkrechten Wänden.",
+    "note": "Das Modell wird zu einer Höhenkarte: Weiß ist die obere Fläche, Schwarz der Grund. Nur die dem Werkzeug zugewandte Fläche wird geschnitten, daher werden Überhänge und Hinterschnitte zu senkrechten Wänden.",
     "units": "Einheiten",
     "upAxis": "Obenachse",
     "upZ": "Z nach oben (Standard)",
@@ -2957,7 +2962,6 @@ export const de: TranslationDictionary = {
     "quality_ultra": "Ultra (0,025 mm / 4096 px)",
     "plinthWarning": "Volle 3D-Form, kein Relief: {pct} % dieser Gravur werden massiver Sockel, unter den kein Fräser gelangt — bis zu {depth} tief an der schlimmsten Stelle (rot in der Vorschau). Hat das Modell eine flachere Seite, versuchen Sie eine andere Obenachse.",
     "traceOutline": "Den Umriss nachzeichnen und eine Ausschnitt-Kontur mit Stegen hinzufügen",
-    "noPerimeter": "Dieses Modell füllt seine ganze Grundfläche aus — es gibt keinen Umriss zum Nachzeichnen.",
     "deep": "{depth} tief",
     "hintDepth": "Gravurtiefe im wahren Maßstab ist {depth}, bei {w} × {h} Abtastwerten ({per} pro Abtastwert). ",
     "hintUnits": "Die Einheiten ließen sich aus dem Modell nicht ableiten — bei der anderen Einstellung wäre es {width} breit. ",

@@ -10,6 +10,7 @@ import { reliefImageIds } from "../cam/reliefOps";
 import type { CAMOperation, CAMOpType, ProfileSide, RegionRef } from "../cam/types";
 import type { Vec2 } from "../core/vec2";
 import { dist } from "../core/vec2";
+import { t } from "../i18n";
 import type { CADDocument } from "../model/document";
 import {
   ArcEntity,
@@ -265,14 +266,14 @@ export function checkOpSelection(
   if (sel.some((e) => e instanceof RasterImageEntity))
     return {
       validIds: [],
-      error: "An image can only be a relief or engrave — set this toolpath's type to 3-D Relief.",
+      error: t("toolpath.imageNeedsRelief"),
     };
   if (sel.length > 0)
     return {
       validIds: [],
-      error: "None of the selected geometry can be used by this operation type.",
+      error: t("toolpath.fromSelectionNoFit"),
     };
-  return { validIds: [], error: "Select at least one geometry item." };
+  return { validIds: [], error: t("geometry.nothingPickedPicking") };
 }
 
 /**

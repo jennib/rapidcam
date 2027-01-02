@@ -57,6 +57,7 @@ import {
 } from "../cam/stlHeightfield";
 import { fromMM, type Unit } from "../core/units";
 import { t } from "../i18n";
+import type { ModelSize, StockSize } from "../io/modelStock";
 import { type STLMesh, suggestUnitScale } from "../io/stlImport";
 import { registerModal } from "./modal";
 
@@ -66,6 +67,39 @@ export interface STLPlacement {
   heightMM: number;
   /** The model's height range at the chosen scale — the carve depth at true scale. */
   zRangeMM: number;
+}
+
+/** What the drawing the model goes into can do with it. */
+export interface STLJob {
+  /**
+   * The DOCUMENT's unit, which is a different question from the unit selector
+   * in this dialog: that one asks what the FILE is in, this one says what the
+   * answer is measured in. Conflating the two is a mistake importScaleDialog
+   * already made and had fixed; every readout here was still raw millimetres.
+   *
+   * Required rather than defaulted, so the typecheck names the caller instead
+   * of silently leaving it on mm.
+   */
+  displayUnit: Unit;
+  /** How the machine cuts a height map: a tufting gun does not. */
+  cuts: "carve" | "engrave" | null;
+  stock: StockSize;
+  /** The stock this model needs, or null when it fits. See io/modelStock.ts. */
+  stockFor: (model: ModelSize, cutOut: boolean) => StockSize | null;
+  /** There is nothing in the drawing yet. */
+  blank: boolean;
+  /** The stock is the size the app starts with: nobody has entered one. */
+  stockUnchosen: boolean;
+}
+
+/** What to make of the model, beside the picture of it. */
+export interface STLChoice {
+  /** Add the toolpaths that carve it. */
+  toolpaths: boolean;
+  /** Cut it out: along its perimeter, or its edges when it fills its own box. */
+  outline: boolean;
+  /** Give the drawing this stock first. */
+  stock: StockSize | null;
 }
 
 /** The orientations offered, in the order a user is likely to want them. */
@@ -82,18 +116,10 @@ const UP_AXES: [UpAxis, string][] = [
 export function openSTLImportDialog(
   mesh: STLMesh,
   name: string,
-  /**
-   * The DOCUMENT's unit, which is a different question from the unit selector
-   * in this dialog: that one asks what the FILE is in, this one says what the
-   * answer is measured in. Conflating the two is a mistake importScaleDialog
-   * already made and had fixed; every readout here was still raw millimetres.
-   *
-   * Required rather than defaulted, so the typecheck names the caller instead
-   * of silently leaving it on mm.
-   */
-  displayUnit: Unit,
-  onPlace: (hf: Heightfield, name: string, createOutline: boolean) => void,
+  job: STLJob,
+  onPlace: (hf: Heightfield, name: string, choice: STLChoice) => void,
 ): void {
+  const { displayUnit } = job;
   document.getElementById("stl-backdrop")?.remove();
 
   /** A millimetre length in the user's unit, bare, at `fmt`'s magnitude-keyed precision. */
@@ -243,22 +269,18 @@ export function openSTLImportDialog(
       depth: len(hf.plinthWorstMM),
     });
 
-    // A cutout perimeter only exists where the model does NOT fill its own
-    // bounding box. A closed solid, or a relief on a full-footprint backing slab,
-    // has none, and the only outline tracing can return for it is the bounding
-    // rectangle. Offering the option there produces a stray rectangle the user
-    // then has to notice and delete, so the option is withdrawn and says why.
+    // A model that fills its own bounding box (a dish, a plate, a relief on a slab)
+    // has no silhouette to trace: its outline IS the box. That used to withdraw the
+    // option, and a box-shaped part was carved and then left in the board. It is cut
+    // out along its edges instead, unless the board is already the part's own size.
     // Follows the up axis for the same reason the plinth warning does: the same
     // mesh has a silhouette from one direction and none from another.
     const hasSil = hasSilhouette(hf);
-    outlineCb.disabled = !hasSil;
-    outlineWrap.style.cursor = hasSil ? "pointer" : "default";
-    outlineWrap.style.opacity = hasSil ? "1" : "0.5";
-    outlineCb.checked = hasSil && wantOutline;
-    // Says what it now DOES, not what it prepares for. The outline was only ever
-    // traced so the part could be cut free, and the toast that followed it just
-    // named the operation the user then had to go and add by hand.
-    outlineText.textContent = hasSil ? t("stlImport.traceOutline") : t("stlImport.noPerimeter");
+    const footprint = { widthMM: hf.widthMM, heightMM: hf.heightMM, zRangeMM: 0 };
+    outlineCb.checked =
+      wantOutline ?? (hasSil || job.stockUnchosen || job.stockFor(footprint, true) === null);
+    outlineText.textContent = t(hasSil ? "stlImport.traceOutline" : "stlImport.cutRectangle");
+    redrawStock();
 
     sizeOut.textContent = `${num(hf.widthMM)} × ${len(hf.heightMM)}`;
     depthOut.textContent = t("stlImport.deep", { depth: len(zRange) });
@@ -296,25 +318,66 @@ export function openSTLImportDialog(
 
   // Built through `row()` like every other control, so the label column lines up
   // and the live readout lands where a user is already reading the other two.
-  const outlineCb = document.createElement("input");
-  outlineCb.type = "checkbox";
-  // The user's INTENT, kept separately from the control: `redraw` forces the box
-  // off on a model with no silhouette, and must not read that back as a decision
-  // to leave it off once another up axis gives the model one.
-  let wantOutline = true;
+  const tickRow = (
+    key: string,
+    label: string,
+  ): { box: HTMLInputElement; text: HTMLElement; row: HTMLElement } => {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.dataset.stl = key;
+    const wrap = document.createElement("label");
+    wrap.style.cssText = "display:flex; align-items:center; gap:6px; cursor:pointer;";
+    const text = document.createElement("span");
+    wrap.append(box, text);
+    row(label, wrap);
+    return { box, text, row: wrap.parentElement as HTMLElement };
+  };
+
+  const carve = job.cuts ? tickRow("toolpaths", t("stlImport.toolpaths")) : null;
+  if (carve) {
+    carve.box.checked = true;
+    carve.text.textContent = t(`stlImport.${job.cuts}`);
+  }
+
+  const { box: outlineCb, text: outlineText } = tickRow("cutout", t("stlImport.cutoutOutline"));
+  // The user's own choice, or null while the box only says what suits the model:
+  // that changes with the up axis, and must not be read back as a decision.
+  let wantOutline: boolean | null = null;
   outlineCb.addEventListener("change", () => {
     wantOutline = outlineCb.checked;
+    redrawStock();
   });
-  const outlineWrap = document.createElement("label");
-  outlineWrap.style.cssText = "display:flex; align-items:center; gap:6px; cursor:pointer;";
-  const outlineText = document.createElement("span");
-  outlineWrap.append(outlineCb, outlineText);
-  // The readout column stays empty on this row. Putting the explanation there
-  // overlaps it onto the checkbox's own caption: `row()` gives the control
-  // `flex: 1 1 auto; min-width: 0`, so a wrapping readout squeezes the caption
-  // into a narrow column and then prints across it. One string in one place
-  // instead — the caption IS the explanation when there is one.
-  row(t("stlImport.cutoutOutline"), outlineWrap);
+
+  // Only when the model does not fit the stock there is. Ticked while the drawing is
+  // empty and the size is the app's own guess, or one the model cannot be cut from at
+  // all. A board somebody entered that is only short of room for the tabs may be the one
+  // on the bench, and in a drawing with work on it the stock is that work's too: there
+  // it is offered, not done.
+  const stock = tickRow("stock", t("stlImport.stock"));
+  let wantStock: boolean | null = null;
+  stock.box.addEventListener("change", () => {
+    wantStock = stock.box.checked;
+  });
+  let needed: StockSize | null = null;
+  function redrawStock(): void {
+    const model = { widthMM: hf.widthMM, heightMM: hf.heightMM, zRangeMM: hf.zMaxMM - hf.zMinMM };
+    needed = job.stockFor(model, outlineCb.checked);
+    stock.row.style.display = needed ? "" : "none";
+    if (!needed) return;
+    stock.box.checked =
+      wantStock ?? (job.blank && (job.stockUnchosen || job.stockFor(model, false) !== null));
+    const now = job.stock;
+    const size = (s: StockSize) =>
+      t("stlImport.size", { w: num(s.width), h: len(s.height), t: len(s.thickness) });
+    const wider = needed.width > now.width || needed.height > now.height;
+    stock.text.textContent = wider
+      ? t("stlImport.stockBigger", { need: size(needed), now: size(now) })
+      : t(now.thickness < model.zRangeMM ? "stlImport.stockThicker" : "stlImport.stockForTabs", {
+          need: len(needed.thickness),
+          now: len(now.thickness),
+          model: len(model.zRangeMM),
+        });
+  }
 
   const ftr = document.createElement("div");
   ftr.className = "tp-dialog-footer";
@@ -327,7 +390,11 @@ export function openSTLImportDialog(
   place.textContent = t("textEdit.place");
   place.addEventListener("click", () => {
     close();
-    onPlace(hf, name, outlineCb.checked);
+    onPlace(hf, name, {
+      toolpaths: carve?.box.checked ?? false,
+      outline: outlineCb.checked,
+      stock: stock.box.checked ? needed : null,
+    });
   });
   ftr.append(cancel, place);
   dialog.appendChild(ftr);

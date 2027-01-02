@@ -77,6 +77,7 @@ export function closeWelcomeScreen(): void {
 
 export function showWelcomeScreen(
   onNew: () => void,
+  /** Open or Import: it takes the start screen down itself, once a file is picked. */
   onOpen: () => void,
   onOpenRecent: (entry: RecentEntry) => void,
   onRestoreDraft: () => void,
@@ -89,8 +90,6 @@ export function showWelcomeScreen(
      * predates it, and every test that does not care).
      */
     onOpenHubDesign?: (design: MyDesignSummary) => Promise<boolean>;
-    /** Import a drawing or picture: the row under Open File. Hidden without it. */
-    onImport?: () => void;
   } = {},
 ): void {
   // Dedup: never stack two splashes (e.g. re-opened from the File menu).
@@ -257,35 +256,15 @@ export function showWelcomeScreen(
   `;
   const openTitle = openCard.querySelector(".welcome-card-title") as HTMLElement;
   const openDesc = openCard.querySelector(".welcome-card-desc") as HTMLElement;
-  openCard.addEventListener("click", () => {
-    closeSplash();
-    onOpen();
-  });
+  // Stays up until a file is picked, and `onOpen` takes it down then: with the start
+  // screen gone, closing the picker left an empty drawing nobody had asked for.
+  openCard.addEventListener("click", () => onOpen());
 
   makeFocusable(newCard);
   cards.appendChild(newCard);
   makeFocusable(openCard);
   cards.appendChild(openCard);
   leftCol.appendChild(cards);
-
-  // Import: a drawing or picture you already have. It sits on the Start heading's
-  // line (CSS), not in the column's flow, because the column must not grow: it
-  // scrolls on the smallest window. The formats are the tooltip.
-  // Kept so a live language switch relabels it (relabel below), like every other label here.
-  let importBtn: HTMLButtonElement | undefined;
-  if (opts.onImport) {
-    const onImport = opts.onImport;
-    importBtn = document.createElement("button");
-    importBtn.type = "button";
-    importBtn.className = "welcome-import";
-    importBtn.textContent = t("welcome.importFile");
-    importBtn.title = t("welcome.importFileDesc");
-    importBtn.addEventListener("click", () => {
-      closeSplash();
-      onImport();
-    });
-    leftCol.appendChild(importBtn);
-  }
 
   // Right column: the example gallery, the one part of the card that scrolls.
   const rightCol = document.createElement("div");
@@ -681,10 +660,7 @@ export function showWelcomeScreen(
     newDesc.textContent = t("welcome.newProjectDesc");
     openTitle.textContent = t("welcome.openFile");
     openDesc.textContent = t("welcome.openFileDesc");
-    if (importBtn) {
-      importBtn.textContent = t("welcome.importFile");
-      importBtn.title = t("welcome.importFileDesc");
-    }
+    openCard.title = t("welcome.openFileTip");
     relabelHubPill(hubPill);
 
     if (recentTitle) recentTitle.textContent = t("welcome.recent");
@@ -726,6 +702,9 @@ export function showWelcomeScreen(
 
   document.body.appendChild(backdrop);
   backdrop.showModal();
+  // A dialog focuses the first control in it, which is the link out to rcamhub in the
+  // header: Enter on a fresh start screen left the app. The first card is the start.
+  cards.querySelector<HTMLElement>(".welcome-card")?.focus();
   // Now there is layout to measure: hold the Recent | rcamhub area at the Recent
   // list's height so switching tabs never moves the examples beside it.
   hubTabs?.lockHeight();

@@ -498,3 +498,43 @@ describe("selectionStart (the rule on its own)", () => {
     expect(start?.fits(6)).toBe(false);
   });
 });
+
+describe("Apply with nothing picked", () => {
+  const picking = () =>
+    [...document.querySelectorAll<HTMLButtonElement>(".tp-dialog button")].find(
+      (b) => b.textContent === "Pick",
+    )!;
+  const apply = () =>
+    document.querySelector<HTMLButtonElement>(".tp-dialog .tp-apply-btn")!.click();
+  const said = () => [...document.querySelectorAll(".toast")].map((t) => t.textContent).join("|");
+
+  test("says what to click, and is listening for the click", () => {
+    const { doc } = plateDoc();
+    select();
+    openAddToolpath(doc);
+    // The user had switched it off: the message would ask for a click nothing hears.
+    if (picking().classList.contains("active")) picking().click();
+    expect(picking().classList.contains("active")).toBe(false);
+    apply();
+    expect(said()).toContain("click a shape on the canvas");
+    expect(picking().classList.contains("active")).toBe(true);
+    expect(doc.operations).toHaveLength(0);
+  });
+
+  test("a pocket waiting for its areas is not added as one that cuts nothing", () => {
+    const { doc } = plateDoc();
+    select();
+    openAddToolpath(doc);
+    const selects = [...document.querySelectorAll<HTMLSelectElement>(".tp-dialog select")];
+    const choose = (value: string) => {
+      const sel = selects.find((x) => [...x.options].some((o) => o.value === value))!;
+      sel.value = value;
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    choose("pocket");
+    choose("regions");
+    apply();
+    expect(said()).toContain("click inside an enclosed area");
+    expect(doc.operations).toHaveLength(0);
+  });
+});

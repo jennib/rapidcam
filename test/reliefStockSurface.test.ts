@@ -11,10 +11,13 @@
  *   an exception is swallowed) and the surface is perfect while the feature does
  *   nothing at all. The motion assertion catches that.
  *
- * Both were live risks here: the shipped emitter dropped a measured 279,548 feed
- * moves to 9,401 on a fixture like this one, and a 30x drop is either the whole
- * point or a finish that has stopped cutting. Only rendering the surface tells
- * the two apart, which is why this reads the height field rather than the G-code.
+ * This file got that wrong once. The emitter dropped 279,548 feed moves to 9,401 on
+ * this fixture, and the note here said a 30x drop "is either the whole point or a
+ * finish that has stopped cutting". It had stopped cutting: the top of the dome was
+ * never finished. The surface test below did not see it because it reads the 3-D
+ * preview's height field, which is stamped from the picture and not from the
+ * program. `reliefFinishCoverage.test.ts` cuts the program itself; this one holds
+ * the preview, and that roughing first still saves most of the cutting.
  */
 import { test, expect } from "vitest";
 import { CADDocument } from "../src/model/document";
@@ -106,6 +109,22 @@ const countG1 = (g: string): number => {
   return n;
 };
 
+/** How far the bit travels while cutting, in mm. */
+const cutLength = (g: string): number => {
+  let x = 0;
+  let y = 0;
+  let total = 0;
+  for (const line of g.split("\n")) {
+    if (!/^G[01] /.test(line)) continue;
+    const nx = Number(/X(-?[\d.]+)/.exec(line)?.[1] ?? x);
+    const ny = Number(/Y(-?[\d.]+)/.exec(line)?.[1] ?? y);
+    if (line.startsWith("G1")) total += Math.hypot(nx - x, ny - y);
+    x = nx;
+    y = ny;
+  }
+  return total;
+};
+
 test("a rest-aware finish cuts the MODEL, measured against the model itself", () => {
   const a = buildDoc();
   const withRough = rasterizeStock([roughOp(a.entId), finishOp(a.entId)], a.doc);
@@ -151,13 +170,16 @@ test("...while emitting dramatically less motion — the surface match is not va
   const lone = generateGCode([finishOp(b.entId)], b.doc);
 
   const roughOnly = generateGCode([roughOp(a.entId)], a.doc);
-  const pairedFinishMoves = countG1(paired) - countG1(roughOnly);
+  const pairedFinish = cutLength(paired) - cutLength(roughOnly);
 
-  expect(countG1(lone)).toBeGreaterThan(50_000); // the staircase it used to always cut
-  // Measured 9,401 vs 279,548 when this shipped. Assert the ORDER, not the number,
-  // so a legitimate change to spacing or run-merging doesn't fail this.
-  expect(pairedFinishMoves).toBeLessThan(countG1(lone) / 5);
-  expect(pairedFinishMoves).toBeGreaterThan(1000); // but it must still be cutting
+  // In distance, not in moves: a pass that follows the surface has a move per cell
+  // where a flat one has a move per row, so the count says little about the work.
+  // The image is narrow, so ground already finished is crossed rather than lifted
+  // over (that is quicker), and what is saved is whole rows and whole passes.
+  expect(pairedFinish).toBeLessThan(cutLength(lone) * 0.75);
+  // And once over every row is the least that finishes the part.
+  const rows = MM / 0.1;
+  expect(pairedFinish).toBeGreaterThan(rows * MM * 0.95);
 }, 60_000);
 
 test("with no roughing ahead of it the floor is the uncut blank, so nothing is skipped", () => {

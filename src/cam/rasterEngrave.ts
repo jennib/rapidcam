@@ -369,6 +369,47 @@ export function rasterField(grid: RasterGrid, params: RasterFieldParams): Raster
   return { cols: colCount, colPitch, rowPitch, levelStep, rows };
 }
 
+/** How finely {@link rasterFieldHighest} looks inside a cell, mm. */
+const HIGHEST_SAMPLE_MM = 0.25;
+
+/**
+ * {@link rasterField}, but each cell holds the HIGHEST surface found anywhere in it
+ * (the shallowest level) instead of the average.
+ *
+ * For a pass whose cells are wider than the detail they cover, which is roughing: a
+ * ⌀6 end mill works on cells of 2.4 mm. The average of a 1 mm ridge and the low
+ * ground either side of it is most of the way down, so roughing took the top off the
+ * ridge, and no finishing pass puts it back. A finer pass keeps the average: its
+ * cells are the size of the detail, and the average is what smooths a photo.
+ *
+ * Everything that asks where roughing goes has to sample this way (the program, the
+ * stock it leaves behind, the 3-D preview), or they disagree about the same toolpath.
+ */
+export function rasterFieldHighest(grid: RasterGrid, params: RasterFieldParams): RasterField {
+  const field = rasterField(grid, params);
+  const nRows = field.rows.length;
+  if (nRows === 0) return field;
+  const split = Math.ceil(Math.max(field.colPitch, field.rowPitch) / HIGHEST_SAMPLE_MM - 1e-9);
+  if (split <= 1) return field;
+  const fine = rasterField(grid, {
+    ...params,
+    lineIntervalMM: params.heightMM / (nRows * split),
+    dotPitchMM: params.widthMM / (field.cols * split),
+  });
+  const rows = field.rows.map((row, r) => {
+    const levels = new Float32Array(field.cols).fill(1);
+    for (let j = 0; j < split; j++) {
+      const from = fine.rows[r * split + j].levels;
+      for (let i = 0; i < from.length; i++) {
+        const c = Math.floor(i / split);
+        if (from[i] < levels[c]) levels[c] = from[i];
+      }
+    }
+    return { y: row.y, levels };
+  });
+  return { ...field, rows };
+}
+
 /**
  * Build the scan rows for engraving `grid` at the given physical size and
  * parameters. Returns an empty array for degenerate inputs (non-positive size,
