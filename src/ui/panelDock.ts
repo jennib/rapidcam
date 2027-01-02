@@ -142,6 +142,11 @@ export class PanelDock {
     return this.layout.panels[id].place;
   }
 
+  /** Bring a panel's tab forward. One that is not in the column on the right is in view already. */
+  show(id: DockPanel): void {
+    this.updateTabs(id);
+  }
+
   /** Put a panel somewhere and remember it. `show`: bring its tab forward. */
   move(id: DockPanel, to: PanelPlace, show = true): void {
     const state = this.layout.panels[id];

@@ -8,7 +8,8 @@
  * every fixture had an unmodelled margin — the one case where the two questions
  * happen to have the same answer.
  *
- * So both shapes are driven here: one with a silhouette and one without.
+ * So both shapes are driven here: one with a silhouette, and one without, which is
+ * cut out along its own edges.
  */
 
 import type { Page } from "@playwright/test";
@@ -64,7 +65,7 @@ test("a model with a silhouette gets its true footprint, not its bounding box", 
   const dialog = page.locator("#stl-backdrop");
   await expect(dialog).toBeVisible();
 
-  const checkbox = dialog.locator('input[type="checkbox"]');
+  const checkbox = dialog.locator("[data-stl=cutout]");
   await expect(checkbox).toBeVisible();
   await expect(checkbox).toBeEnabled();
   await expect(checkbox).toBeChecked();
@@ -91,37 +92,29 @@ test("a model with a silhouette gets its true footprint, not its bounding box", 
   expect(loops[0].n).toBeLessThan(250);
 });
 
-test("a model that fills its footprint has the option withdrawn, and gets no rectangle", async ({
-  page,
-}) => {
+test("a model that fills its footprint is cut out along its edges", async ({ page }) => {
   test.setTimeout(120_000);
   await freshProject(page);
 
   // A stepped block covers every cell of its own bounding box. There is no
-  // covered/uncovered boundary anywhere inside the grid, so no trace of any kind
-  // can find a perimeter — the only loop available is the frame itself.
+  // covered/uncovered boundary anywhere inside the grid, so there is nothing to
+  // trace: its outline is the box, and the box is what it is cut out along.
   await importSTL(page, Buffer.from(binarySTL(steppedBlock(40, 40, 5, 5))), "steps.stl");
   const dialog = page.locator("#stl-backdrop");
   await expect(dialog).toBeVisible();
 
-  const checkbox = dialog.locator('input[type="checkbox"]');
-  await expect(checkbox).toBeDisabled();
-  await expect(checkbox).not.toBeChecked();
-  await expect(dialog).toContainText("fills its whole footprint");
+  const checkbox = dialog.locator("[data-stl=cutout]");
+  await expect(checkbox).toBeChecked();
+  await expect(dialog).toContainText("along its edges");
 
   await dialog.getByRole("button", { name: "Place" }).click();
   await expect(dialog).toHaveCount(0);
 
-  // The image landed; the rectangle did not.
-  expect(
-    await page.evaluate(
-      () =>
-        (window as { __app?: any }).__app.project.doc.entities.filter(
-          (e: any) => e.type === "image",
-        ).length,
-    ),
-  ).toBe(1);
-  expect(await polylines(page)).toHaveLength(0);
+  const loops = await polylines(page);
+  expect(loops).toHaveLength(1);
+  expect(loops[0].closed).toBe(true);
+  expect(loops[0].n).toBe(4);
+  expect(loops[0].area).toBeCloseTo(1600, 3);
 });
 
 test("the option follows the up axis, because the silhouette does", async ({ page }) => {
@@ -136,24 +129,21 @@ test("the option follows the up axis, because the silhouette does", async ({ pag
   // box corners empty.)
   await importSTL(page, Buffer.from(binarySTL(steppedBlock(40, 40, 5, 5))), "steps.stl");
   const dialog = page.locator("#stl-backdrop");
-  const checkbox = dialog.locator('input[type="checkbox"]');
+  const checkbox = dialog.locator("[data-stl=cutout]");
   const upAxis = dialog.locator("select").nth(1);
 
-  await expect(checkbox).toBeDisabled();
-  await expect(dialog).toContainText("fills its whole footprint");
+  await expect(dialog).toContainText("along its edges");
 
-  // Turn the model and the perimeter exists — the option returns, and returns
-  // CHECKED, because the user never said they did not want it.
+  // Turn the model and the perimeter exists: the option now says it is traced.
   await upAxis.selectOption("+X");
-  await expect(checkbox).toBeEnabled();
   await expect(checkbox).toBeChecked();
-  await expect(dialog).not.toContainText("fills its whole footprint");
+  await expect(dialog).toContainText("Trace the perimeter");
+  await expect(dialog).not.toContainText("along its edges");
 
   // Unticking is a decision, and it has to survive the model turning again.
   await checkbox.uncheck();
   await upAxis.selectOption("+Z");
   await upAxis.selectOption("+X");
-  await expect(checkbox).toBeEnabled();
   await expect(checkbox).not.toBeChecked();
 });
 
@@ -165,7 +155,8 @@ test("the Trace Outline dialog reaches the user, and every control has a box", a
   // this dialog and not from the import that preceded it.
   await importSTL(page, Buffer.from(binarySTL(hemisphere(20, 48, 96))), "dome.stl");
   const importDialog = page.locator("#stl-backdrop");
-  await importDialog.locator('input[type="checkbox"]').uncheck();
+  await importDialog.locator("[data-stl=toolpaths]").uncheck();
+  await importDialog.locator("[data-stl=cutout]").uncheck();
   await importDialog.getByRole("button", { name: "Place" }).click();
   await expect(importDialog).toHaveCount(0);
   expect(await polylines(page)).toHaveLength(0);
@@ -249,38 +240,38 @@ test("the traced perimeter arrives with the toolpath that cuts the part free", a
   const loops = await polylines(page);
   expect(loops).toHaveLength(1);
 
+  // Last: the relief is carved while the part is still held.
   const ops = await operations(page);
-  expect(ops).toHaveLength(1);
-  expect(ops[0].type).toBe("profile");
-  expect(ops[0].side).toBe("outside");
-  expect(ops[0].tabs).toBe(true);
+  expect(ops.map((o) => o.type)).toEqual(["relief-rough", "engrave", "profile"]);
+  const cutout = ops[2];
+  expect(cutout.side).toBe("outside");
+  expect(cutout.tabs).toBe(true);
   // Through the stock, and cutting the traced outline — not the image entity,
   // which is the other thing on the canvas and would carve the whole relief.
   const stock = await page.evaluate(
     () => (window as { __app?: any }).__app.project.doc.stockThickness,
   );
-  expect(ops[0].depth).toBe(-stock);
+  expect(cutout.depth).toBe(-stock);
   const polyIds = await page.evaluate(() =>
     (window as { __app?: any }).__app.project.doc.entities
       .filter((e: any) => e.type === "polyline")
       .map((e: any) => e.id),
   );
-  expect(ops[0].entityIds).toEqual(polyIds);
+  expect(cutout.entityIds).toEqual(polyIds);
 });
 
-test("a model with no perimeter gets no outline AND no cutout toolpath", async ({ page }) => {
+test("with the cutout box cleared there is no outline AND no cutout toolpath", async ({ page }) => {
   test.setTimeout(120_000);
   await freshProject(page);
 
-  // The positive control for the test above: with the option withdrawn, neither
-  // the geometry nor the operation may appear. Asserting only "no operations"
-  // would pass just as well if the feature had never been wired up at all.
+  // The control for the test above: neither the geometry nor the operation may
+  // appear, and the carving still does.
   await importSTL(page, Buffer.from(binarySTL(steppedBlock(40, 40, 5, 5))), "steps.stl");
   const dialog = page.locator("#stl-backdrop");
-  await expect(dialog.locator('input[type="checkbox"]')).toBeDisabled();
+  await dialog.locator("[data-stl=cutout]").uncheck();
   await dialog.getByRole("button", { name: "Place" }).click();
   await expect(dialog).toHaveCount(0);
 
   expect(await polylines(page)).toHaveLength(0);
-  expect(await operations(page)).toHaveLength(0);
+  expect((await operations(page)).map((o) => o.type)).toEqual(["relief-rough", "engrave"]);
 });

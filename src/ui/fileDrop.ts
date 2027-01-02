@@ -43,9 +43,10 @@ export function classifyDrop(name: string, mime: string): DropKind | null {
 }
 
 /**
- * What the start screen's Import takes: every drop kind except `.rcam`, which has
- * Open File, and a setup file, which is not a drawing. `classifyDrop` must agree with this list; test/importAccept.test.ts
- * holds the two equal.
+ * What can be imported: every drop kind except `.rcam`, which is opened, and a setup
+ * file, which is not a drawing. The start screen's Open or Import offers these beside
+ * projects. `classifyDrop` must agree with this list; test/importAccept.test.ts holds
+ * the two equal.
  */
 export const IMPORT_EXTENSIONS = [
   ".svg",

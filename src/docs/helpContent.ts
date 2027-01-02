@@ -827,12 +827,14 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Importing a 3-D model",
-        body: "File → Import 3D Model (STL)… loads a mesh and rasterises it into a height field. The dialog asks the few things an STL file does not reliably state itself:",
+        body: "File → Import → Import 3D Model (STL)…, or Open or Import a File on the start screen, loads a mesh and rasterises it into a height field. The model arrives with its toolpaths, in the order they are cut: roughing, finishing, then the cut-out. Press Generate G-code to see it cut in 3D. The dialog asks what an STL file does not say, and what you want made:",
         tips: [
           "Units — an STL carries no unit, so it is genuinely ambiguous whether the numbers are millimetres or inches. Get this wrong and the model arrives 25.4× out.",
           "Up axis — which way the model was modelled up. Z up (standard) is the usual answer, Y up (from some exporters) covers most of the rest, and Z down (carve the underside) gives you the mould of a shape rather than the shape itself.",
           "Detail resolution — how finely the mesh is sampled into the height field. Finer resolves smaller features and costs memory and time.",
-          "Trace the perimeter and add a tabbed Profile cutout — adds a Profile (outside) toolpath around the model's silhouette, through the stock, with hold-down tabs, so the finished carving can be freed from the blank.",
+          "Carve it: rough with an end mill, finish with a ball-nose — adds the two passes of a 3-D Relief. On a laser the model is engraved instead. Clear the box to place the model only, and add a 3-D Relief toolpath yourself later.",
+          "Trace the perimeter and add a tabbed Profile cutout — adds a Profile (outside) toolpath around the model's silhouette, through the stock, with hold-down tabs, so the finished carving can be freed from the blank. A model that fills its own box is cut out along its edges.",
+          "Stock — shown when the model does not fit the stock you have. It makes the stock big enough, with 2 mm left under a model that is cut out: the tabs are made of that wood, because the relief carves away what is above it. Use a board of that thickness at the machine, or clear the box to keep your stock.",
         ],
         callout: {
           type: "warning",
@@ -864,7 +866,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Carving a greyscale image",
-        body: "The same operation carves an image instead of a mesh: brightness becomes depth, with black cut to full depth and white left at the surface. Import a picture with File → Import → Import Image…, choose Carve it as a relief, place it, and add a 3-D Relief toolpath over it.",
+        body: "The same operation carves an image instead of a mesh: brightness becomes depth, with black cut to full depth and white left at the surface. Import a picture with File → Import → Import Image…, choose Carve it as a relief and place it. It arrives with its roughing and finishing toolpaths, 3 mm deep: change the depth in the toolpath list.",
         tips: [
           "Tone curve (gamma, 1 = linear) reshapes how mid-greys map to depth, which is the main control over how a photograph reads once carved.",
           "Invert (carve the light areas) swaps which end of the range is cut — the difference between a relief and the mould that would cast it.",

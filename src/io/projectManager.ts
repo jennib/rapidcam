@@ -1,6 +1,6 @@
 import { track } from "../analytics";
 import { coverageSmoothingTolMM, traceImageOutline } from "../cam/imageTrace";
-import type { LintFix } from "../cam/lint";
+import { insertIndexForNewOp, type LintFix } from "../cam/lint";
 import type { PostResult } from "../cam/postPrograms";
 import { disclaimerAccepted } from "../core/disclaimer";
 import { requireSafetyAgreement } from "../ui/disclaimerDialog";
@@ -18,7 +18,8 @@ import {
 } from "../core/imageManager";
 import { getBed } from "../core/prefs";
 import { selectionBounds } from "../core/transform";
-import { MM_PER_INCH } from "../core/units";
+import { formatLength, formatLengthWithUnit, MM_PER_INCH } from "../core/units";
+import type { CAMOperation } from "../cam/types";
 import { loadLibrary } from "../cam/toolLibrary";
 import { assignToolNumbers, buildOp } from "../generators/suggestOps";
 import { t, tPlural } from "../i18n";
@@ -38,6 +39,7 @@ import {
   isRotary,
   ORIGIN_ENTITY_ID,
   stockBox,
+  stockFootprint,
   unreadableEntityTypes,
 } from "../model/document";
 import { type Bounds, type Entity, PolylineEntity, RasterImageEntity, TextEntity } from "../model/entities";
@@ -59,10 +61,12 @@ import {
 } from "../ui/importScaleDialog";
 import { confirmDialog, promptDialog } from "../ui/modal";
 import { openNewProjectDialog } from "../ui/newProjectDialog";
-import { openSTLImportDialog } from "../ui/stlImportDialog";
+import { openSTLImportDialog, type STLJob } from "../ui/stlImportDialog";
+import { isBlankDrawing } from "../ui/startHint";
+import { imageToolpaths } from "../ui/camBar/dialog/opFromState";
 import { overlapsStock } from "../tools/stockPlacement";
 import { toast } from "../ui/toast";
-import { classifyDrop, type DropKind, IMPORT_ACCEPT } from "../ui/fileDrop";
+import { classifyDrop, type DropKind } from "../ui/fileDrop";
 import { closeWelcomeScreen } from "../ui/welcomeScreen";
 import { clearDraft as dropDraft, getDraftMeta, loadDraft, saveDraft } from "./draftStore";
 import { exportDxf } from "./dxfExport";
@@ -90,6 +94,8 @@ import {
 } from "./fileio";
 import { forgetHubOrigin, ownedHubDesign, rememberHubOrigin, rememberOwnedDesign } from "./hubLink";
 import { openMyDesign, type MyDesignSummary } from "./rcamhub";
+import { setStockSize, stockForModel, stockIsUnchosen } from "./modelStock";
+import { pickAnyFile } from "./pickAnyFile";
 import { centerOn, fitPicture, placementTarget } from "./placement";
 import { loadRecentPayload } from "./recentsStore";
 import { buildDesignLink } from "./shareLink";
@@ -108,6 +114,10 @@ export interface ProjectManagerCallbacks {
   onDirtyChanged: () => void;
   onSolve: () => void;
   onFitView: () => void;
+  /** Toolpaths arrived with an import: bring their list to the front. */
+  onToolpathsAdded?: () => void;
+  /** The stock was changed from outside the Stock boxes: what follows its size has to. */
+  onStockChanged?: () => void;
   /** The document is about to change under any open editor. `swap`: for another one altogether. */
   onCloseEditors: (swap: boolean) => void;
   /** A file was opened: not a new project, an undo, or a draft put back. */
@@ -467,7 +477,7 @@ export class ProjectManager {
     text: string,
     fileName: string,
     handle: FileSystemFileHandle | null,
-    source: "os" | "drop",
+    source: "os" | "drop" | "start",
   ): Promise<boolean> {
     const name = fileName.replace(/\.rcam$/i, "");
     let file: RcamFile;
@@ -1504,10 +1514,30 @@ export class ProjectManager {
         this.pushHistory();
         const ent = new RasterImageEntity(id, { x: fit.x, y: fit.y }, fit.width, fit.height);
         this.doc.addSelected(ent, false);
+        const ops = imageToolpaths(this.doc, ent, { library: loadLibrary() });
+        this.insertToolpaths(ops);
+        track("picture_imported", { use, toolpaths: ops.length });
         this.doc.emitChange();
+        if (ops.length > 0) {
+          this.cb.onToolpathsAdded?.();
+          const next = t("project.importToolpaths", { generate: t("cam.generateGcode") });
+          toast(`${t("project.picturePlaced", { name: decoded.name })} ${next}`, 7000);
+        }
       },
       { laser },
     );
+  }
+
+  /**
+   * Put the toolpaths an import brought into the job, together and in their order,
+   * before the first one that would cut their part free.
+   */
+  private insertToolpaths(ops: CAMOperation[]): void {
+    const at = Math.min(
+      this.doc.operations.length,
+      ...ops.map((op) => insertIndexForNewOp(this.doc, op)),
+    );
+    this.doc.operations.splice(at, 0, ...ops);
   }
 
   /**
@@ -1538,32 +1568,44 @@ export class ProjectManager {
       toast(tPlural("project.stlDropped", mesh.dropped, { name: file.name }), 6000);
 
     const name = mesh.name || file.name.replace(/\.[^.]+$/, "");
-    openSTLImportDialog(mesh, name, this.doc.displayUnit, (hf, modelName, createOutline) => {
+    const { doc } = this;
+    const job: STLJob = {
+      displayUnit: doc.displayUnit,
+      cuts: doc.isTufting ? null : doc.isLaser ? "engrave" : "carve",
+      stock: { ...stockFootprint(doc), thickness: doc.stockThickness },
+      stockFor: (model, cutOut) => stockForModel(doc, model, cutOut),
+      blank: isBlankDrawing(doc),
+      stockUnchosen: stockIsUnchosen(doc),
+    };
+    openSTLImportDialog(mesh, name, job, (hf, modelName, choice) => {
       const zRangeMM = hf.zMaxMM - hf.zMinMM;
       // The depth range is part of the image's identity, not just its pixels —
       // see registerHeightfield. Placed at the model's TRUE SIZE, because a
       // model has one, unlike a photograph.
       const id = registerHeightfield(modelName, hf.width, hf.height, hf.gray, { zRangeMM });
+      this.pushHistory();
+      // First, so that the model is centred on the board it will be cut from.
+      if (choice.stock) setStockSize(doc, choice.stock, getBed());
       // True size (a model has one), centred on the material rather than the sheet.
       const target = placementTarget(this.doc);
       const pos = {
         x: target.x + target.width / 2 - hf.widthMM / 2,
         y: target.y + target.height / 2 - hf.heightMM / 2,
       };
-      this.pushHistory();
-      this.doc.addSelected(new RasterImageEntity(id, pos, hf.widthMM, hf.heightMM), false);
+      const image = new RasterImageEntity(id, pos, hf.widthMM, hf.heightMM);
+      this.doc.addSelected(image, false);
 
       // The cutout perimeter is traced from `coverage` — the cells a triangle
       // actually covered — and NOT from the grey bytes. Thresholding the bytes
       // asks "is this above the base plane?", which a model spanning its own
       // bounding box answers yes to everywhere, and the "silhouette" that comes
-      // back is the image's bounding rectangle. The dialog only offers the
-      // checkbox when `emptyCells > 0`, so reaching here means there is a real
-      // silhouette to find; it is still checked because the two decisions are made
-      // in different files and only this one places geometry — and both now ask
-      // the same function rather than two measurements that can drift apart.
+      // back is the image's bounding rectangle, a stair-step off it. A model that
+      // does fill its box is cut out along that box instead, exactly.
       const outlineIds: string[] = [];
-      if (createOutline && hasSilhouette(hf)) {
+      const traced = hasSilhouette(hf);
+      if (choice.outline && !traced) {
+        outlineIds.push(this.doc.add(new PolylineEntity(image.corners(), true)).id);
+      } else if (choice.outline) {
         const loops = traceImageOutline(
           hf.coverage,
           hf.width,
@@ -1589,6 +1631,17 @@ export class ProjectManager {
       const outlineCount = outlineIds.length;
       // A bit from the user's library, numbered against the job already there.
       const library = loadLibrary();
+      // The carving first: the cutout is numbered and placed after it. Inside the
+      // outline, or the relief would clear the corners of the picture down to the
+      // model's base, and the tabs of the cutout with them.
+      const carving = choice.toolpaths
+        ? imageToolpaths(doc, image, {
+            library,
+            name: `${modelName} — ${doc.isLaser ? "Engrave" : "Relief"}`,
+            within: traced ? outlineIds : [],
+          })
+        : [];
+      this.insertToolpaths(carving);
       const cutout =
         outlineCount > 0
           ? buildOp(
@@ -1600,22 +1653,34 @@ export class ProjectManager {
           : null;
       if (cutout) {
         assignToolNumbers(this.doc, [cutout], library);
-        this.doc.operations.push(cutout);
+        this.insertToolpaths([cutout]);
       }
 
+      if (choice.stock) this.cb.onStockChanged?.();
       this.doc.emitChange();
-      const outlineExtra = cutout
-        ? tPlural("project.stlOutlineWithOp", outlineCount)
-        : outlineCount > 0
-          ? tPlural("project.stlOutlineOnly", outlineCount)
-          : "";
+      if (choice.stock) this.cb.onFitView();
+      const added = carving.length + (cutout ? 1 : 0);
+      track("model_imported", {
+        toolpaths: choice.toolpaths,
+        outline: outlineCount > 0,
+        stockFitted: choice.stock !== null,
+        blank: job.blank,
+      });
+      if (added > 0) this.cb.onToolpathsAdded?.();
+      const size = (mm: number) => formatLengthWithUnit(mm, doc.displayUnit);
+      const next =
+        carving.length > 0
+          ? t("project.importToolpaths", { generate: t("cam.generateGcode") })
+          : doc.isTufting
+            ? ""
+            : t("project.importNoToolpaths", { add: t("cam.addToolpath") });
       toast(
-        t("project.stlPlaced", {
+        `${t("project.stlPlaced", {
           name: modelName,
-          w: hf.widthMM.toFixed(1),
-          h: hf.heightMM.toFixed(1),
-          z: zRangeMM.toFixed(2),
-        }) + outlineExtra,
+          w: formatLength(hf.widthMM, doc.displayUnit),
+          h: size(hf.heightMM),
+          z: size(zRangeMM),
+        })} ${next}`,
         9000,
       );
     });
@@ -1755,12 +1820,27 @@ export class ProjectManager {
     else await this.imageImport(file);
   }
 
-  /** The start screen's Import: pick one drawing or picture and import it. */
-  async importPicked(): Promise<void> {
-    const file = await pickFile(IMPORT_ACCEPT);
-    if (!file) return;
+  /**
+   * The start screen's Open or Import: one picker for everything the app takes. It
+   * used to be two, and the one a newcomer with a photo or a 3D model needed was a
+   * small link beside a card that said Open File and took neither.
+   */
+  async openOrImport(): Promise<void> {
+    const picked = await pickAnyFile(t("project.pickerAnyDescription"));
+    if (picked === "unreadable") {
+      showError(t("project.openUnreadable"));
+      return;
+    }
+    // Put off until something is picked: a picker that is cancelled leaves you where you were.
+    if (!picked) return;
+    closeWelcomeScreen();
+    const { file, handle } = picked;
     const kind = classifyDrop(file.name, file.type);
-    if (kind === null || kind === "rcam" || kind === "setup") {
+    if (kind === "rcam") {
+      await this.openRcamText(await file.text(), file.name, handle, "start");
+      return;
+    }
+    if (kind === null || kind === "setup") {
       toast(t("fileDrop.unsupported", { name: file.name }), 7000);
       return;
     }

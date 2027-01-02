@@ -915,6 +915,7 @@ export const ja: TranslationDictionary = {
     "safeZ": "安全 Z ({unit})"
   },
   "welcome": {
+    "openFileTip": "RapidCAM プロジェクト、画像、3D モデル（STL）、SVG、DXF",
     "badgeTufting": "タフティング",
     "filterTufting": "タフティング",
     "welcomeBack": "おかえりなさい",
@@ -925,10 +926,8 @@ export const ja: TranslationDictionary = {
     "restoreDraftDesc": "「{name}」（{time}）を復元",
     "newProject": "新規プロジェクト",
     "newProjectDesc": "まっさらな図面から新しく始める",
-    "openFile": "ファイルを開く",
-    "importFile": "ファイルを読み込む",
-    "importFileDesc": "SVG、DXF、STL または画像",
-    "openFileDesc": "既存の RapidCAM プロジェクトを読み込む",
+    "openFile": "開く・読み込む",
+    "openFileDesc": "画像、3D モデル、SVG など",
     "recent": "最近使用",
     "examples": "サンプル",
     "process": "加工:",
@@ -1549,6 +1548,7 @@ export const ja: TranslationDictionary = {
     "fromSelection": "+ 選択から追加",
     "fromSelectionNone": "何も選ばれていません。キャンバスで形状を選んでから、これをクリックしてください。",
     "fromSelectionNoFit": "選んだ形状は、この種類のツールパスには使えません。",
+    "imageNeedsRelief": "画像に使えるのは浮き彫りか彫刻だけです。種類を 3D レリーフか彫刻にしてください。",
     "fromSelectionAlready": "選んだものはすべて、このツールパスにすでに含まれています。",
     "clear": "クリア",
     "toolTitle": "工具",
@@ -2252,9 +2252,9 @@ export const ja: TranslationDictionary = {
     "trace": "輪郭をトレースする",
     "traceNote": "画像の中の形を、ポケットや切り抜きに使う線にします。工具トレー、ロゴ、スケッチ向けです。",
     "carve": "レリーフとして彫る",
-    "carveNote": "暗い部分ほど深く削り、明るい部分は高く残します。肖像や深度マップ向けです。",
+    "carveNote": "暗い部分ほど深く削り、明るい部分は高く残します。肖像や深度マップ向けです。ツールパスも追加されます。",
     "engrave": "濃淡を彫刻する",
-    "engraveNote": "暗い部分ほど強く焼き、白はそのまま残します。写真やイラスト向けです。"
+    "engraveNote": "暗い部分ほど強く焼き、白はそのまま残します。写真やイラスト向けです。ツールパスも追加されます。"
   },
   "imageTrace": {
     "wholeFrame": "この輪郭は画像そのものの長方形です — しきい値がすべてのピクセルを選びました。",
@@ -2665,6 +2665,10 @@ export const ja: TranslationDictionary = {
     "oneAtATime": "「{name}」だけを使います。ファイルは 1 つずつドロップしてください。"
   },
   "project": {
+    "picturePlaced": "「{name}」を図面に置きました。",
+    "pickerAnyDescription": "プロジェクト、画像、3D モデル、図面",
+    "importNoToolpaths": "彫るには、選択した状態で {add} を押してください。",
+    "importToolpaths": "ツールパスは一覧にあります。{generate} を押すと、切削を 3D で確認してプログラムを保存できます。",
     "pickerDescription": "RapidCAM プロジェクト (.rcam)",
     "openNotRcam": "ファイルを開けませんでした — 有効な .rcam ファイルではありません。",
     "openUnreadable": "ファイルを読めませんでした。",
@@ -2711,13 +2715,7 @@ export const ja: TranslationDictionary = {
     "stlDropped": {
       "other": "「{name}」の三角形 {count} 個は座標が無効だったため、飛ばしました。"
     },
-    "stlPlaced": "「{name}」を {w}×{h} mm、高さ {z} mm で配置しました。これを選んだ状態でレリーフのツールパスを追加すると、彫りの深さが自動で入ります。まずエンドミルで荒取りし、次にボールエンドミルで仕上げてください（垂直な壁を四角く残すには、急な輪郭をオンにしたエンドミルでも）。",
-    "stlOutlineWithOp": {
-      "other": " 切り抜きの輪郭 {count} 本がキャンバスにあり、タブ付きの貫通 輪郭（外側）のツールパスで、部品をすぐ切り離せる状態です。"
-    },
-    "stlOutlineOnly": {
-      "other": " 切り抜きの輪郭 {count} 本もキャンバスにあります — タブ付きの輪郭（外側）で部品を切り離せます。"
-    },
+    "stlPlaced": "「{name}」を図面に置きました: {w} × {h}、高さ {z}。",
     "dxfFailed": "DXF を読み込めませんでした: {error}",
     "dxfOffStock": "図面が素材の外にあります。右クリックして「素材の中央に配置」または「素材に合わせる」を選んでください。",
     "dxfEmpty": "DXF ファイルに対応する形状が見つかりませんでした。",
@@ -2859,8 +2857,17 @@ export const ja: TranslationDictionary = {
     "dxfIntro": "「{name}」には単位が記録されていないため、RapidCAM では大きさがわかりません。"
   },
   "stlImport": {
+    "cutRectangle": "縁に沿って切り抜き、タブで保持する",
+    "size": "{w} × {h}、厚さ {t}",
+    "stockBigger": "{need} にする。今は {now} で、このモデルには小さすぎます。",
+    "stockForTabs": "厚さを {need} にする。{now} ではモデルの下に残る材料が少なく、タブを作れません。",
+    "stockThicker": "厚さを {need} にする。今は {now} で、このモデルの高さは {model} です。",
+    "stock": "素材",
+    "engrave": "高さを濃淡として彫刻する",
+    "carve": "彫る: エンドミルで荒取りし、ボールエンドミルで仕上げる",
+    "toolpaths": "ツールパス",
     "title": "3D モデルをレリーフとして読み込む",
-    "note": "モデルは高さマップになります: 白が上面、黒が底面です。レリーフのツールパスで彫ってください。まずエンドミルで荒取りし、次にボールエンドミルで仕上げます。工具に面している側だけが切削されるので、張り出しやアンダーカットは垂直な壁になります。",
+    "note": "モデルは高さマップになります: 白が上面、黒が底面です。工具に面している側だけが切削されるので、張り出しやアンダーカットは垂直な壁になります。",
     "units": "単位",
     "upAxis": "上の軸",
     "upZ": "Z 上向き（標準）",
@@ -2875,7 +2882,6 @@ export const ja: TranslationDictionary = {
     "quality_ultra": "最高（0.025 mm / 4096 px）",
     "plinthWarning": "レリーフではなく、完全な 3D 形状です: この彫刻の {pct}% が、刃の届かない下の部分の中実の台座になります。最も深い箇所で {depth} まで（プレビューでは赤）。モデルにより平らな面があるなら、別の上軸を試してください。",
     "traceOutline": "外周をトレースして、タブ付きの輪郭切り抜きを追加",
-    "noPerimeter": "このモデルは全体の輪郭いっぱいにあり、トレースできる外周がありません。",
     "deep": "深さ {depth}",
     "hintDepth": "実寸での彫りの深さは {depth} で、{w}×{h} 個のサンプル（1 サンプルあたり {per}）です。 ",
     "hintUnits": "モデルから単位を判断できませんでした — 別の設定では幅が {width} になります。 ",

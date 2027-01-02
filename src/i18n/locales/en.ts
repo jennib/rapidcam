@@ -928,6 +928,7 @@ export const en = {
     "safeZ": "Safe Z ({unit})"
   },
   "welcome": {
+    "openFileTip": "RapidCAM project, picture, 3D model (STL), SVG or DXF",
     "badgeTufting": "Tufting",
     "filterTufting": "Tufting",
     "welcomeBack": "Welcome back",
@@ -938,10 +939,8 @@ export const en = {
     "restoreDraftDesc": "Recover \"{name}\" ({time})",
     "newProject": "New Project",
     "newProjectDesc": "Start a new drawing from scratch",
-    "openFile": "Open File",
-    "importFile": "Import a file",
-    "importFileDesc": "SVG, DXF, STL or a picture",
-    "openFileDesc": "Load an existing RapidCAM project",
+    "openFile": "Open or Import a File",
+    "openFileDesc": "Project, picture, 3D model, SVG…",
     "recent": "Recent",
     "examples": "Examples",
     "process": "Process:",
@@ -1575,6 +1574,7 @@ export const en = {
     "fromSelection": "+ From Selection",
     "fromSelectionNone": "Nothing is selected. Select shapes on the canvas, then click this.",
     "fromSelectionNoFit": "None of the selected shapes can be used for this kind of toolpath.",
+    "imageNeedsRelief": "A picture can only be carved or engraved. Set the type to 3-D Relief or Engrave.",
     "fromSelectionAlready": "Everything selected is already in this toolpath.",
     "clear": "Clear",
     "toolTitle": "Tool",
@@ -2286,9 +2286,9 @@ export const en = {
     "trace": "Trace its outlines",
     "traceNote": "Turns the shapes in it into lines to pocket or cut out. For a tool insert, a logo or a sketch.",
     "carve": "Carve it as a relief",
-    "carveNote": "Dark areas are cut deeper, light areas stay high. For a portrait or a depth map.",
+    "carveNote": "Dark areas are cut deeper, light areas stay high. For a portrait or a depth map. Comes with its toolpaths.",
     "engrave": "Engrave its shading",
-    "engraveNote": "Dark areas burn stronger, white is left alone. For a photo or artwork."
+    "engraveNote": "Dark areas burn stronger, white is left alone. For a photo or artwork. Comes with its toolpath."
   },
   "imageTrace": {
     "wholeFrame": "This outline is the image's own rectangle — the threshold selected every pixel.",
@@ -2720,6 +2720,10 @@ export const en = {
     "oneAtATime": "Using “{name}” only. Drop files one at a time."
   },
   "project": {
+    "picturePlaced": "“{name}” is in the drawing.",
+    "pickerAnyDescription": "Projects, pictures, 3D models and drawings",
+    "importNoToolpaths": "To carve it, press {add} while it is selected.",
+    "importToolpaths": "Its toolpaths are in the list. Press {generate} to see it cut in 3D and save the program.",
     "pickerDescription": "RapidCAM Project (.rcam)",
     "openNotRcam": "Could not open file — not a valid .rcam file.",
     "openUnreadable": "Could not read the file.",
@@ -2773,15 +2777,7 @@ export const en = {
       "one": "{count} triangle in “{name}” had invalid coordinates and was skipped.",
       "other": "{count} triangles in “{name}” had invalid coordinates and were skipped."
     },
-    "stlPlaced": "“{name}” placed at {w}×{h}mm, {z}mm tall. Add a Relief toolpath with it selected and the carve depth is filled in for you — rough it with an end mill first, then finish with a ball-nose (or an end mill, with the steep contours on, for square walls).",
-    "stlOutlineWithOp": {
-      "one": " Its cutout outline is on the canvas, with a through Profile (outside) toolpath and hold-down tabs ready to cut the part free.",
-      "other": " Its {count} cutout outlines are on the canvas, with a through Profile (outside) toolpath and hold-down tabs ready to cut the part free."
-    },
-    "stlOutlineOnly": {
-      "one": " Its cutout outline is on the canvas too — Profile (outside) with tabs cuts the part free.",
-      "other": " Its {count} cutout outlines are on the canvas too — Profile (outside) with tabs cuts the part free."
-    },
+    "stlPlaced": "“{name}” is in the drawing: {w} × {h}, {z} tall.",
     "dxfFailed": "Could not import DXF: {error}",
     "dxfOffStock": "The drawing is off the stock. Right-click it and choose Center on Stock or Fit to Stock.",
     "dxfEmpty": "No supported geometry found in the DXF file.",
@@ -2928,8 +2924,17 @@ export const en = {
     "dxfIntro": "“{name}” doesn't record its units, so RapidCAM can't tell how big it is."
   },
   "stlImport": {
+    "cutRectangle": "Cut it out along its edges, held by tabs",
+    "size": "{w} × {h}, {t} thick",
+    "stockBigger": "Make it {need}. It is {now}, too small for this model.",
+    "stockForTabs": "Make it {need} thick. At {now} there is too little left under the model for the tabs.",
+    "stockThicker": "Make it {need} thick. It is {now}, and this model is {model} tall.",
+    "stock": "Stock",
+    "engrave": "Engrave its height as shading",
+    "carve": "Carve it: rough with an end mill, finish with a ball-nose",
+    "toolpaths": "Toolpaths",
     "title": "Import 3D Model as Relief",
-    "note": "The model becomes a height map: white is the top surface, black the base. Carve it with a relief toolpath — rough it out with an end mill first, then finish with a ball-nose. Only the surface facing the tool is cut, so overhangs and undercuts come out as vertical walls.",
+    "note": "The model becomes a height map: white is the top surface, black the base. Only the surface facing the tool is cut, so overhangs and undercuts come out as vertical walls.",
     "units": "Units",
     "upAxis": "Up axis",
     "upZ": "Z up (standard)",
@@ -2944,7 +2949,6 @@ export const en = {
     "quality_ultra": "Ultra (0.025 mm / 4096 px)",
     "plinthWarning": "Full 3-D shape, not a relief: {pct}% of this carving will be solid plinth a cutter can't reach under, up to {depth} deep where it is worst (red in the preview). If the model has a flatter side, try another up axis.",
     "traceOutline": "Trace the perimeter and add a tabbed Profile cutout",
-    "noPerimeter": "This model fills its whole footprint — there is no perimeter to trace.",
     "deep": "{depth} deep",
     "hintDepth": "Carve depth at true scale is {depth}, over {w}×{h} samples ({per} per sample). ",
     "hintUnits": "Units could not be told from the model — at the other setting it would be {width} wide. ",
