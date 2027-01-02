@@ -69,7 +69,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.31.0",
-    "ajv": "^8.20.0",
+    "ajv": "^8.21.0",
     "clipper2-ts": "^2.0.1",
     "opentype.js": "^2.0.0",
     "posthog-js": "^1.455.4",
