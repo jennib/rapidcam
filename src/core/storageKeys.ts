@@ -168,6 +168,9 @@ export const StorageKeys = {
   lastMachineKind: "rcam:last-machine-kind",
   /** Counter for share-prompt throttling (show every Nth export). */
   sharePromptCounter: "rcam:share-prompt-counter",
+  /** The last program that left the app, and when its part may be asked about, as JSON
+   *  (core/partQuestion.ts). Holds the project's name, which is never sent. */
+  partQuestion: "rcam:part-question",
   /** gSender base URL for the "Send to gSender" handoff (e.g. http://localhost:8000). */
   gsenderUrl: "rcam:gsender:url",
   /** ncSender base URL for the "Send to ncSender" handoff (e.g. http://localhost:8090). */

@@ -1,5 +1,5 @@
 import "./style.css";
-import { installErrorCapture, startAnalytics } from "./analytics";
+import { analyticsRunning, installErrorCapture, startAnalytics } from "./analytics";
 import { App } from "./app";
 import { installLongTaskWatch, longTasks } from "./core/longTasks";
 import { migrateLegacyStorage } from "./core/storageMigration";
@@ -152,7 +152,12 @@ function bootApp(): void {
       await app.project.importFile(kind, file);
     },
   });
-  startAnalytics();
+  // "Did your last part come out right?", once its answer has somewhere to go. Silent on
+  // any failure: analytics is often blocked, and then nothing is asked.
+  void startAnalytics()
+    .then(() => (analyticsRunning() ? import("./ui/partQuestion") : null))
+    .then((m) => m?.startPartQuestion())
+    .catch(() => {});
   // "There is a newer RapidCAM", on the desktop and in a tab left open. Loaded
   // after start-up so it is not in the startup bundle. Silent on any failure.
   setTimeout(() => {

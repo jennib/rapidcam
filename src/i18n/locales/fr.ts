@@ -1025,7 +1025,7 @@ export const fr: TranslationDictionary = {
     "dntIntro": "Votre navigateur a activé l'option « Ne pas me suivre » (Do Not Track). RapidCAM ne collecte donc rien et ne le fera jamais — ces réglages sont désactivés.",
     "normalIntro": "Les statistiques d'utilisation et les rapports de plantage sont activés par défaut : ils montrent ce qui est utilisé et ce qui ne fonctionne pas, pour pouvoir le corriger. Décochez-les ici pour les désactiver à tout moment. La relecture de session reste désactivée sauf si vous la cochez.",
     "analyticsHeading": "Statistiques d'utilisation et rapports de plantage",
-    "analyticsDetail": "Événements d'interaction généraux (ex. « outil activé »), message d'erreur et trace de la pile en cas de problème. Aucune géométrie.",
+    "analyticsDetail": "Événements d'interaction généraux (ex. « outil activé »), message d'erreur et trace de la pile en cas de problème. Également votre réponse, quand RapidCAM demande si une pièce est bien sortie. Aucune géométrie.",
     "replayHeading": "Relecture de session",
     "replayDetail": "Enregistre les pixels de votre dessin à l'écran pour visualiser la géométrie lors des relectures. Laissez désactivé pour garder votre géométrie privée.",
     "readPolicy": "Lire l'intégralité de la politique de confidentialité"
@@ -4033,6 +4033,28 @@ export const fr: TranslationDictionary = {
     "cantMoveFullyConstrained": "Entièrement contraint — modifiez une cote ou supprimez une contrainte pour le déplacer",
     "constraintsResisted": "Les contraintes ont bloqué le déplacement — un double-clic sélectionne la géométrie connectée",
     "finishedBlock": "Modification du bloc terminée"
+  },
+  "partQuestion": {
+    "title": "La pièce « {name} » est-elle bien sortie ?",
+    "titleNoName": "Votre dernière pièce est-elle bien sortie ?",
+    "lastExport": "Dernier export · {when}",
+    "yes": "Oui",
+    "notQuite": "Pas tout à fait",
+    "notCut": "Pas encore usinée",
+    "thanksRight": "Ravi de l'apprendre. Merci.",
+    "thanksNotCut": "Pas de souci. RapidCAM reposera la question une autre fois.",
+    "whatWrong": "Qu'est-ce qui n'a pas été ?",
+    "problemSize": "Mauvaise taille, ou ne s'ajuste pas",
+    "problemDepth": "Trop profond, ou pas assez",
+    "problemFinish": "Rugueux, arraché ou brûlé",
+    "problemPlace": "Coupe là où il ne fallait pas",
+    "problemLoose": "La pièce ou le brut s'est détaché",
+    "problemMachine": "La machine s'est arrêtée ou a refusé le fichier",
+    "more": "Que s'est-il passé ? (facultatif)",
+    "email": "E-mail, si vous souhaitez une réponse (facultatif)",
+    "notSent": "Votre dessin n'est pas envoyé.",
+    "send": "Envoyer",
+    "thanksWrong": "Merci. Chaque réponse est lue."
   },
   "share": {
     "title": "Partager RapidCAM",

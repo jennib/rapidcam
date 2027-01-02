@@ -1003,7 +1003,7 @@ export const zh: TranslationDictionary = {
     "dntIntro": "您的浏览器已启用“请勿追踪 (Do Not Track)”，因此 RapidCAM 绝不会收集任何内容 — 这些设置已被禁用。",
     "normalIntro": "使用情况统计和崩溃报告默认开启：它们能显示大家在用什么、哪里出了问题，以便修复。您可以随时在此取消勾选来关闭。会话回放在您勾选之前保持关闭。",
     "analyticsHeading": "使用情况统计与崩溃报告",
-    "analyticsDetail": "大致交互事件（例如“工具已激活”），以及出错时的错误消息和堆栈追踪。绝不包含几何形状。",
+    "analyticsDetail": "大致交互事件（例如“工具已激活”），以及出错时的错误消息和堆栈追踪。RapidCAM 询问零件效果时，还包括您的回答。绝不包含几何形状。",
     "replayHeading": "会话回放",
     "replayDetail": "记录屏幕绘图的像素，以便回放展示几何图形。保持关闭以保护几何形状隐私。",
     "readPolicy": "阅读完整隐私政策"
@@ -3951,6 +3951,28 @@ export const zh: TranslationDictionary = {
     "cantMoveFullyConstrained": "已完全约束 — 请修改尺寸或删除约束后再移动",
     "constraintsResisted": "约束阻止了移动 — 双击可选择相连的几何",
     "finishedBlock": "已完成块编辑"
+  },
+  "partQuestion": {
+    "title": "“{name}”做出来的效果好吗？",
+    "titleNoName": "您上次做的零件效果好吗？",
+    "lastExport": "上次导出 · {when}",
+    "yes": "好",
+    "notQuite": "不太理想",
+    "notCut": "还没加工",
+    "thanksRight": "太好了，谢谢！",
+    "thanksNotCut": "没关系，RapidCAM 下次再问。",
+    "whatWrong": "哪里出了问题？",
+    "problemSize": "尺寸不对，或装不上",
+    "problemDepth": "太深，或不够深",
+    "problemFinish": "粗糙、撕裂或烧焦",
+    "problemPlace": "切到了不该切的地方",
+    "problemLoose": "零件或毛坯松动了",
+    "problemMachine": "机床停机，或拒绝了文件",
+    "more": "发生了什么？（可选）",
+    "email": "如需回复，请留下邮箱（可选）",
+    "notSent": "不会发送您的图纸。",
+    "send": "发送",
+    "thanksWrong": "谢谢。每条回答我们都会阅读。"
   },
   "share": {
     "title": "分享 RapidCAM",

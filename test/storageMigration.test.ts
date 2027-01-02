@@ -50,6 +50,8 @@ function fakeLocalStorage(seed: Record<string, string> = {}): Storage {
  * reviewer can see; it is not a way to silence the check.
  */
 const POST_RENAME_KEYS = new Set<keyof typeof StorageKeys>([
+  // "Did it come out right?": the last export and when to ask about it. New, no predecessor.
+  "partQuestion",
   // Tool library: which built-ins were deleted, and whether the one-time
   // T-number backfill has run (cam/toolLibrary.ts). New, no predecessor.
   "toolLibraryRemovedBuiltins",

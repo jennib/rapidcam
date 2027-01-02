@@ -1033,7 +1033,7 @@ export const es: TranslationDictionary = {
     "dntIntro": "Tu navegador tiene activado 'No rastrear' (DNT), por lo que RapidCAM no recopila nada y estos ajustes están desactivados.",
     "normalIntro": "Las estadísticas de uso y los informes de fallos están activados por defecto: muestran qué se usa y qué falla, para poder corregirlo. Desmárcalos aquí para desactivarlos en cualquier momento. La reproducción de sesión sigue desactivada a menos que la marques.",
     "analyticsHeading": "Estadísticas de uso e informes de fallos",
-    "analyticsDetail": "Eventos generales de interacción (ej. \"herramienta activada\"), mensajes de error y trazas de depuración. Sin datos de geometría.",
+    "analyticsDetail": "Eventos generales de interacción (ej. \"herramienta activada\"), mensajes de error y trazas de depuración. También tu respuesta, cuando RapidCAM pregunta cómo salió una pieza. Sin datos de geometría.",
     "replayHeading": "Reproducción de sesión",
     "replayDetail": "Registra visualmente la sesión en pantalla para reproducir errores. Desactívalo para mantener la geometría completamente privada.",
     "readPolicy": "Leer la política de privacidad completa"
@@ -4041,6 +4041,28 @@ export const es: TranslationDictionary = {
     "cantMoveFullyConstrained": "Totalmente restringido — edita una cota o elimina una restricción para mover esto",
     "constraintsResisted": "Las restricciones impidieron el movimiento — doble clic selecciona geometría conectada",
     "finishedBlock": "Finalizada la edición del bloque"
+  },
+  "partQuestion": {
+    "title": "¿Salió bien «{name}»?",
+    "titleNoName": "¿Salió bien tu última pieza?",
+    "lastExport": "Última exportación · {when}",
+    "yes": "Sí",
+    "notQuite": "No del todo",
+    "notCut": "Aún sin cortar",
+    "thanksRight": "Nos alegra saberlo. Gracias.",
+    "thanksNotCut": "No hay problema. RapidCAM preguntará en otra ocasión.",
+    "whatWrong": "¿Qué salió mal?",
+    "problemSize": "Medida incorrecta, o no encaja",
+    "problemDepth": "Demasiado profundo, o no lo suficiente",
+    "problemFinish": "Áspero, astillado o quemado",
+    "problemPlace": "Cortó donde no debía",
+    "problemLoose": "La pieza o el material se soltó",
+    "problemMachine": "La máquina se detuvo o rechazó el archivo",
+    "more": "¿Qué pasó? (opcional)",
+    "email": "Correo, si quieres una respuesta (opcional)",
+    "notSent": "Tu dibujo no se envía.",
+    "send": "Enviar",
+    "thanksWrong": "Gracias. Se leen todas las respuestas."
   },
   "share": {
     "title": "Compartir RapidCAM",

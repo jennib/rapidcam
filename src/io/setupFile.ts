@@ -270,6 +270,7 @@ export const NOT_IN_SETUP: Record<Exclude<KeyName, SetupKey>, string> = {
   updateCheck: "bookkeeping",
   migratedKeys: "bookkeeping",
   sharePromptCounter: "bookkeeping",
+  partQuestion: "bookkeeping, and the name of a design",
   recents: "designs, not setup",
   autosaveDraft: "a design, not setup",
   gsenderUrl: "where programs are sent, and an address on one computer's network",

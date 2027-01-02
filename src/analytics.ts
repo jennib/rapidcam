@@ -60,6 +60,11 @@ export function analyticsOn(): boolean {
   return getConsent() !== "denied";
 }
 
+/** Whether events go out: analytics is on, and its library is here to send them. */
+export function analyticsRunning(): boolean {
+  return initialised && analyticsOn();
+}
+
 /**
  * Consent for session replay specifically. Replay captures the on-screen
  * drawing (canvas pixels), which is not anonymous, so it is a separate, stricter
@@ -328,8 +333,8 @@ export function setConsentChoices(analytics: boolean, replay: boolean): Promise<
  * the app, and almost nobody said yes, so the data covered a handful of visitors.
  * Session replay is NOT part of the default; it stays off until turned on there.
  */
-export function startAnalytics(): void {
+export async function startAnalytics(): Promise<void> {
   if (doNotTrack()) return; // never track
   if (!analyticsOn()) return;
-  void initAnalytics();
+  await initAnalytics();
 }

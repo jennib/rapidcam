@@ -1031,7 +1031,7 @@ export const de: TranslationDictionary = {
     "dntIntro": "In Ihrem Browser ist „Do Not Track“ aktiviert. RapidCAM erhebt deshalb nichts und wird auch nie etwas erheben — diese Einstellungen sind deaktiviert.",
     "normalIntro": "Nutzungsstatistiken und Absturzberichte sind standardmäßig aktiviert: Sie zeigen, was genutzt wird und was nicht funktioniert, damit es behoben werden kann. Deaktivieren Sie sie hier jederzeit. Die Sitzungswiedergabe bleibt aus, solange Sie sie nicht aktivieren.",
     "analyticsHeading": "Nutzungsstatistiken und Absturzberichte",
-    "analyticsDetail": "Grobe Ereignisse zur Bedienung (z. B. „Werkzeug aktiviert“) sowie die Fehlermeldung und der Stack-Trace, wenn etwas schiefgeht. Keine Geometrie.",
+    "analyticsDetail": "Grobe Ereignisse zur Bedienung (z. B. „Werkzeug aktiviert“) sowie die Fehlermeldung und der Stack-Trace, wenn etwas schiefgeht. Außerdem Ihre Antwort, wenn RapidCAM fragt, wie ein Teil geworden ist. Keine Geometrie.",
     "replayHeading": "Sitzungswiedergabe",
     "replayDetail": "Zeichnet die Pixel Ihrer Bildschirmzeichnung auf, damit Wiedergaben die Geometrie zeigen. Lassen Sie es aus, um Ihre Geometrie privat zu halten.",
     "readPolicy": "Die vollständige Datenschutzerklärung lesen"
@@ -4040,6 +4040,28 @@ export const de: TranslationDictionary = {
     "cantMoveFullyConstrained": "Vollständig bestimmt — bearbeiten Sie eine Bemaßung oder entfernen Sie eine Zwangsbedingung, um dies zu verschieben",
     "constraintsResisted": "Die Zwangsbedingungen haben dem Verschieben widerstanden — Doppelklick wählt verbundene Geometrie aus",
     "finishedBlock": "Bearbeitung des Blocks abgeschlossen"
+  },
+  "partQuestion": {
+    "title": "Ist „{name}“ gut geworden?",
+    "titleNoName": "Ist Ihr letztes Teil gut geworden?",
+    "lastExport": "Letzter Export · {when}",
+    "yes": "Ja",
+    "notQuite": "Nicht ganz",
+    "notCut": "Noch nicht gefertigt",
+    "thanksRight": "Das freut uns. Vielen Dank.",
+    "thanksNotCut": "Kein Problem. RapidCAM fragt ein andermal.",
+    "whatWrong": "Was ging schief?",
+    "problemSize": "Falsche Größe, oder es passt nicht",
+    "problemDepth": "Zu tief oder nicht tief genug",
+    "problemFinish": "Rau, ausgerissen oder verbrannt",
+    "problemPlace": "Es wurde an der falschen Stelle geschnitten",
+    "problemLoose": "Das Teil oder der Rohling hat sich gelöst",
+    "problemMachine": "Die Maschine hat angehalten oder die Datei abgelehnt",
+    "more": "Was ist passiert? (optional)",
+    "email": "E-Mail, falls Sie eine Antwort möchten (optional)",
+    "notSent": "Ihre Zeichnung wird nicht gesendet.",
+    "send": "Senden",
+    "thanksWrong": "Vielen Dank. Jede Antwort wird gelesen."
   },
   "share": {
     "title": "RapidCAM teilen",
