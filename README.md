@@ -419,6 +419,7 @@ RapidCAM collects usage analytics and crash reports (via PostHog) to help guide 
 - Turn them off at any time from **Help → Privacy & Analytics**; it takes effect immediately and is stored locally (`rcam:analytics-consent` = `denied`).
 - Browsers with **Do Not Track** enabled are never tracked.
 - Analytics records coarse interaction events (e.g. "tool activated", "g-code generated") and crash reports. Your G-code and project files never leave the browser.
+- On a later visit after an export, RapidCAM may ask whether the part came out right. The answer is sent with the analytics, along with the kinds of toolpath and machine, never the drawing or its name. With analytics off it does not ask.
 - **Session replay is a separate, opt-in-only choice**, off unless you tick it in **Help → Privacy & Analytics**. Because the drawing lives in a `<canvas>`, replay captures the **pixels of your on-screen drawing** (throttled, low-quality) so geometry is visible in replays. It's stored separately (`rcam:analytics-replay-consent`) and is never on just because analytics is.
 
 The full policy is at [rapidcam.app/privacy.html](https://rapidcam.app/privacy.html).

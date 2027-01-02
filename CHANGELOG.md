@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **A 3D model or a picture arrives ready to cut.** Import an STL, or a picture you want carved, and its toolpaths come with it: roughing, finishing and, for a model, the cut-out on tabs, in the order they have to run. Press Generate G-code to see it cut. Clear the boxes in the import dialog if you only want the model. On a laser it is engraved instead.
 - **Importing a 3D model checks your stock.** When the model is taller or wider than the stock, the import offers stock it fits in, with 2 mm left under it so that the tabs have wood to stand in. In an empty drawing that is done for you. In one with work on it you decide.
 - **A 3D model that fills its own box can be cut out too**, along its edges. There was no cut-out for those.
+- **RapidCAM asks how your part came out.** The next time you are back after an export, a small card asks whether the part came out right: Yes, Not quite or Not cut yet. If something went wrong you can say what. It asks now and then, not after every export, and you can close it. The answer goes out with the usage analytics, without your drawing or its name. With analytics off it does not ask.
 
 ### Changed
 

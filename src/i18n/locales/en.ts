@@ -1019,7 +1019,7 @@ export const en = {
     "dntIntro": "Your browser has Do Not Track enabled, so RapidCAM collects nothing and never will — these settings are disabled.",
     "normalIntro": "Usage analytics and crash reports are on by default: they show what people use and what breaks, so it can be fixed. Untick them here to turn them off at any time. Session replay stays off unless you tick it.",
     "analyticsHeading": "Usage analytics and crash reports",
-    "analyticsDetail": "Coarse interaction events (e.g. \"tool activated\"), and the error message and stack trace when something goes wrong. No geometry.",
+    "analyticsDetail": "Coarse interaction events (e.g. \"tool activated\"), and the error message and stack trace when something goes wrong. Also your answer, when RapidCAM asks how a part came out. No geometry.",
     "replayHeading": "Session replay",
     "replayDetail": "Records the pixels of your on-screen drawing so replays show the geometry. Leave off to keep your geometry private.",
     "readPolicy": "Read the full privacy policy"
@@ -4027,6 +4027,28 @@ export const en = {
     "cantMoveFullyConstrained": "Fully constrained — edit a dimension or remove a constraint to move this",
     "constraintsResisted": "Constraints resisted the move — double-click selects connected geometry",
     "finishedBlock": "Finished editing the block"
+  },
+  "partQuestion": {
+    "title": "Did “{name}” come out right?",
+    "titleNoName": "Did your last part come out right?",
+    "lastExport": "Last export · {when}",
+    "yes": "Yes",
+    "notQuite": "Not quite",
+    "notCut": "Not cut yet",
+    "thanksRight": "Good to hear. Thank you.",
+    "thanksNotCut": "No problem. RapidCAM will ask another time.",
+    "whatWrong": "What went wrong?",
+    "problemSize": "Wrong size, or it doesn't fit",
+    "problemDepth": "Too deep, or not deep enough",
+    "problemFinish": "Rough, torn or burnt",
+    "problemPlace": "It cut where it shouldn't have",
+    "problemLoose": "The part or the stock came loose",
+    "problemMachine": "The machine stopped or refused the file",
+    "more": "What happened? (optional)",
+    "email": "Email, if you'd like a reply (optional)",
+    "notSent": "Your drawing is not sent.",
+    "send": "Send",
+    "thanksWrong": "Thank you. Every answer is read."
   },
   "share": {
     "title": "Share RapidCAM",

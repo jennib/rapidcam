@@ -1005,7 +1005,7 @@ export const ja: TranslationDictionary = {
     "dntIntro": "お使いのブラウザでは「追跡しない」が有効なため、RapidCAM は何も収集せず、今後も収集しません。これらの設定は無効になっています。",
     "normalIntro": "利用データとクラッシュレポートは既定でオンです。よく使われる機能や不具合が分かり、修正に役立ちます。ここでチェックを外せばいつでもオフにできます。画面の再生は、チェックを入れない限りオフのままです。",
     "analyticsHeading": "利用データとクラッシュレポート",
-    "analyticsDetail": "大まかな操作イベント（例: \"ツールを有効化\"）と、問題が起きたときのエラーメッセージおよびスタックトレース。形状データは含みません。",
+    "analyticsDetail": "大まかな操作イベント（例: \"ツールを有効化\"）と、問題が起きたときのエラーメッセージおよびスタックトレース。部品の出来をお聞きしたときの回答も含みます。形状データは含みません。",
     "replayHeading": "画面の再生",
     "replayDetail": "画面上の図面のピクセルを記録し、再生で形状を見られるようにします。形状を非公開にするには、オフのままにしてください。",
     "readPolicy": "プライバシーポリシー全文を読む"
@@ -3953,6 +3953,28 @@ export const ja: TranslationDictionary = {
     "cantMoveFullyConstrained": "完全拘束されています — これを動かすには、寸法を編集するか、拘束を 1 つ外してください",
     "constraintsResisted": "拘束が移動に抵抗しました — ダブルクリックで、つながった形状を選択できます",
     "finishedBlock": "ブロックの編集を終えました"
+  },
+  "partQuestion": {
+    "title": "「{name}」はうまくできましたか？",
+    "titleNoName": "前回の部品はうまくできましたか？",
+    "lastExport": "前回のエクスポート · {when}",
+    "yes": "はい",
+    "notQuite": "いまひとつ",
+    "notCut": "まだ加工していない",
+    "thanksRight": "よかったです。ありがとうございます。",
+    "thanksNotCut": "問題ありません。また別の機会にお聞きします。",
+    "whatWrong": "何がうまくいきませんでしたか？",
+    "problemSize": "寸法が違う、または合わない",
+    "problemDepth": "深すぎる、または浅すぎる",
+    "problemFinish": "粗い、ささくれ、焦げ",
+    "problemPlace": "切ってはいけない所を切った",
+    "problemLoose": "部品または素材が外れた",
+    "problemMachine": "機械が止まった、またはファイルを受け付けなかった",
+    "more": "何が起きましたか？（任意）",
+    "email": "返信をご希望の場合はメールアドレス（任意）",
+    "notSent": "図面は送信されません。",
+    "send": "送信",
+    "thanksWrong": "ありがとうございます。すべての回答に目を通しています。"
   },
   "share": {
     "title": "RapidCAM を共有",

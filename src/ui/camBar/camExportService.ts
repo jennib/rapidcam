@@ -3,7 +3,7 @@
  * Extracted from camBar.ts to decouple CAM file/communication orchestration from UI view rendering.
  */
 
-import { track } from "../../analytics";
+import { analyticsRunning, track } from "../../analytics";
 import { formatExportName, timeStamp } from "../../cam/exportName";
 import { buildSideB, opFace, partitionOps } from "../../cam/flip";
 import { flipLintContext } from "../../cam/flipLint";
@@ -54,6 +54,7 @@ import {
   getRuidaMagicByte,
   getDrawingCheck,
 } from "../../core/prefs";
+import { rememberPart } from "../../core/partQuestion";
 import { formatLength } from "../../core/units";
 import { t, tPlural } from "../../i18n";
 import { serializeDoc } from "../../io/fileio";
@@ -111,6 +112,13 @@ export interface CamExportContext {
    * the copy, and the file is named for what it holds.
    */
   copyOf?: { drawing: CADDocument; scope: string };
+}
+
+interface SendResult {
+  ok: boolean;
+  error?: string;
+  hint?: string;
+  port?: string;
 }
 
 /** One program on its way to a file, as the export window shows it. */
@@ -425,6 +433,7 @@ export class CamExportService {
       bytes: bytes.length,
     });
     const file = this.download(bytes, name, post.mimeType);
+    this.programLeft(ops);
     const what = opts.what ?? tPlural("export.nToolpaths", ops.length);
     toast(t("export.exportedBytes", { what, bytes: bytes.length, file }));
     maybeShowSharePrompt();
@@ -484,6 +493,7 @@ export class CamExportService {
       ...(this.ctx.copyOf ? { one_part: true } : {}),
     });
     this.download(gcode, name);
+    this.programLeft(this.doc.operations);
     maybeShowSharePrompt();
   }
 
@@ -739,6 +749,7 @@ export class CamExportService {
     }
     track("gcode_generated", { operation_count: ops.length, subset: true });
     const file = this.download(checked.gcode, name);
+    this.programLeft(ops);
     const what = opts.what ?? tPlural("export.nToolpaths", ops.length);
     toast(t("export.exported", { what: `${what}${this.depthSummary(ops)}`, file }));
     maybeShowSharePrompt();
@@ -779,6 +790,7 @@ export class CamExportService {
       return;
     }
     const file = this.download(checked.gcode, name);
+    this.programLeft([op]);
     toast(t("export.exported", { what: `"${op.name}"`, file }));
   }
 
@@ -937,6 +949,7 @@ export class CamExportService {
       URL.revokeObjectURL(url);
       toast(tPlural("nest.exportedSheets", files.length, { file: zipName }));
     }
+    this.programLeft(ops);
     maybeShowSharePrompt();
     return seconds;
   }
@@ -1031,6 +1044,7 @@ export class CamExportService {
     const [gcodeA, gcodeB] = checked.gcodes;
     track("gcode_generated", { operation_count: ops.length, flip: true });
     this.downloadPair(nameA, gcodeA, nameB, gcodeB, zipName, t("export.exportedFlip", { file: zipName }));
+    this.programLeft(ops);
   }
 
   /** Export a v-carve inlay: two boards (pocket + plug) as two files in a zip. */
@@ -1085,6 +1099,7 @@ export class CamExportService {
     const [a, b] = checked.gcodes;
     track("gcode_generated", { operation_count: ops.length, inlay: true });
     this.downloadPair(nameA, a, nameB, b, zipName, t("export.exportedInlay", { file: zipName }));
+    this.programLeft(ops);
   }
 
   /** The least board the plugs need, when that is more than the drawn stock. */
@@ -1212,11 +1227,39 @@ export class CamExportService {
    * shop network; GEditor is a browser-window handoff. Same result shape either
    * way, so every caller below stays destination-agnostic.
    */
-  private sendProgram(
+  private async sendProgram(
     app: SendTarget,
     name: string,
     gcode: string,
-  ): Promise<{ ok: boolean; error?: string; hint?: string; port?: string }> {
+    ops: readonly CAMOperation[],
+  ): Promise<SendResult> {
+    const res = await this.deliver(app, name, gcode);
+    if (res.ok) this.programLeft(ops, app);
+    return res;
+  }
+
+  /**
+   * A program went to a file or a sender. Whether the part came out right is asked on a
+   * later visit (core/partQuestion.ts), unless analytics is off: then there is nowhere
+   * for the answer to go.
+   */
+  private programLeft(ops: readonly CAMOperation[], to = "file"): void {
+    if (!analyticsRunning()) return;
+    const head = controllerHead(this.doc);
+    const post = head && getPostFor(head);
+    rememberPart(this.givenName(), {
+      operations: [...new Set(ops.map((op) => op.type))].sort(),
+      operation_count: ops.length,
+      machine: this.doc.machineKind,
+      // A plugin's controller is named after the plugin, which can be anyone's own.
+      ...(post ? { post: isPluginPost(post) ? "plugin" : post } : {}),
+      ...(this.doc.flip && ops.some((op) => opFace(op) === "bottom") ? { two_sided: true as const } : {}),
+      to,
+      app_version: __APP_VERSION__,
+    });
+  }
+
+  private deliver(app: SendTarget, name: string, gcode: string): Promise<SendResult> {
     switch (app) {
       case "gSender":
         return sendToGsender(getGsenderUrl(), name, gcode);
@@ -1280,7 +1323,7 @@ export class CamExportService {
     const scope = this.ctx.copyOf?.scope ?? (subset ? `selected-${ops.length}` : "all");
     const jobName = this.exportName(isRotary ? `${scope}-rotary` : scope);
 
-    const res = await this.sendProgram(app, jobName, gcode);
+    const res = await this.sendProgram(app, jobName, gcode, ops);
 
     track("gcode_sent_machine", {
       app,
@@ -1319,6 +1362,7 @@ export class CamExportService {
     });
     if (download) {
       const file = this.download(gcode, jobName);
+      this.programLeft(ops);
       toast(t("export.exportedFile", { file }));
     }
   }
@@ -1353,7 +1397,7 @@ export class CamExportService {
 
     toast(app === "GEditor" ? t("export.openingSideA") : t("export.sendingSideA", { app }));
 
-    const resA = await this.sendProgram(app, nameA, a);
+    const resA = await this.sendProgram(app, nameA, a, ops);
 
     track("gcode_sent_machine", { app, ok: resA.ok, hint: resA.hint, flip: "A" });
     if (!resA.ok) {
@@ -1391,7 +1435,7 @@ export class CamExportService {
     if (!(await this.preflight(b, "b", this.flipSideBScope(ops)))) return;
     toast(app === "GEditor" ? t("export.openingSideB") : t("export.sendingSideB", { app }));
 
-    const resB = await this.sendProgram(app, nameB, b);
+    const resB = await this.sendProgram(app, nameB, b, ops);
 
     track("gcode_sent_machine", { app, ok: resB.ok, hint: resB.hint, flip: "B" });
     if (resB.ok) {
@@ -1450,7 +1494,7 @@ export class CamExportService {
     // is board B.
     if (which === "male") {
       toast(app === "GEditor" ? t("export.openingPlug") : t("export.sendingPlug", { app }));
-      const only = await this.sendProgram(app, nameB, b);
+      const only = await this.sendProgram(app, nameB, b, ops);
       track("gcode_sent_machine", { app, ok: only.ok, hint: only.hint, inlay: "male" });
       if (!only.ok) {
         await confirmDialog({
@@ -1467,7 +1511,7 @@ export class CamExportService {
     }
 
     toast(app === "GEditor" ? t("export.openingPocket") : t("export.sendingPocket", { app }));
-    const resA = await this.sendProgram(app, nameA, a);
+    const resA = await this.sendProgram(app, nameA, a, ops);
     track("gcode_sent_machine", { app, ok: resA.ok, hint: resA.hint, inlay: "female" });
     if (!resA.ok) {
       const dl = await confirmDialog({
@@ -1506,7 +1550,7 @@ export class CamExportService {
     }
     if (!(await this.preflight(b))) return;
     toast(app === "GEditor" ? t("export.openingPlug") : t("export.sendingPlug", { app }));
-    const resB = await this.sendProgram(app, nameB, b);
+    const resB = await this.sendProgram(app, nameB, b, ops);
     track("gcode_sent_machine", { app, ok: resB.ok, hint: resB.hint, inlay: "male" });
     if (resB.ok) {
       if (app === "GEditor") {
