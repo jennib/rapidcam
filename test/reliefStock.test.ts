@@ -33,11 +33,20 @@ function registerGrid(rowsTopDown: number[][]): string {
   return id;
 }
 
-/** Count G1 lines without materialising a match array (see reliefGcode.test.ts). */
-function countG1(g: string): number {
-  let n = g.startsWith("G1 ") ? 1 : 0;
-  for (let i = g.indexOf("\nG1 "); i !== -1; i = g.indexOf("\nG1 ", i + 1)) n++;
-  return n;
+/** How far the bit travels across the part while cutting, in mm. */
+function cutLength(g: string): number {
+  let x = 0;
+  let y = 0;
+  let total = 0;
+  for (const line of g.split("\n")) {
+    if (!/^G[01] /.test(line)) continue;
+    const nx = Number(/X(-?[\d.]+)/.exec(line)?.[1] ?? x);
+    const ny = Number(/Y(-?[\d.]+)/.exec(line)?.[1] ?? y);
+    if (line.startsWith("G1")) total += Math.hypot(nx - x, ny - y);
+    x = nx;
+    y = ny;
+  }
+  return total;
 }
 
 function roughOp(entityIds: string[], over: Partial<CAMOperation> = {}): CAMOperation {
@@ -159,22 +168,19 @@ test("paired relief: a channel the rough tool could not enter is stepped, not bi
 });
 
 test("the stock model cuts feed: the finish no longer re-traces ground the rough cleared", () => {
-  // Same surface + channel field as the test above: the surface cells are air the
-  // old finish re-walked on every pass, and the stock model now skips.
-  const id = registerGrid([
-    [255, 255, 255, 255, 0, 0, 0, 0, 255, 255, 255, 255],
-    [255, 255, 255, 255, 0, 0, 0, 0, 255, 255, 255, 255],
-    [255, 255, 255, 255, 0, 0, 0, 0, 255, 255, 255, 255],
-    [255, 255, 255, 255, 0, 0, 0, 0, 255, 255, 255, 255],
-  ]);
-  const { doc, ent } = imageDoc(id, 12, 8);
+  // Low ground the ⌀8 gets into, right across. (This used the channel above, which
+  // it cannot enter: there is nothing to skip there, and the test passed on how the
+  // old finish chopped up the untouched surface either side.)
+  // Wide, because a short stretch is quicker to cross than to lift over.
+  const id = registerGrid(Array.from({ length: 4 }, () => [255, 255, ...Array(96).fill(0), 255, 255]));
+  const { doc, ent } = imageDoc(id, 100, 8);
   const rough = roughOp([ent.id], { diameter: 8, stepover: 0.5 });
   const fin = reliefOp([ent.id]);
   const before = generateGCode([fin], doc);
   const after = generateGCode([rough, fin], doc);
   const cut = after.indexOf("Manual tool change to T2");
   const afterFinish = cut >= 0 ? after.slice(cut) : after;
-  expect(countG1(afterFinish)).toBeLessThan(countG1(before));
+  expect(cutLength(afterFinish)).toBeLessThan(cutLength(before) / 2);
 });
 
 // --- rest machining inside the stock model -----------------------------------

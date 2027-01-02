@@ -18,6 +18,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A relief with a roughing pass is finished all over.** After roughing, the finishing pass left out everything above a certain depth. The steps of the roughing bit stayed in the part: on about a quarter of an ordinary 3 mm picture, more on a deeper one, and on the whole surface of some tall models. The 3D preview showed it smooth. **If you exported a relief with a roughing pass from version 1.9.0 or later, export it again.** Its finishing takes longer now, because it cuts what it used to leave out.
+- **Roughing a relief keeps clear of narrow raised detail.** A line or ridge 1 to 2 mm wide was averaged with the low ground beside it, and roughing could cut the top off it. Export these again too.
 - **A toolpath you drag up or down the list stays in your hand.** It could slip back to where it was when the time of a toolpath arrived during the drag, which happened most on long jobs.
 
 ## [3.5.0] — 2027-01-01

@@ -23,7 +23,7 @@ import { type ClampLift, inflateFixtures, planClampLift } from "./fixtureLift";
 import { emittedFixtures } from "./fixtures";
 import { parseMoves } from "./moveStream";
 import { leadInGeo, offsetPolygon, signedArea, startAtLongestEdgeMid } from "./offset";
-import { levelDepthEps, makeRasterXf, rasterField, xfPoint } from "./rasterEngrave";
+import { levelDepthEps, makeRasterXf, rasterField, rasterFieldHighest, xfPoint } from "./rasterEngrave";
 import { STEEP_PASS_LABEL } from "./camTerms";
 import { reliefEncodingFor, reliefToolSupported } from "./reliefEncoding";
 import { clipReliefField } from "./reliefBoundary";
@@ -32,7 +32,7 @@ import { reliefImageIds } from "./reliefOps";
 import { cuspReadout, FINISH_STEPOVER_FRACTION } from "./scallop";
 import { steepSplit } from "./steep";
 import { textToContours } from "./textOutlines";
-import { toolContactField } from "./toolProfile";
+import { toolContactField, toolTipField } from "./toolProfile";
 import {
   type CAMOperation,
   type CAMOpType,
@@ -1992,9 +1992,29 @@ function reliefImage(
       }
     }
   }
+  // Where the tip rides when the bit just TOUCHES what roughing left: every pass is
+  // measured down from there, cell by cell. It has to be the whole bit and not the
+  // stock under its tip, or a pass along the foot of a roughing step would cut the
+  // step's height with its flank on top of its own stepdown.
+  //
+  // The passes used to be flat planes counted up from the deepest point of the
+  // relief (`maxDepth - maxRemaining + p * stepdown`), which reads as "start at the
+  // shallowest stock still standing" and is not that: how much stock is left and how
+  // deep the surface is are different numbers. Every cell shallower than the first
+  // plane was taken for cut and never finished, so the steps roughing leaves stayed
+  // in the part: 28% of a 3 mm photo, 70% of a 9.6 mm model, all of a 15 mm one.
+  // `reliefFinishCoverage.test.ts` holds it.
+  const ride = stockFloor ? toolTipField(stockFloor, op, maxDepth) : null;
+  const rideMM = (r: number, c: number): number => (ride ? ride.rows[r].levels[c] * maxDepth : 0);
   // Size the staircase to the stock, not to the model: the deepest bite the
   // finish must still take. No stock model → the nominal depth, exactly as before.
-  const passes = Math.max(1, Math.ceil((hasStock ? maxRemainingMM : maxDepth) / stepdown));
+  const passes = Math.max(
+    1,
+    // The hair off the top is float32 noise in the levels, not a pass.
+    ride
+      ? Math.ceil(reliefMaxRemaining(contact, ride, steep, maxDepth) / stepdown - 1e-6)
+      : Math.ceil(maxDepth / stepdown),
+  );
   const xf = makeRasterXf(ent.position, ent.angle);
   const lines: string[] = [];
 
@@ -2090,33 +2110,26 @@ function reliefImage(
   }
 
   for (let p = 1; p <= passes; p++) {
-    // The staircase steps down over the REMAINING stock, not the nominal depth:
-    // with a stock model the first pass starts at the shallowest still-standing
-    // stock and each pass takes at most `stepdown` of new material. Without one,
-    // `stairStart` is `maxDepth` and this reduces to the pre-stock-model staircase.
-    const stairStart = hasStock ? maxRemainingMM : maxDepth;
-    const passFloor = -Math.min(maxDepth - stairStart + p * stepdown, maxDepth); // deepest Z this pass may reach
-    // How deep the previous pass already got. A row with nothing below that gets
-    // clamped to exactly the Z it is already sitting at, so re-tracing it cuts
-    // AIR for the row's whole length — on a halftone, where most of an image is
-    // shallower than one stepdown, that was most of every pass after the first.
-    const prevReach = maxDepth - stairStart + (p - 1) * stepdown;
-    // A row with nothing to cut anywhere (photo background, or outside the
-    // boundary) is skipped on EVERY pass, including the first — the old first-pass
-    // rule rode the whole image at the surface, cutting air. With no stock model
-    // `prevReach` is 0 on pass 1, so this same test already reads "has any cut".
+    // How far below the stock this pass may reach, and how far the last one did. On
+    // the uncut blank the stock is the plane Z0, so these are depths and every pass
+    // is a flat plane; on a roughed surface they follow the steps roughing left.
+    const down = p * stepdown;
+    const prevDown = (p - 1) * stepdown;
+    // Nothing (more) to cut at this cell: the bit is already at the surface, from
+    // roughing or from an earlier pass of this one.
+    const clear = (r: number, c: number): boolean =>
+      rows[r].levels[c] * maxDepth <= rideMM(r, c) + prevDown + 1e-6;
+    // A row with nothing below what the previous pass reached gets clamped to
+    // exactly the Z it is already sitting at, so re-tracing it cuts AIR for the
+    // row's whole length — on a halftone, where most of an image is shallower than
+    // one stepdown, that was most of every pass after the first. So is a row with
+    // nothing to cut anywhere (photo background, or outside the boundary), on
+    // EVERY pass including the first — the old first-pass rule rode the whole image
+    // at the surface.
     const needsPass = (r: number): boolean =>
-      rows[r].levels.some((lv) => lv * maxDepth > prevReach + 1e-9);
-    // A cell the stock model (or a previous finish pass) has already cleared down
-    // to this pass's floor: nothing to cut. Per-cell, so a mixed row no longer
-    // re-traces its already-finished stretches.
-    const passLevel = -passFloor / maxDepth;
-    const prevReachLevel = prevReach / maxDepth;
-    const stockClear = stockFloor
-      ? (r: number, c: number): boolean =>
-          Math.max(stockFloor.rows[r].levels[c], prevReachLevel) >=
-          Math.min(rows[r].levels[c], passLevel) - 1e-9
-      : null;
+      ride
+        ? rows[r].levels.some((_, c) => !clear(r, c))
+        : rows[r].levels.some((lv) => lv * maxDepth > prevDown + 1e-9);
     // Blank = no material removed here: photo background (level 0 from the
     // threshold) or a cell outside the boundary (clipped to 0). The finish rides
     // a continuous Z, so a short blank fleck inside the subject is cheaper to
@@ -2124,6 +2137,13 @@ function reliefImage(
     const blankEps = 1e-9;
     const isBlank = (r: number, c: number): boolean => rows[r].levels[c] <= blankEps;
     const gapMM = Math.max(0, (op.diameter ?? 0) * 2);
+    // Across ground that is already finished the bit can also just carry on, with
+    // nothing under it to cut. Lifting to safeZ and coming back down at the plunge
+    // rate costs as much time as feeding this far, so a shorter stretch is ridden.
+    const liftMM = (c: number, r: number): number =>
+      op.plungeRate > 0 && op.feedrate > 0
+        ? ((op.safeZ + rows[r].levels[c] * maxDepth) * op.feedrate) / op.plungeRate
+        : 0;
 
     /**
      * Vertices for rows `from..to` as one continuous boustrophedon, equal-Z
@@ -2154,18 +2174,15 @@ function reliefImage(
         // Keyed to the ROW index, not to emission order, so the snake keeps
         // alternating within a run however the runs happen to fall.
         const ltr = r % 2 === 0;
-        const zAt = (c: number) => Math.max(-row.levels[c] * maxDepth, passFloor);
+        const zAt = (c: number) =>
+          Math.max(-row.levels[c] * maxDepth, -Math.min(rideMM(r, c) + down, maxDepth));
+        const pushCell = (c: number): void => {
+          const w = xfPoint(xf, (c + 0.5) * colPitch, row.y);
+          verts.push({ x: w.x, y: w.y, z: zAt(c) });
+        };
         for (let k = 0; k < cols; k++) {
           const c = ltr ? k : cols - 1 - k;
           if (steep.kind === "split" && steep.steep(r, c)) {
-            flush();
-            pendingHopLow = false;
-            continue;
-          }
-          if (stockClear?.(r, c)) {
-            // Roughing (or an earlier finish pass) already cleared this cell down
-            // to this pass's floor. Break the run exactly like a steep cell does,
-            // so the tool doesn't feed across already-clear ground.
             flush();
             pendingHopLow = false;
             continue;
@@ -2184,6 +2201,27 @@ function reliefImage(
               continue;
             }
           }
+          if (ride && clear(r, c)) {
+            // Break on a stretch that is already finished, like the blank one above:
+            // only where a retract beats feeding across. A short one is ridden at the
+            // finished surface, where the bit has nothing to cut.
+            let j = k;
+            while (j < cols && clear(r, ltr ? j : cols - 1 - j)) j++;
+            if (j - k >= 2 && (j - k) * colPitch >= Math.max(gapMM, liftMM(c, r))) {
+              // Out onto the first finished cell, and in from the last one. There is
+              // nothing to cut AT either, but the surface still climbs between each
+              // and its neighbour, and a run that stops short of it leaves a sliver
+              // standing along the foot of every wall.
+              if (verts.length > 0) pushCell(c);
+              flush();
+              pendingHopLow = false;
+              const on = ltr ? j : cols - 1 - j;
+              if (j < cols && !(steep.kind === "split" && steep.steep(r, on)))
+                pushCell(ltr ? j - 1 : cols - j);
+              k = j - 1; // the loop's k++ lands just past the stretch
+              continue;
+            }
+          }
           // Keep run boundaries and depth changes; drop interior collinear dots.
           const prev = ltr ? c - 1 : c + 1;
           const next = ltr ? c + 1 : c - 1;
@@ -2198,10 +2236,7 @@ function reliefImage(
             next >= cols ||
             z !== zAt(next);
           // Lift the local (x, y) dot through the entity transform (rotation-aware).
-          if (keep) {
-            const w = xfPoint(xf, (c + 0.5) * colPitch, row.y);
-            verts.push({ x: w.x, y: w.y, z });
-          }
+          if (keep) pushCell(c);
         }
       }
       flush();
@@ -2265,7 +2300,8 @@ function reliefImage(
  * FINISH pass (an `engrave` op on the same image, ball-nose) then carves to shape.
  *
  * The image is resampled to a coarse grid at the roughing tool's stepover (a
- * fraction of its diameter, like a pocket), and each cell's final depth is
+ * fraction of its diameter, like a pocket), each cell standing for the HIGHEST
+ * surface in it (`rasterFieldHighest`), and its final depth is
  * `−level·maxDepth` (darker = deeper). Roughing removes material down to
  * `finishZ + allowance` (capped at the stock top), in planes stepped down by
  * `stepdown`. At each plane `zP` the tool clears every cell whose rough surface
@@ -2308,7 +2344,7 @@ function reliefRoughImage(
   const pitch = Math.max(0.05, (op.stepover > 0 ? op.stepover : DEFAULTS.stepover) * op.diameter);
 
   // Coarse square grid at the tool's stepover.
-  const field = rasterField(grid, enc.field(pitch, pitch));
+  const field = rasterFieldHighest(grid, enc.field(pitch, pitch));
   if (field.rows.length === 0)
     return [
       `; NOTE: relief roughing produced nothing (blank or zero size) — image ${ent.id} skipped`,
