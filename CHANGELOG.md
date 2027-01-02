@@ -11,6 +11,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+Please export these jobs again: finishing passes of reliefs, from a picture or a 3D model.
+
+### Fixed
+
+- **The slopes of a relief are no longer left too thick.** The finishing pass kept the bit too high on sloping ground. With a 3 mm ball-nose and rows 0.6 mm apart it left up to 0.5 mm of wood on a 45° slope, and now leaves about 0.2 mm on a carving 20 mm deep, half of which is the ridge that bit always leaves between two rows there. Shallower carvings come out closer still. Cutting takes as long as before.
+- **The cusp height now says what it is for.** The figure in the toolpath dialog and in the G-code is the ridge between two rows on flat ground. On a slope the ridge is taller, and both now say how tall it is at 45°.
+
 ## [3.6.0] — 2027-01-02
 
 Reliefs are finished all over, toolpaths can be changed right in the list, and a picture or a 3D model arrives with its toolpaths. Please export these jobs again: reliefs with a roughing pass.

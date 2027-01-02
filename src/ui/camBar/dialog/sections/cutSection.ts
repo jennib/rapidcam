@@ -613,7 +613,7 @@ export function buildCutSection(
     }
     cuspInp.placeholder = "";
     cuspInp.value = cuspView(r.cusp);
-    cuspNoteSpan.textContent = r.inBand
+    const band = r.inBand
       ? t("toolpath.cuspInBand", { pct })
       : t("toolpath.cuspOutBand", {
           pct,
@@ -622,6 +622,11 @@ export function buildCutSection(
           a: lenU(bit.diameter * FINISH_STEPOVER_BAND[0], doc),
           b: lenU(bit.diameter * FINISH_STEPOVER_BAND[1], doc),
         });
+    // The figure in the box is for flat ground, and a carving is mostly slopes.
+    cuspNoteSpan.textContent =
+      r.cuspOnSlope === null
+        ? band
+        : `${band} ${t("toolpath.cuspOnSlope", { slope: cuspView(r.cuspOnSlope), unit: du })}`;
   }
 
   const commitCusp = (): void => {

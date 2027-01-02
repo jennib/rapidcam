@@ -331,7 +331,7 @@ test("relief: the posted program states the cusp its stepover leaves", () => {
   // ⌀6 ball at 0.6mm → 15µm, and the percentage that makes it comparable. The
   // post is ASCII-only, so "⌀" reaches the file as "dia".
   expect(g).toMatch(
-    /; finish: dia 6mm ball-nose at 0\.6mm stepover \(10% of diameter\) leaves a 0\.015mm cusp/,
+    /; finish: dia 6mm ball-nose at 0\.6mm stepover \(10% of diameter\) leaves a 0\.015mm cusp between rows on flat ground, up to 0\.03mm on a 45deg slope/,
   );
 
   // A stepover wider than the bit is not a big cusp — say so instead of printing

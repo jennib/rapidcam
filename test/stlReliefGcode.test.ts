@@ -230,9 +230,11 @@ describe("a hemisphere STL, posted as a relief", () => {
     const tol = posted.depth / 255 + tipSlope(RGENTLE) * (CELL + DEFAULTS.rasterLineInterval);
     expect(worstHigh).toBeLessThanOrEqual(tol);
 
-    // Lower bound: it may under-read the dome by at most the same sampling error
-    // — but measured, it never goes below the curve at all. Assert the strong
-    // fact, since that is the one that means "does not cut into the model".
-    expect(worstLow).toBeGreaterThanOrEqual(-1e-6);
+    // Lower bound, the one that means "does not cut into the model". Nothing on the
+    // slopes, and 0.002 mm near the very top, where the dome is a single step in the
+    // stored heights. A stored height is the nearest of 255, so that step may truly be
+    // half of one higher (0.020 mm here), and nothing near it says so. The bit used to
+    // clear this by riding half a row too high everywhere.
+    expect(worstLow).toBeGreaterThanOrEqual(-0.003);
   });
 });

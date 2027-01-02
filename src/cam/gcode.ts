@@ -23,10 +23,11 @@ import { type ClampLift, inflateFixtures, planClampLift } from "./fixtureLift";
 import { emittedFixtures } from "./fixtures";
 import { parseMoves } from "./moveStream";
 import { leadInGeo, offsetPolygon, signedArea, startAtLongestEdgeMid } from "./offset";
-import { levelDepthEps, makeRasterXf, rasterField, rasterFieldHighest, xfPoint } from "./rasterEngrave";
+import { levelDepthEps, makeRasterXf, rasterFieldHighest, xfPoint } from "./rasterEngrave";
 import { STEEP_PASS_LABEL } from "./camTerms";
 import { reliefEncodingFor, reliefToolSupported } from "./reliefEncoding";
 import { clipReliefField } from "./reliefBoundary";
+import { reliefFinishContact } from "./reliefContact";
 import { reliefCardFormulaSeconds } from "./reliefEstimate";
 import { reliefImageIds } from "./reliefOps";
 import { cuspReadout, FINISH_STEPOVER_FRACTION } from "./scallop";
@@ -1949,16 +1950,14 @@ function reliefImage(
   const stepdown = op.stepdown > 0 ? op.stepdown : maxDepth;
   // Row/dot pitch comes from the shared resolver so the 3-D preview (rasRelief)
   // cannot disagree with what is posted here — halftone or ordinary relief.
-  const { lineInterval, dotPitch, tone, plan } = reliefSpacing(op);
-
-  const field = rasterField(grid, enc.field(lineInterval, dotPitch, tone));
-  if (field.rows.length === 0)
-    return [`; NOTE: relief produced nothing (blank or zero size) — image ${ent.id} skipped`];
+  const { lineInterval, plan } = reliefSpacing(op);
 
   // A point sample is where the surface is under the TIP; the bit has flanks, so
   // the Z it may ride at is the max over its whole footprint. Without this the
   // flank cuts through material the centre sample said was clear.
-  const contact = clipReliefField(toolContactField(field, op, maxDepth), op, doc, ent);
+  const contact = clipReliefField(reliefFinishContact(grid, enc, maxDepth), op, doc, ent);
+  if (contact.rows.length === 0)
+    return [`; NOTE: relief produced nothing (blank or zero size) — image ${ent.id} skipped`];
   const { cols, colPitch, rows } = contact;
 
   // Which cells the raster gives up on, and the contours that finish them
@@ -1971,7 +1970,7 @@ function reliefImage(
   // the pre-stock-model behaviour — a single-op relief stays byte-identical.
   const hasStock = priorOps.length > 0;
   const stockFloor = hasStock
-    ? reliefStockFloor(field, grid, enc, priorOps, maxDepth, doc, ent)
+    ? reliefStockFloor(contact, grid, enc, priorOps, maxDepth, doc, ent)
     : null;
   let maxRemainingMM = 0;
   let withinAllowance = 0;
@@ -2090,7 +2089,8 @@ function reliefImage(
     lines.push(
       cusp.overlapping
         ? `; finish: ⌀${n(op.diameter)}mm ${op.toolType} at ${n(lineInterval)}mm stepover ` +
-            `(${Math.round(cusp.fraction * 100)}% of diameter) leaves a ${n(cusp.cusp)}mm cusp between rows`
+            `(${Math.round(cusp.fraction * 100)}% of diameter) leaves a ${n(cusp.cusp)}mm cusp between rows on flat ground` +
+            (cusp.cuspOnSlope === null ? "" : `, up to ${n(cusp.cuspOnSlope)}mm on a 45° slope`)
         : `; NOTE: rows are ${n(lineInterval)}mm apart, wider than the ⌀${n(op.diameter)}mm bit — ` +
             `adjacent passes never touch, so what stands between them is not a cusp but ` +
             `full-height uncut stock. ${n(cusp.suggested)}mm (${FINISH_STEPOVER_FRACTION * 100}% of ⌀) ` +

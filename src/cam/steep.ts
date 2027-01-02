@@ -52,7 +52,7 @@
  *
  * ## The contours are tool-centre paths already
  *
- * No offsetting, and specifically no Clipper2. {@link toolContactField} returns
+ * No offsetting, and specifically no Clipper2. {@link reliefFinishContact} returns
  * the drop-cutter surface — the Z the tool TIP may ride at, flank included — so
  * an iso-contour of THAT field at constant Z *is* the tool-centre path, by
  * construction. Offsetting contours of the raw field by a tool radius would be a
@@ -102,10 +102,16 @@ export type SteepSplit =
     };
 
 /**
+ * Up to here a row can still follow the ground, if not finish it finely: it goes down two
+ * contours in one step, about 63°. Past it the ground is a wall to a row.
+ */
+const STILL_A_SLOPE = 2;
+
+/**
  * Work out the split for a relief finish pass.
  *
  * `contact` must be the field the emitter will actually ride — the output of
- * {@link toolContactField}, not the raw image field. Both halves depend on it:
+ * {@link reliefFinishContact}, not the raw image field. Both halves depend on it:
  * the mask, because the cusp is set by where adjacent TOOL POSITIONS land, and
  * the contours, because that is the property that makes them tool-centre paths.
  */
@@ -113,7 +119,7 @@ export function steepSplit(contact: RasterField, op: CAMOperation, maxDepth: num
   if (op.reliefSteepPass !== true) return { kind: "off" };
   // A halftone has no surface to finish — the groove width IS the tone, and the
   // field it screens is not a shape a contour means anything on. The same
-  // predicate the dilation screens out (`toolContactField`), for the same
+  // predicate the dilation screens out (`reliefFinishContact`), for the same
   // reason: the dialog cannot produce this pairing, but a hand-written file can.
   if (isHalftone(op)) return { kind: "off" };
   const { cols, colPitch, rowPitch, rows } = contact;
@@ -190,6 +196,14 @@ export function steepSplit(contact: RasterField, op: CAMOperation, maxDepth: num
   // preview left 0.37 mm of stock standing in a ring round the base of a cone
   // before this read the Z as well as the XY.
   //
+  // And **at or above it** too, where the slope has only just passed 45°, for the same
+  // reason at the other end. The first contour there lies up to a whole zStep below the
+  // last row, and a cell in between that the raster gave up on the strength of that
+  // contour alone was cut from one side only: a ridge 0.43 mm high on a dome, along
+  // the whole seam, where the raster by itself left 0.15. Not on a real wall
+  // (STILL_A_SLOPE): at its top edge there is never a contour above, and a row that
+  // went on over the edge would cut the corner off on its way down.
+  //
   // The horizontal half changes nothing in the interior — a steep cell has
   // `zStep / g < zStep = rowPitch` of spacing between consecutive contours, so
   // one always passes within a cell — but it removes the boundary fringe, where
@@ -197,6 +211,8 @@ export function steepSplit(contact: RasterField, op: CAMOperation, maxDepth: num
   // stub. Marginal cells go back to the raster, which is free of consequence
   // exactly there: slope ≈ 1 is where the two strategies leave the same cusp by
   // definition.
+  const BELOW = 1;
+  const ABOVE = 2;
   const covered = new Uint8Array(cols * nRows);
   const eps = maxDepth * 1e-9;
   for (const p of paths)
@@ -205,11 +221,13 @@ export function steepSplit(contact: RasterField, op: CAMOperation, maxDepth: num
       const r0 = Math.round((pt.y - rows[0].y) / rowPitch);
       for (let r = Math.max(0, r0 - 1); r <= Math.min(nRows - 1, r0 + 1); r++)
         for (let c = Math.max(0, c0 - 1); c <= Math.min(cols - 1, c0 + 1); c++)
-          if (p.z <= zAt(r, c) + eps) covered[r * cols + c] = 1;
+          covered[r * cols + c] |=
+            (p.z <= zAt(r, c) + eps ? BELOW : 0) | (p.z >= zAt(r, c) - eps ? ABOVE : 0);
     }
   let skipped = 0;
   for (let i = 0; i < steepFlag.length; i++) {
-    steepFlag[i] = steepFlag[i] && covered[i] ? 1 : 0;
+    const need = slope[i] > STILL_A_SLOPE ? BELOW : BELOW | ABOVE;
+    steepFlag[i] = steepFlag[i] && (covered[i] & need) === need ? 1 : 0;
     skipped += steepFlag[i];
   }
   if (skipped === 0) return { kind: "none" };

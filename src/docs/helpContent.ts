@@ -853,7 +853,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       },
       {
         heading: "Set the surface you want, not the stepover",
-        body: "Between two neighbouring passes of a round cutter, a small ridge of uncut material is left standing. That ridge is the cusp (or scallop), and it — not the stepover number — is what you actually feel when you run a hand over the finished carving. RapidCAM sizes the finishing pass from the cusp you ask for, so the number you set is the surface you get. A wider cutter leaves a bigger cusp at the same spacing, which is why the spacing cannot simply be a fixed fraction of the tool.",
+        body: "Between two neighbouring passes of a round cutter, a small ridge of uncut material is left standing. That ridge is the cusp (or scallop), and it — not the stepover number — is what you actually feel when you run a hand over the finished carving. RapidCAM sizes the finishing pass from the cusp you ask for, so the number you set is the surface you get on flat ground. On a slope the passes lie farther apart along the surface, and the ridge is taller: on a 45° slope about twice the number. A wider cutter leaves a bigger cusp at the same spacing, which is why the spacing cannot simply be a fixed fraction of the tool.",
         callout: {
           type: "tip",
           title: "Which cutter finishes a relief",

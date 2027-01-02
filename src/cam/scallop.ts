@@ -81,8 +81,16 @@ export function spacingForCusp(tool: ToolShape, cusp: number): number {
 
 /** Everything a UI or a G-code comment needs to say about a chosen stepover. */
 export interface CuspReadout {
-  /** Cusp height, mm (`Infinity` when the passes don't overlap). */
+  /** Cusp height on FLAT ground, mm (`Infinity` when the passes don't overlap). */
   cusp: number;
+  /**
+   * The cusp on a 45° slope that climbs from row to row, mm, measured square to the
+   * slope. The rows lie √2 times as far apart along it, so a round tip leaves about
+   * twice the ridge there. Null where there is nothing more to say than {@link cusp}:
+   * a V-bit or a flat bit leaves no more on a slope than on the flat, and rows too far
+   * apart to meet on the slope leave no ridge a number describes.
+   */
+  cuspOnSlope: number | null;
   /** Stepover as a fraction of the cutter diameter. */
   fraction: number;
   /** Do adjacent passes touch at all? False = full-height ridges left standing. */
@@ -108,8 +116,13 @@ export function cuspReadout(tool: ToolShape, spacing: number): CuspReadout {
     tool.toolType === "tapered-ball-nose" ? (tool.tipDiameter ?? tool.diameter) : tool.diameter,
   );
   const cusp = cuspHeight(tool, spacing);
+  const round = tool.toolType === "ball-nose" || tool.toolType === "tapered-ball-nose";
+  const onSlope = round
+    ? cuspHeight({ toolType: "ball-nose", diameter: d }, spacing * Math.SQRT2)
+    : Infinity;
   return {
     cusp,
+    cuspOnSlope: Number.isFinite(onSlope) ? onSlope : null,
     fraction: d > 0 ? spacing / d : 0,
     overlapping: Number.isFinite(cusp),
     inBand:
