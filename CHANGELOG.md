@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [3.5.0] — 2027-01-01
+
+Copies in a pattern follow their master, sums are read in inches in an inch drawing, and many cutting fixes. Please export these jobs again: designs with patterns, finger joints, pockets cut with two bits, and jobs exported as tiles.
+
 ### Added
 
 - **Copies in a linear or circular pattern follow their master.** Change the master and every copy changes with it. Right-click a copy to edit the master, to make that copy independent, or to leave it out. You can also choose which toolpaths repeat, and whether the pattern is cut by toolpath, by copy or by tool.
@@ -42,6 +46,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Exporting a pattern that lost its boundary says what to do.** The button did nothing.
 - **Dragging a linked copy says why it does not move.** It said that the drawing was fully constrained.
 - **Shapes that are fixed stay put** when you rotate, scale or align a selection that holds them.
+- **A part you edit to need another cut gets its toolpath.** When you change a drawer from finger joints to rabbets, the Edit dialog offers **Create toolpaths** for the new cuts. Before, no toolpath was made for them. The same goes when an AI assistant changes the part in the desktop app.
+- **A toolpath stays with its own part.** When an edit left a part's toolpath with nothing to cut, another part's new shapes could take it, with its bit and feeds.
+- **A pattern made smaller keeps its toolpath.** A toolpath that followed the pattern by one of the removed copies now cuts the master instead, so it goes on following the pattern.
+- **An alarm or restart during the last moves is an error.** A job sent from RapidCAM could be reported as finished although the controller had stopped with an alarm or restarted.
+- **Export as tiles keeps slopes that start or end at the surface.** The first stretch of a ramp from the surface was left out, and so were points at the corners of a chamfer.
+- **Export as tiles refuses lines that it cannot follow.** A custom program block could hold a move in inches, a relative move or a cut with a comment after it, which was then left out of the tiles or put in the wrong place. The dialog now names the line.
+- **The check before export reports a custom program block that leaves inches or relative moves on.** Every toolpath after it would be cut at the wrong size or in the wrong place. It also warns about a cut made while one of them is on.
+- **A rotary job goes back to feed per minute at the end of the program** also when your own end code ends it with `M2` or `M02`. The machine could be left in inverse-time mode.
+- **`-0 1/4in` keeps its minus sign.**
+- **An SVG file that gives only its height keeps its shape.** The height was scaled and the width was not, so the drawing came in stretched.
+- **Chained powers such as `2^3^2` are read,** from the right. They were refused.
 
 ## [3.4.0] — 2026-12-27
 
